@@ -164,10 +164,10 @@ ul.tags { padding: 0; margin: 4px 0 0; }
 footer { margin-top: 96px; border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font: 400 0.78rem/1.7 var(--font-mono); }
 footer a { color: var(--gold-dim); }
 
-/* Pixel name animation (CSS only, mirrors the GitHub profile banner) */
-.px { fill: var(--gold); animation: drop 8s var(--d) infinite both, wave 3.2s var(--w) ease-in-out infinite; }
+/* Pixel name: drops in once, then only the gold wave and cursor keep looping */
+.px { fill: var(--gold); animation: drop 0.8s var(--d) 1 both, wave 3.2s var(--w) ease-in-out infinite; }
 .px-cursor { fill: var(--gold); animation: blink 1s steps(1) infinite; }
-@keyframes drop { 0% { opacity: 0; transform: translateY(-16px); } 3% { opacity: 0.6; transform: translateY(-7px); } 6%, 100% { opacity: 1; transform: none; } }
+@keyframes drop { 0% { opacity: 0; transform: translateY(-16px); } 40% { opacity: 0.6; transform: translateY(-7px); } 100% { opacity: 1; transform: none; } }
 @keyframes wave { 0%, 72%, 100% { fill: var(--gold); } 82% { fill: var(--cream); } }
 @keyframes blink { 50% { opacity: 0; } }
 
