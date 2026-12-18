@@ -1,0 +1,245 @@
+---
+import Base from '../layouts/Base.astro';
+import PixelName from '../components/PixelName.astro';
+import {
+  person, focus, featured, perception, more, contributions, journey, recognition, stack, asOf,
+} from '../data/site';
+
+const nav = [
+  ['about', 'About'],
+  ['projects', 'Projects'],
+  ['open-source', 'Open source'],
+  ['journey', 'Journey'],
+  ['stack', 'Stack'],
+  ['contact', 'Contact'],
+];
+---
+
+<Base
+  title="Arisudan TH. | Embedded systems, robotics and autonomous AI"
+  description="Portfolio of Arisudan TH.: autonomous UAVs, Visual SLAM, edge-AI perception, flight software and open source. Open to work in Chennai, India."
+>
+  <script is:inline>document.documentElement.classList.add('js');</script>
+
+  <header class="bar">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="Arisudan TH., top of page">AT.</a>
+      <nav aria-label="Sections">
+        {nav.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <canvas id="particles" aria-hidden="true"></canvas>
+      <div class="wrap">
+        <div class="frame">
+          <i></i>
+          <div class="chips">
+            <span class="chip"><span class="dot"></span>{person.status}</span>
+            <span class="chip">{person.location}</span>
+          </div>
+          <h1 class="sr-only">{person.name}</h1>
+          <PixelName />
+          <p class="role">{person.role}</p>
+          <p class="lede">{person.intro}</p>
+          <div class="cta">
+            <a class="btn solid" href="#projects">See projects</a>
+            <a class="btn" href="#contact">Get in touch</a>
+          </div>
+          <dl class="telemetry" aria-hidden="true" id="telemetry">
+            <div><dt>Mode</dt><dd data-k="mode">IDLE</dd></div>
+            <div><dt>Alt (m)</dt><dd data-k="alt">0.0</dd></div>
+            <div><dt>Speed (m/s)</dt><dd data-k="spd">0.0</dd></div>
+            <div><dt>Batt (V)</dt><dd data-k="bat">16.8</dd></div>
+            <div><dt>Link (dB)</dt><dd data-k="lnk">-48</dd></div>
+          </dl>
+          <p class="telemetry-note" aria-hidden="true">Demo replay of a scripted flight, not live data</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block wrap reveal" id="about">
+      <div class="sec-head"><span class="num">01</span><h2>About</h2></div>
+      <p class="about-text">{person.about}</p>
+      <div class="grid focus">
+        {focus.map((f) => (
+          <div class="card"><h3>{f.title}</h3><p>{f.text}</p></div>
+        ))}
+      </div>
+    </section>
+
+    <section class="block wrap" id="projects">
+      <div class="sec-head reveal"><span class="num">02</span><h2>Projects</h2><span class="aside">Public work only</span></div>
+      <div class="grid two">
+        {featured.map((p) => (
+          <a class="card reveal" href={p.href} rel="noopener">
+            <span class="tag">{p.tag}</span>
+            <h3>{p.name}</h3>
+            <p>{p.text}</p>
+            <ul class="tags">{p.stack.map((s) => <li>{s}</li>)}</ul>
+            <span class="go">View on GitHub →</span>
+          </a>
+        ))}
+      </div>
+
+      <h3 class="sub reveal">Perception and SLAM</h3>
+      <div class="grid">
+        {perception.map((p) => (
+          <a class="card reveal" href={p.href} rel="noopener">
+            <span class="tag">{p.tag}</span>
+            <h3>{p.name}</h3>
+            <p>{p.text}</p>
+            <ul class="tags">{p.stack.map((s) => <li>{s}</li>)}</ul>
+            <span class="go">View on GitHub →</span>
+          </a>
+        ))}
+      </div>
+
+      <h3 class="sub reveal">Also on GitHub</h3>
+      <div class="more reveal">
+        {more.map((m) => (
+          <a href={m.href} rel="noopener"><b>{m.name}</b><span>{m.text}</span><em>GitHub →</em></a>
+        ))}
+      </div>
+    </section>
+
+    <section class="block wrap" id="open-source">
+      <div class="sec-head reveal"><span class="num">03</span><h2>Open source</h2><span class="aside">Status as of {asOf}</span></div>
+      <p class="about-text reveal">Fixes and features sent to other people's flight-control projects, each tested before it was submitted.</p>
+      {contributions.map((c) => (
+        <a class="pr reveal" href={c.href} rel="noopener">
+          <div class="repo">{c.repo}<b>{c.id}</b></div>
+          <div><h3>{c.title}</h3><p>{c.note}</p></div>
+          <span class="st">{c.status}</span>
+        </a>
+      ))}
+    </section>
+
+    <section class="block wrap" id="journey">
+      <div class="sec-head reveal"><span class="num">04</span><h2>Journey</h2></div>
+      <ol class="timeline reveal">
+        {journey.map((j) => (
+          <li><span class="when">{j.when}</span><h3>{j.what}</h3><span class="where">{j.where}</span></li>
+        ))}
+      </ol>
+      <h3 class="sub reveal">Leadership and recognition</h3>
+      <ul class="recog reveal">{recognition.map((r) => <li>{r}</li>)}</ul>
+    </section>
+
+    <section class="block wrap" id="stack">
+      <div class="sec-head reveal"><span class="num">05</span><h2>Stack</h2></div>
+      <div class="stack-grid reveal">
+        {stack.map((g) => (
+          <div><h3>{g.group}</h3><ul>{g.items.map((i) => <li>{i}</li>)}</ul></div>
+        ))}
+      </div>
+    </section>
+
+    <section class="block wrap contact reveal" id="contact">
+      <div class="sec-head"><span class="num">06</span><h2>Contact</h2></div>
+      <p class="big">Hiring for robotics, autonomy, embedded or edge-AI roles? Let's talk.</p>
+      <div class="cta">
+        <a class="btn solid" href={`mailto:${person.email}`}>Email</a>
+        <a class="btn" href={person.linkedin} rel="noopener">LinkedIn</a>
+        <a class="btn" href={person.github} rel="noopener">GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div>© 2026 Arisudan TH. Built with <a href="https://astro.build" rel="noopener">Astro</a>. No trackers, no cookies.</div>
+      <div>Fonts: Space Grotesk, JetBrains Mono and Pixelify Sans (SIL Open Font License, via Fontsource).</div>
+    </div>
+  </footer>
+
+  <script>
+    // Scroll reveal and scroll-spy
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reveals = document.querySelectorAll<HTMLElement>('.reveal');
+    if (reduce || !('IntersectionObserver' in window)) {
+      reveals.forEach((el) => el.classList.add('in'));
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => entries.forEach((e) => {
+          if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+        }),
+        { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+      );
+      reveals.forEach((el) => io.observe(el));
+    }
+
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('.bar nav a')];
+    const secs = links.map((a) => document.querySelector<HTMLElement>(a.getAttribute('href')!));
+    const spy = new IntersectionObserver(
+      (entries) => entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        links.forEach((a) => a.removeAttribute('aria-current'));
+        const i = secs.indexOf(e.target as HTMLElement);
+        if (i >= 0) links[i].setAttribute('aria-current', 'true');
+      }),
+      { rootMargin: '-40% 0px -55% 0px' },
+    );
+    secs.forEach((s) => s && spy.observe(s));
+
+    // Hero particles: small gold pixels drifting upward
+    const canvas = document.getElementById('particles') as HTMLCanvasElement | null;
+    const ctx = canvas?.getContext('2d');
+    if (canvas && ctx) {
+      type P = { x: number; y: number; s: number; v: number; a: number; ph: number };
+      let w = 0, h = 0, dpr = 1, ps: P[] = [], raf = 0, visible = true;
+      const make = (): P => ({
+        x: Math.random() * w, y: Math.random() * h,
+        s: Math.random() < 0.7 ? 3 : 5, v: 6 + Math.random() * 14,
+        a: 0.15 + Math.random() * 0.45, ph: Math.random() * 6.28,
+      });
+      const resize = () => {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = canvas.clientWidth; h = canvas.clientHeight;
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const n = Math.round(Math.min(70, (w * h) / 16000));
+        ps = Array.from({ length: n }, make);
+      };
+      let last = 0;
+      const draw = (t: number) => {
+        const dt = Math.min((t - last) / 1000, 0.05); last = t;
+        ctx.clearRect(0, 0, w, h);
+        for (const p of ps) {
+          if (!reduce) { p.y -= p.v * dt; if (p.y < -8) { p.y = h + 8; p.x = Math.random() * w; } }
+          const tw = reduce ? 1 : 0.6 + 0.4 * Math.sin(t / 700 + p.ph);
+          ctx.fillStyle = `rgba(255,200,87,${(p.a * tw).toFixed(3)})`;
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+        }
+        if (!reduce && visible && !document.hidden) raf = requestAnimationFrame(draw);
+      };
+      const start = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(draw); };
+      resize(); start();
+      window.addEventListener('resize', () => { resize(); start(); });
+      document.addEventListener('visibilitychange', start);
+      new IntersectionObserver((e) => { visible = e[0].isIntersecting; if (visible) start(); }).observe(canvas);
+    }
+
+    // Telemetry strip: scripted demo replay (decorative, labelled as such)
+    const tel = document.getElementById('telemetry');
+    if (tel && !reduce) {
+      const el = (k: string) => tel.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
+      const frames = [
+        ['IDLE', 0, 0, 16.8, -48], ['ARMED', 0, 0, 16.7, -48], ['TAKEOFF', 6.2, 1.4, 16.5, -50],
+        ['CRUISE', 24.0, 11.2, 16.2, -54], ['SURVEY', 38.5, 8.6, 15.9, -57], ['SURVEY', 38.4, 8.8, 15.6, -58],
+        ['RTL', 30.0, 12.4, 15.3, -55], ['LAND', 4.1, 1.1, 15.1, -50], ['IDLE', 0, 0, 15.1, -48],
+      ] as const;
+      let i = 0;
+      const step = () => {
+        const [m, a, s, b, l] = frames[i % frames.length];
+        el('mode').textContent = m; el('alt').textContent = a.toFixed(1);
+        el('spd').textContent = s.toFixed(1); el('bat').textContent = b.toFixed(1); el('lnk').textContent = String(l);
+        i += 1;
+      };
+      step();
+      setInterval(() => { if (!document.hidden) step(); }, 1400);
+    }
+  </script>
+</Base>
