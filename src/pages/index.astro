@@ -4,6 +4,8 @@ import PixelName from '../components/PixelName.astro';
 import {
   person, focus, featured, perception, more, contributions, journey, recognition, stack, asOf,
 } from '../data/site';
+import { stops } from '../data/world';
+import '../styles/world.css';
 
 const nav = [
   ['about', 'About'],
@@ -27,8 +29,29 @@ const nav = [
       <nav aria-label="Sections">
         {nav.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
       </nav>
+      <button class="mode-toggle" id="mode-toggle" type="button" hidden>3D world</button>
     </div>
   </header>
+
+  <div id="world">
+    <canvas id="world-canvas" aria-hidden="true"></canvas>
+    <div id="world-boot"><b>Arisudan TH.</b><span>Building a small world…</span></div>
+    <div id="world-pills"></div>
+    <button class="w-plain" id="w-plain" type="button">Plain page</button>
+    <section id="world-dock" class="is-overview" aria-live="polite" aria-label="About this place">
+      <div class="d-body">
+        <p class="d-kicker"></p><h2 class="d-title"></h2><p class="d-text"></p>
+        <ul class="d-tags"></ul><div class="d-links"></div>
+      </div>
+      <div class="d-nav">
+        <button class="d-prev" type="button" aria-label="Previous place">←</button>
+        <span class="d-count"></span>
+        <button class="d-all" type="button">Overview</button>
+        <button class="d-next" type="button" aria-label="Next place">Start</button>
+      </div>
+    </section>
+  </div>
+  <script type="application/json" id="world-data" set:html={JSON.stringify(stops)} />
 
   <main id="main">
     <section class="hero" id="top">
@@ -240,6 +263,37 @@ const nav = [
       };
       step();
       setInterval(() => { if (!document.hidden) step(); }, 1400);
+    }
+
+    // The 3D world: loaded only when the device and the visitor allow it. Otherwise this page is the site.
+    const params = new URLSearchParams(location.search);
+    const saved = localStorage.getItem('world3d');
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    const canGL = (() => {
+      try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+    })();
+    const toggle = document.getElementById('mode-toggle') as HTMLButtonElement | null;
+    const wantsOn = params.get('3d') === '1' || saved === 'on' || params.has('still');
+    const wantsOff = params.get('3d') === '0' || saved === 'off';
+    const lowPower = reduce || !!conn?.saveData;
+    const setMode = (v: 'on' | 'off') => { localStorage.setItem('world3d', v); location.href = location.pathname; };
+    if (canGL) {
+      if (toggle) { toggle.hidden = false; toggle.addEventListener('click', () => setMode('on')); }
+      document.getElementById('w-plain')?.addEventListener('click', () => setMode('off'));
+      if (!wantsOff && (wantsOn || !lowPower)) {
+        document.documentElement.classList.add('world-on');
+        Promise.all([import('../world/app'), Promise.resolve(JSON.parse(document.getElementById('world-data')!.textContent!))])
+          .then(([{ start }, stops]) => {
+            const still = params.has('still');
+            start(document.getElementById('world-canvas') as HTMLCanvasElement, stops, still
+              ? { still: true, at: params.has('at') ? Number(params.get('at')) : undefined, t: Number(params.get('t') ?? 0) }
+              : {});
+            document.getElementById('world')!.classList.add('ready');
+            if (still) document.getElementById('world-boot')?.remove();
+            else setTimeout(() => document.getElementById('world-boot')?.remove(), 900);
+          })
+          .catch(() => document.documentElement.classList.remove('world-on'));
+      }
     }
   </script>
 </Base>
