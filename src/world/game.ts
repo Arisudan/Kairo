@@ -1,9 +1,10 @@
 import {
-  AmbientLight, Color, DirectionalLight, HemisphereLight, OrthographicCamera, Plane, Raycaster, Scene,
+  AmbientLight, Box3, Color, DirectionalLight, Mesh, type Material, HemisphereLight, OrthographicCamera, Plane, Raycaster, Scene,
   NeutralToneMapping, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 import { blob } from './clay';
 import { createAudio } from './audio';
+import { createCritters, type Env } from './critters';
 import { createPlayer } from './player';
 import { createWorld, islandPos, type WorldItem } from './places';
 
@@ -71,6 +72,22 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
 
   const world = createWorld();
   scene.add(world.group);
+  // Tall solid meshes that can fade when they stand between the camera and you.
+  const skipRoots = new Set<unknown>([world.quad.group, world.ballMesh, ...world.pigeons.map((p) => p.g), ...world.items.flatMap((i) => (i.marker ? [i.marker] : []))]);
+  const xray: { mat: Material & { opacity: number; transparent: boolean }; corners: Vector3[]; c: Vector3; o: number }[] = [];
+  world.group.updateMatrixWorld(true);
+  world.group.traverse((o) => {
+    if (!(o instanceof Mesh) || !(o.material as Material & { opacity?: number }).opacity) return;
+    for (let n: Object3D | null = o; n; n = n.parent) if (skipRoots.has(n)) return;
+    const b = new Box3().setFromObject(o);
+    if (b.max.y - b.min.y < 1.1 || b.max.y < 1.5 || b.max.y - b.min.y > 6) return;
+    o.material = (o.material as Material).clone();
+    const corners: Vector3[] = [];
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) corners.push(new Vector3(x, y, z));
+    xray.push({ mat: o.material as Material & { opacity: number; transparent: boolean }, corners, c: b.getCenter(new Vector3()), o: 1 });
+  });
+  const critters = createCritters(world.group, world.count);
+  critters.items.forEach((ci) => world.items.push(ci as WorldItem));
   const player = createPlayer();
   scene.add(player.group);
   const pShadow = blob(0.9, 0.28);
@@ -93,13 +110,16 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   let pending: WorldItem | null = null;
   let riding: { x: number; z: number } | null = null;
   let holding = false;
-  const ball = { mode: 'rest' as 'rest' | 'held' | 'fly', x: world.ballHome.x, y: 0.17, z: world.ballHome.z, vx: 0, vy: 0, vz: 0 };
+  const ball = { mode: 'rest' as 'rest' | 'held' | 'fly' | 'carried', x: world.ballHome.x, y: 0.17, z: world.ballHome.z, vx: 0, vy: 0, vz: 0, thrown: false };
   const stamped = new Set<string>((() => { try { return JSON.parse(localStorage.getItem('wPassport') ?? '[]'); } catch { return []; } })());
 
   const cam = { az: Math.PI / 4, el: CAM_EL, dist: 17, tx: 0, ty: 0.6, tz: 0, distGoal: coarse ? 30 : 26, ox: 0, oz: 0, panAt: -9 };
   let overview = { tx: 0, ty: 0, tz: 0, dist: 60 };
 
   const keys = new Set<string>();
+  const sq = { x: 0, v: 0 };
+  let grind: { zr: number; zb: number; x0: number; x1: number; dir: number; v: number } | null = null;
+  let pushT = 0;
   const joy = { x: 0, y: 0 };
   let time = 0;
 
@@ -147,6 +167,74 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     return { tx: t.x, ty: t.y, tz: t.z, dist };
   }
 
+  /* ---------- path finding: A* on a 0.25 grid with line-of-sight smoothing ---------- */
+  const GC = 0.25, GX0 = islandPos(0).x - 4.4, GZ0 = -5.4;
+  const GW = Math.ceil((islandPos(world.count - 1).x + 4.4 - GX0) / GC), GH = Math.ceil(10.8 / GC);
+  const gOk = new Uint8Array(GW * GH);
+  for (let gz = 0; gz < GH; gz++) for (let gx = 0; gx < GW; gx++) {
+    const x = GX0 + (gx + 0.5) * GC, z = GZ0 + (gz + 0.5) * GC;
+    gOk[gz * GW + gx] = world.walkable(x, z) && !world.solids.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.3) ? 1 : 0;
+  }
+  const cellOf = (x: number, z: number) => ({ gx: clamp(Math.floor((x - GX0) / GC), 0, GW - 1), gz: clamp(Math.floor((z - GZ0) / GC), 0, GH - 1) });
+  const free = (c: { gx: number; gz: number }) => {
+    if (gOk[c.gz * GW + c.gx]) return c;
+    for (let r = 1; r < 14; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      const gx = c.gx + dx, gz = c.gz + dz;
+      if (gx >= 0 && gz >= 0 && gx < GW && gz < GH && gOk[gz * GW + gx]) return { gx, gz };
+    }
+    return c;
+  };
+  const seen = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1);
+    for (let i = 1; i < n; i++) {
+      const c = cellOf(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n);
+      if (!gOk[c.gz * GW + c.gx]) return false;
+    }
+    return true;
+  };
+  const findPath = (from: { x: number; z: number }, to: { x: number; z: number }) => {
+    const s0 = free(cellOf(from.x, from.z)), g0 = free(cellOf(to.x, to.z));
+    const S = s0.gz * GW + s0.gx, G = g0.gz * GW + g0.gx;
+    const gs = new Float32Array(GW * GH).fill(1e9), par = new Int32Array(GW * GH).fill(-1), closed = new Uint8Array(GW * GH);
+    const heap: [number, number][] = [];
+    const push = (f: number, i: number) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const u = (k - 1) >> 1; if (heap[u][0] <= heap[k][0]) break; [heap[u], heap[k]] = [heap[k], heap[u]]; k = u; } };
+    const pop = () => { const top = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+    const hF = (i: number) => { const dx = Math.abs((i % GW) - g0.gx), dz = Math.abs(Math.floor(i / GW) - g0.gz); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+    gs[S] = 0; push(hF(S), S);
+    let found = false;
+    while (heap.length) {
+      const [, i] = pop();
+      if (closed[i]) continue;
+      closed[i] = 1;
+      if (i === G) { found = true; break; }
+      const cx = i % GW, cz = Math.floor(i / GW);
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue;
+        const nx = cx + dx, nz = cz + dz;
+        if (nx < 0 || nz < 0 || nx >= GW || nz >= GH) continue;
+        const j = nz * GW + nx;
+        if (!gOk[j] || closed[j]) continue;
+        if (dx && dz && (!gOk[cz * GW + nx] || !gOk[nz * GW + cx])) continue;
+        const ng = gs[i] + (dx && dz ? 1.414 : 1);
+        if (ng < gs[j]) { gs[j] = ng; par[j] = i; push(ng + hF(j), j); }
+      }
+    }
+    if (!found) return world.route(from, to);
+    const pts: { x: number; z: number }[] = [];
+    for (let i = G; i !== -1; i = par[i]) pts.push({ x: GX0 + ((i % GW) + 0.5) * GC, z: GZ0 + (Math.floor(i / GW) + 0.5) * GC });
+    pts.reverse();
+    if (world.walkable(to.x, to.z) && gOk[G] && Math.hypot(to.x - pts[pts.length - 1].x, to.z - pts[pts.length - 1].z) < 0.6) pts[pts.length - 1] = { x: to.x, z: to.z };
+    const out: { x: number; z: number }[] = [];
+    let a = { x: from.x, z: from.z }, k = 0;
+    while (k < pts.length) {
+      let m = k;
+      for (let j = pts.length - 1; j > k; j--) if (seen(a, pts[j])) { m = j; break; }
+      out.push(pts[m]); a = pts[m]; k = m + 1;
+    }
+    return out;
+  };
+
   /* ---------- helpers ---------- */
   const say = (s: string) => { dock.live.textContent = s; };
   let toastTimer = 0;
@@ -156,6 +244,16 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => dock.hint.classList.remove('on'), ms);
   };
+  const buzz = (p: number | number[]) => { if (coarse) try { navigator.vibrate?.(p); } catch { /* unsupported */ } };
+  const bubbleHost = document.createElement('div'); bubbleHost.className = 'w-bubbles'; $('world').appendChild(bubbleHost);
+  const bubbles: { el: HTMLElement; x: number; y: number; z: number; until: number }[] = [];
+  const bubble = (x: number, y: number, z: number, text: string, ms = 1700) => {
+    if (Math.hypot(x - P.x, z - P.z) > 9) return;
+    const el = document.createElement('div'); el.className = 'w-bubble'; el.textContent = text; bubbleHost.appendChild(el);
+    bubbles.push({ el, x, y, z, until: time + ms / 1000 });
+    if (bubbles.length > 6) bubbles.shift()!.el.remove();
+  };
+  const tip = document.createElement('div'); tip.className = 'w-tip'; $('world').appendChild(tip);
   const HINTS = [
     `${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} or arrow keys to walk. Click anywhere to go there.`,
     'Drag to look around. Scroll to zoom.',
@@ -242,11 +340,21 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   };
 
   /* ---------- interaction ---------- */
+  let rats = 0; try { rats = Number(localStorage.getItem('wRats') ?? 0) || 0; } catch { /* storage may be blocked */ }
+  const env: Env = {
+    dt: 0, t: 0, px: 0, pz: 0, pspeed: 0, skating: false, pmode: 'walk', ball, ballHome: world.ballHome,
+    walkable: world.walkable, solids: world.solids, say: bubble, audio: sfx,
+    onRat: () => {
+      rats++; try { localStorage.setItem('wRats', String(rats)); } catch { /* storage may be blocked */ }
+      sfx.stamp(); buzz([12, 70, 18]);
+      toast(`Rat moment. You caught the pizza rat, and the pizza stays with it. ${rats === 1 ? 'First catch.' : `Catch number ${rats}.`}`, 5200);
+    },
+  };
   const near = (): { it: WorldItem; d: number } | null => {
     let best: { it: WorldItem; d: number } | null = null;
     for (const it of world.items) {
-      if (it.kind === 'bench' || (it.kind === 'ball' && (holding || ball.mode === 'fly'))) continue;
-      const d = Math.hypot(P.x - it.x, P.z - it.z) / it.r;
+      if (it.kind === 'bench' || (it.kind === 'ball' && (holding || ball.mode === 'fly' || ball.mode === 'carried')) || it.kind === 'rat') continue;
+      const d = (Math.hypot(P.x - it.x, P.z - it.z) / it.r) * (it.kind === 'dog' || it.kind === 'cat' ? 1.3 : 1);
       if (d < 1 && (!best || d < best.d)) best = { it, d };
     }
     return best;
@@ -258,10 +366,16 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     else if (it.kind === 'postcard') openCard('postcard', data.places[it.index].id);
     else if (it.kind === 'drone') enterPilot();
     else if (it.kind === 'pigeons') feedPigeons();
-    else if (it.kind === 'ball') { ball.mode = 'held'; holding = true; }
+    else if (it.kind === 'ball') { ball.mode = 'held'; ball.thrown = false; holding = true; buzz(10); }
+    else if (it.kind === 'cat') { critters.petCat(env); buzz(8); }
+    else if (it.kind === 'dog') { critters.petDog(env); buzz(8); }
+    else if (it.kind === 'ferry') {
+      if (stamped.size < world.count) toast(`The ferry home runs once your passport is full (${stamped.size} of ${world.count}). Read every postcard.`, 5200);
+      else { path = []; pending = null; if (P.sitting) standUp(); critters.startFerry(P.x, P.z); sfx.voice('whoosh'); say('Ferry home'); }
+    }
   };
   const throwBall = () => {
-    holding = false; sfx.throwSwish();
+    holding = false; ball.thrown = true; sfx.throwSwish();
     ball.mode = 'fly';
     ball.x = P.x + Math.sin(P.face) * 0.4; ball.z = P.z + Math.cos(P.face) * 0.4; ball.y = 0.75;
     ball.vx = Math.sin(P.face) * 7 + P.vx * 0.4; ball.vz = Math.cos(P.face) * 7 + P.vz * 0.4; ball.vy = 4.2;
@@ -280,6 +394,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
 
   const press = (code: string) => {
     if (intro && !still) { if (['Enter', 'Space', 'KeyE', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) begin(); return; }
+    if (critters.ferry.phase !== 'docked') { if (code === 'Escape') { critters.ferry.phase = 'landing'; critters.ferry.t = 1; } return; }
     if (code === 'Escape') {
       if (cardOpen) return closeAll();
       if (riding) return endRide(true);
@@ -292,7 +407,8 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     if (riding) return;
     if (code === 'Space') {
       if (P.sitting) return standUp();
-      if (P.y <= 0.001) { P.vy = 6.1; sfx.pop(); scatterIfFast(); }
+      if (grind) { grind = null; sfx.grind(false); P.vy = 5.2; sfx.pop(); return; }
+      if (P.y <= 0.001) { P.vy = 6.1; sq.v -= 1.6; buzz(6); sfx.pop(); scatterIfFast(); }
     } else if (code === 'KeyE') {
       if (holding) return throwBall();
       const n = near();
@@ -429,21 +545,51 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     const top = riding ? 9.5 : skating ? 7.2 : 2.7;
     const vxT = dx * top * want, vzT = dz * top * want;
     const a = 1 - Math.exp(-dt * (skating ? 2.4 : riding ? 6 : 9));
+    const pvx = P.vx, pvz = P.vz;
     P.vx += (vxT - P.vx) * a; P.vz += (vzT - P.vz) * a;
+    if (pvx * P.vx + pvz * P.vz < 0 && Math.hypot(pvx, pvz) > 1.5 && P.y < 0.02) critters.dust.emit(P.x, 0.04, P.z, 3);
     const sp = Math.hypot(P.vx, P.vz);
     stuckT = path.length && sp < 0.35 && !manual ? stuckT + dt : 0;
     if (stuckT > 0.7) { stuckT = 0; if (riding) endRide(true); else { path = []; const it = pending; pending = null; if (it && Math.hypot(P.x - it.x, P.z - it.z) < it.r * 1.3) act(it); } }
-    if (sp > 0.02 && !P.sitting) {
+    if (sp > 0.02 && !P.sitting && !grind) {
       tryMove(P.vx * dt, P.vz * dt);
       const tgt = Math.atan2(P.vx, P.vz);
       P.face += angDiff(P.face, tgt) * (1 - Math.exp(-dt * (skating ? 6 : 14)));
     }
-    const impact = -P.vy;
-    P.vy -= (P.vy > 0 ? 22 : 38) * dt; P.y += P.vy * dt;
-    if (P.y <= 0) { if (P.vy < 0 && impact > 1.5) sfx.land(impact); P.y = 0; P.vy = 0; }
+    const railAt = (x: number, z: number) => {
+      for (let i = 0; i < world.count - 1; i++) {
+        const p = islandPos(i), q = islandPos(i + 1), zb = (p.z + q.z) / 2;
+        if (x < p.x + 3.8 || x > p.x + 6.2) continue;
+        for (const sg of [-1, 1]) if (Math.abs(z - (zb + sg * 0.7)) < 0.4) return { zr: zb + sg * 0.7, zb, x0: p.x + 3.8, x1: p.x + 6.2 };
+      }
+      return null;
+    };
+    if (!grind && skating && P.y > 0.1 && P.vy < 3.5 && sp > 1.5 && !P.sitting) {
+      const r = railAt(P.x, P.z);
+      if (r) { grind = { ...r, dir: Math.sign(P.vx) || 1, v: Math.max(sp, 3.2) }; sfx.pop(); }
+    }
+    let impact = 0;
+    if (grind) {
+      grind.v = Math.max(0.85, grind.v - 2.1 * dt);
+      const gv = Math.min(6.5, grind.v);
+      P.x += grind.dir * gv * dt; P.z += (grind.zr - P.z) * (1 - Math.exp(-dt * 20)); P.y += (0.55 - P.y) * (1 - Math.exp(-dt * 20)); P.vy = 0;
+      P.vx = grind.dir * gv; P.vz = 0;
+      sfx.grind(true, gv / 6.5);
+      if (Math.random() < dt * 24) critters.dust.emit(P.x, 0.5, P.z, 1, 0.4, 0.5);
+      if (P.x < grind.x0 || P.x > grind.x1) { P.z = grind.zb + Math.sign(grind.zr - grind.zb) * 0.5; grind = null; sfx.grind(false); P.vy = 3.2; }
+    } else {
+      impact = -P.vy;
+      P.vy -= (P.vy > 0 ? 22 : 38) * dt; P.y += P.vy * dt;
+      if (P.y <= 0) {
+        if (P.vy < 0 && impact > 1.5) { sfx.land(impact); sq.v += impact * 0.22; if (impact > 3) critters.dust.emit(P.x, 0.04, P.z, 6, 0.6); }
+        P.y = 0; P.vy = 0;
+      }
+    }
+    sq.v += (-260 * sq.x - 16 * sq.v) * dt; sq.x = clamp(sq.x + sq.v * dt, -0.18, 0.28);
+    player.group.scale.set(1 - sq.x * 0.5, 1 + sq.x, 1 - sq.x * 0.5);
     if (!P.sitting && P.y < 0.02) {
-      if (skating) sfx.board(sp / 7.2);
-      else { sfx.board(0); stepT -= dt; if (sp > 0.4 && stepT <= 0) { stepT = 0.42 / Math.max(0.5, sp / 2.7) * 0.9; sfx.step(onBridge(P.x, P.z) ? 'wood' : 'stone'); } }
+      if (skating) { sfx.board(sp / 7.2); pushT -= dt; if (sp > 1 && pushT <= 0) { pushT = 0.7; critters.dust.emit(P.x, 0.04, P.z, 2, 0.3); } }
+      else { sfx.board(0); stepT -= dt; if (sp > 0.4 && stepT <= 0) { stepT = 0.42 / Math.max(0.5, sp / 2.7) * 0.9; sfx.step(onBridge(P.x, P.z) ? 'wood' : 'stone'); if (sp > 2.2) critters.dust.emit(P.x, 0.04, P.z, 1, 0.15, 0.3); } }
     } else sfx.board(0);
     player.animate(dt, { speed: sp / 6.4, skating: skating && !P.sitting, airborne: P.y > 0.02, sitting: P.sitting, holding });
     player.group.position.set(P.x, P.y + (P.sitting ? 0.06 : 0), P.z);
@@ -456,7 +602,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   const beginRide = (i: number) => {
     const p = islandPos(i);
     const dest = { x: p.x + 0.2, z: p.z + 2.3 };
-    path = world.route({ x: P.x, z: P.z }, dest);
+    path = findPath({ x: P.x, z: P.z }, dest);
     riding = dest; pending = null;
     if (P.sitting) standUp();
     dock.ride.querySelector('b')!.textContent = data.places[i].label;
@@ -473,6 +619,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     const m = world.ballMesh;
     if (ball.mode === 'held') { m.visible = false; return; }
     m.visible = true;
+    if (ball.mode === 'carried') { m.position.set(ball.x, ball.y, ball.z); return; }
     if (ball.mode === 'fly') {
       ball.vy -= 13 * dt;
       ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt;
@@ -548,12 +695,12 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     const h = ray.intersectObjects(marks, true)[0];
     if (h) {
       const it = markerOwner(h.object);
-      if (it) { if (P.sitting) standUp(); path = world.route({ x: P.x, z: P.z }, { x: it.x, z: it.z }); pending = it; return; }
+      if (it) { if (P.sitting) standUp(); path = findPath({ x: P.x, z: P.z }, { x: it.x, z: it.z }); pending = it; return; }
     }
     if (ray.ray.intersectPlane(ground0, hit) && world.walkable(hit.x, hit.z)) {
       if (P.sitting) standUp();
-      path = world.route({ x: P.x, z: P.z }, { x: hit.x, z: hit.z }); pending = null;
-    }
+      path = findPath({ x: P.x, z: P.z }, { x: hit.x, z: hit.z }); pending = null;
+    } else if (ray.ray.intersectPlane(ground0, hit)) toast("That's a long way down. The bridges connect each island.", 2800);
   };
   canvas.addEventListener('pointerdown', (e) => {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -580,6 +727,28 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       cam.oz += dx * upp * sa + (dy * upp / Math.sin(cam.el)) * -ca;
       cam.panAt = time;
     }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (coarse || intro || cardOpen || mode !== 'walk' || e.buttons) { tip.classList.remove('on'); canvas.style.cursor = ''; return; }
+    let best: WorldItem | null = null, bd = 38;
+    for (const it of world.items) {
+      if (!it.label || it.kind === 'rat') continue;
+      tmp.set(it.x, 0.6, it.z).project(camera);
+      const d = Math.hypot(((tmp.x + 1) / 2) * innerWidth - e.clientX, ((1 - tmp.y) / 2) * innerHeight - e.clientY);
+      if (d < bd) { bd = d; best = it; }
+    }
+    if (!best) { tip.classList.remove('on'); canvas.style.cursor = ''; return; }
+    const sub = data.pins.find((p) => p.id === best!.id)?.kicker ?? '';
+    tip.innerHTML = `<b>${best.label}</b>${sub ? `<span>${sub}</span>` : ''}`;
+    tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 16}px)`;
+    tip.classList.add('on'); canvas.style.cursor = 'pointer';
+  });
+  canvas.addEventListener('pointerleave', () => tip.classList.remove('on'));
+  if (coarse) [dock.card, dock.passport, dock.help].forEach((sheet) => {
+    let y0 = 0, t0 = 0, dy = 0, on = false;
+    sheet.addEventListener('touchstart', (e) => { if (sheet.scrollTop > 0) return; y0 = e.touches[0].clientY; t0 = performance.now(); dy = 0; on = true; }, { passive: true });
+    sheet.addEventListener('touchmove', (e) => { if (!on) return; dy = Math.max(0, e.touches[0].clientY - y0); sheet.style.translate = `0 ${dy}px`; }, { passive: true });
+    sheet.addEventListener('touchend', () => { if (!on) return; on = false; const v = dy / Math.max(1, performance.now() - t0); sheet.style.translate = ''; if (dy > 110 || (dy > 40 && v > 0.5)) closeAll(); });
   });
   const upPtr = (e: PointerEvent) => {
     pointers.delete(e.pointerId);
@@ -671,7 +840,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
 
   /* ---------- frame ---------- */
   let last = 0, acc = 0, frames = 0, slow = 0, fast = 0;
-  const tmp = new Vector3();
+  const tmp = new Vector3(), tmp2 = new Vector3();
   const frame = (ms: number, fixed?: number) => {
     const dt = fixed ?? clamp((ms - last) / 1000, 0.001, 0.08);
     last = ms;
@@ -688,7 +857,13 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     }
 
     if (!intro || still) {
-      if (mode === 'walk') updateWalk(dt); else { updateWalk(dt * 0); updatePilot(dt); }
+      const ff = critters.ferry;
+      if (ff.phase !== 'docked') {
+        updateWalk(0);
+        P.x = ff.px; P.z = ff.pz; P.vx = P.vz = 0;
+        player.group.position.set(ff.px, ff.py, ff.pz); player.group.rotation.y = critters.boat.rotation.y;
+        pShadow.position.set(ff.px, -5, ff.pz);
+      } else if (mode === 'walk') updateWalk(dt); else { updateWalk(dt * 0); updatePilot(dt); }
     } else {
       player.animate(dt, { speed: 0, skating: false, airborne: false, sitting: false, holding: false });
       player.group.position.set(P.x, 0, P.z); player.group.rotation.y = P.face;
@@ -696,6 +871,13 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     }
     sfx.props(mode === 'pilot' ? Math.min(1, Math.hypot(Q.vx, Q.vy, Q.vz) / 6 + 0.25) : 0);
     sfx.ambience(riding || intro ? 0.5 : 1);
+    env.dt = dt; env.t = time; env.px = P.x; env.pz = P.z; env.pspeed = Math.hypot(P.vx, P.vz); env.skating = SKATE() && !riding; env.pmode = mode;
+    critters.update(env);
+    if (critters.ferry.arrive) {
+      critters.endFerry(); P.x = critters.ferryHome.x; P.z = critters.ferryHome.z; P.vx = P.vz = 0; P.y = 0;
+      sfx.stamp(); buzz([12, 70, 18]); say('Home at the hangar');
+      toast('Welcome home. Your passport is full, and the whole map is stamped. Thanks for visiting.', 8000);
+    }
     updateBall(dt);
     updatePigeons(time, dt);
     world.update(time, dt);
@@ -751,6 +933,29 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     sun.position.set(cam.tx - 8, 22, cam.tz + 9);
     sun.target.position.set(cam.tx, 0, cam.tz);
     camera.updateMatrixWorld();
+
+    // Buildings between the camera and you fade out.
+    tmp.set(P.x, 0.9, P.z).project(camera);
+    const pxn = tmp.x, pyn = tmp.y, pzn = tmp.z;
+    for (const xr of xray) {
+      let mnx = 9, mxx = -9, mny = 9, mxy = -9;
+      for (const c of xr.corners) { tmp2.copy(c).project(camera); mnx = Math.min(mnx, tmp2.x); mxx = Math.max(mxx, tmp2.x); mny = Math.min(mny, tmp2.y); mxy = Math.max(mxy, tmp2.y); }
+      tmp2.copy(xr.c).project(camera);
+      const hide = !intro && mode === 'walk' && pxn > mnx - 0.01 && pxn < mxx + 0.01 && pyn > mny - 0.01 && pyn < mxy + 0.01 && tmp2.z < pzn - 0.002;
+      xr.o += ((hide ? 0.22 : 1) - xr.o) * (still ? 1 : 1 - Math.exp(-dt * 8));
+      const tr = xr.o < 0.99;
+      if (tr !== xr.mat.transparent) { xr.mat.transparent = tr; xr.mat.needsUpdate = true; }
+      xr.mat.opacity = xr.o;
+    }
+
+    // Speech bubbles follow their speaker.
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i];
+      tmp.set(b.x, b.y, b.z).project(camera);
+      b.el.style.transform = `translate(${(((tmp.x + 1) / 2) * innerWidth).toFixed(1)}px, ${(((1 - tmp.y) / 2) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+      b.el.classList.toggle('on', time < b.until);
+      if (time > b.until + 0.4) { b.el.remove(); bubbles.splice(i, 1); }
+    }
 
     // Pills.
     const lowest = innerHeight - 8;

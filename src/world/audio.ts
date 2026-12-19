@@ -18,6 +18,9 @@ export type Audio = {
   land(impact: number): void;
   coo(): void;
   throwSwish(): void;
+  voice(kind: 'meow' | 'purr' | 'woof' | 'chirp' | 'gull' | 'honk' | 'squeak' | 'horn' | 'whoosh'): void;
+  grind(on: boolean, speed01?: number): void;
+  rain(level01: number): void;
   bounce(v: number): void;
   /** Continuous sounds, driven every frame. */
   board(speed01: number): void;
@@ -37,6 +40,7 @@ export function createAudio(): Audio {
   let boardG: GainNode | null = null, boardF: BiquadFilterNode | null = null;
   let propG: GainNode | null = null, propO: OscillatorNode | null = null, propN: GainNode | null = null;
   let ambG: GainNode | null = null;
+  let grindG: GainNode | null = null, rainG: GainNode | null = null;
   let nextChime = 4;
 
   const ensure = (): AudioContext | null => {
@@ -127,6 +131,29 @@ export function createAudio(): Audio {
     },
     coo() { blip(sfx, 360, 300, 0.12, 0.2, 'sine'); blip(sfx, 330, 270, 0.16, 0.2, 'sine', 0.14); },
     throwSwish() { burst(sfx, 1800, 0.8, 0.14, 0.28, 'bandpass'); },
+    voice(kind) {
+      switch (kind) {
+        case 'meow': blip(sfx, 620, 880, 0.12, 0.22, 'triangle'); blip(sfx, 880, 520, 0.22, 0.2, 'triangle', 0.1); break;
+        case 'purr': for (let i = 0; i < 6; i++) burst(sfx, 140, 2, 0.06, 0.18, 'lowpass', i * 0.09); break;
+        case 'woof': blip(sfx, 330, 160, 0.12, 0.5, 'sawtooth'); burst(sfx, 900, 1, 0.08, 0.2, 'bandpass'); break;
+        case 'chirp': blip(sfx, 2400, 3200, 0.05, 0.14, 'sine'); blip(sfx, 3000, 2200, 0.07, 0.12, 'sine', 0.08); break;
+        case 'gull': blip(sfx, 900, 1500, 0.2, 0.12, 'triangle'); blip(sfx, 1500, 800, 0.3, 0.12, 'triangle', 0.2); break;
+        case 'honk': blip(sfx, 420, 420, 0.22, 0.3, 'square'); blip(sfx, 530, 530, 0.22, 0.2, 'square'); break;
+        case 'squeak': blip(sfx, 1800, 2600, 0.06, 0.14, 'sine'); blip(sfx, 2600, 1800, 0.06, 0.12, 'sine', 0.07); break;
+        case 'horn': blip(sfx, 116, 116, 0.9, 0.5, 'sawtooth'); blip(sfx, 138, 138, 0.9, 0.4, 'sawtooth'); break;
+        case 'whoosh': burst(sfx, 700, 0.6, 0.35, 0.25, 'bandpass'); break;
+      }
+    },
+    grind(on, speed01 = 1) {
+      const c = ensure(); if (!c || c.state === 'suspended') return;
+      if (!grindG) { const l = loop(2600, 'bandpass', 2.5); grindG = l.g; l.g.connect(sfx); }
+      grindG.gain.setTargetAtTime(on ? 0.35 * Math.min(1, speed01) : 0, now(), 0.04);
+    },
+    rain(level) {
+      const c = ensure(); if (!c || c.state === 'suspended') return;
+      if (!rainG) { const l = loop(5000, 'highpass', 0.5); rainG = l.g; l.g.connect(amb); }
+      rainG.gain.setTargetAtTime(0.16 * level, now(), 0.6);
+    },
     bounce(v) { blip(sfx, 300 + v * 40, 150, 0.08, Math.min(0.4, 0.1 + v * 0.05), 'sine'); },
     board(speed01) {
       const c = ensure(); if (!c || c.state === 'suspended') return;

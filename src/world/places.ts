@@ -11,7 +11,7 @@ export const SPACING = 10;
 export const HALF = 3.75; // walkable half-width of an island
 const BRIDGE_HALF = 0.6;
 
-export type ItemKind = 'pin' | 'postcard' | 'drone' | 'pigeons' | 'ball' | 'bench';
+export type ItemKind = 'pin' | 'postcard' | 'drone' | 'pigeons' | 'ball' | 'bench' | 'cat' | 'dog' | 'rat' | 'ferry';
 export type Item = {
   kind: ItemKind;
   id: string;

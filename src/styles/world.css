@@ -142,3 +142,11 @@ html.playing #w-touch.on ~ #w-hint, html.playing #w-touch.on ~ #w-prompt { botto
 @media (prefers-reduced-motion: reduce) { .sheet, #w-hint, #w-prompt { transition: none; } }
 
 html.still #world * { transition: none !important; animation: none !important; }
+
+.w-bubbles { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+.w-bubble { position: absolute; left: 0; top: 0; padding: 5px 11px; border-radius: 14px; background: #fffaf0; color: var(--ink); font: 700 13px var(--font-body); box-shadow: 0 2px 0 #dccfbb, 0 8px 18px rgba(74, 61, 51, .16); opacity: 0; transition: opacity .24s cubic-bezier(.23, 1, .32, 1); white-space: nowrap; }
+.w-bubble.on { opacity: 1; }
+.w-tip { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; padding: 7px 12px; border-radius: 12px; background: #fffaf0; color: var(--ink); box-shadow: 0 2px 0 #dccfbb, 0 10px 22px rgba(74, 61, 51, .18); opacity: 0; transition: opacity .16s; display: grid; gap: 1px; font: 600 12.5px var(--font-body); }
+.w-tip.on { opacity: 1; }
+.w-tip span { font-weight: 500; opacity: .6; font-size: 11.5px; }
+html.still .w-bubble { transition: none; }
