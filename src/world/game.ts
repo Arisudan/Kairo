@@ -1,0 +1,727 @@
+import {
+  AmbientLight, DirectionalLight, HemisphereLight, PerspectiveCamera, Plane, Raycaster, Scene,
+  SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Object3D,
+} from 'three';
+import { blob } from './clay';
+import { createPlayer } from './player';
+import { createWorld, islandPos, type WorldItem } from './places';
+
+export type Place = { id: string; label: string; kicker: string; title: string; text: string; stamp: string };
+export type Pin = {
+  id: string; place: number; kicker: string; title: string; text: string; tags: string[];
+  links: { label: string; href: string }[];
+};
+export type Data = { places: Place[]; pins: Pin[]; intro: { name: string; role: string; line: string } };
+export type Options = { still?: boolean; at?: number; intro?: boolean; pilot?: boolean; card?: string; skate?: boolean; sit?: boolean };
+
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {}) {
+  const still = !!opts.still;
+  if (still) document.documentElement.classList.add('still');
+  const coarse = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: still });
+  const dprMax = Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2);
+  let dpr = still ? 1 : dprMax;
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.setClearColor(0x000000, 0);
+  renderer.shadowMap.enabled = true;
+
+  const scene = new Scene();
+  scene.add(new HemisphereLight(0xfff4e2, 0xe2c9ad, 1.5), new AmbientLight(0xffffff, 0.3));
+  const sun = new DirectionalLight(0xfff0dc, 2.3);
+  sun.castShadow = true;
+  const sres = coarse || still ? 2048 : 3072;
+  sun.shadow.mapSize.set(sres, sres);
+  const sc = sun.shadow.camera;
+  sc.left = -16; sc.right = 16; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 70;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.04;
+  scene.add(sun, sun.target);
+
+  const world = createWorld();
+  scene.add(world.group);
+  const player = createPlayer();
+  scene.add(player.group);
+  const pShadow = blob(0.9, 0.28);
+  scene.add(pShadow);
+
+  const camera = new PerspectiveCamera(22, 1, 0.5, 400);
+
+  /* ---------- state ---------- */
+  const spawn = (i: number) => ({ x: islandPos(i).x - 0.8, z: islandPos(i).z + 1.8 });
+  const sp0 = spawn(clamp(opts.at ?? 0, 0, world.count - 1));
+  const P = { x: sp0.x, z: sp0.z, y: 0, vy: 0, vx: 0, vz: 0, face: 0.6, sitting: false, skateToggle: !!opts.skate };
+  let island = world.islandAt(P.x, P.z);
+  let intro = opts.intro ?? (opts.at === undefined);
+  let mode: 'walk' | 'pilot' = 'walk';
+  let cardOpen: 'card' | 'passport' | 'help' | null = null;
+  let path: { x: number; z: number }[] = [];
+  let pending: WorldItem | null = null;
+  let riding: { x: number; z: number } | null = null;
+  let holding = false;
+  const ball = { mode: 'rest' as 'rest' | 'held' | 'fly', x: world.ballHome.x, y: 0.17, z: world.ballHome.z, vx: 0, vy: 0, vz: 0 };
+  const stamped = new Set<string>((() => { try { return JSON.parse(localStorage.getItem('wPassport') ?? '[]'); } catch { return []; } })());
+
+  const cam = { az: Math.PI / 4, el: 0.62, dist: 17, tx: 0, ty: 0.6, tz: 0, distGoal: coarse ? 20 : 16 };
+  let overview = { tx: 0, ty: 0, tz: 0, dist: 60 };
+
+  const keys = new Set<string>();
+  const joy = { x: 0, y: 0 };
+  let time = 0;
+
+  const dock = {
+    pills: $('world-pills'), title: $('w-title'), start: $<HTMLButtonElement>('w-start'),
+    hint: $('w-hint'), prompt: $('w-prompt'), card: $('w-card'), passport: $('w-passport-modal'),
+    pbtn: $<HTMLButtonElement>('w-passport'), help: $('w-help'), ride: $('w-ride'), hud: $('w-pilot'),
+    live: $('w-live'), touch: $('w-touch'),
+  };
+  const kbd = (k: string) => `<kbd>${k}</kbd>`;
+
+  /* ---------- quadcopter ---------- */
+  const Q = { x: world.quadHome.x, y: 0.16, z: world.quadHome.z, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0, tiltP: 0, tiltR: 0, bat: 100, spin: 0, landing: false };
+  const droneItem = world.items.find((i) => i.kind === 'drone')!;
+  const ground = (x: number, z: number) => (world.walkable(x, z) ? 0.16 : -3);
+
+  /* ---------- camera ---------- */
+  const resize = () => {
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    overview = fitOverview();
+  };
+  function fitOverview() {
+    const b = world.bounds();
+    const cx = (b.minX + b.maxX) / 2;
+    const el = 0.62, az = Math.PI / 4;
+    const f = new Vector3(-Math.sin(az) * Math.cos(el), -Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+    const right = new Vector3().crossVectors(f, new Vector3(0, 1, 0)).normalize();
+    const up = new Vector3().crossVectors(right, f).normalize();
+    let rMin = 1e9, rMax = -1e9, uMin = 1e9, uMax = -1e9;
+    for (let i = 0; i < world.count; i++) {
+      const p = islandPos(i);
+      for (const dx of [-4.3, 4.3]) for (const dz of [-4.3, 4.3]) for (const y of [-3, 4]) {
+        const v = new Vector3(p.x + dx - cx, y, p.z + dz);
+        const r = v.dot(right), u = v.dot(up);
+        rMin = Math.min(rMin, r); rMax = Math.max(rMax, r); uMin = Math.min(uMin, u); uMax = Math.max(uMax, u);
+      }
+    }
+    const vt = Math.tan((camera.fov * Math.PI) / 360);
+    const halfH = Math.max(((uMax - uMin) / 2) / 0.7, ((rMax - rMin) / 2) * 1.04 / camera.aspect);
+    const dist = halfH / vt;
+    const shift = (uMin + uMax) / 2 - halfH * 0.18; // scene sits high, text below
+    const t = new Vector3(cx, 0, 0).addScaledVector(up, shift);
+    return { tx: t.x, ty: t.y, tz: t.z, dist };
+  }
+
+  /* ---------- helpers ---------- */
+  const say = (s: string) => { dock.live.textContent = s; };
+  let toastTimer = 0;
+  const toast = (html: string, ms = 5200) => {
+    dock.hint.innerHTML = html;
+    dock.hint.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => dock.hint.classList.remove('on'), ms);
+  };
+  const HINTS = [
+    `${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} or arrow keys to walk. Click anywhere to go there.`,
+    'Drag to look around. Scroll to zoom.',
+    `Hold ${kbd('Shift')} to skate`,
+    `Press ${kbd('Space')} to jump`,
+    `Walk up to the drone and press ${kbd('E')} to fly it`,
+    `Press ${kbd('F')} near a bench to sit`,
+  ];
+  const TOUCH_HINTS = ['Drag the circle to walk. Tap anywhere to go there.', 'Drag to look around. Pinch to zoom.', 'Tap Skate to ride the board', 'Tap Jump to jump', 'Walk to the drone and tap Action to fly it', 'Tap Sit next to a bench'];
+  let hintIdx = 0, hintTimer = 0;
+
+  const setPassportBtn = () => { dock.pbtn.textContent = `Passport ${stamped.size}/${world.count}`; };
+  const openCard = (kind: 'pin' | 'postcard', id: string) => {
+    const card = dock.card;
+    const q = (s: string) => card.querySelector<HTMLElement>(s)!;
+    let title = '', kicker = '', text = '', tags: string[] = [], links: { label: string; href: string }[] = [], stampLine = '';
+    if (kind === 'pin') {
+      const p = data.pins.find((x) => x.id === id)!;
+      ({ title, kicker, text, tags, links } = p);
+    } else {
+      const pl = data.places.find((x) => x.id === id)!;
+      ({ title, kicker, text } = pl);
+      if (!stamped.has(pl.id)) {
+        stamped.add(pl.id);
+        localStorage.setItem('wPassport', JSON.stringify([...stamped]));
+        stampLine = stamped.size >= world.count ? 'Stamped. Your passport is full.' : `Stamped: ${pl.stamp}. ${stamped.size} of ${world.count}.`;
+        setPassportBtn();
+      } else stampLine = `${pl.stamp} is already in your passport.`;
+    }
+    q('.c-kicker').textContent = kicker;
+    q('.c-title').textContent = title;
+    q('.c-text').textContent = text;
+    q('.c-stamp').textContent = stampLine;
+    q('.c-stamp').hidden = !stampLine;
+    const tg = q('.c-tags'); tg.replaceChildren();
+    tags.forEach((t) => { const li = document.createElement('li'); li.textContent = t; tg.appendChild(li); });
+    const lk = q('.c-links'); lk.replaceChildren();
+    links.forEach((l) => {
+      const a = document.createElement('a');
+      a.href = l.href; a.textContent = l.label;
+      if (!l.href.startsWith('mailto:')) { a.rel = 'noopener'; a.target = '_blank'; }
+      lk.appendChild(a);
+    });
+    card.classList.add('on');
+    cardOpen = 'card';
+    q('.c-close').focus({ preventScroll: true });
+  };
+  const closeAll = () => {
+    dock.card.classList.remove('on');
+    dock.passport.classList.remove('on');
+    dock.help.classList.remove('on');
+    cardOpen = null;
+    canvas.focus({ preventScroll: true });
+  };
+  const openPassport = () => {
+    const body = dock.passport.querySelector<HTMLElement>('.pp-grid')!;
+    body.replaceChildren();
+    data.places.forEach((pl) => {
+      const d = document.createElement('div');
+      const got = stamped.has(pl.id);
+      d.className = 'stamp' + (got ? ' got' : '');
+      d.innerHTML = '<b></b><span></span>';
+      d.querySelector('b')!.textContent = got ? pl.stamp : '?';
+      d.querySelector('span')!.textContent = pl.label;
+      body.appendChild(d);
+    });
+    dock.passport.querySelector('.pp-note')!.textContent = stamped.size >= world.count
+      ? 'Passport full. Thanks for visiting every place.'
+      : `Read each place's postcard to get its stamp. ${stamped.size} of ${world.count} stamped.`;
+    dock.passport.classList.add('on');
+    cardOpen = 'passport';
+  };
+  const toggleHelp = () => {
+    if (cardOpen === 'help') return closeAll();
+    closeAll();
+    dock.help.classList.add('on');
+    cardOpen = 'help';
+  };
+
+  /* ---------- interaction ---------- */
+  const near = (): { it: WorldItem; d: number } | null => {
+    let best: { it: WorldItem; d: number } | null = null;
+    for (const it of world.items) {
+      if (it.kind === 'bench' || (it.kind === 'ball' && (holding || ball.mode === 'fly'))) continue;
+      const d = Math.hypot(P.x - it.x, P.z - it.z) / it.r;
+      if (d < 1 && (!best || d < best.d)) best = { it, d };
+    }
+    return best;
+  };
+  const nearBench = () => world.items.find((i) => i.kind === 'bench' && Math.hypot(P.x - i.x, P.z - i.z) < i.r) ?? null;
+
+  const act = (it: WorldItem) => {
+    if (it.kind === 'pin') openCard('pin', it.id);
+    else if (it.kind === 'postcard') openCard('postcard', data.places[it.index].id);
+    else if (it.kind === 'drone') enterPilot();
+    else if (it.kind === 'pigeons') feedPigeons();
+    else if (it.kind === 'ball') { ball.mode = 'held'; holding = true; }
+  };
+  const throwBall = () => {
+    holding = false;
+    ball.mode = 'fly';
+    ball.x = P.x + Math.sin(P.face) * 0.4; ball.z = P.z + Math.cos(P.face) * 0.4; ball.y = 0.75;
+    ball.vx = Math.sin(P.face) * 7 + P.vx * 0.4; ball.vz = Math.cos(P.face) * 7 + P.vz * 0.4; ball.vy = 4.2;
+  };
+  let crumbT = 0, crumbAt = { x: 0, z: 0 };
+  const feedPigeons = () => { crumbT = 4; crumbAt = { x: P.x + Math.sin(P.face) * 0.6, z: P.z + Math.cos(P.face) * 0.6 }; toast('The pigeons are hungry.', 2200); };
+  const scatterPigeons = () => {
+    crumbT = 0;
+    world.pigeons.forEach((p) => {
+      if (p.fly > 0) return;
+      p.fly = 1.1 + Math.random() * 0.5;
+      const a = Math.random() * 6.28;
+      p.to = { x: p.home.x + Math.cos(a) * 2.2, z: p.home.z + Math.sin(a) * 2.2 };
+    });
+  };
+
+  const press = (code: string) => {
+    if (intro && !still) { if (['Enter', 'Space', 'KeyE', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) begin(); return; }
+    if (code === 'Escape') {
+      if (cardOpen) return closeAll();
+      if (riding) return endRide(true);
+      if (mode === 'pilot') return exitPilot();
+      return;
+    }
+    if (code === 'Slash' || code === 'KeyH') return toggleHelp();
+    if (cardOpen) { if (code === 'KeyE' || code === 'Enter') closeAll(); return; }
+    if (mode === 'pilot') { if (code === 'KeyF') exitPilot(); return; }
+    if (riding) return;
+    if (code === 'Space') {
+      if (P.sitting) return standUp();
+      if (P.y <= 0.001) { P.vy = 5.4; scatterIfFast(); }
+    } else if (code === 'KeyE') {
+      if (holding) return throwBall();
+      const n = near();
+      if (n) { if (P.sitting) standUp(); act(n.it); }
+    } else if (code === 'KeyF') {
+      if (P.sitting) return standUp();
+      const b = nearBench();
+      if (b) sitDown(b);
+    }
+  };
+  const scatterIfFast = () => { if (world.pigeons.some((p) => Math.hypot(p.g.position.x - P.x, p.g.position.z - P.z) < 2.2)) scatterPigeons(); };
+  const sitDown = (b: WorldItem) => {
+    P.sitting = true; path = []; pending = null;
+    P.x = b.x - Math.sin(b.rot ?? 0) * 0.1; P.z = b.z - Math.cos(b.rot ?? 0) * 0.1;
+    P.face = b.rot ?? 0; P.vx = P.vz = 0;
+  };
+  const standUp = () => { P.sitting = false; P.x += Math.sin(P.face) * 0.5; P.z += Math.cos(P.face) * 0.5; };
+
+  /* ---------- pilot mode ---------- */
+  function enterPilot() {
+    mode = 'pilot';
+    Q.bat = 100; Q.landing = false; Q.yaw = 0; Q.vy = 0.2;
+    path = []; pending = null;
+    dock.hud.classList.add('on');
+    dock.touch.classList.add('pilot');
+    dock.prompt.classList.remove('on');
+    cam.distGoal = coarse ? 13 : 11;
+    toast(`Pilot mode. ${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} move, ${kbd('Space')} up, ${kbd('Shift')} down, ${kbd('Q')}${kbd('E')} turn, ${kbd('Esc')} land`, 7000);
+    say('Piloting the drone');
+  }
+  function exitPilot() {
+    Q.landing = true;
+    toast('Landing…', 1500);
+  }
+  const finishLanding = () => {
+    mode = 'walk';
+    Q.landing = false; Q.vx = Q.vy = Q.vz = 0;
+    if (!world.walkable(Q.x, Q.z)) { Q.x = world.quadHome.x; Q.z = world.quadHome.z; Q.yaw = 0; toast('The drone flew itself back to the pad.', 3000); }
+    Q.y = 0.16;
+    dock.hud.classList.remove('on');
+    dock.touch.classList.remove('pilot');
+    cam.distGoal = coarse ? 20 : 16;
+    say('Landed');
+  };
+  const updatePilot = (dt: number) => {
+    const k = (c: string) => (keys.has(c) ? 1 : 0);
+    let fwd = k('KeyW') - k('KeyS') + (joy.y < -0.2 ? -joy.y : joy.y > 0.2 ? -joy.y : 0);
+    let rgt = k('KeyD') - k('KeyA') + (Math.abs(joy.x) > 0.2 ? joy.x : 0);
+    let thr = k('Space') - (k('ShiftLeft') || k('ShiftRight') ? 1 : 0) + k('ArrowUp') - k('ArrowDown');
+    const yawIn = k('KeyE') - k('KeyQ') + k('ArrowRight') - k('ArrowLeft');
+    if (Q.bat <= 0 || Q.landing) { fwd = rgt = 0; thr = Q.landing || Q.bat <= 0 ? -0.8 : thr; }
+    if (Q.bat < 8 && !Q.landing) thr = Math.min(thr, -0.2);
+    fwd = clamp(fwd, -1, 1); rgt = clamp(rgt, -1, 1);
+    const sn = Math.sin(Q.yaw), cs = Math.cos(Q.yaw);
+    const tvx = (sn * fwd + cs * rgt) * 6, tvz = (cs * fwd - sn * rgt) * 6;
+    const a = 1 - Math.exp(-dt * 2.4);
+    Q.vx += (tvx - Q.vx) * a; Q.vz += (tvz - Q.vz) * a;
+    Q.vy += (thr * 3.6 - Q.vy) * (1 - Math.exp(-dt * 3.2));
+    Q.yawRate += (yawIn * 1.9 - Q.yawRate) * (1 - Math.exp(-dt * 5));
+    Q.yaw += Q.yawRate * dt;
+    Q.x += Q.vx * dt; Q.z += Q.vz * dt; Q.y += Q.vy * dt;
+    const g = ground(Q.x, Q.z);
+    if (Q.y < g) {
+      if (Q.y < g - 0.02 && Q.vy < -3) toast('Hard landing.', 1200);
+      Q.y = g; Q.vy = Math.max(0, Q.vy); Q.vx *= 0.9; Q.vz *= 0.9;
+      if (Q.landing) return finishLanding();
+    }
+    if (g < 0 && Q.y <= 0.7) { Q.y = 0.7; Q.vy = Math.max(0, Q.vy); if (Q.landing) return finishLanding(); }
+    Q.y = Math.min(Q.y, 14);
+    for (const s of world.solids) {
+      const dx = Q.x - s.x, dz = Q.z - s.z, d = Math.hypot(dx, dz);
+      if (d < s.r + 0.5 && Q.y < s.h + 0.3) {
+        const push = (s.r + 0.5 - d) / (d || 1);
+        Q.x += dx * push; Q.z += dz * push; Q.vx *= 0.5; Q.vz *= 0.5;
+      }
+    }
+    const b = world.bounds();
+    if (Q.x < b.minX - 6 || Q.x > b.maxX + 6) { Q.x = clamp(Q.x, b.minX - 6, b.maxX + 6); Q.vx = 0; }
+    if (Math.abs(Q.z) > 14) { Q.z = clamp(Q.z, -14, 14); Q.vz = 0; }
+    Q.bat = Math.max(0, Q.bat - dt * 0.55);
+    const lf = sn * Q.vx + cs * Q.vz, lr = cs * Q.vx - sn * Q.vz;
+    Q.tiltP += (clamp(lf / 6, -1, 1) * 0.35 - Q.tiltP) * (1 - Math.exp(-dt * 6));
+    Q.tiltR += (clamp(lr / 6, -1, 1) * 0.35 - Q.tiltR) * (1 - Math.exp(-dt * 6));
+    // Camera swings behind the nose.
+    cam.az += angDiff(cam.az, Q.yaw + Math.PI) * (1 - Math.exp(-dt * 2.2));
+    const el = dock.hud;
+    el.querySelector('.p-alt')!.textContent = Math.max(0, Q.y - 0.16).toFixed(1);
+    el.querySelector('.p-spd')!.textContent = Math.hypot(Q.vx, Q.vz).toFixed(1);
+    el.querySelector('.p-bat')!.textContent = String(Math.round(Q.bat));
+    el.querySelector('.p-hdg')!.textContent = String(Math.round(((Q.yaw * 180) / Math.PI + 360 * 10) % 360)).padStart(3, '0');
+    el.classList.toggle('low', Q.bat < 15);
+  };
+
+  /* ---------- walking ---------- */
+  const SKATE = () => keys.has('ShiftLeft') || keys.has('ShiftRight') || P.skateToggle;
+  const camDirs = () => ({
+    f: { x: -Math.sin(cam.az), z: -Math.cos(cam.az) },
+    r: { x: Math.cos(cam.az), z: -Math.sin(cam.az) },
+  });
+  const tryMove = (dx: number, dz: number) => {
+    const nx = P.x + dx, nz = P.z + dz;
+    if (world.walkable(nx, nz)) { P.x = nx; P.z = nz; }
+    else if (world.walkable(nx, P.z)) P.x = nx;
+    else if (world.walkable(P.x, nz)) P.z = nz;
+    else { P.vx = P.vz = 0; }
+    for (const s of world.solids) {
+      const ex = P.x - s.x, ez = P.z - s.z, d = Math.hypot(ex, ez), min = s.r + 0.22;
+      if (d < min) { const k = (min - d) / (d || 1); const tx = P.x + ex * k, tz = P.z + ez * k; if (world.walkable(tx, tz)) { P.x = tx; P.z = tz; } }
+    }
+  };
+  let stuckT = 0;
+  const updateWalk = (dt: number) => {
+    let ix = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + (Math.abs(joy.x) > 0.15 ? joy.x : 0);
+    let iz = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (Math.abs(joy.y) > 0.15 ? joy.y : 0);
+    const manual = Math.hypot(ix, iz) > 0.1;
+    if (P.sitting && manual) standUp();
+    let dx = 0, dz = 0, want = 0;
+    if (!P.sitting && !cardOpen) {
+      if (manual && !riding) {
+        path = []; pending = null;
+        const m = Math.hypot(ix, iz); ix /= Math.max(1, m); iz /= Math.max(1, m);
+        const d = camDirs();
+        dx = d.r.x * ix + d.f.x * iz; dz = d.r.z * ix + d.f.z * iz;
+        want = Math.min(1, m);
+      } else if (pending && Math.hypot(P.x - pending.x, P.z - pending.z) < pending.r * 0.72) {
+        const it = pending; pending = null; path = []; act(it);
+      } else if (path.length) {
+        const w = path[0];
+        const ex = w.x - P.x, ez = w.z - P.z, d = Math.hypot(ex, ez);
+        if (d < 0.18) { path.shift(); if (!path.length) { if (riding) endRide(false); else if (pending) { const it = pending; pending = null; act(it); } } }
+        else { dx = ex / d; dz = ez / d; want = 1; }
+      }
+    }
+    const skating = SKATE() && !riding;
+    const top = riding ? 9.5 : skating ? 6.4 : 3.1;
+    const vxT = dx * top * want, vzT = dz * top * want;
+    const a = 1 - Math.exp(-dt * (skating ? 2.6 : riding ? 6 : 13));
+    P.vx += (vxT - P.vx) * a; P.vz += (vzT - P.vz) * a;
+    const sp = Math.hypot(P.vx, P.vz);
+    stuckT = path.length && sp < 0.35 && !manual ? stuckT + dt : 0;
+    if (stuckT > 0.7) { stuckT = 0; if (riding) endRide(true); else { path = []; const it = pending; pending = null; if (it && Math.hypot(P.x - it.x, P.z - it.z) < it.r * 1.3) act(it); } }
+    if (sp > 0.02 && !P.sitting) {
+      tryMove(P.vx * dt, P.vz * dt);
+      const tgt = Math.atan2(P.vx, P.vz);
+      P.face += angDiff(P.face, tgt) * (1 - Math.exp(-dt * (skating ? 6 : 14)));
+    }
+    P.vy -= 15 * dt; P.y += P.vy * dt;
+    if (P.y <= 0) { P.y = 0; P.vy = 0; }
+    player.animate(dt, { speed: sp / 6.4, skating: skating && !P.sitting, airborne: P.y > 0.02, sitting: P.sitting, holding });
+    player.group.position.set(P.x, P.y + (P.sitting ? 0.06 : 0), P.z);
+    player.group.rotation.y = P.face;
+    pShadow.position.set(P.x, 0.03, P.z);
+    pShadow.scale.setScalar(1 - Math.min(0.5, P.y * 0.3));
+    if (skating && sp > 4 && world.pigeons.some((p) => Math.hypot(p.g.position.x - P.x, p.g.position.z - P.z) < 1.6)) scatterPigeons();
+  };
+
+  const beginRide = (i: number) => {
+    const p = islandPos(i);
+    const dest = { x: p.x + 0.2, z: p.z + 2.3 };
+    path = world.route({ x: P.x, z: P.z }, dest);
+    riding = dest; pending = null;
+    if (P.sitting) standUp();
+    dock.ride.querySelector('b')!.textContent = data.places[i].label;
+    dock.ride.classList.add('on');
+  };
+  function endRide(skip: boolean) {
+    if (skip && riding) { P.x = riding.x; P.z = riding.z; P.vx = P.vz = 0; }
+    riding = null; path = [];
+    dock.ride.classList.remove('on');
+  }
+
+  /* ---------- world animation ---------- */
+  const updateBall = (dt: number) => {
+    const m = world.ballMesh;
+    if (ball.mode === 'held') { m.visible = false; return; }
+    m.visible = true;
+    if (ball.mode === 'fly') {
+      ball.vy -= 13 * dt;
+      ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt;
+      if (world.walkable(ball.x, ball.z) && ball.y < 0.17) {
+        ball.y = 0.17;
+        if (Math.abs(ball.vy) < 1.1) { ball.mode = 'rest'; ball.vx = ball.vz = ball.vy = 0; }
+        else { ball.vy *= -0.55; ball.vx *= 0.8; ball.vz *= 0.8; }
+      }
+      if (ball.y < -8) { ball.mode = 'rest'; ball.x = world.ballHome.x; ball.z = world.ballHome.z; ball.y = 0.17; }
+    }
+    m.position.set(ball.x, ball.y, ball.z);
+    const it = world.items.find((i) => i.kind === 'ball')!;
+    it.x = ball.x; it.z = ball.z;
+  };
+  const updatePigeons = (t: number, dt: number) => {
+    crumbT = Math.max(0, crumbT - dt);
+    world.pigeons.forEach((p) => {
+      const g = p.g;
+      const x = g.position.x, z = g.position.z;
+      if (p.fly > 0) {
+        p.fly -= dt;
+        const dx = p.to.x - x, dz = p.to.z - z, d = Math.hypot(dx, dz) || 1;
+        g.position.x += (dx / d) * 4.2 * dt; g.position.z += (dz / d) * 4.2 * dt;
+        g.position.y = Math.sin(Math.min(1, Math.max(0, 1.4 - p.fly)) * Math.PI) * 1.4;
+        g.rotation.y = Math.atan2(dx, dz);
+        if (p.fly <= 0) { g.position.y = 0; p.t = 3 + Math.random() * 2; p.to = { ...p.home }; }
+        return;
+      }
+      p.t -= dt;
+      if (crumbT > 0) p.to = { x: crumbAt.x + Math.cos(p.phase * 1.3) * 0.35, z: crumbAt.z + Math.sin(p.phase * 1.3) * 0.35 };
+      else if (p.t <= 0) { p.t = 1.2 + Math.random() * 2; p.to = { x: p.home.x + (Math.random() - 0.5) * 1.6, z: p.home.z + (Math.random() - 0.5) * 1.6 }; }
+      const dx = p.to.x - x, dz = p.to.z - z, d = Math.hypot(dx, dz);
+      if (d > 0.06) { g.position.x += (dx / d) * 0.9 * dt; g.position.z += (dz / d) * 0.9 * dt; g.rotation.y = Math.atan2(dx, dz); }
+      g.rotation.x = d < 0.08 ? Math.max(0, Math.sin(t * 9 + p.phase)) * 0.5 : 0;
+    });
+  };
+
+  /* ---------- pills ---------- */
+  const pillEls = data.places.map((pl, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pill';
+    b.innerHTML = '<i></i><span></span>';
+    b.querySelector('span')!.textContent = pl.label;
+    b.addEventListener('click', () => { if (intro) begin(); closeAll(); if (mode === 'walk') beginRide(i); });
+    dock.pills.appendChild(b);
+    return b;
+  });
+  const anchor = (i: number) => new Vector3(islandPos(i).x + 2.8, -1.9, islandPos(i).z + 3.4);
+
+  /* ---------- input ---------- */
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  const ground0 = new Plane(new Vector3(0, 1, 0), 0);
+  const hit = new Vector3();
+  const pointers = new Map<number, { x: number; y: number }>();
+  let downAt = { x: 0, y: 0, t: 0 }, dragged = false, pinch0 = 0;
+
+  const markerOwner = (o: Object3D): WorldItem | null => {
+    let n: Object3D | null = o;
+    while (n) {
+      const it = world.items.find((i) => i.marker === n);
+      if (it) return it;
+      if (n === world.quad.group) return droneItem;
+      n = n.parent;
+    }
+    return null;
+  };
+  const clickWorld = (cx: number, cy: number) => {
+    ndc.set((cx / innerWidth) * 2 - 1, -((cy / innerHeight) * 2 - 1));
+    ray.setFromCamera(ndc, camera);
+    if (mode !== 'walk' || cardOpen || riding) return;
+    const marks = world.items.flatMap((i) => (i.marker ? [i.marker] : [])).concat([world.quad.group]);
+    const h = ray.intersectObjects(marks, true)[0];
+    if (h) {
+      const it = markerOwner(h.object);
+      if (it) { if (P.sitting) standUp(); path = world.route({ x: P.x, z: P.z }, { x: it.x, z: it.z }); pending = it; return; }
+    }
+    if (ray.ray.intersectPlane(ground0, hit) && world.walkable(hit.x, hit.z)) {
+      if (P.sitting) standUp();
+      path = world.route({ x: P.x, z: P.z }, { x: hit.x, z: hit.z }); pending = null;
+    }
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.setPointerCapture?.(e.pointerId);
+    downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+    dragged = false;
+    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch0) cam.distGoal = clamp(cam.distGoal * (pinch0 / d), 7, 38);
+      pinch0 = d; dragged = true; return;
+    }
+    if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) dragged = true;
+    if (dragged && mode === 'walk') { cam.az -= dx * 0.006; cam.el = clamp(cam.el + dy * 0.004, 0.3, 1.1); }
+  });
+  const upPtr = (e: PointerEvent) => {
+    pointers.delete(e.pointerId);
+    if (!dragged && performance.now() - downAt.t < 450 && pointers.size === 0) {
+      if (intro) begin(); else clickWorld(e.clientX, e.clientY);
+    }
+    pinch0 = 0;
+  };
+  canvas.addEventListener('pointerup', upPtr);
+  canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
+  addEventListener('wheel', (e) => {
+    if (cardOpen || (e.target instanceof HTMLElement && e.target.closest('.sheet'))) return;
+    if (!intro) cam.distGoal = clamp(cam.distGoal * (1 + e.deltaY * 0.0012), 7, 38);
+  }, { passive: true });
+  addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLElement && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const gameKey = /^(Key[WASDEQFH]|Arrow\w+|Space|Enter|Escape|ShiftLeft|ShiftRight|Slash)$/.test(e.code);
+    if (!gameKey) return;
+    const btn = e.target instanceof HTMLElement && e.target.closest('button,a');
+    if (btn && (e.code === 'Space' || e.code === 'Enter') && cardOpen) return;
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (!keys.has(e.code)) { keys.add(e.code); if (!e.repeat) press(e.code); }
+    else if (!e.repeat) press(e.code);
+  });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+
+  // Touch controls.
+  const stick = dock.touch.querySelector<HTMLElement>('.joy')!;
+  const knob = stick.querySelector<HTMLElement>('i')!;
+  let joyId = -1;
+  const setJoy = (e: PointerEvent) => {
+    const r = stick.getBoundingClientRect();
+    let x = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), y = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    joy.x = x; joy.y = y; knob.style.transform = `translate(${x * 34}px, ${y * 34}px)`;
+  };
+  stick.addEventListener('pointerdown', (e) => { joyId = e.pointerId; stick.setPointerCapture(e.pointerId); setJoy(e); });
+  stick.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) setJoy(e); });
+  const endJoy = (e: PointerEvent) => { if (e.pointerId === joyId) { joyId = -1; joy.x = joy.y = 0; knob.style.transform = ''; } };
+  stick.addEventListener('pointerup', endJoy); stick.addEventListener('pointercancel', endJoy);
+  dock.touch.querySelectorAll<HTMLButtonElement>('button[data-code]').forEach((b) => {
+    const code = b.dataset.code!;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (b.dataset.toggle) { P.skateToggle = !P.skateToggle; b.classList.toggle('on', P.skateToggle); return; }
+      keys.add(code); press(code);
+    });
+    const off = () => keys.delete(code);
+    b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+  });
+
+  $('w-skip').addEventListener('click', () => endRide(true));
+  dock.pbtn.addEventListener('click', () => (cardOpen === 'passport' ? closeAll() : openPassport()));
+  $('w-help-btn').addEventListener('click', toggleHelp);
+  document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeAll));
+
+  /* ---------- intro ---------- */
+  function begin() {
+    if (!intro) return;
+    intro = false;
+    dock.title.classList.add('gone');
+    document.documentElement.classList.add('playing');
+    cam.dist = overview.dist;
+    say(`In the ${data.places[Math.max(0, island)].label}. Use arrow keys or WASD to walk.`);
+    hintTimer = 0.4;
+  }
+  dock.start.addEventListener('click', begin);
+  dock.title.querySelector('.name')!.textContent = data.intro.name;
+  dock.title.querySelector('.role')!.textContent = data.intro.role;
+  dock.title.querySelector('.line')!.textContent = data.intro.line;
+  setPassportBtn();
+
+  /* ---------- frame ---------- */
+  let last = 0, acc = 0, frames = 0, slow = 0, fast = 0;
+  const tmp = new Vector3();
+  const frame = (ms: number, fixed?: number) => {
+    const dt = fixed ?? clamp((ms - last) / 1000, 0.001, 0.08);
+    last = ms;
+    time += dt;
+    if (!still && fixed === undefined) {
+      acc += dt; frames++;
+      if (frames === 40) {
+        const avg = acc / frames;
+        if (avg > 0.026) { slow++; fast = 0; } else if (avg < 0.016) { fast++; slow = 0; } else { slow = 0; fast = 0; }
+        if (slow >= 1 && dpr > 0.75) { dpr = Math.max(0.75, dpr - 0.25); resize(); slow = 0; }
+        else if (fast >= 4 && dpr < dprMax) { dpr = Math.min(dprMax, dpr + 0.25); resize(); fast = 0; }
+        acc = 0; frames = 0;
+      }
+    }
+
+    if (!intro || still) {
+      if (mode === 'walk') updateWalk(dt); else { updateWalk(dt * 0); updatePilot(dt); }
+    } else {
+      player.animate(dt, { speed: 0, skating: false, airborne: false, sitting: false, holding: false });
+      player.group.position.set(P.x, 0, P.z); player.group.rotation.y = P.face;
+      pShadow.position.set(P.x, 0.03, P.z);
+    }
+    updateBall(dt);
+    updatePigeons(time, dt);
+    world.update(time, dt);
+
+    // Held ball follows the hand; the drone follows its state.
+    const flying = mode === 'pilot';
+    Q.spin += ((flying ? 1 : 0) - Q.spin) * (1 - Math.exp(-dt * 3));
+    world.quad.spin(dt, Q.spin * 70);
+    world.quad.group.position.set(Q.x, Q.y + (flying ? Math.sin(time * 3) * 0.02 : 0), Q.z);
+    world.quad.group.rotation.set(Q.tiltP, Q.yaw, -Q.tiltR, 'YXZ');
+    if (!flying) { droneItem.x = Q.x; droneItem.z = Q.z; Q.tiltP *= 0.9; Q.tiltR *= 0.9; }
+
+    // Hints and prompts.
+    if (!intro && mode === 'walk' && !cardOpen) {
+      hintTimer -= dt;
+      if (hintTimer <= 0 && hintIdx < HINTS.length && !still) {
+        toast(coarse ? TOUCH_HINTS[hintIdx] : HINTS[hintIdx], 6500);
+        hintIdx++; hintTimer = 9;
+      }
+      let text = '';
+      if (holding) text = `${kbd('E')} Throw`;
+      else if (P.sitting) text = `${kbd('F')} Stand up`;
+      else {
+        const n = near();
+        if (n) text = `${kbd('E')} ${n.it.label}`;
+        else if (nearBench()) text = `${kbd('F')} Sit on the bench`;
+      }
+      dock.prompt.innerHTML = text;
+      dock.prompt.classList.toggle('on', !!text);
+      const isl = world.islandAt(P.x, P.z);
+      if (isl >= 0 && isl !== island) { island = isl; say(`Arrived at ${data.places[isl].label}`); }
+      pillEls.forEach((b, i) => b.classList.toggle('on', i === island));
+    } else if (cardOpen || intro) dock.prompt.classList.remove('on');
+
+    // Camera.
+    const fx = mode === 'pilot' ? Q.x : P.x, fy = mode === 'pilot' ? Q.y : 0.6, fz = mode === 'pilot' ? Q.z : P.z;
+    const kc = still ? 1 : 1 - Math.exp(-dt * (reduce ? 30 : 5));
+    const goal = intro ? overview : { tx: fx, ty: fy, tz: fz, dist: cam.distGoal };
+    cam.tx += (goal.tx - cam.tx) * kc; cam.ty += (goal.ty - cam.ty) * kc; cam.tz += (goal.tz - cam.tz) * kc;
+    cam.dist += (goal.dist - cam.dist) * (still ? 1 : 1 - Math.exp(-dt * 3));
+    const ce = Math.cos(cam.el);
+    camera.position.set(cam.tx + Math.sin(cam.az) * ce * cam.dist, cam.ty + Math.sin(cam.el) * cam.dist, cam.tz + Math.cos(cam.az) * ce * cam.dist);
+    camera.lookAt(cam.tx, cam.ty, cam.tz);
+    const ext = intro ? 36 : 16;
+    if (sc.right !== ext) { sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix(); }
+    sun.position.set(cam.tx - 8, 22, cam.tz + 9);
+    sun.target.position.set(cam.tx, 0, cam.tz);
+    camera.updateMatrixWorld();
+
+    // Pills.
+    const lowest = innerHeight - 8;
+    pillEls.forEach((el, i) => {
+      tmp.copy(anchor(i));
+      tmp.project(camera);
+      const x = ((tmp.x + 1) / 2) * innerWidth, y = ((1 - tmp.y) / 2) * innerHeight;
+      const show = (intro || cam.dist > 22) && tmp.z < 1 && x > -60 && x < innerWidth + 60 && y > 0 && y < lowest;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 0)`;
+      el.style.opacity = show ? '1' : '0';
+      el.style.pointerEvents = show ? 'auto' : 'none';
+      el.tabIndex = show ? 0 : -1;
+    });
+    renderer.render(scene, camera);
+  };
+
+  /* ---------- boot ---------- */
+  resize();
+  addEventListener('resize', resize);
+  cam.dist = overview.dist; cam.tx = overview.tx; cam.ty = overview.ty; cam.tz = overview.tz;
+  if (!intro) { document.documentElement.classList.add('playing'); dock.title.classList.add('gone'); cam.dist = cam.distGoal; cam.tx = P.x; cam.tz = P.z; }
+  if (opts.pilot) { enterPilot(); Q.y = 2.4; Q.x += 1.5; Q.yaw = 0.5; }
+  if (opts.sit) { const b = world.items.find((i) => i.kind === 'bench' && i.index === (opts.at ?? 0)); if (b) sitDown(b); }
+  if (opts.card) {
+    const pin = data.pins.find((p) => p.id === opts.card);
+    if (pin) openCard('pin', pin.id); else openCard('postcard', opts.card);
+  }
+  if (!still && window.matchMedia('(pointer: coarse)').matches) dock.touch.classList.add('on');
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else resume(); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stop(); });
+  canvas.addEventListener('webglcontextrestored', resume);
+  let running = false;
+  function resume() { if (running || still) return; running = true; last = performance.now(); renderer.setAnimationLoop((ms) => frame(ms)); }
+  function stop() { running = false; renderer.setAnimationLoop(null); }
+
+  if (still) {
+    for (let i = 0; i < 30; i++) frame(i * 16, 1 / 30);
+    let n = 0;
+    const again = () => { frame(n * 16, 1 / 60); if (++n < 5) requestAnimationFrame(again); else document.documentElement.dataset.ready = '1'; };
+    requestAnimationFrame(again);
+  } else { frame(performance.now(), 1 / 60); resume(); }
+  return { stop, resume };
+}
