@@ -1,8 +1,9 @@
 import {
   AmbientLight, DirectionalLight, HemisphereLight, PerspectiveCamera, Plane, Raycaster, Scene,
-  SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Object3D,
+  NeutralToneMapping, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 import { blob } from './clay';
+import { createAudio } from './audio';
 import { createPlayer } from './player';
 import { createWorld, islandPos, type WorldItem } from './places';
 
@@ -29,10 +30,13 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMappingExposure = 1;
+  const sfx = createAudio();
 
   const scene = new Scene();
-  scene.add(new HemisphereLight(0xfff4e2, 0xe2c9ad, 1.5), new AmbientLight(0xffffff, 0.3));
-  const sun = new DirectionalLight(0xfff0dc, 2.3);
+  scene.add(new HemisphereLight(0xf8f1e6, 0xc9b49c, 1.45), new AmbientLight(0xffffff, 0.12));
+  const sun = new DirectionalLight(0xffe1bd, 2.5);
   sun.castShadow = true;
   const sres = coarse || still ? 2048 : 3072;
   sun.shadow.mapSize.set(sres, sres);
@@ -151,6 +155,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       ({ title, kicker, text } = pl);
       if (!stamped.has(pl.id)) {
         stamped.add(pl.id);
+        setTimeout(() => { sfx.stamp(); setTimeout(() => sfx.pin(), 250); }, 400);
         localStorage.setItem('wPassport', JSON.stringify([...stamped]));
         stampLine = stamped.size >= world.count ? 'Stamped. Your passport is full.' : `Stamped: ${pl.stamp}. ${stamped.size} of ${world.count}.`;
         setPassportBtn();
@@ -171,6 +176,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       lk.appendChild(a);
     });
     card.classList.add('on');
+    sfx.open(); sfx.duck(true);
     cardOpen = 'card';
     q('.c-close').focus({ preventScroll: true });
   };
@@ -178,6 +184,8 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     dock.card.classList.remove('on');
     dock.passport.classList.remove('on');
     dock.help.classList.remove('on');
+    if (cardOpen) sfx.close();
+    sfx.duck(false);
     cardOpen = null;
     canvas.focus({ preventScroll: true });
   };
@@ -197,12 +205,14 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       ? 'Passport full. Thanks for visiting every place.'
       : `Read each place's postcard to get its stamp. ${stamped.size} of ${world.count} stamped.`;
     dock.passport.classList.add('on');
+    sfx.open(); sfx.duck(true);
     cardOpen = 'passport';
   };
   const toggleHelp = () => {
     if (cardOpen === 'help') return closeAll();
     closeAll();
     dock.help.classList.add('on');
+    sfx.open(); sfx.duck(true);
     cardOpen = 'help';
   };
 
@@ -226,7 +236,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     else if (it.kind === 'ball') { ball.mode = 'held'; holding = true; }
   };
   const throwBall = () => {
-    holding = false;
+    holding = false; sfx.throwSwish();
     ball.mode = 'fly';
     ball.x = P.x + Math.sin(P.face) * 0.4; ball.z = P.z + Math.cos(P.face) * 0.4; ball.y = 0.75;
     ball.vx = Math.sin(P.face) * 7 + P.vx * 0.4; ball.vz = Math.cos(P.face) * 7 + P.vz * 0.4; ball.vy = 4.2;
@@ -257,7 +267,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     if (riding) return;
     if (code === 'Space') {
       if (P.sitting) return standUp();
-      if (P.y <= 0.001) { P.vy = 5.4; scatterIfFast(); }
+      if (P.y <= 0.001) { P.vy = 6.1; sfx.pop(); scatterIfFast(); }
     } else if (code === 'KeyE') {
       if (holding) return throwBall();
       const n = near();
@@ -368,7 +378,8 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       if (d < min) { const k = (min - d) / (d || 1); const tx = P.x + ex * k, tz = P.z + ez * k; if (world.walkable(tx, tz)) { P.x = tx; P.z = tz; } }
     }
   };
-  let stuckT = 0;
+  let stuckT = 0, stepT = 0;
+  const onBridge = (x: number, z: number) => world.islandAt(x, z) < 0;
   const updateWalk = (dt: number) => {
     let ix = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + (Math.abs(joy.x) > 0.15 ? joy.x : 0);
     let iz = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (Math.abs(joy.y) > 0.15 ? joy.y : 0);
@@ -392,9 +403,9 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       }
     }
     const skating = SKATE() && !riding;
-    const top = riding ? 9.5 : skating ? 6.4 : 3.1;
+    const top = riding ? 9.5 : skating ? 7.2 : 2.7;
     const vxT = dx * top * want, vzT = dz * top * want;
-    const a = 1 - Math.exp(-dt * (skating ? 2.6 : riding ? 6 : 13));
+    const a = 1 - Math.exp(-dt * (skating ? 2.4 : riding ? 6 : 9));
     P.vx += (vxT - P.vx) * a; P.vz += (vzT - P.vz) * a;
     const sp = Math.hypot(P.vx, P.vz);
     stuckT = path.length && sp < 0.35 && !manual ? stuckT + dt : 0;
@@ -404,8 +415,13 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       const tgt = Math.atan2(P.vx, P.vz);
       P.face += angDiff(P.face, tgt) * (1 - Math.exp(-dt * (skating ? 6 : 14)));
     }
-    P.vy -= 15 * dt; P.y += P.vy * dt;
-    if (P.y <= 0) { P.y = 0; P.vy = 0; }
+    const impact = -P.vy;
+    P.vy -= (P.vy > 0 ? 22 : 38) * dt; P.y += P.vy * dt;
+    if (P.y <= 0) { if (P.vy < 0 && impact > 1.5) sfx.land(impact); P.y = 0; P.vy = 0; }
+    if (!P.sitting && P.y < 0.02) {
+      if (skating) sfx.board(sp / 7.2);
+      else { sfx.board(0); stepT -= dt; if (sp > 0.4 && stepT <= 0) { stepT = 0.42 / Math.max(0.5, sp / 2.7) * 0.9; sfx.step(onBridge(P.x, P.z) ? 'wood' : 'stone'); } }
+    } else sfx.board(0);
     player.animate(dt, { speed: sp / 6.4, skating: skating && !P.sitting, airborne: P.y > 0.02, sitting: P.sitting, holding });
     player.group.position.set(P.x, P.y + (P.sitting ? 0.06 : 0), P.z);
     player.group.rotation.y = P.face;
@@ -440,7 +456,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       if (world.walkable(ball.x, ball.z) && ball.y < 0.17) {
         ball.y = 0.17;
         if (Math.abs(ball.vy) < 1.1) { ball.mode = 'rest'; ball.vx = ball.vz = ball.vy = 0; }
-        else { ball.vy *= -0.55; ball.vx *= 0.8; ball.vz *= 0.8; }
+        else { sfx.bounce(Math.abs(ball.vy)); ball.vy *= -0.55; ball.vx *= 0.8; ball.vz *= 0.8; }
       }
       if (ball.y < -8) { ball.mode = 'rest'; ball.x = world.ballHome.x; ball.z = world.ballHome.z; ball.y = 0.17; }
     }
@@ -550,6 +566,13 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     if (cardOpen || (e.target instanceof HTMLElement && e.target.closest('.sheet'))) return;
     if (!intro) cam.distGoal = clamp(cam.distGoal * (1 + e.deltaY * 0.0012), 7, 38);
   }, { passive: true });
+  const unlockAudio = () => sfx.unlock();
+  addEventListener('pointerdown', unlockAudio, { once: true });
+  addEventListener('keydown', unlockAudio, { once: true });
+  const muteBtn = document.getElementById('w-sound');
+  const paintMute = () => { if (muteBtn) { muteBtn.textContent = sfx.muted() ? 'Sound off' : 'Sound on'; muteBtn.setAttribute('aria-pressed', String(!sfx.muted())); } };
+  paintMute();
+  muteBtn?.addEventListener('click', () => { sfx.unlock(); sfx.setMuted(!sfx.muted()); paintMute(); sfx.tap(); });
   addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLElement && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const gameKey = /^(Key[WASDEQFH]|Arrow\w+|Space|Enter|Escape|ShiftLeft|ShiftRight|Slash)$/.test(e.code);
@@ -634,6 +657,8 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       player.group.position.set(P.x, 0, P.z); player.group.rotation.y = P.face;
       pShadow.position.set(P.x, 0.03, P.z);
     }
+    sfx.props(mode === 'pilot' ? Math.min(1, Math.hypot(Q.vx, Q.vy, Q.vz) / 6 + 0.25) : 0);
+    sfx.ambience(riding || intro ? 0.5 : 1);
     updateBall(dt);
     updatePigeons(time, dt);
     world.update(time, dt);
