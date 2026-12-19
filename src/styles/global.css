@@ -187,3 +187,39 @@ footer a { color: var(--gold-dim); }
   .js .reveal { opacity: 1; transform: none; transition: none; }
   .btn, .card { transition: none; }
 }
+
+/* ---- 3D stage ---- */
+.only3d { display: none; }
+.mode-toggle {
+  margin-left: 8px; font: 600 .75rem var(--font-mono); color: var(--gold); background: transparent;
+  border: 1px solid rgba(255,200,87,.45); border-radius: 999px; padding: 6px 12px; cursor: pointer;
+}
+.mode-toggle:hover { background: rgba(255,200,87,.1); }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; touch-action: pan-y; }
+.three .only3d { display: inline-flex; }
+.three body { background: transparent; }
+.three .bar, .three main, .three footer { position: relative; z-index: 2; }
+.three .bar { position: sticky; background: rgba(10,13,18,.55); backdrop-filter: blur(10px); }
+.three #particles { display: none; }
+.three .hero { background: none; min-height: 100svh; display: flex; align-items: center; }
+.three .hero .frame, .three .block > :not(.sec-head) { max-width: min(560px, 100%); }
+.three .hero .frame { background: rgba(10,13,18,.5); backdrop-filter: blur(6px); }
+.three .block { min-height: 70svh; padding-block: 12svh; margin-left: max(20px, calc((100vw - var(--max)) / 2)); margin-right: auto; width: min(560px, 100% - 40px); }
+.three .block .grid, .three .block .grid.two { grid-template-columns: 1fr; }
+.three .card, .three .pr, .three .more a, .three .stack-grid > div, .three .timeline, .three .recog {
+  background: rgba(10,13,18,.62); backdrop-filter: blur(8px);
+}
+.three #projects .card { margin-block: 16svh; }
+.three footer { background: rgba(10,13,18,.7); }
+.tags3d { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.tag3d {
+  position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; cursor: pointer;
+  font: 600 .72rem var(--font-mono); letter-spacing: .04em; color: #0a0d12; background: var(--gold);
+  border: 0; padding: 6px 10px; border-radius: 4px; transition: opacity .25s; will-change: transform;
+}
+.tag3d.hot { background: #fff3d6; }
+@media (max-width: 760px) {
+  .three .block { margin-inline: 12px; width: auto; min-height: 60svh; }
+  .three #projects .card { margin-block: 10svh; }
+  .tag3d { display: none; }
+}

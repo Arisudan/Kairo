@@ -5,6 +5,9 @@ import {
   person, focus, featured, perception, more, contributions, journey, recognition, stack, asOf,
 } from '../data/site';
 
+const featuredIds = ['p-sweepsar', 'p-drone15', 'p-walle', 'p-toolkit'];
+const perceptionIds = ['p-slam'];
+
 const nav = [
   ['about', 'About'],
   ['projects', 'Projects'],
@@ -27,11 +30,12 @@ const nav = [
       <nav aria-label="Sections">
         {nav.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
       </nav>
+      <button class="mode-toggle" id="mode-toggle" type="button" hidden aria-pressed="false">3D</button>
     </div>
   </header>
 
   <main id="main">
-    <section class="hero" id="top">
+    <section class="hero" id="top" data-kf="0">
       <canvas id="particles" aria-hidden="true"></canvas>
       <div class="wrap">
         <div class="frame">
@@ -47,6 +51,7 @@ const nav = [
           <div class="cta">
             <a class="btn solid" href="#projects">See projects</a>
             <a class="btn" href="#contact">Get in touch</a>
+            <button class="btn only3d" id="arm-props" type="button" aria-pressed="false">Spin up the props</button>
           </div>
           <dl class="telemetry" aria-hidden="true" id="telemetry">
             <div><dt>Mode</dt><dd data-k="mode">IDLE</dd></div>
@@ -60,7 +65,7 @@ const nav = [
       </div>
     </section>
 
-    <section class="block wrap reveal" id="about">
+    <section class="block wrap reveal" id="about" data-kf="1">
       <div class="sec-head"><span class="num">01</span><h2>About</h2></div>
       <p class="about-text">{person.about}</p>
       <div class="grid focus">
@@ -73,8 +78,8 @@ const nav = [
     <section class="block wrap" id="projects">
       <div class="sec-head reveal"><span class="num">02</span><h2>Projects</h2><span class="aside">Public work only</span></div>
       <div class="grid two">
-        {featured.map((p) => (
-          <a class="card reveal" href={p.href} rel="noopener">
+        {featured.map((p, i) => (
+          <a class="card reveal" id={featuredIds[i]} data-kf={i + 2} href={p.href} rel="noopener">
             <span class="tag">{p.tag}</span>
             <h3>{p.name}</h3>
             <p>{p.text}</p>
@@ -86,8 +91,8 @@ const nav = [
 
       <h3 class="sub reveal">Perception and SLAM</h3>
       <div class="grid">
-        {perception.map((p) => (
-          <a class="card reveal" href={p.href} rel="noopener">
+        {perception.map((p, i) => (
+          <a class="card reveal" id={perceptionIds[i]} data-kf={i === 0 ? 6 : undefined} href={p.href} rel="noopener">
             <span class="tag">{p.tag}</span>
             <h3>{p.name}</h3>
             <p>{p.text}</p>
@@ -105,7 +110,7 @@ const nav = [
       </div>
     </section>
 
-    <section class="block wrap" id="open-source">
+    <section class="block wrap" id="open-source" data-kf="7">
       <div class="sec-head reveal"><span class="num">03</span><h2>Open source</h2><span class="aside">Status as of {asOf}</span></div>
       <p class="about-text reveal">Fixes and features sent to other people's flight-control projects, each tested before it was submitted.</p>
       {contributions.map((c) => (
@@ -117,7 +122,7 @@ const nav = [
       ))}
     </section>
 
-    <section class="block wrap" id="journey">
+    <section class="block wrap" id="journey" data-kf="8">
       <div class="sec-head reveal"><span class="num">04</span><h2>Journey</h2></div>
       <ol class="timeline reveal">
         {journey.map((j) => (
@@ -128,7 +133,7 @@ const nav = [
       <ul class="recog reveal">{recognition.map((r) => <li>{r}</li>)}</ul>
     </section>
 
-    <section class="block wrap" id="stack">
+    <section class="block wrap" id="stack" data-kf="9">
       <div class="sec-head reveal"><span class="num">05</span><h2>Stack</h2></div>
       <div class="stack-grid reveal">
         {stack.map((g) => (
@@ -137,7 +142,7 @@ const nav = [
       </div>
     </section>
 
-    <section class="block wrap contact reveal" id="contact">
+    <section class="block wrap contact reveal" id="contact" data-kf="10">
       <div class="sec-head"><span class="num">06</span><h2>Contact</h2></div>
       <p class="big">Hiring for robotics, autonomy, embedded or edge-AI roles? Let's talk.</p>
       <div class="cta">
@@ -240,6 +245,56 @@ const nav = [
       };
       step();
       setInterval(() => { if (!document.hidden) step(); }, 1400);
+    }
+
+    // 3D stage: loaded only when the device and the visitor allow it.
+    const q = new URLSearchParams(location.search);
+    const saved = localStorage.getItem('stage3d');
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    const canGL = (() => {
+      try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+    })();
+    const toggle = document.getElementById('mode-toggle') as HTMLButtonElement | null;
+    const wantsOff = q.get('3d') === '0' || saved === 'off';
+    const lowPower = reduce || !!conn?.saveData;
+    const wantsOn = q.get('3d') === '1' || saved === 'on' || q.has('still');
+    let stage: { stop(): void; resume(): void } | null = null;
+    const setToggle = (on: boolean) => {
+      if (!toggle) return;
+      toggle.hidden = false;
+      toggle.setAttribute('aria-pressed', String(on));
+      toggle.textContent = on ? '3D: on' : '3D: off';
+    };
+    const enable = async () => {
+      const el = document.createElement('canvas');
+      el.id = 'stage';
+      el.setAttribute('aria-hidden', 'true');
+      document.body.prepend(el);
+      document.documentElement.classList.add('three');
+      const { start } = await import('../three/app');
+      stage = start(el, q.has('still')
+        ? { still: true, k: q.has('k') ? Number(q.get('k')) : undefined, t: Number(q.get('t') ?? 0) }
+        : {});
+      if (q.has('still')) document.querySelectorAll('.reveal').forEach((n) => n.classList.add('in'));
+      setToggle(true);
+    };
+    if (canGL) {
+      setToggle(false);
+      if (!wantsOff && (wantsOn || !lowPower)) enable().catch(() => {
+        document.documentElement.classList.remove('three');
+        document.getElementById('stage')?.remove();
+        setToggle(false);
+      });
+      toggle?.addEventListener('click', () => {
+        if (document.documentElement.classList.contains('three')) {
+          localStorage.setItem('stage3d', 'off');
+          location.reload();
+        } else {
+          localStorage.setItem('stage3d', 'on');
+          location.reload();
+        }
+      });
+      addEventListener('three:slow', () => { toggle && (toggle.title = 'Slow graphics detected. Turn 3D off for a lighter page.'); });
     }
   </script>
 </Base>
