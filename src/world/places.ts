@@ -5,6 +5,8 @@ import {
 import {
   PAL, ball, blob, box, clay, cone, createQuad, cyl, flatTexture, pine, redMat, ring, tree, type Quad,
 } from './clay';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { dressIsland, pavers, quayStone, setFacadeMaterials, sign } from './detail';
 
 export const SIZE = 8;
 export const SPACING = 10;
@@ -32,8 +34,11 @@ export const islandPos = (i: number) => ({ x: i * SPACING, z: i % 2 ? 0.45 : -0.
 
 function slab(): Group {
   const g = new Group();
-  g.add(box(SIZE, 0.7, SIZE, PAL.cream, 0, -0.7, 0, 0.18));
-  g.add(box(SIZE - 0.6, 0.55, SIZE - 0.6, PAL.sand, 0, -1.25, 0, 0.14));
+  const q = quayStone();
+  const top = new Mesh(new RoundedBoxGeometry(SIZE, 0.7, SIZE, 2, 0.07), [q, q, pavers(), q, q, q]);
+  top.position.y = -0.35; top.castShadow = true; top.receiveShadow = true;
+  g.add(top);
+  g.add(box(SIZE - 0.2, 0.55, SIZE - 0.2, 0x8fa59d, 0, -1.25, 0, 0.08));
   const tip = new Mesh(new CylinderGeometry(2.8, 0.6, 1.2, 4, 1), clay(PAL.rock));
   tip.rotation.y = Math.PI / 4;
   tip.position.y = -1.85;
@@ -105,23 +110,25 @@ function bench(x: number, z: number, rot: number): Group {
 
 function building(w: number, h: number, d: number, wall: number, roof: number | null, x: number, z: number) {
   const g = new Group();
-  g.add(box(w, h, d, wall, 0, 0, 0, 0.1));
+  const body = new Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.06), setFacadeMaterials(wall, w, d, h));
+  body.position.y = h / 2; body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  // ground-floor door and awning on the +z face
+  g.add(box(Math.min(0.5, w * 0.25), 0.62, 0.05, PAL.ink, 0, 0, d / 2 + 0.01, 0.02), box(Math.min(0.8, w * 0.4), 0.07, 0.3, roof ?? PAL.rockDark, 0, 0.72, d / 2 + 0.12, 0.03));
   if (roof !== null) {
-    const r = new Mesh(new CylinderGeometry(Math.max(w, d) * 0.62, Math.max(w, d) * 0.62, w > d ? w + 0.2 : d + 0.2, 3), clay(roof));
+    const r = new Mesh(new CylinderGeometry(Math.max(w, d) * 0.62, Math.max(w, d) * 0.62, w > d ? w + 0.34 : d + 0.34, 3), clay(roof));
     r.castShadow = true;
     if (w > d) { r.rotation.z = Math.PI / 2; r.scale.set(d / Math.max(w, d) * 0.9, 1, 0.9); }
     else { r.rotation.x = Math.PI / 2; r.scale.set(0.9, 1, w / Math.max(w, d) * 0.9); }
-    r.rotation.y = 0;
     r.position.y = h + 0.18;
     g.add(r);
+    g.add(box(0.2, 0.5, 0.2, PAL.rockDark, w * 0.25, h + 0.1, -d * 0.2, 0.03)); // chimney
+  } else {
+    g.add(box(w + 0.14, 0.1, d + 0.14, PAL.cream, 0, h, 0, 0.03)); // roof slab
+    g.add(box(0.46, 0.28, 0.4, PAL.rockDark, -w * 0.22, h + 0.1, d * 0.12, 0.04), box(0.34, 0.22, 0.34, PAL.white, w * 0.2, h + 0.1, -d * 0.18, 0.04)); // rooftop units
   }
   g.position.set(x, 0, z);
   return g;
-}
-
-/** Window strips on the +z face. */
-function windows(g: Group, n: number, w: number, h: number, y: number, z: number, span: number, color: number = PAL.sea) {
-  for (let i = 0; i < n; i++) g.add(box(w, h, 0.05, color, -span / 2 + (span / (n - 1 || 1)) * i, y, z, 0.02));
 }
 
 type Ctx = { solids: Solid[]; items: Item[]; group: Group; anim: ((t: number, dt: number) => void)[] };
@@ -152,6 +159,7 @@ function hangar(): Local & { quadHome: { x: number; z: number } } {
   const c = mk();
   const shed = building(2.8, 1.5, 2.2, PAL.white, PAL.apricot, -2.1, -2.2);
   shed.add(box(1.1, 1.1, 0.06, PAL.ink, 0, 0, 1.12, 0.03), box(0.6, 0.4, 0.06, PAL.sea, -0.9, 0.7, 1.12, 0.02));
+  const hsn = sign('HANGAR', 1.3, 0.3); hsn.position.set(0, 1.2, 1.15); shed.add(hsn);
   c.group.add(shed);
   solid(c, -2.1, -2.2, 1.7, 2.6);
   c.group.add(cyl(1.55, 1.6, 0.08, PAL.white, 1.0, 0, 0.9, 48), ring(1.3, 0.04, PAL.white, 1.0, 0.09, 0.9), ring(1.0, 0.025, PAL.white, 1.0, 0.09, 0.9));
@@ -198,6 +206,11 @@ function group2(m: Mesh, pos: [number, number]): Mesh {
 
 function workshop(): Local {
   const c = mk();
+  const wall = building(5.9, 2.0, 0.5, 0xe6d6bd, null, 0, -3.5);
+  const wsn = sign('WORKSHOP', 1.7, 0.34); wsn.position.set(0, 1.5, 0.27); wall.add(wsn);
+  [0.25, 0.8].forEach((y) => wall.add(box(2.4, 0.06, 0.3, PAL.rockDark, -1.6, y + 0.4, 0.38, 0.02)));
+  [0xc4452f, 0x3f62a2, 0xd6a746, 0x2f8a73, 0xf3ecd9].forEach((col, i) => wall.add(box(0.36, 0.3, 0.26, col, -2.5 + i * 0.5, 0.46, 0.38, 0.03)));
+  c.group.add(wall);
   // The bench: a flight-controller board and a Jetson side by side.
   c.group.add(box(5.6, 0.12, 1.5, PAL.sand, 0, 0.55, -2.4, 0.05));
   [-2.5, 2.5].forEach((x) => c.group.add(box(0.14, 0.55, 1.3, PAL.rockDark, x, 0, -2.4, 0.04)));
@@ -264,11 +277,13 @@ function workshop(): Local {
 
 function sjce(): Local {
   const c = mk();
-  const main = building(4.2, 1.7, 1.8, PAL.white, null, 0, -2.2);
-  windows(main, 4, 0.5, 0.6, 0.7, 0.92, 3.0);
-  main.add(box(1.0, 1.1, 0.5, PAL.sand, 0, 0, 1.1, 0.05), box(0.6, 0.8, 0.06, PAL.ink, 0, 0, 1.36, 0.03));
-  main.add(box(1.2, 0.9, 1.2, PAL.peach, 0, 1.7, 0, 0.06), cone(0.85, 0.7, PAL.apricot, 0, 2.6, 0, 4));
-  main.add(cyl(0.025, 0.025, 0.9, PAL.ink, 0, 3.2, 0, 6), box(0.5, 0.28, 0.03, PAL.red, 0.27, 3.75, 0, 0));
+  const main = building(4.2, 1.8, 1.8, 0xd8a98a, null, 0, -2.2);
+  main.add(box(1.4, 0.16, 0.7, PAL.cream, 0, 1.0, 1.1, 0.04));
+  [-0.55, -0.18, 0.18, 0.55].forEach((x) => main.add(cyl(0.07, 0.08, 1.0, PAL.white, x, 0, 1.3, 14)));
+  const tw = building(1.2, 1.2, 1.2, 0xe2b99a, null, 0, 0); tw.position.y = 1.9; main.add(tw);
+  main.add(cone(0.9, 0.8, 0x8a8f9a, 0, 3.1, 0, 4));
+  const gs = sign("ST. JOSEPH'S", 1.9, 0.34); gs.position.set(0, 1.45, 0.93); main.add(gs);
+  main.add(cyl(0.025, 0.025, 0.9, PAL.ink, 0, 3.9, 0, 6), box(0.5, 0.28, 0.03, PAL.red, 0.27, 4.45, 0, 0));
   c.group.add(main);
   solid(c, 0, -2.2, 2.2, 3.2);
   c.group.add(cyl(0.9, 0.95, 0.2, PAL.sand, 0.0, 0, 0.9, 32), cyl(0.12, 0.2, 0.6, PAL.white, 0, 0.2, 0.9, 12), ring(0.6, 0.06, PAL.sea, 0, 0.4, 0.9));
@@ -286,12 +301,9 @@ function sjce(): Local {
 function jayem(): Local {
   const c = mk();
   const hall = new Group();
-  hall.add(box(4.2, 1.5, 2.2, PAL.white, 0, 0, 0, 0.08));
-  for (let i = 0; i < 3; i++) {
-    const t = box(1.4, 0.6, 2.2, PAL.apricot, -1.4 + i * 1.4, 1.5, 0, 0.04);
-    t.rotation.z = 0; hall.add(t);
-    hall.add(box(1.4, 0.04, 2.1, PAL.sea, -1.4 + i * 1.4 + 0.05, 1.7, 0, 0));
-  }
+  hall.add(building(4.2, 1.5, 2.2, 0xe9e2d0, null, 0, 0));
+  for (let i = 0; i < 3; i++) hall.add(box(1.3, 0.12, 2.3, PAL.rockDark, -1.4 + i * 1.4, 1.62, 0, 0.03), box(1.2, 0.5, 0.1, 0x8a8f9a, -1.4 + i * 1.4, 1.74, 0, 0.03));
+  const js = sign('JAYEM AUTOMOTIVES', 2.6, 0.36); js.position.set(-0.4, 1.15, 1.16); hall.add(js);
   hall.add(box(1.4, 1.0, 0.06, PAL.ink, 0.2, 0, 1.12, 0.03), cyl(0.2, 0.26, 2.6, PAL.rock, 1.9, 0, -0.6, 16), cyl(0.28, 0.2, 0.2, PAL.red, 1.9, 2.6, -0.6, 16));
   hall.position.set(-1.0, 0, -2.1);
   c.group.add(hall);
@@ -310,6 +322,7 @@ function jayem(): Local {
   solid(c, 1.6, 1.0, 1.0, 1.0);
   addPin(c, 'embedded', 0.3, 1.8, 'Open automotive embedded');
   [[2.6, -0.6], [3.0, 0.0]].forEach(([x, z]) => c.group.add(box(0.5, 0.5, 0.5, PAL.sand, x, 0, z, 0.05)));
+  [[2.9, 2.3], [3.3, 2.3], [3.1, 2.3]].forEach(([x, z], i) => c.group.add(cyl(0.2, 0.2, 0.14, PAL.ink, x, i * 0.14, z, 16)));
   addCard(c, 'jayem', 'JAYEM', -2.6, 1.4);
   addBench(c, -2.2, 3.1, 0);
   c.group.add(tree(3.3, 3.2, 1), pine(-3.3, -0.3, 1), pine(3.4, -3.3, 0.9));
@@ -319,8 +332,8 @@ function jayem(): Local {
 function psg(): Local {
   const c = mk();
   const block = new Group();
-  block.add(box(4.0, 1.4, 1.6, PAL.white, 0, 0, 0, 0.08), box(1.1, 3.0, 1.1, PAL.peach, -1.7, 0, 0.0, 0.06));
-  windows(block, 3, 0.5, 0.55, 0.55, 0.82, 2.4);
+  block.add(building(4.0, 1.6, 1.6, 0xe6d6bd, null, 0, 0), building(1.1, 3.0, 1.1, 0xd9a98c, null, -1.7, 0));
+  const ps = sign('PSG TECH', 1.7, 0.34); ps.position.set(0.9, 1.25, 0.84); block.add(ps);
   const face = cyl(0.36, 0.36, 0.06, PAL.white, -1.7, 2.1, 0.58, 24);
   face.rotation.x = Math.PI / 2;
   face.position.y = 2.1;
@@ -341,8 +354,8 @@ function psg(): Local {
 function htic(): Local {
   const c = mk();
   const tower = new Group();
-  tower.add(box(2.4, 3.2, 2.0, PAL.white, 0, 0, 0, 0.1));
-  for (let r = 0; r < 4; r++) tower.add(box(2.0, 0.22, 0.05, PAL.sea, 0, 0.5 + r * 0.7, 1.02, 0.02));
+  tower.add(building(2.4, 3.2, 2.0, 0xe4ddcd, null, 0, 0));
+  const hs = sign('HTIC · IIT MADRAS', 1.9, 0.34); hs.position.set(0, 0.95, 1.03); tower.add(hs);
   tower.add(cyl(0.03, 0.03, 1.2, PAL.ink, 0.6, 3.2, 0, 6), ball(0.07, redMat, 0.6, 4.4, 0), box(1.0, 0.3, 1.0, PAL.apricot, -0.5, 3.2, 0, 0.05));
   tower.position.set(-1.8, 0, -2.0);
   c.group.add(tower);
@@ -395,6 +408,7 @@ export function createWorld(): World {
     const p = islandPos(i);
     l.group.position.set(p.x, 0, p.z);
     group.add(l.group);
+    dressIsland(l.group, i, locals.length - 1);
     l.solids.forEach((s) => solids.push({ x: s.x + p.x, z: s.z + p.z, r: s.r, h: s.h }));
     l.items.forEach((it) => items.push({ ...it, x: it.x + p.x, z: it.z + p.z, index: i }));
     const sh = blob(9.2, 0.15);
@@ -463,7 +477,7 @@ export function createWorld(): World {
     group, count: locals.length, solids, items, quad, quadHome, ballMesh, ballHome, pigeons,
     update(t, dt) {
       locals.forEach((l, i) => {
-        l.group.position.y = Math.sin(t * 0.9 + i * 1.3) * 0.05;
+        l.group.position.y = Math.sin(t * 0.9 + i * 1.3) * 0.012;
         l.update(t, dt);
       });
       items.forEach((it) => {

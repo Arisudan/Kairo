@@ -216,7 +216,7 @@ export function createCritters(parent: Group, nIslands: number) {
   const route = [D1, { x: D1.x + 1.6, z: D1.z + 3.6 }, { x: D1.x - 1, z: 7.6 }, { x: D0.x + 2, z: 7.6 }, { x: D0.x - 1.6, z: D0.z + 3.6 }, D0];
   const segLen = route.slice(1).map((p, i) => Math.hypot(p.x - route[i].x, p.z - route[i].z));
   const total = segLen.reduce((a, b) => a + b, 0);
-  boat.position.set(D1.x, -0.25, D1.z); boat.rotation.y = Math.PI / 2;
+  boat.position.set(D1.x, -0.85, D1.z); boat.rotation.y = Math.PI / 2;
   const ferryIt: CritterItem = { kind: 'ferry', id: 'ferry', x: D1.x - 1.4, z: D1.z, r: 2.4, label: 'Take the ferry home', index: nIslands - 1 };
   items.push(ferryIt);
   const ferry = { phase: 'docked' as 'docked' | 'boarding' | 'sailing' | 'landing', dist: 0, v: 0, t: 0, px: 0, py: 0, pz: 0, arrive: false };
@@ -428,12 +428,12 @@ export function createCritters(parent: Group, nIslands: number) {
     /* ----- ferry ----- */
     {
       const f = ferry;
-      boat.position.y = -0.25 + Math.sin(t * 1.3) * 0.04;
+      boat.position.y = -0.85 + Math.sin(t * 1.3) * 0.04;
       boat.rotation.z = Math.sin(t * 0.9) * 0.015;
       if (f.phase === 'boarding') {
         f.t += dt;
         const k = Math.min(1, f.t / 0.9), e = k * k * (3 - 2 * k);
-        f.px = f.px + (boat.position.x - f.px) * e * 0.35; f.pz = f.pz + (boat.position.z - f.pz) * e * 0.35; f.py = Math.sin(k * Math.PI) * 0.4 + 0.1 * k;
+        f.px = f.px + (boat.position.x - f.px) * e * 0.35; f.pz = f.pz + (boat.position.z - f.pz) * e * 0.35; f.py = Math.sin(k * Math.PI) * 0.4 - 0.55 * k;
         if (k >= 1) { f.phase = 'sailing'; f.t = 0; f.dist = 0; f.v = 0; env.audio.voice('horn'); }
       } else if (f.phase === 'sailing') {
         const remain = total - f.dist;
@@ -443,7 +443,7 @@ export function createCritters(parent: Group, nIslands: number) {
         const p = posAt(f.dist);
         boat.position.x = p.x; boat.position.z = p.z;
         boat.rotation.y += angDiff(boat.rotation.y, p.h) * (1 - Math.exp(-dt * 4));
-        f.px = p.x; f.pz = p.z; f.py = 0.3;
+        f.px = p.x; f.pz = p.z; f.py = -0.55;
         if (f.dist >= total - 0.01) { f.phase = 'landing'; f.t = 0; env.audio.voice('horn'); }
       } else if (f.phase === 'landing') {
         f.t += dt;
@@ -460,7 +460,7 @@ export function createCritters(parent: Group, nIslands: number) {
   return {
     items, ferry, boat, dust, ferryDock: D1, ferryHome: { x: islandPos(0).x - 0.8, z: islandPos(0).z + 1.8 },
     startFerry(px: number, pz: number) { ferry.phase = 'boarding'; ferry.t = 0; ferry.px = px; ferry.pz = pz; ferry.py = 0; ferry.arrive = false; },
-    endFerry() { ferry.phase = 'docked'; ferry.arrive = false; boat.position.set(D1.x, -0.25, D1.z); boat.rotation.y = Math.PI / 2; },
+    endFerry() { ferry.phase = 'docked'; ferry.arrive = false; boat.position.set(D1.x, -0.85, D1.z); boat.rotation.y = Math.PI / 2; },
     petCat(env: Env) {
       trust = Math.min(1, trust + 0.15); petFx = 1.5;
       if (catState === 'sleep') catState = 'wake';

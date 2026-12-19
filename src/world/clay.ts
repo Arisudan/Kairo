@@ -73,9 +73,11 @@ export function ring(r: number, tube: number, color: Mat, x = 0, y = 0, z = 0) {
   return place(m, x, y, z);
 }
 
+const TREE_PALETTE = [0x93a96a, 0x8fb06a, 0xa7bf86, 0x93a96a, 0xe8b73a, 0xeda3b6, 0xcf5a32, 0x7f9c5c];
 /** A round clay tree. */
-export function tree(x: number, z: number, s = 1, color: number = PAL.sage): Group {
+export function tree(x: number, z: number, s = 1, color?: number): Group {
   const g = new Group();
+  color ??= TREE_PALETTE[Math.abs(Math.round(x * 7.3 + z * 13.1)) % TREE_PALETTE.length];
   g.add(cyl(0.07 * s, 0.1 * s, 0.45 * s, PAL.rock));
   g.add(ball(0.4 * s, color, 0, 0.68 * s, 0));
   g.add(ball(0.28 * s, color, 0.12 * s, 1.05 * s, 0.05 * s));
@@ -86,7 +88,7 @@ export function tree(x: number, z: number, s = 1, color: number = PAL.sage): Gro
 export function pine(x: number, z: number, s = 1): Group {
   const g = new Group();
   g.add(cyl(0.06 * s, 0.08 * s, 0.3 * s, PAL.rock));
-  for (let i = 0; i < 3; i++) g.add(cone((0.44 - i * 0.1) * s, 0.5 * s, i % 2 ? PAL.sageDark : PAL.sage, 0, (0.3 + i * 0.28) * s, 0, 14));
+  for (let i = 0; i < 3; i++) g.add(cone((0.44 - i * 0.1) * s, 0.5 * s, i % 2 ? 0x4b6a47 : 0x5d7d56, 0, (0.3 + i * 0.28) * s, 0, 14));
   g.position.set(x, 0, z);
   return g;
 }

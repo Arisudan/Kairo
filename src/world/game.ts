@@ -5,6 +5,7 @@ import {
 import { blob } from './clay';
 import { createAudio } from './audio';
 import { createCritters, type Env } from './critters';
+import { createSea, type Rect } from './sea';
 import { createPlayer } from './player';
 import { createWorld, islandPos, type WorldItem } from './places';
 
@@ -90,6 +91,12 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     xray.push({ mat: o.material as Material & { opacity: number; transparent: boolean }, corners, c: b.getCenter(new Vector3()), o: 1 });
   });
   const critters = createCritters(world.group, world.count);
+  const seaRects: Rect[] = [];
+  for (let i = 0; i < world.count; i++) {
+    const p = islandPos(i); seaRects.push({ x: p.x, z: p.z, hw: 4, hd: 4 });
+    if (i < world.count - 1) { const q = islandPos(i + 1); seaRects.push({ x: p.x + 5, z: (p.z + q.z) / 2, hw: 1.1, hd: 0.6 }); }
+  }
+  const sea = createSea(world.group, seaRects);
   critters.items.forEach((ci) => world.items.push(ci as WorldItem));
   const player = createPlayer();
   scene.add(player.group);
@@ -1034,6 +1041,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       el.style.pointerEvents = show ? 'auto' : 'none';
       el.tabIndex = show ? 0 : -1;
     });
+    sea.update(time, dt, camera, P.x, P.y, P.z, Math.max(0, duskNow), cam.dist);
     renderer.render(scene, camera);
   };
 
