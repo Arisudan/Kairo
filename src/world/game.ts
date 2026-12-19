@@ -13,7 +13,10 @@ export type Pin = {
   id: string; place: number; kicker: string; title: string; text: string; tags: string[];
   links: { label: string; href: string }[];
 };
-export type Data = { places: Place[]; pins: Pin[]; intro: { name: string; role: string; line: string } };
+export type Data = {
+  places: Place[]; pins: Pin[]; intro: { name: string; role: string; line: string };
+  about: { name: string; intro: string; about: string; focus: string[]; github: string; linkedin: string; email: string; journey: { when: string; what: string; where: string }[]; recognition: string[]; skills: string[] };
+};
 export type Options = { still?: boolean; at?: number; intro?: boolean; pilot?: boolean; card?: string; skate?: boolean; sit?: boolean; dusk?: number };
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -238,6 +241,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   /* ---------- helpers ---------- */
   const say = (s: string) => { dock.live.textContent = s; };
   let toastTimer = 0;
+  let fitMode = false;
   const toast = (html: string, ms = 5200) => {
     dock.hint.innerHTML = html;
     dock.hint.classList.add('on');
@@ -253,6 +257,15 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     bubbles.push({ el, x, y, z, until: time + ms / 1000 });
     if (bubbles.length > 6) bubbles.shift()!.el.remove();
   };
+  const ptags = world.items.filter((i) => i.kind === 'pin').flatMap((it) => {
+    const p = data.pins.find((x) => x.id === it.id);
+    if (!p) return [];
+    const el = document.createElement('div'); el.className = 'w-ptag';
+    const k = document.createElement('span'); k.textContent = p.kicker;
+    const b = document.createElement('b'); b.textContent = p.title;
+    el.append(k, b); bubbleHost.appendChild(el);
+    return [{ it, el }];
+  });
   const tip = document.createElement('div'); tip.className = 'w-tip'; $('world').appendChild(tip);
   const HINTS = [
     `${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} or arrow keys to walk. Click anywhere to go there.`,
@@ -265,7 +278,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   const TOUCH_HINTS = ['Drag the circle to walk. Tap anywhere to go there.', 'Drag to look around. Pinch to zoom.', 'Tap Skate to ride the board', 'Tap Jump to jump', 'Walk to the drone and tap Action to fly it', 'Tap Sit next to a bench'];
   let hintIdx = 0, hintTimer = 0;
 
-  const setPassportBtn = () => { dock.pbtn.textContent = `Passport ${stamped.size}/${world.count}`; };
+  const setPassportBtn = () => { dock.pbtn.querySelector('span')!.textContent = `${stamped.size}/${world.count}`; };
   const openCard = (kind: 'pin' | 'postcard', id: string) => {
     const card = dock.card;
     const q = (s: string) => card.querySelector<HTMLElement>(s)!;
@@ -284,6 +297,14 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
         setPassportBtn();
       } else stampLine = `${pl.stamp} is already in your passport.`;
     }
+    const nav = q('.c-nav');
+    if (kind === 'pin') {
+      const n = data.pins.findIndex((x) => x.id === id);
+      nav.hidden = false; nav.querySelector('span')!.textContent = `${n + 1} of ${data.pins.length}`;
+      nav.dataset.idx = String(n);
+      const it = world.items.find((x) => x.kind === 'pin' && x.id === id);
+      if (it) { cam.ox = it.x - P.x; cam.oz = it.z - P.z; cam.panAt = time; fitMode = false; }
+    } else nav.hidden = true;
     q('.c-kicker').textContent = kicker;
     q('.c-title').textContent = title;
     q('.c-text').textContent = text;
@@ -301,6 +322,30 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     card.classList.add('on');
     sfx.open(); sfx.duck(true);
     cardOpen = 'card';
+    q('.c-close').focus({ preventScroll: true });
+  };
+  const openInfo = (kind: 'about' | 'resume') => {
+    const card = dock.card;
+    const q = (sel: string) => card.querySelector<HTMLElement>(sel)!;
+    card.querySelector<HTMLElement>('.c-nav')!.hidden = true;
+    const esc = (x: string) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+    q('.c-stamp').hidden = true;
+    const lk = q('.c-links'); lk.replaceChildren();
+    const link = (label: string, href: string) => { const a = document.createElement('a'); a.href = href; a.textContent = label; if (!href.startsWith('mailto:')) { a.rel = 'noopener'; a.target = '_blank'; } lk.appendChild(a); };
+    const tg = q('.c-tags'); tg.replaceChildren();
+    if (kind === 'about') {
+      q('.c-kicker').textContent = 'About me'; q('.c-title').textContent = data.about.name;
+      q('.c-text').innerHTML = `${esc(data.about.intro)}<br><br>${esc(data.about.about)}`;
+      data.about.focus.forEach((f) => { const li = document.createElement('li'); li.textContent = f; tg.appendChild(li); });
+      link('GitHub', data.about.github); link('LinkedIn', data.about.linkedin); link('Email', `mailto:${data.about.email}`);
+    } else {
+      q('.c-kicker').textContent = 'Résumé'; q('.c-title').textContent = data.about.name;
+      q('.c-text').innerHTML = data.about.journey.map((j) => `<b>${esc(j.what)}</b><br>${esc(j.where)} · ${esc(j.when)}`).join('<br><br>') +
+        `<br><br><b>Recognition</b><br>${data.about.recognition.map(esc).join('<br>')}`;
+      data.about.skills.forEach((f) => { const li = document.createElement('li'); li.textContent = f; tg.appendChild(li); });
+      link('LinkedIn', data.about.linkedin); link('GitHub', data.about.github);
+    }
+    card.classList.add('on'); sfx.open(); sfx.duck(true); cardOpen = 'card';
     q('.c-close').focus({ preventScroll: true });
   };
   const closeAll = () => {
@@ -393,7 +438,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   };
 
   const press = (code: string) => {
-    if (intro && !still) { if (['Enter', 'Space', 'KeyE', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) begin(); return; }
+    if (intro && !still) { if (code === 'Enter') { openWork(); return; } if (['Space', 'KeyE', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) begin(); return; }
     if (critters.ferry.phase !== 'docked') { if (code === 'Escape') { critters.ferry.phase = 'landing'; critters.ferry.t = 1; } return; }
     if (code === 'Escape') {
       if (cardOpen) return closeAll();
@@ -776,7 +821,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   addEventListener('pointerdown', unlockAudio, { once: true });
   addEventListener('keydown', unlockAudio, { once: true });
   const muteBtn = document.getElementById('w-sound');
-  const paintMute = () => { if (muteBtn) { muteBtn.textContent = sfx.muted() ? 'Sound off' : 'Sound on'; muteBtn.setAttribute('aria-pressed', String(!sfx.muted())); } };
+  const paintMute = () => { if (muteBtn) { muteBtn.setAttribute('aria-pressed', String(!sfx.muted())); muteBtn.setAttribute('aria-label', sfx.muted() ? 'Unmute sound' : 'Mute sound'); } };
   paintMute();
   muteBtn?.addEventListener('click', () => { sfx.unlock(); sfx.setMuted(!sfx.muted()); paintMute(); sfx.tap(); });
   addEventListener('keydown', (e) => {
@@ -832,10 +877,22 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     say(`In the ${data.places[Math.max(0, island)].label}. Use arrow keys or WASD to walk.`);
     hintTimer = 0.4;
   }
+  const openWork = () => { if (intro) begin(); openCard('pin', data.pins[0].id); };
   dock.start.addEventListener('click', begin);
-  dock.title.querySelector('.name')!.textContent = data.intro.name;
-  dock.title.querySelector('.role')!.textContent = data.intro.role;
-  dock.title.querySelector('.line')!.textContent = data.intro.line;
+  $('w-seework').addEventListener('click', openWork);
+  $('w-work').addEventListener('click', () => { if (cardOpen === 'card') closeAll(); openWork(); });
+  $('w-about').addEventListener('click', () => { if (intro) begin(); openInfo('about'); });
+  $('w-resume').addEventListener('click', () => { if (intro) begin(); openInfo('resume'); });
+  const nudgeZoom = (k: number) => { fitMode = false; cam.distGoal = clamp(cam.distGoal * k, 10, 48); };
+  $('w-zin').addEventListener('click', () => nudgeZoom(1 / 1.35));
+  $('w-zout').addEventListener('click', () => nudgeZoom(1.35));
+  $('w-fit').addEventListener('click', () => { if (!intro) fitMode = !fitMode; });
+  $('w-home').addEventListener('click', () => { fitMode = false; cam.ox = cam.oz = 0; cam.distGoal = coarse ? 30 : 26; });
+  dock.card.querySelector('[data-prev]')!.addEventListener('click', () => { const n = data.pins.length, i = Number(dock.card.querySelector<HTMLElement>('.c-nav')!.dataset.idx); openCard('pin', data.pins[(i + n - 1) % n].id); });
+  dock.card.querySelector('[data-next]')!.addEventListener('click', () => { const n = data.pins.length, i = Number(dock.card.querySelector<HTMLElement>('.c-nav')!.dataset.idx); openCard('pin', data.pins[(i + 1) % n].id); });
+  dock.title.querySelector('.name')!.textContent = `Hi, I'm ${data.intro.name.split(' ')[0]} 👋`;
+  dock.title.querySelector('.role')!.textContent = `I'm an embedded systems and robotics engineer. ${data.intro.line}`;
+  dock.title.querySelector('.line')!.textContent = 'Click anywhere to walk. The red pins are my work.';
   setPassportBtn();
 
   /* ---------- frame ---------- */
@@ -917,7 +974,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     const kc = still ? 1 : 1 - Math.exp(-dt * (reduce ? 30 : 5));
     const moving = mode === 'pilot' || Math.hypot(P.vx, P.vz) > 0.3;
     if (intro || (moving && time - cam.panAt > 1.2)) { const k = Math.exp(-dt * (intro ? 5 : 2.5)); cam.ox *= k; cam.oz *= k; }
-    const goal = intro ? overview : { tx: fx + cam.ox, ty: fy, tz: fz + cam.oz, dist: cam.distGoal };
+    const goal = intro || fitMode ? overview : { tx: fx + cam.ox, ty: fy, tz: fz + cam.oz, dist: cam.distGoal };
     cam.tx += (goal.tx - cam.tx) * kc; cam.ty += (goal.ty - cam.ty) * kc; cam.tz += (goal.tz - cam.tz) * kc;
     cam.dist += (goal.dist - cam.dist) * (still ? 1 : 1 - Math.exp(-dt * 3));
     const ce = Math.cos(cam.el);
@@ -946,6 +1003,14 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       const tr = xr.o < 0.99;
       if (tr !== xr.mat.transparent) { xr.mat.transparent = tr; xr.mat.needsUpdate = true; }
       xr.mat.opacity = xr.o;
+    }
+
+    // Work labels sit beside each red pin.
+    for (const pt of ptags) {
+      tmp.set(pt.it.x, 1.85, pt.it.z).project(camera);
+      const x = ((tmp.x + 1) / 2) * innerWidth, y = ((1 - tmp.y) / 2) * innerHeight;
+      pt.el.style.transform = `translate(${(x + 22).toFixed(1)}px, ${(y + 4).toFixed(1)}px) translate(0, -100%)`;
+      pt.el.classList.toggle('on', !intro && cam.dist < 36 && x > -40 && x < innerWidth + 40 && y > 0 && y < innerHeight);
     }
 
     // Speech bubbles follow their speaker.

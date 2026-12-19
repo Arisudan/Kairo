@@ -1,4 +1,4 @@
-import { person, featured, perception, contributions, recognition, journey, stack } from './site';
+import { person, featured, perception, contributions, recognition, journey, stack, focus } from './site';
 
 export type Place = {
   id: string;
@@ -115,4 +115,18 @@ export const intro = {
   name: person.name,
   role: person.role,
   line: 'A small world of the places I have worked and the things I build.',
+};
+
+/** Content for the About me and Résumé panels. */
+export const about = {
+  name: person.name,
+  intro: person.intro,
+  about: person.about,
+  focus: focus.map((f) => f.title),
+  github: person.github,
+  linkedin: person.linkedin,
+  email: person.email,
+  journey,
+  recognition,
+  skills: stack.flatMap((g) => g.items).slice(0, 14),
 };
