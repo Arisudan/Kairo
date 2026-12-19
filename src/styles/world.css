@@ -3,7 +3,7 @@
 .world-on { --ink: #4a3d33; --ink-soft: #7a6857; --red: #c4452f; --paper: #fff4dc; --glass: rgba(255, 244, 220, .84); }
 .world-on body {
   overflow: hidden; color: var(--ink);
-  background: linear-gradient(180deg, #efd6bd 0%, #e1d6c3 44%, #b9cdd0 100%) fixed;
+  background: linear-gradient(180deg, var(--sk0, #efd6bd) 0%, var(--sk1, #e1d6c3) 44%, var(--sk2, #b9cdd0) 100%) fixed;
 }
 .world-on .skip, .world-on .bar, .world-on main, .world-on footer { display: none; }
 .world-on #world { display: block; position: fixed; inset: 0; z-index: 5; font-family: var(--font-body); }
@@ -12,7 +12,7 @@
 
 #world-boot {
   position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; text-align: center; gap: 6px;
-  background: linear-gradient(180deg, #efd6bd 0%, #e1d6c3 44%, #b9cdd0 100%);
+  background: linear-gradient(180deg, var(--sk0, #efd6bd) 0%, var(--sk1, #e1d6c3) 44%, var(--sk2, #b9cdd0) 100%);
   transition: opacity .7s ease, visibility .7s;
 }
 #world-boot b { font-size: 1.3rem; letter-spacing: -.01em; }

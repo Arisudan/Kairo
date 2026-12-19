@@ -1,5 +1,5 @@
 import {
-  AmbientLight, DirectionalLight, HemisphereLight, PerspectiveCamera, Plane, Raycaster, Scene,
+  AmbientLight, Color, DirectionalLight, HemisphereLight, OrthographicCamera, Plane, Raycaster, Scene,
   NeutralToneMapping, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
 import { blob } from './clay';
@@ -13,7 +13,7 @@ export type Pin = {
   links: { label: string; href: string }[];
 };
 export type Data = { places: Place[]; pins: Pin[]; intro: { name: string; role: string; line: string } };
-export type Options = { still?: boolean; at?: number; intro?: boolean; pilot?: boolean; card?: string; skate?: boolean; sit?: boolean };
+export type Options = { still?: boolean; at?: number; intro?: boolean; pilot?: boolean; card?: string; skate?: boolean; sit?: boolean; dusk?: number };
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -35,7 +35,9 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   const sfx = createAudio();
 
   const scene = new Scene();
-  scene.add(new HemisphereLight(0xf8f1e6, 0xc9b49c, 1.45), new AmbientLight(0xffffff, 0.12));
+  const hemi = new HemisphereLight(0xf8f1e6, 0xc9b49c, 1.45);
+  const fill = new DirectionalLight(0xb7c6e6, 0.42);
+  scene.add(hemi, new AmbientLight(0xffffff, 0.12), fill, fill.target);
   const sun = new DirectionalLight(0xffe1bd, 2.5);
   sun.castShadow = true;
   const sres = coarse || still ? 2048 : 3072;
@@ -46,6 +48,27 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
 
+  // Day to dusk: a slow cosine, held near each end (period 420 s).
+  const C = (h: number) => new Color(h);
+  const D = {
+    sun: [C(0xffe1bd), C(0xffbe94)], fill: [C(0xb7c6e6), C(0x9aa2e2)], sky: [C(0xf8f1e6), C(0xf7d6c6)], gnd: [C(0xc9b49c), C(0x8c8296)],
+    g0: [C(0xefd6bd), C(0xf2cbb0)], g1: [C(0xe1d6c3), C(0xcdb9bd)], g2: [C(0xb9cdd0), C(0xa9b6cf)],
+  };
+  const mix = (pair: Color[], t: number) => pair[0].clone().lerp(pair[1], t);
+  let duskNow = -1;
+  const setDusk = (c: number) => {
+    const t = c * c * (3 - 2 * c);
+    if (Math.abs(t - duskNow) < 0.002) return;
+    duskNow = t;
+    sun.color.copy(mix(D.sun, t)); sun.intensity = 2.5 - 0.8 * t;
+    fill.color.copy(mix(D.fill, t)); fill.intensity = 0.42 + 0.18 * t;
+    hemi.color.copy(mix(D.sky, t)); hemi.groundColor.copy(mix(D.gnd, t)); hemi.intensity = 1.45 - 0.3 * t;
+    const st = document.documentElement.style;
+    st.setProperty('--sk0', '#' + mix(D.g0, t).getHexString());
+    st.setProperty('--sk1', '#' + mix(D.g1, t).getHexString());
+    st.setProperty('--sk2', '#' + mix(D.g2, t).getHexString());
+  };
+
   const world = createWorld();
   scene.add(world.group);
   const player = createPlayer();
@@ -53,7 +76,10 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   const pShadow = blob(0.9, 0.28);
   scene.add(pShadow);
 
-  const camera = new PerspectiveCamera(22, 1, 0.5, 400);
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 220);
+  const TANH = 0.194; // half-height per unit of cam.dist, matches the old 22 degree lens
+  const CAM_EL = 0.683; // view direction (1, 1.15, 1)
+  let aspect = 1;
 
   /* ---------- state ---------- */
   const spawn = (i: number) => ({ x: islandPos(i).x - 0.8, z: islandPos(i).z + 1.8 });
@@ -70,7 +96,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   const ball = { mode: 'rest' as 'rest' | 'held' | 'fly', x: world.ballHome.x, y: 0.17, z: world.ballHome.z, vx: 0, vy: 0, vz: 0 };
   const stamped = new Set<string>((() => { try { return JSON.parse(localStorage.getItem('wPassport') ?? '[]'); } catch { return []; } })());
 
-  const cam = { az: Math.PI / 4, el: 0.62, dist: 17, tx: 0, ty: 0.6, tz: 0, distGoal: coarse ? 20 : 16 };
+  const cam = { az: Math.PI / 4, el: CAM_EL, dist: 17, tx: 0, ty: 0.6, tz: 0, distGoal: coarse ? 30 : 26, ox: 0, oz: 0, panAt: -9 };
   let overview = { tx: 0, ty: 0, tz: 0, dist: 60 };
 
   const keys = new Set<string>();
@@ -94,14 +120,13 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   const resize = () => {
     renderer.setPixelRatio(dpr);
     renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
+    aspect = innerWidth / innerHeight;
     overview = fitOverview();
   };
   function fitOverview() {
     const b = world.bounds();
     const cx = (b.minX + b.maxX) / 2;
-    const el = 0.62, az = Math.PI / 4;
+    const el = CAM_EL, az = Math.PI / 4;
     const f = new Vector3(-Math.sin(az) * Math.cos(el), -Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
     const right = new Vector3().crossVectors(f, new Vector3(0, 1, 0)).normalize();
     const up = new Vector3().crossVectors(right, f).normalize();
@@ -114,8 +139,8 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
         rMin = Math.min(rMin, r); rMax = Math.max(rMax, r); uMin = Math.min(uMin, u); uMax = Math.max(uMax, u);
       }
     }
-    const vt = Math.tan((camera.fov * Math.PI) / 360);
-    const halfH = Math.max(((uMax - uMin) / 2) / 0.7, ((rMax - rMin) / 2) * 1.04 / camera.aspect);
+    const vt = TANH;
+    const halfH = Math.max(((uMax - uMin) / 2) / 0.7, ((rMax - rMin) / 2) * 1.04 / aspect);
     const dist = halfH / vt;
     const shift = (uMin + uMax) / 2 - halfH * 0.18; // scene sits high, text below
     const t = new Vector3(cx, 0, 0).addScaledVector(up, shift);
@@ -294,7 +319,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     dock.hud.classList.add('on');
     dock.touch.classList.add('pilot');
     dock.prompt.classList.remove('on');
-    cam.distGoal = coarse ? 13 : 11;
+    cam.distGoal = coarse ? 20 : 17;
     toast(`Pilot mode. ${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} move, ${kbd('Space')} up, ${kbd('Shift')} down, ${kbd('Q')}${kbd('E')} turn, ${kbd('Esc')} land`, 7000);
     say('Piloting the drone');
   }
@@ -309,7 +334,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     Q.y = 0.16;
     dock.hud.classList.remove('on');
     dock.touch.classList.remove('pilot');
-    cam.distGoal = coarse ? 20 : 16;
+    cam.distGoal = coarse ? 30 : 26;
     say('Landed');
   };
   const updatePilot = (dt: number) => {
@@ -351,8 +376,6 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     const lf = sn * Q.vx + cs * Q.vz, lr = cs * Q.vx - sn * Q.vz;
     Q.tiltP += (clamp(lf / 6, -1, 1) * 0.35 - Q.tiltP) * (1 - Math.exp(-dt * 6));
     Q.tiltR += (clamp(lr / 6, -1, 1) * 0.35 - Q.tiltR) * (1 - Math.exp(-dt * 6));
-    // Camera swings behind the nose.
-    cam.az += angDiff(cam.az, Q.yaw + Math.PI) * (1 - Math.exp(-dt * 2.2));
     const el = dock.hud;
     el.querySelector('.p-alt')!.textContent = Math.max(0, Q.y - 0.16).toFixed(1);
     el.querySelector('.p-spd')!.textContent = Math.hypot(Q.vx, Q.vz).toFixed(1);
@@ -547,11 +570,16 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch0) cam.distGoal = clamp(cam.distGoal * (pinch0 / d), 7, 38);
+      if (pinch0) cam.distGoal = clamp(cam.distGoal * (pinch0 / d), 10, 48);
       pinch0 = d; dragged = true; return;
     }
     if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) dragged = true;
-    if (dragged && mode === 'walk') { cam.az -= dx * 0.006; cam.el = clamp(cam.el + dy * 0.004, 0.3, 1.1); }
+    if (dragged && !intro) {
+      const upp = (2 * cam.dist * TANH) / innerHeight, ca = Math.cos(cam.az), sa = Math.sin(cam.az);
+      cam.ox += -dx * upp * ca + (dy * upp / Math.sin(cam.el)) * -sa;
+      cam.oz += dx * upp * sa + (dy * upp / Math.sin(cam.el)) * -ca;
+      cam.panAt = time;
+    }
   });
   const upPtr = (e: PointerEvent) => {
     pointers.delete(e.pointerId);
@@ -564,7 +592,16 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
   addEventListener('wheel', (e) => {
     if (cardOpen || (e.target instanceof HTMLElement && e.target.closest('.sheet'))) return;
-    if (!intro) cam.distGoal = clamp(cam.distGoal * (1 + e.deltaY * 0.0012), 7, 38);
+    if (intro) return;
+    const old = cam.distGoal, nw = clamp(old * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), 10, 48);
+    // Keep the point under the cursor fixed while zooming.
+    ndc.set((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
+    ray.setFromCamera(ndc, camera);
+    if (ray.ray.intersectPlane(ground0, hit)) {
+      const k = 1 - nw / old;
+      cam.ox += (hit.x - cam.tx) * k; cam.oz += (hit.z - cam.tz) * k; cam.panAt = time;
+    }
+    cam.distGoal = nw;
   }, { passive: true });
   const unlockAudio = () => sfx.unlock();
   addEventListener('pointerdown', unlockAudio, { once: true });
@@ -696,14 +733,21 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     // Camera.
     const fx = mode === 'pilot' ? Q.x : P.x, fy = mode === 'pilot' ? Q.y : 0.6, fz = mode === 'pilot' ? Q.z : P.z;
     const kc = still ? 1 : 1 - Math.exp(-dt * (reduce ? 30 : 5));
-    const goal = intro ? overview : { tx: fx, ty: fy, tz: fz, dist: cam.distGoal };
+    const moving = mode === 'pilot' || Math.hypot(P.vx, P.vz) > 0.3;
+    if (intro || (moving && time - cam.panAt > 1.2)) { const k = Math.exp(-dt * (intro ? 5 : 2.5)); cam.ox *= k; cam.oz *= k; }
+    const goal = intro ? overview : { tx: fx + cam.ox, ty: fy, tz: fz + cam.oz, dist: cam.distGoal };
     cam.tx += (goal.tx - cam.tx) * kc; cam.ty += (goal.ty - cam.ty) * kc; cam.tz += (goal.tz - cam.tz) * kc;
     cam.dist += (goal.dist - cam.dist) * (still ? 1 : 1 - Math.exp(-dt * 3));
     const ce = Math.cos(cam.el);
-    camera.position.set(cam.tx + Math.sin(cam.az) * ce * cam.dist, cam.ty + Math.sin(cam.el) * cam.dist, cam.tz + Math.cos(cam.az) * ce * cam.dist);
+    camera.position.set(cam.tx + Math.sin(cam.az) * ce * 60, cam.ty + Math.sin(cam.el) * 60, cam.tz + Math.cos(cam.az) * ce * 60);
     camera.lookAt(cam.tx, cam.ty, cam.tz);
+    const hh = cam.dist * TANH;
+    camera.left = -hh * aspect; camera.right = hh * aspect; camera.top = hh; camera.bottom = -hh;
+    camera.updateProjectionMatrix();
     const ext = intro ? 36 : 16;
     if (sc.right !== ext) { sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix(); }
+    fill.position.set(cam.tx + 18, 10, cam.tz - 12); fill.target.position.set(cam.tx, 0, cam.tz);
+    setDusk(opts.dusk !== undefined ? opts.dusk : 0.5 - 0.5 * Math.cos((time / 420) * Math.PI * 2));
     sun.position.set(cam.tx - 8, 22, cam.tz + 9);
     sun.target.position.set(cam.tx, 0, cam.tz);
     camera.updateMatrixWorld();
@@ -714,7 +758,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
       tmp.copy(anchor(i));
       tmp.project(camera);
       const x = ((tmp.x + 1) / 2) * innerWidth, y = ((1 - tmp.y) / 2) * innerHeight;
-      const show = (intro || cam.dist > 22) && tmp.z < 1 && x > -60 && x < innerWidth + 60 && y > 0 && y < lowest;
+      const show = (intro || cam.dist > 36) && tmp.z < 1 && x > -60 && x < innerWidth + 60 && y > 0 && y < lowest;
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 0)`;
       el.style.opacity = show ? '1' : '0';
       el.style.pointerEvents = show ? 'auto' : 'none';

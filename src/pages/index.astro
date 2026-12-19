@@ -333,7 +333,7 @@ const nav = [
             start(document.getElementById('world-canvas') as HTMLCanvasElement, data, still
               ? {
                   still: true, at: n('at'), intro: params.has('intro') ? true : undefined, pilot: params.has('pilot'),
-                  card: params.get('card') ?? undefined, skate: params.has('skate'), sit: params.has('sit'),
+                  card: params.get('card') ?? undefined, skate: params.has('skate'), sit: params.has('sit'), dusk: params.has('dusk') ? Number(params.get('dusk')) : undefined,
                 }
               : {});
             document.getElementById('world')!.classList.add('ready');
