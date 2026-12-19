@@ -102,7 +102,7 @@ function cabModel() {
 }
 function boatModel() {
   const g = new Group();
-  g.add(box(1.5, 0.3, 3.6, 0xf3ecd9, 0, 0, 0, 0.14), box(1.54, 0.08, 3.64, PAL.red, 0, 0.26, 0, 0.03), box(1.0, 0.7, 1.4, PAL.white, 0, 0.55, -0.4, 0.1), box(1.1, 0.08, 1.5, PAL.apricot, 0, 0.92, -0.4, 0.04));
+  g.add(box(1.5, 0.3, 3.6, 0xf3ecd9, 0, 0, 0, 0.14), box(1.54, 0.08, 3.64, 0xe2cdb4, 0, 0.26, 0, 0.03), box(1.0, 0.7, 1.4, PAL.white, 0, 0.55, -0.4, 0.1), box(1.1, 0.08, 1.5, PAL.apricot, 0, 0.92, -0.4, 0.04));
   g.add(cyl(0.1, 0.1, 0.5, PAL.red, 0, 1.0, -0.7, 14), box(0.9, 0.18, 0.02, 0x9fb8c0, 0, 0.62, 0.32, 0.02));
   [-0.7, 0.7].forEach((x) => g.add(box(0.05, 0.3, 1.8, PAL.cream, x, 0.3, 1.0, 0.02)));
   g.traverse((o) => { if (o instanceof Mesh) o.castShadow = true; });

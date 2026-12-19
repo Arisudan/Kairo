@@ -53,7 +53,7 @@ function pinMarker(): Group {
   g.position.y = 1.05;
   const wrap = new Group();
   wrap.add(g);
-  const base = ring(0.5, 0.035, redMat, 0, 0.03, 0);
+  const base = ring(0.5, 0.035, PAL.white, 0, 0.03, 0);
   base.castShadow = false;
   wrap.add(base);
   wrap.userData.bobber = g;
@@ -87,7 +87,7 @@ function postcardMarker(stamp: string): Group {
   card.position.y = 0.7;
   g.add(post, card);
   g.userData.bobber = card;
-  const base = ring(0.5, 0.035, redMat, 0, 0.03, 0);
+  const base = ring(0.5, 0.035, PAL.white, 0, 0.03, 0);
   base.castShadow = false;
   g.add(base);
   return g;
@@ -154,7 +154,7 @@ function hangar(): Local & { quadHome: { x: number; z: number } } {
   shed.add(box(1.1, 1.1, 0.06, PAL.ink, 0, 0, 1.12, 0.03), box(0.6, 0.4, 0.06, PAL.sea, -0.9, 0.7, 1.12, 0.02));
   c.group.add(shed);
   solid(c, -2.1, -2.2, 1.7, 2.6);
-  c.group.add(cyl(1.55, 1.6, 0.08, PAL.white, 1.0, 0, 0.9, 48), ring(1.3, 0.04, redMat, 1.0, 0.09, 0.9), ring(1.0, 0.025, redMat, 1.0, 0.09, 0.9));
+  c.group.add(cyl(1.55, 1.6, 0.08, PAL.white, 1.0, 0, 0.9, 48), ring(1.3, 0.04, PAL.white, 1.0, 0.09, 0.9), ring(1.0, 0.025, PAL.white, 1.0, 0.09, 0.9));
   c.items.push({ kind: 'drone', id: 'drone', x: 1.0, z: 0.9, r: 2.3, label: 'Fly the drone' });
   // Survey patch with a dashed boundary and a flown path.
   const field = group2(box(2.6, 0.05, 2.0, PAL.sage, 0, 0, 0, 0.03), [2.0, -1.9]);
@@ -297,7 +297,7 @@ function jayem(): Local {
   c.group.add(hall);
   solid(c, -1.0, -2.1, 2.5, 2.6);
   const car = new Group();
-  car.add(box(1.7, 0.45, 0.8, PAL.red, 0, 0.18, 0, 0.14), box(0.9, 0.4, 0.7, PAL.white, -0.1, 0.6, 0, 0.12));
+  car.add(box(1.7, 0.45, 0.8, PAL.sand, 0, 0.18, 0, 0.14), box(0.9, 0.4, 0.7, PAL.white, -0.1, 0.6, 0, 0.12));
   [[-0.55, 0.38], [0.55, 0.38], [-0.55, -0.38], [0.55, -0.38]].forEach(([x, z]) => {
     const w = cyl(0.2, 0.2, 0.14, PAL.ink, x, 0.0, z, 18);
     w.rotation.x = Math.PI / 2;
@@ -409,7 +409,7 @@ export function createWorld(): World {
         group.add(step);
       }
       [-0.7, 0.7].forEach((dz) => {
-        group.add(box(2.2, 0.06, 0.06, PAL.red, p.x + 5, 0.5, zb + dz, 0));
+        group.add(box(2.2, 0.06, 0.06, PAL.rockDark, p.x + 5, 0.5, zb + dz, 0));
         [-1, 0, 1].forEach((k) => group.add(box(0.08, 0.5, 0.08, PAL.rockDark, p.x + 5 + k * 1.0, 0, zb + dz, 0.02)));
       });
     }
