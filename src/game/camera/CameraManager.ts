@@ -1,0 +1,190 @@
+import {
+  Camera,
+  OrthographicCamera,
+  PerspectiveCamera,
+  Raycaster,
+  Vector3,
+  type Object3D,
+} from 'three';
+import type { GameMode } from '../core/types';
+
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+
+export class CameraManager {
+  readonly ortho: OrthographicCamera;
+  readonly persp: PerspectiveCamera;
+  private mode: GameMode = 'town';
+
+  // Town View (Orthographic) state
+  private isoOffset = new Vector3(24, 20, 24);
+  readonly overviewTarget = new Vector3(6.5, 1.0, 0);
+  readonly isoTarget = new Vector3(6.5, 1.0, 0);
+  readonly isoGoalTarget = new Vector3(6.5, 1.0, 0);
+  isoZoom = 0.72;
+  isoGoalZoom = 0.72;
+  private savedView: { target: Vector3; zoom: number } | null = null;
+
+  // Adventure Mode (Third-Person Perspective) state
+  private tpYaw = Math.PI * 0.25;
+  private tpPitch = 0.42;
+  private tpPresets = [4.8, 7.0, 9.6];
+  private tpPresetIdx = 1;
+  private tpGoalDist = 7.0;
+  private tpDist = 7.0;
+  private tpLookAt = new Vector3();
+  private raycaster = new Raycaster();
+
+  private coarse = false;
+
+  constructor() {
+    this.ortho = new OrthographicCamera(-10, 10, 10, -10, 0.1, 180);
+    this.persp = new PerspectiveCamera(48, innerWidth / Math.max(1, innerHeight), 0.15, 220);
+    this.updateCoarse();
+    this.isoZoom = this.getOverviewZoom();
+    this.isoGoalZoom = this.isoZoom;
+  }
+
+  get activeCamera(): Camera {
+    return this.mode === 'town' ? this.ortho : this.persp;
+  }
+
+  get currentMode(): GameMode {
+    return this.mode;
+  }
+
+  get adventureYaw(): number {
+    return this.mode === 'town' ? Math.PI * 0.25 : this.tpYaw;
+  }
+
+  getOverviewZoom(): number {
+    return this.coarse ? 0.40 : 0.72;
+  }
+
+  updateCoarse() {
+    this.coarse = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
+  }
+
+  resize() {
+    this.updateCoarse();
+    const aspect = innerWidth / Math.max(1, innerHeight);
+    this.persp.aspect = aspect;
+    this.persp.updateProjectionMatrix();
+    this.updateOrthoProjection();
+  }
+
+  private updateOrthoProjection() {
+    const aspect = innerWidth / Math.max(1, innerHeight);
+    const halfH = (this.coarse ? 9.2 : 7.6) / this.isoZoom;
+    const halfW = halfH * aspect;
+    this.ortho.left = -halfW;
+    this.ortho.right = halfW;
+    this.ortho.top = halfH;
+    this.ortho.bottom = -halfH;
+    this.ortho.position.copy(this.isoTarget).add(this.isoOffset);
+    this.ortho.lookAt(this.isoTarget);
+    this.ortho.updateProjectionMatrix();
+  }
+
+  setMode(mode: GameMode, playerPos?: Vector3) {
+    this.mode = mode;
+    if (mode === 'adventure' && playerPos) {
+      this.tpLookAt.set(playerPos.x, playerPos.y + 1.0, playerPos.z);
+    } else if (mode === 'town' && playerPos) {
+      this.isoGoalTarget.set(playerPos.x, 1.0, playerPos.z);
+    }
+  }
+
+  cycleThirdPersonPreset() {
+    this.tpPresetIdx = (this.tpPresetIdx + 1) % this.tpPresets.length;
+    this.tpGoalDist = this.tpPresets[this.tpPresetIdx];
+  }
+
+  panTown(dx: number, dy: number) {
+    const scale = (this.coarse ? 18 : 15) / (innerHeight * this.isoZoom);
+    const panX = (-dx - dy) * scale * 0.707;
+    const panZ = (dx - dy) * scale * 0.707;
+    this.isoGoalTarget.x = clamp(this.isoGoalTarget.x + panX, -12, 24);
+    this.isoGoalTarget.z = clamp(this.isoGoalTarget.z + panZ, -14, 14);
+  }
+
+  orbitThirdPerson(dx: number, dy: number) {
+    this.tpYaw -= dx * 0.0065;
+    this.tpPitch = clamp(this.tpPitch + dy * 0.005, 0.14, 1.15);
+  }
+
+  zoomBy(factor: number) {
+    if (this.mode === 'town') {
+      this.isoGoalZoom = clamp(this.isoGoalZoom * factor, 0.3, 2.6);
+    } else {
+      this.tpGoalDist = clamp(this.tpGoalDist / factor, 3.2, 13.0);
+    }
+  }
+
+  focusOverview() {
+    this.savedView = null;
+    this.isoGoalTarget.copy(this.overviewTarget);
+    this.isoGoalZoom = this.getOverviewZoom();
+  }
+
+  focusPoint(x: number, z: number, zoom: number, saveCurrent = false) {
+    if (saveCurrent && !this.savedView) {
+      this.savedView = { target: this.isoGoalTarget.clone(), zoom: this.isoGoalZoom };
+    }
+    this.isoGoalTarget.set(x, 1.0, z);
+    this.isoGoalZoom = this.coarse ? Math.min(zoom, 0.92) : zoom;
+  }
+
+  restoreSavedView() {
+    if (!this.savedView) return;
+    this.isoGoalTarget.copy(this.savedView.target);
+    this.isoGoalZoom = this.savedView.zoom;
+    this.savedView = null;
+  }
+
+  update(dt: number, playerPos: Vector3, colliders: Object3D[]): Vector3 {
+    const damp = 1 - Math.exp(-9 * dt);
+
+    if (this.mode === 'town') {
+      this.isoTarget.lerp(this.isoGoalTarget, damp);
+      this.isoZoom += (this.isoGoalZoom - this.isoZoom) * damp;
+      this.updateOrthoProjection();
+      return this.isoTarget;
+    }
+
+    // Adventure Mode third-person follow camera with raycast obstacle avoidance
+    const desiredLook = new Vector3(playerPos.x, playerPos.y + 1.05, playerPos.z);
+    this.tpLookAt.lerp(desiredLook, 1 - Math.exp(-12 * dt));
+
+    const horiz = Math.cos(this.tpPitch) * this.tpGoalDist;
+    const vert = Math.sin(this.tpPitch) * this.tpGoalDist;
+    const offset = new Vector3(
+      Math.sin(this.tpYaw) * horiz,
+      vert,
+      Math.cos(this.tpYaw) * horiz,
+    );
+
+    const dir = offset.clone().normalize();
+    let maxDist = this.tpGoalDist;
+
+    if (colliders.length > 0) {
+      this.raycaster.set(this.tpLookAt, dir);
+      this.raycaster.far = this.tpGoalDist;
+      const hits = this.raycaster.intersectObjects(colliders, true);
+      for (const h of hits) {
+        if (h.object.name.startsWith('ENG_') || h.object.name.startsWith('ROB_') || h.object.name.startsWith('HQ_') || h.object.name.startsWith('CS_') || h.object.name.startsWith('BW_') || h.object.name.startsWith('Hangar_')) {
+          if (h.distance > 0.6 && h.distance < maxDist) {
+            maxDist = Math.max(1.4, h.distance - 0.35);
+            break;
+          }
+        }
+      }
+    }
+
+    this.tpDist += (maxDist - this.tpDist) * (1 - Math.exp(-14 * dt));
+    const camPos = this.tpLookAt.clone().addScaledVector(dir, this.tpDist);
+    camPos.y = Math.max(0.65, camPos.y);
+    this.persp.position.copy(camPos);
+    this.persp.lookAt(this.tpLookAt);
+    return this.tpLookAt;
+  }
+}

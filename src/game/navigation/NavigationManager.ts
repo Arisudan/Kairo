@@ -1,0 +1,203 @@
+import { Box3, Mesh, Vector3, type Object3D } from 'three';
+
+const IGNORED_PREFIXES = [
+  'ENG_EarthBase', 'ENG_WaterStep', 'ENG_Curb', 'ENG_Plaza', 'ENG_ParkRetain', 'ENG_ParkLawn',
+  'ENG_ParkHill', 'ENG_Stepping', 'ENG_Tuft', 'ENG_Pebble', 'ENG_Road_', 'ENG_Quadrotor',
+  'ROB_EarthBase', 'ROB_WaterStep', 'ROB_Curb', 'ROB_Plaza', 'ROB_Road_', 'ROB_TestLawn',
+  'ROB_Tuft', 'ROB_Pebble', 'ROB_CageQuadrotor', 'Pad_', 'Cage_Floor', 'Cage_Pad',
+  'MARKER_', 'Hangar_Floor', 'Pier_',
+];
+
+export type AABB2D = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+export class NavigationManager {
+  private obstacles: AABB2D[] = [];
+  private minX = -6.0;
+  private maxX = 19.0;
+  private minZ = -5.5;
+  private maxZ = 5.5;
+  private cellSize = 0.5;
+  private cols = 0;
+  private rows = 0;
+  private blocked: Uint8Array = new Uint8Array(0);
+
+  buildFromRoots(roots: Object3D[]) {
+    this.obstacles = [];
+    const box = new Box3();
+
+    for (const root of roots) {
+      root.updateMatrixWorld(true);
+      root.traverse((obj) => {
+        if (!(obj instanceof Mesh)) return;
+        const n = obj.name;
+        if (IGNORED_PREFIXES.some((p) => n.startsWith(p))) return;
+
+        box.setFromObject(obj);
+        // Only treat objects at character height (0.22m .. 2.2m) as walkable obstacles
+        if (box.max.y < 0.23 || box.min.y > 2.0) return;
+        const w = box.max.x - box.min.x;
+        const d = box.max.z - box.min.z;
+        if (w > 10 || d > 10) return; // skip huge ground slabs
+
+        this.obstacles.push({
+          minX: box.min.x,
+          maxX: box.max.x,
+          minZ: box.min.z,
+          maxZ: box.max.z,
+        });
+      });
+    }
+
+    this.cols = Math.ceil((this.maxX - this.minX) / this.cellSize);
+    this.rows = Math.ceil((this.maxZ - this.minZ) / this.cellSize);
+    this.blocked = new Uint8Array(this.cols * this.rows);
+
+    const pad = 0.30;
+    for (let r = 0; r < this.rows; r++) {
+      const z = this.minZ + (r + 0.5) * this.cellSize;
+      for (let c = 0; c < this.cols; c++) {
+        const x = this.minX + (c + 0.5) * this.cellSize;
+        if (this.isPointBlocked(x, z, pad)) {
+          this.blocked[r * this.cols + c] = 1;
+        }
+      }
+    }
+  }
+
+  getObstacles(): AABB2D[] {
+    return this.obstacles;
+  }
+
+  isInsideBounds(x: number, z: number): boolean {
+    return x >= this.minX && x <= this.maxX && z >= this.minZ && z <= this.maxZ;
+  }
+
+  isPointBlocked(x: number, z: number, pad = 0.28): boolean {
+    if (!this.isInsideBounds(x, z)) return true;
+    for (const o of this.obstacles) {
+      if (x >= o.minX - pad && x <= o.maxX + pad && z >= o.minZ - pad && z <= o.maxZ + pad) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Smooth circle-vs-AABB collision sliding for Adventure Mode WASD movement. */
+  resolveMovement(curX: number, curZ: number, nextX: number, nextZ: number, radius = 0.28): [number, number] {
+    let x = Math.min(this.maxX - radius, Math.max(this.minX + radius, nextX));
+    let z = Math.min(this.maxZ - radius, Math.max(this.minZ + radius, nextZ));
+
+    // Try X then Z separately if combined target hits an obstacle
+    if (this.isPointBlocked(x, z, radius)) {
+      const xOk = !this.isPointBlocked(x, curZ, radius);
+      const zOk = !this.isPointBlocked(curX, z, radius);
+      if (xOk && !zOk) return [x, curZ];
+      if (zOk && !xOk) return [curX, z];
+      return [curX, curZ];
+    }
+    return [x, z];
+  }
+
+  private toCell(x: number, z: number): [number, number] {
+    const c = Math.max(0, Math.min(this.cols - 1, Math.floor((x - this.minX) / this.cellSize)));
+    const r = Math.max(0, Math.min(this.rows - 1, Math.floor((z - this.minZ) / this.cellSize)));
+    return [c, r];
+  }
+
+  private toWorld(c: number, r: number): Vector3 {
+    return new Vector3(
+      this.minX + (c + 0.5) * this.cellSize,
+      0.16,
+      this.minZ + (r + 0.5) * this.cellSize,
+    );
+  }
+
+  private findNearestWalkable(c: number, r: number): [number, number] | null {
+    if (!this.blocked[r * this.cols + c]) return [c, r];
+    for (let rad = 1; rad <= 6; rad++) {
+      for (let dr = -rad; dr <= rad; dr++) {
+        for (let dc = -rad; dc <= rad; dc++) {
+          const nc = c + dc;
+          const nr = r + dr;
+          if (nc >= 0 && nc < this.cols && nr >= 0 && nr < this.rows && !this.blocked[nr * this.cols + nc]) {
+            return [nc, nr];
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /** A* pathfinding for Town View point-and-click character navigation. */
+  findPath(from: Vector3, to: Vector3): Vector3[] {
+    if (!this.cols || !this.rows) return [];
+    const startRaw = this.toCell(from.x, from.z);
+    const goalRaw = this.toCell(to.x, to.z);
+    const start = this.findNearestWalkable(startRaw[0], startRaw[1]);
+    const goal = this.findNearestWalkable(goalRaw[0], goalRaw[1]);
+    if (!start || !goal) return [];
+
+    const total = this.cols * this.rows;
+    const gScore = new Float32Array(total).fill(Infinity);
+    const fScore = new Float32Array(total).fill(Infinity);
+    const cameFrom = new Int32Array(total).fill(-1);
+    const closed = new Uint8Array(total);
+
+    const idx = (c: number, r: number) => r * this.cols + c;
+    const sIdx = idx(start[0], start[1]);
+    const gIdx = idx(goal[0], goal[1]);
+
+    gScore[sIdx] = 0;
+    fScore[sIdx] = Math.hypot(goal[0] - start[0], goal[1] - start[1]);
+    const open: number[] = [sIdx];
+
+    const dirs = [
+      [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+      [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414],
+    ];
+
+    while (open.length > 0) {
+      let bestPos = 0;
+      for (let i = 1; i < open.length; i++) {
+        if (fScore[open[i]] < fScore[open[bestPos]]) bestPos = i;
+      }
+      const cur = open.splice(bestPos, 1)[0];
+      if (cur === gIdx) {
+        const path: Vector3[] = [];
+        let k = cur;
+        while (k !== -1 && k !== sIdx) {
+          const r = Math.floor(k / this.cols);
+          const c = k % this.cols;
+          path.push(this.toWorld(c, r));
+          k = cameFrom[k];
+        }
+        path.reverse();
+        return path;
+      }
+
+      closed[cur] = 1;
+      const cr = Math.floor(cur / this.cols);
+      const cc = cur % this.cols;
+
+      for (const [dc, dr, cost] of dirs) {
+        const nc = cc + dc;
+        const nr = cr + dr;
+        if (nc < 0 || nc >= this.cols || nr < 0 || nr >= this.rows) continue;
+        const nIdx = idx(nc, nr);
+        if (closed[nIdx] || this.blocked[nIdx]) continue;
+        // Prevent diagonal corner-cutting
+        if (dc !== 0 && dr !== 0 && (this.blocked[idx(cc + dc, cr)] || this.blocked[idx(cc, cr + dr)])) continue;
+
+        const tentative = gScore[cur] + cost;
+        if (tentative < gScore[nIdx]) {
+          cameFrom[nIdx] = cur;
+          gScore[nIdx] = tentative;
+          fScore[nIdx] = tentative + Math.hypot(goal[0] - nc, goal[1] - nr);
+          if (!open.includes(nIdx)) open.push(nIdx);
+        }
+      }
+    }
+
+    return [];
+  }
+}
