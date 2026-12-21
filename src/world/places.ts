@@ -345,6 +345,7 @@ function psg(): Local {
   // An open book as the pin's prop.
   c.group.add(box(0.8, 0.08, 0.6, PAL.white, 1.8, 0.2, 1.1, 0.03), box(0.04, 0.1, 0.6, PAL.red, 1.8, 0.2, 1.1, 0), cyl(0.5, 0.55, 0.2, PAL.sand, 1.8, 0, 1.1, 24));
   addPin(c, 'stack', 1.8, 1.1, 'Open my stack');
+  addPin(c, 'more', -0.4, 0.4, 'Open smaller builds');
   addCard(c, 'psg', 'PSG', -2.5, 1.4);
   addBench(c, -0.4, 2.4, 0);
   c.group.add(tree(-3.2, -0.4, 1.1), tree(3.2, -0.4, 1), pine(3.3, 3.2, 1), tree(-3.2, 3.2, 0.9));

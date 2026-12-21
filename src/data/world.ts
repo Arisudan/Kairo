@@ -1,4 +1,4 @@
-import { person, featured, perception, contributions, recognition, journey, stack, focus } from './site';
+import { person, featured, perception, more, contributions, recognition, journey, stack, focus } from './site';
 
 export type Place = {
   id: string;
@@ -19,6 +19,7 @@ export type Pin = {
   text: string;
   tags: string[];
   links: { label: string; href: string }[];
+  facts?: [string, string][];
 };
 
 const gh = (p: { name: string; href: string }) => ({ label: `${p.name} on GitHub`, href: p.href });
@@ -63,22 +64,27 @@ export const pins: Pin[] = [
   {
     id: 'sweepsar', place: 0, kicker: featured[0].tag, title: featured[0].name,
     text: featured[0].text, tags: featured[0].stack, links: [gh(featured[0])],
+    facts: [['Status', 'Released: v0.4.0 on PyPI, MIT'], ['Why it exists', 'Survey planning for search and rescue that works offline, with no dependencies.'], ['Limits', 'Planning only. It never connects to, arms or controls a vehicle.'], ['My part', 'Author and maintainer'], ['Last update', 'Dec 2026']],
   },
   {
     id: 'walle', place: 0, kicker: featured[2].tag, title: featured[2].name,
     text: featured[2].text, tags: featured[2].stack, links: [gh(featured[2])],
+    facts: [['Status', 'Public repository, two editions (base and max)'], ['Why it exists', 'One application for telemetry, live video and AI engines on an FPV drone.'], ['My part', 'Author of the repository'], ['Last update', 'Oct 2026']],
   },
   {
     id: 'drone15', place: 1, kicker: featured[1].tag, title: featured[1].name,
     text: featured[1].text, tags: featured[1].stack, links: [gh(featured[1])],
+    facts: [['Status', 'In progress: the repository is a setup and progress log'], ['Last update', 'Oct 2026']],
   },
   {
     id: 'slam', place: 1, kicker: 'Perception', title: perception[0].name,
     text: perception[0].text, tags: perception[0].stack, links: [gh(perception[0])],
+    facts: [['Status', 'Published guide'], ['Why it exists', 'Takes a beginner from a fresh Ubuntu 24.04 install to a working ORB-SLAM3 system.'], ['My part', 'Author of the guide'], ['Last update', 'Aug 2026']],
   },
   {
     id: 'toolkit', place: 1, kicker: featured[3].tag, title: featured[3].name,
     text: featured[3].text, tags: featured[3].stack, links: [gh(featured[3])],
+    facts: [['Status', 'Released: v0.1.1'], ['Why it exists', 'Analyse Betaflight Blackbox CSV logs with the Python standard library only.'], ['My part', 'Author and maintainer'], ['Last update', 'Dec 2026']],
   },
   {
     id: 'ieee', place: 2, kicker: 'Recognition', title: 'IEEE and leadership',
@@ -92,6 +98,13 @@ export const pins: Pin[] = [
     id: 'stack', place: 4, kicker: 'Stack', title: 'What I build with',
     text: 'Flight, robotics, perception and embedded tooling.',
     tags: [...group('Languages'), ...group('Flight and robotics'), ...group('Perception and AI')], links: [],
+  },
+  {
+    id: 'more', place: 4, kicker: 'More projects', title: 'Smaller builds and experiments',
+    text: 'Perception notes, apps and datasets that sit beside the main projects.',
+    tags: ['YOLOv8', 'OpenCV', 'Tesseract.js', 'Speech input'],
+    facts: [['Walle FPV', 'Stage 1 (dataset preparation) completed; later stages are planned'], ['Lane Detection', 'Lane and object detection for driver assistance'], ['Optical Flow', 'Lucas-Kanade motion estimation notes and code'], ['ASTER', 'AI infotainment with voice assistant and emotion recognition'], ['QuickSplit Pro', 'Group bill splitting with voice input and receipt OCR'], ['Careers Hub', 'About 600 official company career portals, curated for embedded work']],
+    links: [...perception.slice(1).map(gh), ...more.map((m) => ({ label: m.name, href: m.href }))],
   },
   {
     id: 'oss', place: 5, kicker: 'Open source', title: 'Fixes sent upstream',

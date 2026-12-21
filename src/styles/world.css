@@ -200,3 +200,10 @@ button.tile:active { box-shadow: 0 1px 0 #dccfbb, 0 8px 16px rgba(74, 61, 51, .1
   .tile.txt { display: none; }
 }
 #w-title .name, #w-title .role, #w-title .line { text-align: left; }
+
+.c-facts { margin: 0 0 12px; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: .88rem; line-height: 1.45; }
+.c-facts[hidden] { display: none; }
+.c-facts dt { font: 600 .68rem var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--red); padding-top: 2px; }
+.c-facts dd { margin: 0; color: var(--ink-soft); }
+@media (max-width: 640px) { .c-facts { grid-template-columns: 1fr; gap: 0; } .c-facts dd { margin-bottom: 8px; } }
+.c-stamp[hidden] { display: none; }

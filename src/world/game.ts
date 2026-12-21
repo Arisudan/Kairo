@@ -11,7 +11,7 @@ import { createWorld, islandPos, type WorldItem } from './places';
 
 export type Place = { id: string; label: string; kicker: string; title: string; text: string; stamp: string };
 export type Pin = {
-  id: string; place: number; kicker: string; title: string; text: string; tags: string[];
+  id: string; place: number; kicker: string; title: string; text: string; tags: string[]; facts?: [string, string][];
   links: { label: string; href: string }[];
 };
 export type Data = {
@@ -289,10 +289,11 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
   const openCard = (kind: 'pin' | 'postcard', id: string) => {
     const card = dock.card;
     const q = (s: string) => card.querySelector<HTMLElement>(s)!;
-    let title = '', kicker = '', text = '', tags: string[] = [], links: { label: string; href: string }[] = [], stampLine = '';
+    let title = '', kicker = '', text = '', tags: string[] = [], links: { label: string; href: string }[] = [], stampLine = '', facts: [string, string][] = [];
     if (kind === 'pin') {
       const p = data.pins.find((x) => x.id === id)!;
       ({ title, kicker, text, tags, links } = p);
+      facts = p.facts ?? [];
     } else {
       const pl = data.places.find((x) => x.id === id)!;
       ({ title, kicker, text } = pl);
@@ -317,6 +318,8 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     q('.c-text').textContent = text;
     q('.c-stamp').textContent = stampLine;
     q('.c-stamp').hidden = !stampLine;
+    const fc = q('.c-facts'); fc.replaceChildren(); fc.hidden = !facts.length;
+    facts.forEach(([k, v]) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; fc.append(dt, dd); });
     const tg = q('.c-tags'); tg.replaceChildren();
     tags.forEach((t) => { const li = document.createElement('li'); li.textContent = t; tg.appendChild(li); });
     const lk = q('.c-links'); lk.replaceChildren();
@@ -337,6 +340,7 @@ export function start(canvas: HTMLCanvasElement, data: Data, opts: Options = {})
     card.querySelector<HTMLElement>('.c-nav')!.hidden = true;
     const esc = (x: string) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
     q('.c-stamp').hidden = true;
+    q('.c-facts').hidden = true;
     const lk = q('.c-links'); lk.replaceChildren();
     const link = (label: string, href: string) => { const a = document.createElement('a'); a.href = href; a.textContent = label; if (!href.startsWith('mailto:')) { a.rel = 'noopener'; a.target = '_blank'; } lk.appendChild(a); };
     const tg = q('.c-tags'); tg.replaceChildren();
