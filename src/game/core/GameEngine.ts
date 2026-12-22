@@ -290,7 +290,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let touchJump = false;
 
   addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     keys.add(e.code);
+    if (e.repeat) return;
     if (e.code === 'Escape') {
       closeCard();
       toggleWorkMenu(false);
@@ -305,14 +307,15 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (vehicleCtrl.isDriving) {
         const exitPos = vehicleCtrl.exit();
         if (exitPos) {
-          charCtrl.position.copy(exitPos);
-          charCtrl.clearPath();
+          charCtrl.setDriving(false);
+          charCtrl.teleport(exitPos);
           bus.emit('toast', { message: 'Exited vehicle' });
         }
       } else {
         const nearCar = trafficMgr.getNearestAvailable(charCtrl.position, 2.8);
-        if (nearCar) {
+        if (nearCar && charCtrl.ragdollState === 'inactive') {
           vehicleCtrl.enter(nearCar);
+          charCtrl.setDriving(true);
           bus.emit('toast', { message: `Driving ${nearCar.kind} (W/S/A/D, F to exit)` });
         }
       }
@@ -322,6 +325,18 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
+  // A key or button released while the page is not focused never reports it.
+  const releaseInput = () => {
+    keys.clear();
+    touchJump = false;
+  };
+  addEventListener('blur', releaseInput);
+  document.addEventListener('visibilitychange', releaseInput);
+  // Drop focus after a mouse or touch click, so Space jumps instead of pressing the button again.
+  addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest?.('button');
+    if (e.detail > 0 && btn && document.activeElement === btn) btn.blur();
+  });
 
   // Touch Virtual Joystick (Adventure Mode)
   const joyEl = document.querySelector('#w-touch .joy') as HTMLElement | null;
@@ -376,9 +391,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         camMgr.cycleThirdPersonPreset();
       }
     });
-    btn.addEventListener('pointerup', () => {
+    const release = () => {
       if (act === 'jump') touchJump = false;
-    });
+    };
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
   });
 
   // Pointer Pan / Orbit / Point-and-Click
@@ -687,9 +704,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     moveToSpawn(charCtrl, vehicleCtrl, new Vector3(cfg.spawn[0], cfg.spawn[1], cfg.spawn[2]));
     if (camMgr.currentMode === 'town') {
       if (islandId === 'contributor_island') {
-        camMgr.focusPoint(30.2, 2.1, 1.08, true);
+        camMgr.focusPoint(30.2, 2.1, 1.08);
       } else {
-        camMgr.focusPoint(5.0, 0.2, 1.0, true);
+        camMgr.focusPoint(5.0, 0.2, 1.0);
       }
     }
     bus.emit('toast', { message: `Arrived at ${cfg.name}` });
@@ -991,6 +1008,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (carPos) {
         charCtrl.position.copy(carPos);
       }
+      charCtrl.updateInactivePartner(dt, nav);
     } else {
       charCtrl.update(dt, nav, input, camMgr.adventureYaw, nearestNpc?.position ?? null);
     }
@@ -1051,180 +1069,185 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       }
     }
 
-    const gl = renderer.getContext();
-    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    const glRenderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
-    const countMeshes = (obj: Group) => {
-      let c = 0;
-      obj.traverse((o) => { if (o instanceof Mesh && o.visible) c++; });
-      return c;
-    };
+    // Built only when something reads it: the GL queries and scene traversals are too costly per frame.
+    const buildDebugApi = () => {
+      const gl = renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const glRenderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+      const countMeshes = (obj: Group) => {
+        let c = 0;
+        obj.traverse((o) => { if (o instanceof Mesh && o.visible) c++; });
+        return c;
+      };
 
-    const apiObj = {
-      brand: 'KAIRO',
-      tagline: 'Explore. Build. Live.',
-      saveKey: 'kairo_save_v1',
-      saveVersion: save.data.version,
-      saveError: save.lastSaveError,
-      resetSave: () => save.reset(),
-      islandId: save.data.islandId,
-      hasExistingSave: save.hasExistingSave,
-      migratedFrom: save.migratedFrom,
-      travelToIsland,
-      inspectContributorPlot,
-      customizeContributorHouse,
-      township: {
-        getState: () => ({
-          inventory: { ...gameState.inventory },
-          currency: gameState.currency,
-          reputation: gameState.reputation,
-          plots: { ...save.data.plots },
-          completedOrders: [...save.data.completedOrders],
-        }),
-        processSawmill: () => township.processSawmill(),
-        validatePlacement: (plotId: string, recipeId: string) => township.validatePlacement(plotId, recipeId),
-        buildOnPlot: (plotId: string, recipeId: string) => township.buildOnPlot(plotId, recipeId),
-        completeOrder: (orderId: string) => township.completeOrder(orderId),
-      },
-      validateContributorRegistry,
-      isWalkable: (x: number, z: number) => !nav.isPointBlocked(x, z),
-      projectWorldToScreen: (x: number, y: number, z: number) => {
-        const p = projectToScreen(new Vector3(x, y, z));
-        return { x: p.x, y: p.y, visible: p.visible };
-      },
-      mode: camMgr.currentMode,
-      character: charCtrl.gender,
-      isDriving: vehicleCtrl.isDriving,
-      currency: gameState.currency,
-      reputation: gameState.reputation,
-      timeOfDay: Number(clock.timeOfDay.toFixed(2)),
-      weather: envMgr.weather,
-      activeMission: missions.getActiveMission()?.def.id ?? null,
-      ragdollState: charCtrl.ragdollState,
-      clipCount: charCtrl.getActiveClipNames().length,
-      morphTargets: charCtrl.getActiveMorphNames(),
-      triggerRagdoll: () => charCtrl.triggerRagdoll(),
-      rawFrameMs: Number(rawDtMs.toFixed(1)),
-      simDtMs: Number((dt * 1000).toFixed(1)),
-      frameMs: Number((dt * 1000).toFixed(1)),
-      npcUpdateMs,
-      drawCalls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
-      geometries: renderer.info.memory.geometries,
-      textures: renderer.info.memory.textures,
-      glRenderer,
-      meshCounts: {
-        cityRoots: loadedRoots.reduce((s, r) => s + countMeshes(r), 0),
-        npcs: countMeshes(npcMgr.group),
-        characters: countMeshes(charCtrl.group),
-        traffic: countMeshes(trafficMgr.group),
-      },
-      playerPos: [charCtrl.position.x, charCtrl.position.y, charCtrl.position.z],
-      partnerPos: charCtrl.getPartnerTransform().position,
-      cars: trafficMgr.cars.map((c) => ({ id: c.id, pos: [Number(c.position.x.toFixed(2)), Number(c.position.z.toFixed(2))] })),
-      npcs: npcMgr.getAll().map((n) => ({
-        id: n.def.id,
-        name: n.def.name,
-        archetype: n.def.archetype,
-        state: n.fsm.state,
-        pos: [Number(n.position.x.toFixed(2)), Number(n.position.z.toFixed(2))],
-        target: n.getCurrentTarget(),
-        pathLen: n.getPathLength(),
-        stuckCount: n.stuckCount,
-        repathCount: n.repathCount,
-        destinationsReached: n.destinationsReached,
-      })),
-      setManualStepping: (enabled: boolean) => {
-        manualStepping = enabled;
-        if (!enabled && rafId === 0) {
-          prev = performance.now();
-          rafId = requestAnimationFrame(loop);
-        } else if (enabled && rafId !== 0) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-      },
-      stepSimulation: (steps: number, fixedDt = 0.05) => {
-        manualStepping = true;
-        for (let i = 0; i < steps; i++) {
-          simClockSec += fixedDt;
-          stepFrame(fixedDt, simClockSec, fixedDt * 1000, i < steps - 1);
-        }
-        return (window as unknown as Record<string, unknown>).__ARISUDAN_WORLD__;
-      },
-      setupGateACorridorFixture: () => {
-        trafficPaused = true;
-        trafficMgr.group.visible = false;
-        npcMgr.setupCorridorTestFixture();
-        camMgr.setMode('town');
-        camMgr.focusPoint(1.5, 2.0, coarse ? 1.0 : 1.15);
-        camMgr.isoTarget.set(1.5, 1.0, 2.0);
-        camMgr.isoZoom = coarse ? 1.0 : 1.15;
-        stepFrame(0.016, simClockSec, 16);
-        return (window as unknown as Record<string, unknown>).__ARISUDAN_WORLD__;
-      },
-      loadGlbSmokeTest: async (url: string) => {
-        if (pilotPreviewGroup) {
-          scene.remove(pilotPreviewGroup);
-          pilotPreviewGroup = null;
-        }
-        const gltf = await loader.loadAsync(url);
-        const root = gltf.scene;
-        let meshCount = 0;
-        let totalVerts = 0;
-        let withNormals = 0;
-        let withUVs = 0;
-        const materialNames: string[] = [];
-        const externalTextures: string[] = [];
-        root.traverse((obj) => {
-          if (obj instanceof Mesh) {
-            meshCount++;
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-            const pos = obj.geometry.getAttribute('position');
-            if (pos) totalVerts += pos.count;
-            if (obj.geometry.getAttribute('normal')) withNormals++;
-            if (obj.geometry.getAttribute('uv')) withUVs++;
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            for (const m of mats) {
-              if (m?.name && !materialNames.includes(m.name)) materialNames.push(m.name);
-              const std = m as MeshStandardMaterial;
-              for (const mapKey of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'] as const) {
-                const tex = std?.[mapKey];
-                if (tex && tex.image && tex.image.src) externalTextures.push(tex.image.src);
+      const apiObj = {
+        brand: 'KAIRO',
+        tagline: 'Explore. Build. Live.',
+        saveKey: 'kairo_save_v1',
+        saveVersion: save.data.version,
+        saveError: save.lastSaveError,
+        resetSave: () => save.reset(),
+        islandId: save.data.islandId,
+        hasExistingSave: save.hasExistingSave,
+        migratedFrom: save.migratedFrom,
+        travelToIsland,
+        inspectContributorPlot,
+        customizeContributorHouse,
+        township: {
+          getState: () => ({
+            inventory: { ...gameState.inventory },
+            currency: gameState.currency,
+            reputation: gameState.reputation,
+            plots: { ...save.data.plots },
+            completedOrders: [...save.data.completedOrders],
+          }),
+          processSawmill: () => township.processSawmill(),
+          validatePlacement: (plotId: string, recipeId: string) => township.validatePlacement(plotId, recipeId),
+          buildOnPlot: (plotId: string, recipeId: string) => township.buildOnPlot(plotId, recipeId),
+          completeOrder: (orderId: string) => township.completeOrder(orderId),
+        },
+        validateContributorRegistry,
+        isWalkable: (x: number, z: number) => !nav.isPointBlocked(x, z),
+        projectWorldToScreen: (x: number, y: number, z: number) => {
+          const p = projectToScreen(new Vector3(x, y, z));
+          return { x: p.x, y: p.y, visible: p.visible };
+        },
+        mode: camMgr.currentMode,
+        character: charCtrl.gender,
+        isDriving: vehicleCtrl.isDriving,
+        currency: gameState.currency,
+        reputation: gameState.reputation,
+        timeOfDay: Number(clock.timeOfDay.toFixed(2)),
+        weather: envMgr.weather,
+        activeMission: missions.getActiveMission()?.def.id ?? null,
+        ragdollState: charCtrl.ragdollState,
+        clipCount: charCtrl.getActiveClipNames().length,
+        morphTargets: charCtrl.getActiveMorphNames(),
+        triggerRagdoll: () => charCtrl.triggerRagdoll(),
+        rawFrameMs: Number(rawDtMs.toFixed(1)),
+        simDtMs: Number((dt * 1000).toFixed(1)),
+        frameMs: Number((dt * 1000).toFixed(1)),
+        npcUpdateMs,
+        drawCalls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        glRenderer,
+        meshCounts: {
+          cityRoots: loadedRoots.reduce((s, r) => s + countMeshes(r), 0),
+          npcs: countMeshes(npcMgr.group),
+          characters: countMeshes(charCtrl.group),
+          traffic: countMeshes(trafficMgr.group),
+        },
+        playerPos: [charCtrl.position.x, charCtrl.position.y, charCtrl.position.z],
+        partnerPos: charCtrl.getPartnerTransform().position,
+        cars: trafficMgr.cars.map((c) => ({ id: c.id, pos: [Number(c.position.x.toFixed(2)), Number(c.position.z.toFixed(2))] })),
+        npcs: npcMgr.getAll().map((n) => ({
+          id: n.def.id,
+          name: n.def.name,
+          archetype: n.def.archetype,
+          state: n.fsm.state,
+          pos: [Number(n.position.x.toFixed(2)), Number(n.position.z.toFixed(2))],
+          target: n.getCurrentTarget(),
+          pathLen: n.getPathLength(),
+          stuckCount: n.stuckCount,
+          repathCount: n.repathCount,
+          destinationsReached: n.destinationsReached,
+        })),
+        setManualStepping: (enabled: boolean) => {
+          manualStepping = enabled;
+          if (!enabled && rafId === 0) {
+            prev = performance.now();
+            rafId = requestAnimationFrame(loop);
+          } else if (enabled && rafId !== 0) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        stepSimulation: (steps: number, fixedDt = 0.05) => {
+          manualStepping = true;
+          for (let i = 0; i < steps; i++) {
+            simClockSec += fixedDt;
+            stepFrame(fixedDt, simClockSec, fixedDt * 1000, i < steps - 1);
+          }
+          return (window as unknown as Record<string, unknown>).__ARISUDAN_WORLD__;
+        },
+        setupGateACorridorFixture: () => {
+          trafficPaused = true;
+          trafficMgr.group.visible = false;
+          npcMgr.setupCorridorTestFixture();
+          camMgr.setMode('town');
+          camMgr.focusPoint(1.5, 2.0, coarse ? 1.0 : 1.15);
+          camMgr.isoTarget.set(1.5, 1.0, 2.0);
+          camMgr.isoZoom = coarse ? 1.0 : 1.15;
+          stepFrame(0.016, simClockSec, 16);
+          return (window as unknown as Record<string, unknown>).__ARISUDAN_WORLD__;
+        },
+        loadGlbSmokeTest: async (url: string) => {
+          if (pilotPreviewGroup) {
+            scene.remove(pilotPreviewGroup);
+            pilotPreviewGroup = null;
+          }
+          const gltf = await loader.loadAsync(url);
+          const root = gltf.scene;
+          let meshCount = 0;
+          let totalVerts = 0;
+          let withNormals = 0;
+          let withUVs = 0;
+          const materialNames: string[] = [];
+          const externalTextures: string[] = [];
+          root.traverse((obj) => {
+            if (obj instanceof Mesh) {
+              meshCount++;
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+              const pos = obj.geometry.getAttribute('position');
+              if (pos) totalVerts += pos.count;
+              if (obj.geometry.getAttribute('normal')) withNormals++;
+              if (obj.geometry.getAttribute('uv')) withUVs++;
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const m of mats) {
+                if (m?.name && !materialNames.includes(m.name)) materialNames.push(m.name);
+                const std = m as MeshStandardMaterial;
+                for (const mapKey of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'] as const) {
+                  const tex = std?.[mapKey];
+                  if (tex && tex.image && tex.image.src) externalTextures.push(tex.image.src);
+                }
               }
             }
-          }
-        });
-        const bbox = new Box3().setFromObject(root);
-        const size = new Vector3();
-        bbox.getSize(size);
-        pilotPreviewGroup = new Group();
-        pilotPreviewGroup.name = 'GlbSmokeTestPreview';
-        pilotPreviewGroup.add(root);
-        pilotPreviewGroup.position.set(1.5, 0.25, 2.5);
-        scene.add(pilotPreviewGroup);
-        camMgr.setMode('town');
-        camMgr.focusPoint(1.5, 2.5, 1.55);
-        camMgr.isoTarget.set(1.5, 0.4, 2.5);
-        camMgr.isoZoom = 1.55;
-        camMgr.update(0.1, charCtrl.position, loadedRoots);
-        renderer.render(scene, camMgr.activeCamera);
-        return {
-          url,
-          meshCount,
-          totalVerts,
-          withNormals,
-          withUVs,
-          materialNames,
-          externalTextures,
-          boundsSize: [Number(size.x.toFixed(3)), Number(size.y.toFixed(3)), Number(size.z.toFixed(3))],
-          animations: gltf.animations.length,
-        };
-      },
+          });
+          const bbox = new Box3().setFromObject(root);
+          const size = new Vector3();
+          bbox.getSize(size);
+          pilotPreviewGroup = new Group();
+          pilotPreviewGroup.name = 'GlbSmokeTestPreview';
+          pilotPreviewGroup.add(root);
+          pilotPreviewGroup.position.set(1.5, 0.25, 2.5);
+          scene.add(pilotPreviewGroup);
+          camMgr.setMode('town');
+          camMgr.focusPoint(1.5, 2.5, 1.55);
+          camMgr.isoTarget.set(1.5, 0.4, 2.5);
+          camMgr.isoZoom = 1.55;
+          camMgr.update(0.1, charCtrl.position, loadedRoots);
+          renderer.render(scene, camMgr.activeCamera);
+          return {
+            url,
+            meshCount,
+            totalVerts,
+            withNormals,
+            withUVs,
+            materialNames,
+            externalTextures,
+            boundsSize: [Number(size.x.toFixed(3)), Number(size.y.toFixed(3)), Number(size.z.toFixed(3))],
+            animations: gltf.animations.length,
+          };
+        },
+      };
+      return apiObj;
     };
-    (window as unknown as Record<string, unknown>).__KAIRO__ = apiObj;
-    (window as unknown as Record<string, unknown>).__ARISUDAN_WORLD__ = apiObj;
+    for (const name of ['__KAIRO__', '__ARISUDAN_WORLD__']) {
+      Object.defineProperty(window, name, { configurable: true, get: buildDebugApi });
+    }
 
     // Periodic save
     saveTimer += dt;
@@ -1282,7 +1305,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   };
   rafId = requestAnimationFrame(loop);
 
-  addEventListener('pagehide', () => {
+  addEventListener('pagehide', (e) => {
+    // A page kept in the back/forward cache is shown again as it is, so keep it alive.
+    if (e.persisted) return;
     cancelAnimationFrame(rafId);
     waterGeo.dispose();
     waterTex.dispose();

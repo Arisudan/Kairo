@@ -1,3 +1,4 @@
+import { ProceduralOffsets } from './ProceduralOffsets';
 import { Bone, Group, MathUtils, Mesh, Vector3 } from 'three';
 
 export type FacialEmotion = 'neutral' | 'happy' | 'talking' | 'surprised' | 'focused' | 'sad';
@@ -14,6 +15,7 @@ type MorphTargetRef = {
  * mouth/jaw talking modulation, and eye/head look-at toward nearby speakers.
  */
 export class FacialAnimationManager {
+  readonly offsets = new ProceduralOffsets();
   private morphRefs: MorphTargetRef[] = [];
   private headBone: Bone | null = null;
   private neckBone: Bone | null = null;
@@ -74,6 +76,7 @@ export class FacialAnimationManager {
   }
 
   update(dt: number, selfPos: Vector3, selfYaw: number, lookTarget?: Vector3 | null) {
+    this.offsets.revert();
     // 1. Automatic natural blinking
     this.blinkTimer -= dt;
     if (this.blinkTimer <= 0 && this.blinkProgress < 0) {
@@ -156,10 +159,10 @@ export class FacialAnimationManager {
 
     // Subtle additive head/neck turn toward gaze target
     if (lookTarget && this.headBone) {
-      this.headBone.rotation.y += this.currentGazeYaw * 0.45;
-      this.headBone.rotation.x += this.currentGazePitch * 0.35;
+      this.offsets.add(this.headBone, 'y', this.currentGazeYaw * 0.45);
+      this.offsets.add(this.headBone, 'x', this.currentGazePitch * 0.35);
       if (this.neckBone) {
-        this.neckBone.rotation.y += this.currentGazeYaw * 0.22;
+        this.offsets.add(this.neckBone, 'y', this.currentGazeYaw * 0.22);
       }
     }
   }

@@ -40,6 +40,10 @@ export class CharacterPhysics {
     this.active = true;
   }
 
+  get colliderHandle(): number | undefined {
+    return this.collider?.handle;
+  }
+
   setEnabled(enabled: boolean) {
     this.active = enabled;
     if (this.collider) {
@@ -50,6 +54,7 @@ export class CharacterPhysics {
   teleport(pos: Vector3) {
     if (!this.body) return;
     this.body.setTranslation({ x: pos.x, y: pos.y + this.halfHeight + this.radius, z: pos.z }, true);
+    this.phys.world.propagateModifiedBodyPositionsToColliders();
   }
 
   /**
@@ -72,7 +77,9 @@ export class CharacterPhysics {
     const nx = t.x + corrected.x;
     const ny = t.y + corrected.y;
     const nz = t.z + corrected.z;
-    this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
+    // Apply now: the world steps at a fixed 60 Hz, so a queued move would be lost on frames with no step.
+    this.body.setTranslation({ x: nx, y: ny, z: nz }, true);
+    this.phys.world.propagateModifiedBodyPositionsToColliders();
 
     const grounded = this.controller.computedGrounded();
     const desiredHoriz = Math.hypot(desiredDelta.x, desiredDelta.z);
