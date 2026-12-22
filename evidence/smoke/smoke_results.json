@@ -36,6 +36,10 @@
         "order_cottage_01"
       ]
     },
+    "raycast3DClick": {
+      "panelHidden": false,
+      "selectedPlot": "plot_town_02"
+    },
     "malformedSanitized": {
       "saveVersion": 3,
       "mode": "town",
