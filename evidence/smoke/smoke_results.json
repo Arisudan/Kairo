@@ -35,6 +35,36 @@
         "order_sawmill_01"
       ]
     },
+    "malformedSanitized": {
+      "saveVersion": 3,
+      "township": {
+        "inventory": {
+          "wood": 4,
+          "planks": 0,
+          "metal": 2,
+          "electronics": 1
+        },
+        "currency": 0,
+        "reputation": 0,
+        "plots": {
+          "plot_town_01": {
+            "buildingId": null,
+            "stage": "empty"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": [
+          "order_sawmill_01"
+        ]
+      },
+      "custom": {
+        "style": "cottage",
+        "accent": "terracotta"
+      }
+    },
     "navigation": {
       "bridgeWalkable": true,
       "channelBlocked": true,
