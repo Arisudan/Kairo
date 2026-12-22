@@ -519,8 +519,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   // Project Detail Sheet
   const card = $('w-card');
+  let focusBeforeCard: HTMLElement | null = null;
   const openPinCard = (pin: PinData) => {
     if (!card) return;
+    if (!card.classList.contains('on')) focusBeforeCard = document.activeElement as HTMLElement | null;
+    card.setAttribute('aria-label', pin.title);
+    // After the card is shown, so keyboard and screen reader users land in it.
+    requestAnimationFrame(() => card.querySelector<HTMLElement>('.c-close')?.focus({ preventScroll: true }));
     const ex = getExhibitByPinId(pin.id);
     card.querySelector('.c-kicker')!.textContent = ex ? `${pin.kicker} · [${ex.tier}] ${ex.tierLabel}` : pin.kicker;
     card.querySelector('.c-title')!.textContent = pin.title;
@@ -547,6 +552,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     markerEls.forEach((m) => m.el.classList.remove('active'));
     npcMgr.endDialogue();
     if (!card?.classList.contains('on')) return;
+    if (card.contains(document.activeElement)) focusBeforeCard?.focus({ preventScroll: true });
     card.classList.remove('on');
     camMgr.restoreSavedView();
   };

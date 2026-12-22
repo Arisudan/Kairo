@@ -195,7 +195,7 @@ Only add more resource types after this end-to-end loop works.
 
 ### Township — integration preview
 
-The merged The merged game includes a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
+The merged game includes a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
 
 ![Township Operations panel showing the sawmill, plot, workshop construction and completed harbour order in the merged PR #11 implementation](docs/images/kairo-township-operations-preview.png)
 
@@ -225,7 +225,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 | System | Status | What exists / what remains |
 |---|---|---|
 | Browser application shell and 3D scene | **Prototype** | Astro + Three.js world entry and a coastal-town scene are present; desktop/mobile and longer-session QA remain |
-| World / Build / Community navigation | **Prototype ** | Game-first top navigation exists on the feature branch; awaiting merge and default-branch verification |
+| World / Build / Community navigation | **Prototype** | Game-first top navigation is merged into `main`; still early |
 | Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the repository has no selected root project licence yet |
 | Exhibits / world destinations | **Prototype** | The World menu still includes pin/marker destinations and the title screen retains an Exhibits entry; a curated physical exhibit system with validated A/B/C interactions is still needed |
 | Town View and Adventure Mode | **Prototype** | Isometric navigation and third-person movement paths exist; full interaction and edge-case QA remain |
@@ -275,11 +275,11 @@ Contributor-provided text and links must be rendered safely: validate URLs, use 
 
 ### Local development
 
-**Requirements:** Node.js 20+ and npm. Blender is only needed when authoring or exporting 3D assets.
+**Requirements:** Node.js 22.23.4+ (CI uses 24) and npm. Blender is only needed when authoring or exporting 3D assets.
 
 ```bash
 git clone https://github.com/Arisudan/Kairo.git
-cd kairo
+cd Kairo
 npm install
 npm run dev
 ```

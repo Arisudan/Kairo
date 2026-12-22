@@ -197,7 +197,8 @@ button.tile:active { box-shadow: 0 1px 0 #dccfbb, 0 8px 16px rgba(74, 61, 51, .1
   .r-nav { right: 10px; padding: 4px 5px; }
   .r-name { left: 10px; padding: 10px 13px; font-size: 13px; }
   .r-corner.l { left: 10px; } .r-corner.r { right: 10px; }
-  .tile.txt { display: none; }
+  /* The only way back to the plain page on a phone, so keep it, just smaller. */
+  .tile.txt { padding: 8px 10px; font-size: 12px; }
 }
 #w-title .name, #w-title .role, #w-title .line { text-align: left; }
 
@@ -308,3 +309,6 @@ html.adventure-on #w-touch { display: none; }
   background: var(--ink); border-radius: 999px; padding: 9px 16px;
 }
 .c-links .c-action-btn:hover { background: #2d231b; }
+
+/* The default gold outline is nearly invisible on the cream tiles. */
+.world-on :focus-visible { outline-color: var(--red); }

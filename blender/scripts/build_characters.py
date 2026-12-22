@@ -261,8 +261,11 @@ def build_rigged_character(variant: str, out_glb: str):
 
 
 if __name__ == "__main__":
-    c_base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "public", "models", "characters"))
-    n_base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "public", "models", "npcs"))
+    # Legacy placeholder rig: write outside public/ so it cannot overwrite the shipped models.
+    c_base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "out", "legacy", "characters"))
+    n_base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "out", "legacy", "npcs"))
+    os.makedirs(c_base, exist_ok=True)
+    os.makedirs(n_base, exist_ok=True)
     build_rigged_character("male", os.path.join(c_base, "male.glb"))
     build_rigged_character("female", os.path.join(c_base, "female.glb"))
     build_rigged_character("npc", os.path.join(n_base, "npc_base.glb"))

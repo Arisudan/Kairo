@@ -14,7 +14,7 @@ This project uses open-source Blender tools and assets during offline 3D charact
 
 - **Repository**: https://github.com/Volko61/better-ragdoll
 - **License**: GNU General Public License v3.0 (GPLv3).
-- **Usage**: Used offline in Blender for XPBD ragdoll physics authoring and impact keyframe baking (`Player_ImpactFall`) stored in `blender/physics/ragdoll_tests/`.
+- **Usage**: Used offline in Blender for XPBD ragdoll physics authoring and impact keyframe baking (`Player_ImpactFall`) kept locally in `blender/physics/ragdoll_tests/` (not committed to this repository).
 
 ## 3. Wiggle Bones
 

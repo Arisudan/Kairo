@@ -3,7 +3,7 @@
 Thank you for your interest in contributing to **KAIRO** (`Explore. Build. Live.`).
 
 ## Prerequisites
-- **Node.js** 20+ (tested with Node 24) and **npm**
+- **Node.js** 22.23.4+ (CI uses Node 24) and **npm**
 - **Blender 4.2 LTS** (only needed when editing `.blend` character, district, or vehicle sources under `blender/`)
 - **Playwright** (optional, for browser smoke tests)
 
@@ -30,7 +30,7 @@ Open `http://127.0.0.1:4321/Kairo/` in your browser.
 - **Asset Provenance & Licences**: Every external or generated asset must be documented in `ASSET_SOURCES_AND_LICENSES.md` and `THIRD_PARTY_NOTICES.md`. Never import unverified or unlicensed third-party models, textures, or audio.
 
 ## Verification Before Opening a PR
-- Run `npm run build` and confirm `dist/` builds cleanly with zero TypeScript or Astro errors.
+- Run `npm run typecheck` (no errors) and `npm run build` (`dist/` builds cleanly). CI runs both.
 - Test your changes in the browser (`npm run preview` at `/Kairo/`).
 - Include before/after screenshots for any visual, UI, or 3D asset change.
 

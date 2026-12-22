@@ -7,7 +7,10 @@ from bl_ext.user_default.mpfb.services.humanservice import HumanService
 from bl_ext.user_default.mpfb.services.rigservice import RigService
 from bl_ext.user_default.mpfb.entities.objectproperties import HumanObjectProperties
 
-MPFB_TEX_DIR = "/home/htic/.config/blender/4.2/extensions/user_default/mpfb/data/textures"
+MPFB_TEX_DIR = os.environ.get(
+    "MPFB_TEX_DIR",
+    os.path.expanduser("~/.config/blender/4.2/extensions/user_default/mpfb/data/textures"),
+)
 
 DEFAULT_PROFILES = {
     "male": {

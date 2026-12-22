@@ -7,11 +7,11 @@ import bpy
 def main():
     argv = sys.argv
     args = argv[argv.index("--") + 1 :] if "--" in argv else []
-    if len(args) < 2:
+    if len(args) < 1:
         print("Usage: blender -b <input.blend> -P export_glb.py -- <output.glb>")
         sys.exit(1)
 
-    in_blend = os.path.abspath(args[0]) if len(args) > 2 else None
+    in_blend = os.path.abspath(args[0]) if len(args) > 1 else None
     out_glb = os.path.abspath(args[-1])
     if in_blend:
         bpy.ops.wm.open_mainfile(filepath=in_blend)
