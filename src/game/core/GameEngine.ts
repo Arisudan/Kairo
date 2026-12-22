@@ -531,18 +531,39 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     card.querySelector('.c-text')!.textContent = pin.text;
 
     const factsEl = card.querySelector('.c-facts') as HTMLElement;
+    factsEl.replaceChildren();
     if (pin.facts && pin.facts.length) {
       factsEl.hidden = false;
-      factsEl.innerHTML = pin.facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+      for (const [k, v] of pin.facts) {
+        const dt = document.createElement('dt');
+        dt.textContent = k;
+        const dd = document.createElement('dd');
+        dd.textContent = v;
+        factsEl.append(dt, dd);
+      }
     } else {
       factsEl.hidden = true;
-      factsEl.innerHTML = '';
     }
 
-    card.querySelector('.c-tags')!.innerHTML = pin.tags.map((t) => `<li>${t}</li>`).join('');
-    card.querySelector('.c-links')!.innerHTML = pin.links
-      .map((l) => `<a href="${l.href}" target="_blank" rel="noopener noreferrer">${l.label} →</a>`)
-      .join('');
+    const tagsEl = card.querySelector('.c-tags')!;
+    tagsEl.replaceChildren();
+    for (const t of pin.tags) {
+      const li = document.createElement('li');
+      li.textContent = t;
+      tagsEl.appendChild(li);
+    }
+
+    const linksEl = card.querySelector('.c-links')!;
+    linksEl.replaceChildren();
+    for (const l of pin.links ?? []) {
+      if (!isSafeHttpUrl(l.href)) continue;
+      const a = document.createElement('a');
+      a.href = l.href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = `${l.label} →`;
+      linksEl.appendChild(a);
+    }
 
     card.classList.add('on');
   };
@@ -626,7 +647,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       btn.type = 'button';
       btn.className = 'map-pin contrib-pin';
       btn.setAttribute('aria-label', title);
-      btn.innerHTML = `<span class="pin-dot"></span><span class="pin-label">${title}</span>`;
+      const dot = document.createElement('span');
+      dot.className = 'pin-dot';
+      const lbl = document.createElement('span');
+      lbl.className = 'pin-label';
+      lbl.textContent = title;
+      btn.append(dot, lbl);
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         inspectContributorPlot(cAnchor.houseId);

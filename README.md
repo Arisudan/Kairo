@@ -239,9 +239,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 
 ### Important current-code cleanup
 
-The in-game Credits and Creator/About panels are reworked on PR #11, but some legacy portfolio data is still imported by `src/data/world.ts` and serialized into the `world-data` payload in `src/pages/index.astro`. It must be decoupled from the game world before contributor profiles are scaled up. The World menu also still enumerates marker pins; Exhibits need a further curation pass so the player discovers relevant physical places instead of a long project directory.
-
-Contributor-provided text and links must be rendered safely: validate URLs, use text-safe DOM APIs, and never pass untrusted names, bios, tags or links directly into `innerHTML`.
+The in-game Credits, Creator/About panels, and `#world-data` payload (`src/pages/index.astro` now serializes only `{ name, github }` for `about`) have been decoupled from personal résumé fields, and `openPinCard` / contributor pins use text-safe DOM APIs (`textContent` + `isSafeHttpUrl`). `src/data/world.ts` still imports `src/data/site.ts` for the plain-HTML fallback view and legacy `places`/`pins`; Exhibits need a further curation pass so the player discovers curated physical places instead of a marker list.
 
 ---
 

@@ -84,7 +84,7 @@ const nav = [
     </div>
     <p id="w-live" class="sr-only" aria-live="polite"></p>
   </div>
-  <script type="application/json" id="world-data" set:html={JSON.stringify({ places, pins, intro, about })} />
+  <script type="application/json" id="world-data" set:html={JSON.stringify({ places, pins, intro, about: { name: about.name, github: about.github } })} />
 
   <main id="main">
     <section class="hero" id="top">
