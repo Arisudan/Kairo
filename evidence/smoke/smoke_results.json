@@ -66,8 +66,8 @@
             "stage": "empty"
           },
           "plot_town_02": {
-            "buildingId": null,
-            "stage": "empty"
+            "buildingId": "town_cottage",
+            "stage": "built"
           }
         },
         "completedOrders": [
@@ -84,14 +84,16 @@
           0.16,
           2.2
         ],
-        "yaw": 0,
+        "yaw": -1.3575641670518799,
         "partnerPosition": [
           0.4,
           0.16,
           1.8
         ],
-        "partnerYaw": 2.356194490192345,
-        "collectedStamps": [],
+        "partnerYaw": 1.3575641670416267,
+        "collectedStamps": [
+          "HANGAR"
+        ],
         "unlockedIslands": [
           "main_city",
           "contributor_island"
@@ -118,8 +120,8 @@
             "stage": "empty"
           },
           "plot_town_02": {
-            "buildingId": null,
-            "stage": "empty"
+            "buildingId": "town_cottage",
+            "stage": "built"
           }
         },
         "completedOrders": [
@@ -129,8 +131,12 @@
           "style": "cottage",
           "accent": "terracotta"
         },
-        "missionProgress": {},
-        "completedMissions": [],
+        "missionProgress": {
+          "m1_talk_npc": 100
+        },
+        "completedMissions": [
+          "m1_talk_npc"
+        ],
         "timeOfDay": 10,
         "weather": "sunny"
       }

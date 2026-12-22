@@ -154,13 +154,19 @@ try {
       weather: 'meteor',
       timeOfDay: 'noon',
       position: ['bad', null, 9999],
+      yaw: 999999,
+      partnerYaw: -999999,
       currency: -50,
       reputation: 'NaN',
       inventory: { wood: 'hack', planks: -3, hacked_item: 99 },
       plots: {
         plot_town_01: { buildingId: 'bogus_bld', stage: 'built' },
+        plot_town_02: { buildingId: 'town_cottage', stage: 'built' },
         plot_hacked: { buildingId: 'town_workshop', stage: 'built' },
       },
+      missionProgress: { m1_talk_npc: 500, m_hacked: 9 },
+      completedMissions: ['m1_talk_npc', 'm_hacked'],
+      collectedStamps: ['HANGAR', 'FAKE_STAMP'],
       completedOrders: ['order_sawmill_01', 'order_sawmill_01', 'order_fake'],
       unlockedIslands: ['atlantis'],
       contributorHouseCustom: { style: 'invalid_style', accent: 'invalid_accent' },
@@ -187,7 +193,11 @@ try {
   assert(sanitized.playerPos.every((n) => typeof n === 'number' && Number.isFinite(n)), 'Expected finite position vector');
   assert(sanitized.township.currency === 0 && sanitized.township.reputation === 10, 'Expected currency clamped to 0 and NaN rep fallback to default 10');
   assert(sanitized.township.inventory.wood === 4 && sanitized.township.inventory.planks === 0 && !('hacked_item' in sanitized.township.inventory), 'Expected polluted inventory sanitized');
-  assert(sanitized.township.plots.plot_town_01.stage === 'empty' && !('plot_hacked' in sanitized.township.plots), 'Expected invalid plot sanitized');
+  assert(sanitized.township.plots.plot_town_01.stage === 'empty' && sanitized.township.plots.plot_town_02.stage === 'built' && !('plot_hacked' in sanitized.township.plots), 'Expected invalid plot sanitized while valid built plot preserved');
+  assert(Math.abs(sanitized.rawSave.yaw) <= Math.PI && Math.abs(sanitized.rawSave.partnerYaw) <= Math.PI, 'Expected yaw wrapped to [-PI, PI]');
+  assert(sanitized.rawSave.missionProgress?.m1_talk_npc === 100 && !('m_hacked' in sanitized.rawSave.missionProgress), 'Expected missionProgress clamped/filtered');
+  assert(JSON.stringify(sanitized.rawSave.completedMissions) === JSON.stringify(['m1_talk_npc']), 'Expected completedMissions filtered');
+  assert(JSON.stringify(sanitized.rawSave.collectedStamps) === JSON.stringify(['HANGAR']), 'Expected collectedStamps filtered');
   assert(JSON.stringify(sanitized.township.completedOrders) === JSON.stringify(['order_sawmill_01']), 'Expected invalid/duplicate orders stripped');
   assert(sanitized.rawSave.contributorHouseCustom?.style === 'cottage' && sanitized.rawSave.contributorHouseCustom?.accent === 'terracotta', 'Expected invalid house customisation fallback');
   assert(!sanitized.rawSave.unlockedIslands?.includes('atlantis'), 'Expected unknown island stripped');
