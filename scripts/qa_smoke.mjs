@@ -104,6 +104,25 @@ try {
   assert(stateAfter.currency === 310 && stateAfter.reputation === 50, `Unexpected currency/rep: ${JSON.stringify(stateAfter)}`);
   results.checks.township = stateAfter;
 
+  // Bridge & water navigation boundaries + Mode/Character switching
+  const navBridge = await page.evaluate(() => ({
+    bridgeWalkable: window.__KAIRO__.isWalkable(21.5, 4.3),
+    channelBlocked: !window.__KAIRO__.isWalkable(21.5, 1.0),
+    islandWalkable: window.__KAIRO__.isWalkable(28.0, 4.3),
+  }));
+  assert(navBridge.bridgeWalkable && navBridge.channelBlocked && navBridge.islandWalkable, `Nav boundary failed: ${JSON.stringify(navBridge)}`);
+  results.checks.navigation = navBridge;
+
+  await page.click('#w-mode-adv');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
+  assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'adventure', 'Expected adventure mode');
+  await page.click('#w-char-switch');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
+  assert((await page.evaluate(() => window.__KAIRO__.character)) === 'female', 'Expected female character');
+  await page.click('#w-mode-town');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
+  assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'town', 'Expected town mode');
+
   // Mobile 390x844
   const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const mPage = await mCtx.newPage();

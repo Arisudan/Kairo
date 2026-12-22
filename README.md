@@ -228,7 +228,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 | World / Build / Community navigation | **Prototype** | Game-first top navigation is merged in `main`; desktop and mobile layouts verified |
 | Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the repository has no selected root project licence yet |
 | Exhibits / world destinations | **Prototype** | World menu destinations are badged with `[A]`/`[B]`/`[C]` exhibit tiers from `kairoRegistry.ts` and covered by `npm run test:smoke`; full physical exhibit interaction curation remains planned |
-| Town View and Adventure Mode | **Prototype** | Isometric navigation and third-person movement paths exist; full interaction and edge-case QA remain |
+| Town View and Adventure Mode | **Prototype** | Isometric navigation, footbridge traversal, third-person mode, and male/female switching are covered by `npm run test:smoke`; full edge-case and real-GPU QA remain |
 | Player characters and NPC behaviour | **Prototype** | Character switching and NPC movement/behaviour modules exist; character quality, schedules, collision and performance require continued validation |
 | Vehicles and traffic | **Prototype** | Procedural traffic and arcade driving systems exist; robust road/junction behaviour and final vehicle assets remain |
 | Contributor Island | **Prototype — Hardened** | Coastal island, footbridge, seeded QA sample house, open plots, profile card, live catalogue customisation, and registry invariant checks (`validateContributorRegistry`) are verified; general contributor onboarding remains planned |
