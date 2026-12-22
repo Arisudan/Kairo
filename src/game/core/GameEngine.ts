@@ -801,48 +801,45 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     workBtn.setAttribute('aria-expanded', String(next));
   };
   if (workMenu) {
-    workMenu.innerHTML = '';
+    workMenu.replaceChildren();
+    const appendMenuBtn = (titleText: string, subText: string, id?: string) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      if (id) btn.id = id;
+      btn.setAttribute('role', 'menuitem');
+      const b = document.createElement('b');
+      b.textContent = titleText;
+      const span = document.createElement('span');
+      span.textContent = subText;
+      btn.append(b, span);
+      workMenu.appendChild(btn);
+      return btn;
+    };
+
     for (const dest of [
       { id: 'main_city' as const, title: 'KAIRO Central', sub: 'Main Township & Exhibits' },
       { id: 'contributor_island' as const, title: 'Contributor Island', sub: 'Opt-in Community Houses & Plots' },
     ]) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.setAttribute('role', 'menuitem');
-      btn.innerHTML = `<b>${dest.title}</b><span>${dest.sub}</span>`;
+      const btn = appendMenuBtn(dest.title, dest.sub);
       btn.addEventListener('click', () => {
         toggleWorkMenu(false);
         titleCard?.classList.add('gone');
         travelToIsland(dest.id);
       });
-      workMenu.appendChild(btn);
     }
     for (const m of markerEls) {
       if (m.pin.place === 3) continue;
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.setAttribute('role', 'menuitem');
-      item.innerHTML = `<b>${m.pin.title}</b><span>${m.pin.kicker} · ${m.pin.tags.slice(0, 3).join(', ')}</span>`;
+      const ex = getExhibitByPinId(m.pin.id);
+      const badge = ex ? `[${ex.tier}] ${ex.tierLabel}` : m.pin.kicker;
+      const item = appendMenuBtn(m.pin.title, `${badge} · ${m.pin.tags.slice(0, 2).join(', ')}`);
       item.addEventListener('click', () => {
         toggleWorkMenu(false);
         titleCard?.classList.add('gone');
         selectProjectMarker(m);
       });
-      workMenu.appendChild(item);
     }
-    const creditsItem = document.createElement('button');
-    creditsItem.type = 'button';
-    creditsItem.id = 'w-about';
-    creditsItem.setAttribute('role', 'menuitem');
-    creditsItem.innerHTML = '<b>Credits</b><span>Open-source licences & attributions</span>';
-    workMenu.appendChild(creditsItem);
-
-    const aboutItem = document.createElement('button');
-    aboutItem.type = 'button';
-    aboutItem.id = 'w-resume';
-    aboutItem.setAttribute('role', 'menuitem');
-    aboutItem.innerHTML = '<b>About KAIRO</b><span>Game attribution & world overview</span>';
-    workMenu.appendChild(aboutItem);
+    appendMenuBtn('Credits', 'Open-source licences & attributions', 'w-about');
+    appendMenuBtn('About KAIRO', 'Game attribution & world overview', 'w-resume');
   }
   workBtn?.addEventListener('click', (e) => {
     e.stopPropagation();

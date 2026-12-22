@@ -43,7 +43,7 @@ try {
     results.failedRequests.push(`${req.method()} ${req.url()} -> ${req.failure()?.errorText}`);
   });
 
-  await page.goto(URL, { waitUntil: 'networkidle' });
+  await page.goto(URL, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(
     () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
     { timeout: 25000 },
@@ -61,6 +61,19 @@ try {
   const regCheck = await page.evaluate(() => window.__KAIRO__.validateContributorRegistry());
   assert(regCheck.ok === true, `Registry invalid: ${JSON.stringify(regCheck.errors)}`);
   results.checks.registryValidation = regCheck;
+
+  // World menu curation + Credits & About KAIRO
+  await page.click('#w-work');
+  const menuText = await page.textContent('#w-work-menu');
+  assert(menuText?.includes('KAIRO Central') && menuText?.includes('Contributor Island'), 'Missing islands in World menu');
+  assert(menuText?.includes('[A]') || menuText?.includes('[B]') || menuText?.includes('[C]'), 'Missing exhibit tier badges in World menu');
+  await page.click('#w-about');
+  assert((await page.textContent('#w-card .c-title')) === 'KAIRO World Credits', 'Expected Credits modal');
+  await page.click('#w-card .c-close');
+  await page.click('#w-work');
+  await page.click('#w-resume');
+  assert((await page.textContent('#w-card .c-title')) === 'About KAIRO', 'Expected About KAIRO modal');
+  await page.click('#w-card .c-close');
 
   // Contributor Island travel + customisation
   await page.click('#w-nav-community');
@@ -98,7 +111,7 @@ try {
     if (msg.type() === 'error') results.consoleErrors.push(`[mobile] ${msg.text()}`);
   });
   mPage.on('pageerror', (err) => results.pageErrors.push(`[mobile] ${err}`));
-  await mPage.goto(URL, { waitUntil: 'networkidle' });
+  await mPage.goto(URL, { waitUntil: 'domcontentloaded' });
   await mPage.waitForFunction(
     () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
     { timeout: 25000 },
