@@ -195,7 +195,7 @@ Only add more resource types after this end-to-end loop works.
 
 ### Township — integration preview
 
-The merged The merged game includes a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
+The merged game includes a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
 
 ![Township Operations panel showing the sawmill, plot, workshop construction and completed harbour order in the merged PR #11 implementation](docs/images/kairo-township-operations-preview.png)
 
