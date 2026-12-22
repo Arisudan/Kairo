@@ -4,7 +4,7 @@ const STORAGE_KEY = 'kairo_save_v1';
 const LEGACY_KEYS = ['arisudan_world_save_v1'] as const;
 
 const DEFAULT_SAVE: SaveData = {
-  version: 2,
+  version: 3,
   mode: 'town',
   character: 'male',
   islandId: 'main_city',
@@ -13,17 +13,26 @@ const DEFAULT_SAVE: SaveData = {
   partnerPosition: [0.4, 0.16, 1.8],
   partnerYaw: Math.PI * 0.75,
   collectedStamps: [],
-  unlockedIslands: ['main_city'],
+  unlockedIslands: ['main_city', 'contributor_island'],
   quality: 'high',
   muted: true,
   currency: 250,
   reputation: 10,
-  inventory: { wood: 2, metal: 2, electronics: 1 },
+  inventory: { wood: 4, planks: 0, metal: 2, electronics: 1 },
   buildingLevels: {
     bld_eng_hq: 1,
     bld_uav_hangar: 1,
     bld_workshop: 1,
     bld_harbour: 1,
+  },
+  plots: {
+    plot_town_01: { buildingId: null, stage: 'empty' },
+    plot_town_02: { buildingId: null, stage: 'empty' },
+  },
+  completedOrders: [],
+  contributorHouseCustom: {
+    style: 'cottage',
+    accent: 'terracotta',
   },
   missionProgress: {},
   completedMissions: [],
@@ -41,22 +50,28 @@ export class SaveManager {
   }
 
   private migrate(rawParsed: Partial<SaveData>): SaveData {
+    const unlocked = Array.isArray(rawParsed.unlockedIslands) && rawParsed.unlockedIslands.length
+      ? Array.from(new Set([...rawParsed.unlockedIslands, 'main_city', 'contributor_island']))
+      : ['main_city', 'contributor_island'];
     return {
       ...DEFAULT_SAVE,
       ...rawParsed,
-      version: 2,
+      version: 3,
       position: Array.isArray(rawParsed.position) && rawParsed.position.length === 3 ? rawParsed.position : DEFAULT_SAVE.position,
       partnerPosition: Array.isArray(rawParsed.partnerPosition) && rawParsed.partnerPosition.length === 3
         ? rawParsed.partnerPosition
         : DEFAULT_SAVE.partnerPosition,
       collectedStamps: Array.isArray(rawParsed.collectedStamps) ? rawParsed.collectedStamps : [],
-      unlockedIslands: Array.isArray(rawParsed.unlockedIslands) && rawParsed.unlockedIslands.length
-        ? rawParsed.unlockedIslands
-        : ['main_city'],
+      unlockedIslands: unlocked,
       inventory: rawParsed.inventory ? { ...DEFAULT_SAVE.inventory, ...rawParsed.inventory } : { ...DEFAULT_SAVE.inventory },
       buildingLevels: rawParsed.buildingLevels
         ? { ...DEFAULT_SAVE.buildingLevels, ...rawParsed.buildingLevels }
         : { ...DEFAULT_SAVE.buildingLevels },
+      plots: rawParsed.plots ? { ...DEFAULT_SAVE.plots, ...rawParsed.plots } : { ...DEFAULT_SAVE.plots },
+      completedOrders: Array.isArray(rawParsed.completedOrders) ? rawParsed.completedOrders : [],
+      contributorHouseCustom: rawParsed.contributorHouseCustom
+        ? { ...DEFAULT_SAVE.contributorHouseCustom, ...rawParsed.contributorHouseCustom }
+        : { ...DEFAULT_SAVE.contributorHouseCustom },
       missionProgress: rawParsed.missionProgress ?? {},
       completedMissions: Array.isArray(rawParsed.completedMissions) ? rawParsed.completedMissions : [],
     };

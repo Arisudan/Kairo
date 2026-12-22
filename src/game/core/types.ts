@@ -75,6 +75,9 @@ export type SaveData = {
   reputation: number;
   inventory: Record<string, number>;
   buildingLevels: Record<string, number>;
+  plots: Record<string, { buildingId: string | null; stage: 'empty' | 'built' }>;
+  completedOrders: string[];
+  contributorHouseCustom: Record<string, { style: string; accent: string }>;
   missionProgress: Record<string, number>;
   completedMissions: string[];
   timeOfDay: number;

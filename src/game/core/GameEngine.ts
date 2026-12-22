@@ -23,6 +23,16 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getExhibitByPinId } from '../../data/kairoRegistry';
+import {
+  CONTRIBUTOR_PLOTS,
+  HOUSE_ACCENT_HEX,
+  HOUSE_STYLE_LABELS,
+  getContributionsForContributor,
+  getContributorForPlot,
+  isSafeHttpUrl,
+  type HouseAccent,
+  type HouseStyle,
+} from '../../data/contributorRegistry';
 import { CameraManager } from '../camera/CameraManager';
 import { CharacterController, type InputState } from '../characters/CharacterController';
 import { AudioManager } from '../audio/AudioManager';
@@ -31,6 +41,8 @@ import { GameClock } from './GameClock';
 import { GameState } from './GameState';
 import type { CharacterGender, DistrictDef, GameMode, MarkerAnchor, PinData, WorldData } from './types';
 import { EconomyManager } from '../economy/EconomyManager';
+import { TOWN_PLOTS, TownshipManager } from '../economy/TownshipManager';
+import { buildContributorIsland } from '../islands/ContributorIsland';
 import { getIslandConfig } from '../islands/IslandRegistry';
 import { MissionManager } from '../missions/MissionManager';
 import { NavigationManager } from '../navigation/NavigationManager';
@@ -84,6 +96,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const gameState = new GameState(save, bus);
   const audio = new AudioManager(save.data.muted);
   const economy = new EconomyManager(gameState, bus);
+  const township = new TownshipManager(gameState, save, bus);
   const missions = new MissionManager(save, gameState, bus);
   const transport = new TransportManager();
   const nav = new NavigationManager();
@@ -130,7 +143,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(hemi, ambient, fill, sun, sun.target);
   const envMgr = new EnvironmentManager(scene, sun, hemi, ambient);
   envMgr.setWeather(save.data.weather);
-  const hud = new GameHUD(bus, gameState, clock, envMgr, economy, missions, audio);
+  const hud = new GameHUD(bus, gameState, clock, envMgr, economy, missions, audio, township);
 
   // Water plane
   const waterGeo = new PlaneGeometry(420, 420);
@@ -184,6 +197,21 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     scene.add(root);
     loadedRoots.push(root);
   }
+
+  const contribIsland = buildContributorIsland(scene);
+  contribIsland.updateHouseStyle(
+    save.data.contributorHouseCustom.style,
+    save.data.contributorHouseCustom.accent,
+  );
+  for (const tp of TOWN_PLOTS) {
+    const st = township.getPlotState(tp.id);
+    contribIsland.updateTownPlot(tp.id, st.buildingId);
+  }
+  bus.on('township:changed', () => {
+    for (const tp of TOWN_PLOTS) {
+      contribIsland.updateTownPlot(tp.id, township.getPlotState(tp.id).buildingId);
+    }
+  });
 
   nav.buildFromRoots(loadedRoots);
   if (bootSpan) bootSpan.textContent = 'Initializing Rapier physics & characters…';
@@ -241,6 +269,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const districts: DistrictDef[] = [
     { id: 'engineering', name: 'Engineering', center: new Vector3(0, 1.0, 0), pillPos: new Vector3(0, 0.2, 6.2), zoom: 1.05 },
     { id: 'robotics', name: 'Robotics & UAV', center: new Vector3(13.0, 1.0, 0), pillPos: new Vector3(13.0, 0.2, 6.2), zoom: 1.08 },
+    { id: 'contributor', name: 'Contributor Island', center: new Vector3(30.5, 1.0, 2.1), pillPos: new Vector3(30.5, 0.2, 6.2), zoom: 1.05 },
   ];
 
   // Resize handling
@@ -567,6 +596,124 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       pinsLayer.appendChild(btn);
       markerEls.push(entry);
     }
+
+    // Contributor Island plot markers
+    for (const cAnchor of contribIsland.plotAnchors) {
+      const contributor = getContributorForPlot(cAnchor.houseId);
+      const title = contributor ? contributor.displayName : cAnchor.label;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'map-pin contrib-pin';
+      btn.setAttribute('aria-label', title);
+      btn.innerHTML = `<span class="pin-dot"></span><span class="pin-label">${title}</span>`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        inspectContributorPlot(cAnchor.houseId);
+      });
+      pinsLayer.appendChild(btn);
+      markerEls.push({
+        el: btn,
+        anchor: { pinId: cAnchor.houseId, position: cAnchor.position },
+        pin: {
+          id: cAnchor.houseId,
+          place: 3,
+          kicker: 'Contributor Island',
+          title,
+          text: contributor?.bio ?? 'Open opt-in contributor plot.',
+          tags: contributor?.roleTags ?? ['Open Plot'],
+        },
+      });
+    }
+  }
+
+  function travelToIsland(islandId: 'main_city' | 'contributor_island') {
+    const cfg = getIslandConfig(islandId);
+    save.update({ islandId });
+    const badge = $('w-island-name');
+    if (badge) badge.textContent = cfg.name;
+    charCtrl.position.set(cfg.spawn[0], cfg.spawn[1], cfg.spawn[2]);
+    charCtrl.clearPath();
+    if (camMgr.currentMode === 'town') {
+      if (islandId === 'contributor_island') {
+        camMgr.focusPoint(30.2, 2.1, 1.08, true);
+      } else {
+        camMgr.focusPoint(5.0, 0.2, 1.0, true);
+      }
+    }
+    bus.emit('toast', { message: `Arrived at ${cfg.name}` });
+  }
+
+  function customizeContributorHouse(style: HouseStyle, accent: HouseAccent) {
+    contribIsland.updateHouseStyle(style, accent);
+    save.update({ contributorHouseCustom: { style, accent } });
+    bus.emit('toast', {
+      message: `Updated house: ${HOUSE_STYLE_LABELS[style]} · ${HOUSE_ACCENT_HEX[accent].label}`,
+    });
+  }
+
+  function inspectContributorPlot(houseId: string) {
+    const plotDef = CONTRIBUTOR_PLOTS.find((p) => p.houseId === houseId);
+    if (plotDef && camMgr.currentMode === 'town') {
+      camMgr.focusPoint(plotDef.position[0], plotDef.position[2], 1.35, true);
+    }
+    const contributor = getContributorForPlot(houseId);
+    if (!contributor) {
+      openPinCard({
+        id: houseId,
+        place: 3,
+        kicker: 'Contributor Island · Open Plot',
+        title: plotDef?.label ?? 'Open Contributor Plot',
+        text: 'This opt-in plot is reserved for future community contributors (PRs, models, animations, docs, audio, or testing).',
+        tags: ['Opt-in Only', 'Open Plot'],
+      });
+      return;
+    }
+
+    const contributions = getContributionsForContributor(contributor.id);
+    const safeLinks = contributor.links.filter((l) => isSafeHttpUrl(l.url)).map((l) => ({
+      label: l.label,
+      href: l.url,
+    }));
+
+    openPinCard({
+      id: contributor.id,
+      place: 3,
+      kicker: contributor.isSample ? 'Contributor Island · Sample QA House' : 'Contributor Island',
+      title: contributor.displayName,
+      text: contributor.bio ?? 'Community contributor.',
+      tags: contributor.roleTags,
+      facts: contributions.map((c) => [c.category.toUpperCase(), `${c.title} — ${c.summary}`]),
+      links: safeLinks,
+    });
+
+    const card = $('w-card');
+    const linksEl = card?.querySelector('.c-links');
+    if (linksEl) {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:grid;gap:6px;width:100%;margin-top:8px;padding-top:8px;border-top:1px solid rgba(74,61,51,0.14);';
+      wrap.innerHTML = `
+        <div style="font-size:12px;font-weight:600;">Catalogue House Customisation</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <select id="w-house-style" aria-label="House style" style="padding:4px 7px;border-radius:7px;background:#fffaf0;color:#2a2521;border:1px solid rgba(74,61,51,0.2);font-size:12px;">
+            ${(Object.keys(HOUSE_STYLE_LABELS) as HouseStyle[])
+              .map((s) => `<option value="${s}" ${save.data.contributorHouseCustom.style === s ? 'selected' : ''}>${HOUSE_STYLE_LABELS[s]}</option>`)
+              .join('')}
+          </select>
+          <select id="w-house-accent" aria-label="House accent" style="padding:4px 7px;border-radius:7px;background:#fffaf0;color:#2a2521;border:1px solid rgba(74,61,51,0.2);font-size:12px;">
+            ${(Object.keys(HOUSE_ACCENT_HEX) as HouseAccent[])
+              .map((a) => `<option value="${a}" ${save.data.contributorHouseCustom.accent === a ? 'selected' : ''}>${HOUSE_ACCENT_HEX[a].label}</option>`)
+              .join('')}
+          </select>
+          <button type="button" id="w-house-apply" class="c-action-btn">Apply Style</button>
+        </div>
+      `;
+      linksEl.appendChild(wrap);
+      wrap.querySelector('#w-house-apply')?.addEventListener('click', () => {
+        const s = (wrap.querySelector('#w-house-style') as HTMLSelectElement).value as HouseStyle;
+        const a = (wrap.querySelector('#w-house-accent') as HTMLSelectElement).value as HouseAccent;
+        customizeContributorHouse(s, a);
+      });
+    }
   }
 
   // Contextual interaction (E key / Interact button near NPC or marker)
@@ -608,7 +755,23 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   };
   if (workMenu) {
     workMenu.innerHTML = '';
+    for (const dest of [
+      { id: 'main_city' as const, title: 'KAIRO Central', sub: 'Main Township & Exhibits' },
+      { id: 'contributor_island' as const, title: 'Contributor Island', sub: 'Opt-in Community Houses & Plots' },
+    ]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('role', 'menuitem');
+      btn.innerHTML = `<b>${dest.title}</b><span>${dest.sub}</span>`;
+      btn.addEventListener('click', () => {
+        toggleWorkMenu(false);
+        titleCard?.classList.add('gone');
+        travelToIsland(dest.id);
+      });
+      workMenu.appendChild(btn);
+    }
     for (const m of markerEls) {
+      if (m.pin.place === 3) continue;
       const item = document.createElement('button');
       item.type = 'button';
       item.setAttribute('role', 'menuitem');
@@ -620,6 +783,19 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       });
       workMenu.appendChild(item);
     }
+    const creditsItem = document.createElement('button');
+    creditsItem.type = 'button';
+    creditsItem.id = 'w-about';
+    creditsItem.setAttribute('role', 'menuitem');
+    creditsItem.innerHTML = '<b>Credits</b><span>Open-source licences & attributions</span>';
+    workMenu.appendChild(creditsItem);
+
+    const aboutItem = document.createElement('button');
+    aboutItem.type = 'button';
+    aboutItem.id = 'w-resume';
+    aboutItem.setAttribute('role', 'menuitem');
+    aboutItem.innerHTML = '<b>About KAIRO</b><span>Game attribution & world overview</span>';
+    workMenu.appendChild(aboutItem);
   }
   workBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -629,6 +805,16 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (workMenu && !workMenu.hidden && !workMenu.contains(e.target as Node) && e.target !== workBtn) {
       toggleWorkMenu(false);
     }
+  });
+
+  // Top-level Game Nav: Build & Community
+  $('w-nav-build')?.addEventListener('click', () => {
+    titleCard?.classList.add('gone');
+    hud.togglePanel(true);
+  });
+  $('w-nav-community')?.addEventListener('click', () => {
+    titleCard?.classList.add('gone');
+    travelToIsland('contributor_island');
   });
 
   // Mode Switch & Character Switch buttons
@@ -650,34 +836,34 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     else camMgr.cycleThirdPersonPreset();
   });
 
-  // About / Resume
+  // Credits & About KAIRO (game-only, no résumé dump)
   $('w-about')?.addEventListener('click', () => {
+    toggleWorkMenu(false);
     openPinCard({
-      id: 'about-me',
+      id: 'kairo-credits',
       place: 0,
-      kicker: 'Embedded systems · Robotics · Autonomous AI',
-      title: data.about.name,
-      text: `${data.about.intro} ${data.about.about}`,
-      tags: data.about.focus,
-      links: [
-        { label: 'GitHub', href: data.about.github },
-        { label: 'LinkedIn', href: data.about.linkedin },
-        { label: 'Email', href: `mailto:${data.about.email}` },
+      kicker: 'Open-Source Licences & Attributions',
+      title: 'KAIRO World Credits',
+      text: 'KAIRO is built with open-source 3D, physics, and web tooling. No third-party proprietary models or scraped contributor profiles are used.',
+      tags: ['Three.js (MIT)', 'Rapier3D (Apache-2.0)', 'Blender 4.2 (GPL)', 'MPFB2 / MakeHuman (CC0)', 'Astro (MIT)'],
+      facts: [
+        ['3D Pipeline', 'Blender 4.2.9 LTS → glTF/GLB · procedural coastal township & Contributor Island'],
+        ['Physics & Nav', 'Rapier3D rigid-body & capsule collision · A* grid navigation'],
+        ['Contributor Data', 'Opt-in registry only (Seeded QA Sample included)'],
       ],
     });
   });
 
   $('w-resume')?.addEventListener('click', () => {
+    toggleWorkMenu(false);
     openPinCard({
-      id: 'resume',
+      id: 'about-kairo',
       place: 0,
-      kicker: 'Journey & Experience',
-      title: 'Education & Career',
-      text: 'Embedded systems, autonomous UAVs, and real-time software across academia and industry.',
-      tags: data.about.skills.slice(0, 8),
-      facts: data.about.journey.map((j) => [j.when, `${j.what} — ${j.where}`]),
+      kicker: 'Explore. Build. Live.',
+      title: 'About KAIRO',
+      text: `KAIRO is an interactive coastal township & open-world exploration game created by ${data.about.name}. Switch between Town View and Adventure Mode, run the sawmill-to-order economy, and visit Contributor Island.`,
+      tags: ['Town View', 'Adventure Mode', 'Township Economy', 'Contributor Island'],
       links: [
-        { label: 'LinkedIn', href: data.about.linkedin },
         { label: 'GitHub', href: data.about.github },
       ],
     });
@@ -829,8 +1015,26 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       brand: 'KAIRO',
       tagline: 'Explore. Build. Live.',
       saveKey: 'kairo_save_v1',
+      saveVersion: save.data.version,
+      islandId: save.data.islandId,
       hasExistingSave: save.hasExistingSave,
       migratedFrom: save.migratedFrom,
+      travelToIsland,
+      inspectContributorPlot,
+      customizeContributorHouse,
+      township: {
+        getState: () => ({
+          inventory: { ...gameState.inventory },
+          currency: gameState.currency,
+          reputation: gameState.reputation,
+          plots: { ...save.data.plots },
+          completedOrders: [...save.data.completedOrders],
+        }),
+        processSawmill: () => township.processSawmill(),
+        validatePlacement: (plotId: string, recipeId: string) => township.validatePlacement(plotId, recipeId),
+        buildOnPlot: (plotId: string, recipeId: string) => township.buildOnPlot(plotId, recipeId),
+        completeOrder: (orderId: string) => township.completeOrder(orderId),
+      },
       mode: camMgr.currentMode,
       character: charCtrl.gender,
       isDriving: vehicleCtrl.isDriving,
@@ -1030,6 +1234,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     ringMat.dispose();
     charCtrl.dispose();
     npcMgr.dispose();
+    contribIsland.dispose();
     for (const root of loadedRoots) {
       root.traverse((obj) => {
         if (obj instanceof Mesh) {

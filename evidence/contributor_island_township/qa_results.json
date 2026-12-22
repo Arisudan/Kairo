@@ -1,0 +1,168 @@
+{
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "checks": {
+    "gameFirstNav": [
+      "World",
+      "Build",
+      "Community"
+    ],
+    "travel": {
+      "islandBadgeAfterCommunity": "Contributor Island",
+      "contribTitle": "Sample Contributor (QA Demo)",
+      "islandBadgeBack": "KAIRO Central"
+    },
+    "township": {
+      "waterValidation": "Blocked: invalid terrain (open water)",
+      "afterSawmill": {
+        "inventory": {
+          "wood": 2,
+          "planks": 2,
+          "metal": 2,
+          "electronics": 1
+        },
+        "currency": 250,
+        "reputation": 10,
+        "plots": {
+          "plot_town_01": {
+            "buildingId": null,
+            "stage": "empty"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": []
+      },
+      "afterBuild": {
+        "inventory": {
+          "wood": 2,
+          "planks": 0,
+          "metal": 2,
+          "electronics": 1
+        },
+        "currency": 190,
+        "reputation": 25,
+        "plots": {
+          "plot_town_01": {
+            "buildingId": "town_workshop",
+            "stage": "built"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": []
+      },
+      "afterOrder1": {
+        "inventory": {
+          "wood": 0,
+          "planks": 1,
+          "metal": 2,
+          "electronics": 1
+        },
+        "currency": 310,
+        "reputation": 50,
+        "plots": {
+          "plot_town_01": {
+            "buildingId": "town_workshop",
+            "stage": "built"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": [
+          "order_sawmill_01"
+        ]
+      },
+      "doubleOrderRes": {
+        "ok": false,
+        "reason": "Completed (reward already claimed)"
+      },
+      "afterOrder2": {
+        "inventory": {
+          "wood": 0,
+          "planks": 1,
+          "metal": 2,
+          "electronics": 1
+        },
+        "currency": 310,
+        "reputation": 50,
+        "plots": {
+          "plot_town_01": {
+            "buildingId": "town_workshop",
+            "stage": "built"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": [
+          "order_sawmill_01"
+        ]
+      }
+    },
+    "persistedAfterReload": {
+      "saveVersion": 3,
+      "township": {
+        "inventory": {
+          "wood": 0,
+          "planks": 1,
+          "metal": 2,
+          "electronics": 1
+        },
+        "currency": 310,
+        "reputation": 50,
+        "plots": {
+          "plot_town_01": {
+            "buildingId": "town_workshop",
+            "stage": "built"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": [
+          "order_sawmill_01"
+        ]
+      },
+      "savedCustom": {
+        "style": "modern",
+        "accent": "teal"
+      }
+    },
+    "v1Migration": {
+      "saveVersion": 3,
+      "migratedFrom": null,
+      "character": "female",
+      "township": {
+        "inventory": {
+          "wood": 6,
+          "planks": 0,
+          "metal": 2,
+          "electronics": 2
+        },
+        "currency": 777,
+        "reputation": 42,
+        "plots": {
+          "plot_town_01": {
+            "buildingId": null,
+            "stage": "empty"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": []
+      }
+    }
+  }
+}
