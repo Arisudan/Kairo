@@ -38,6 +38,15 @@
     },
     "malformedSanitized": {
       "saveVersion": 3,
+      "mode": "town",
+      "character": "male",
+      "islandId": "main_city",
+      "weather": "sunny",
+      "playerPos": [
+        -1.2000000476837158,
+        0.16,
+        2.200000047683716
+      ],
       "township": {
         "inventory": {
           "wood": 4,
@@ -46,7 +55,7 @@
           "electronics": 1
         },
         "currency": 0,
-        "reputation": 0,
+        "reputation": 10,
         "plots": {
           "plot_town_01": {
             "buildingId": null,
@@ -61,9 +70,89 @@
           "order_sawmill_01"
         ]
       },
-      "custom": {
-        "style": "cottage",
-        "accent": "terracotta"
+      "rawSave": {
+        "version": 3,
+        "mode": "town",
+        "character": "male",
+        "islandId": "main_city",
+        "position": [
+          -1.2,
+          0.16,
+          2.2
+        ],
+        "yaw": 0,
+        "partnerPosition": [
+          0.4,
+          0.16,
+          1.8
+        ],
+        "partnerYaw": 2.356194490192345,
+        "collectedStamps": [],
+        "unlockedIslands": [
+          "main_city",
+          "contributor_island"
+        ],
+        "quality": "high",
+        "muted": true,
+        "currency": 0,
+        "reputation": 10,
+        "inventory": {
+          "wood": 4,
+          "planks": 0,
+          "metal": 2,
+          "electronics": 1
+        },
+        "buildingLevels": {
+          "bld_eng_hq": 1,
+          "bld_uav_hangar": 1,
+          "bld_workshop": 1,
+          "bld_harbour": 1
+        },
+        "plots": {
+          "plot_town_01": {
+            "buildingId": null,
+            "stage": "empty"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": [
+          "order_sawmill_01"
+        ],
+        "contributorHouseCustom": {
+          "style": "cottage",
+          "accent": "terracotta"
+        },
+        "missionProgress": {},
+        "completedMissions": [],
+        "timeOfDay": 10,
+        "weather": "sunny"
+      }
+    },
+    "v1Preserved": {
+      "character": "female",
+      "township": {
+        "inventory": {
+          "wood": 6,
+          "planks": 0,
+          "metal": 2,
+          "electronics": 2
+        },
+        "currency": 777,
+        "reputation": 42,
+        "plots": {
+          "plot_town_01": {
+            "buildingId": null,
+            "stage": "empty"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": []
       }
     },
     "navigation": {

@@ -123,13 +123,25 @@ try {
   );
   results.checks.township = stateAfterCottage;
 
-  // Malformed save sanitization check
+  // Adversarial save sanitization & legacy v1 preservation checks
   await page.evaluate(() => {
     localStorage.setItem('kairo_save_v1', JSON.stringify({
       version: 2,
+      mode: 'godmode',
+      character: 'robot',
+      islandId: 'atlantis',
+      weather: 'meteor',
+      timeOfDay: 'noon',
+      position: ['bad', null, 9999],
       currency: -50,
-      reputation: -10,
-      completedOrders: ['order_sawmill_01', 'order_sawmill_01'],
+      reputation: 'NaN',
+      inventory: { wood: 'hack', planks: -3, hacked_item: 99 },
+      plots: {
+        plot_town_01: { buildingId: 'bogus_bld', stage: 'built' },
+        plot_hacked: { buildingId: 'town_workshop', stage: 'built' },
+      },
+      completedOrders: ['order_sawmill_01', 'order_sawmill_01', 'order_fake'],
+      unlockedIslands: ['atlantis'],
       contributorHouseCustom: { style: 'invalid_style', accent: 'invalid_accent' },
     }));
   });
@@ -141,14 +153,49 @@ try {
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const sanitized = await page.evaluate(() => ({
     saveVersion: window.__KAIRO__.saveVersion,
+    mode: window.__KAIRO__.mode,
+    character: window.__KAIRO__.character,
+    islandId: window.__KAIRO__.islandId,
+    weather: window.__KAIRO__.weather,
+    playerPos: window.__KAIRO__.playerPos,
     township: window.__KAIRO__.township.getState(),
-    custom: JSON.parse(localStorage.getItem('kairo_save_v1') || '{}').contributorHouseCustom,
+    rawSave: JSON.parse(localStorage.getItem('kairo_save_v1') || '{}'),
   }));
   assert(sanitized.saveVersion === 3, 'Expected saveVersion 3');
-  assert(sanitized.township.currency === 0 && sanitized.township.reputation === 0, 'Expected negative currency/rep clamped to 0');
-  assert(sanitized.township.completedOrders.length === 1, 'Expected duplicate completedOrders deduped');
-  assert(sanitized.custom?.style === 'cottage' && sanitized.custom?.accent === 'terracotta', 'Expected invalid house customisation fallback');
+  assert(sanitized.mode === 'town' && sanitized.character === 'male' && sanitized.islandId === 'main_city' && sanitized.weather === 'sunny', 'Expected invalid enums normalized');
+  assert(sanitized.playerPos.every((n) => typeof n === 'number' && Number.isFinite(n)), 'Expected finite position vector');
+  assert(sanitized.township.currency === 0 && sanitized.township.reputation === 10, 'Expected currency clamped to 0 and NaN rep fallback to default 10');
+  assert(sanitized.township.inventory.wood === 4 && sanitized.township.inventory.planks === 0 && !('hacked_item' in sanitized.township.inventory), 'Expected polluted inventory sanitized');
+  assert(sanitized.township.plots.plot_town_01.stage === 'empty' && !('plot_hacked' in sanitized.township.plots), 'Expected invalid plot sanitized');
+  assert(JSON.stringify(sanitized.township.completedOrders) === JSON.stringify(['order_sawmill_01']), 'Expected invalid/duplicate orders stripped');
+  assert(sanitized.rawSave.contributorHouseCustom?.style === 'cottage' && sanitized.rawSave.contributorHouseCustom?.accent === 'terracotta', 'Expected invalid house customisation fallback');
+  assert(!sanitized.rawSave.unlockedIslands?.includes('atlantis'), 'Expected unknown island stripped');
   results.checks.malformedSanitized = sanitized;
+
+  // Null/array JSON save pollution + legacy v1 preservation
+  await page.evaluate(() => localStorage.setItem('kairo_save_v1', JSON.stringify([1, 2, 3])));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected array save fallback to DEFAULT_SAVE');
+
+  await page.evaluate(() => {
+    localStorage.setItem('kairo_save_v1', JSON.stringify({
+      version: 1,
+      character: 'female',
+      currency: 777,
+      reputation: 42,
+      inventory: { wood: 6, electronics: 2 },
+    }));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  const v1Preserved = await page.evaluate(() => ({
+    character: window.__KAIRO__.character,
+    township: window.__KAIRO__.township.getState(),
+  }));
+  assert(v1Preserved.character === 'female' && v1Preserved.township.currency === 777 && v1Preserved.township.reputation === 42 && v1Preserved.township.inventory.wood === 6, 'Expected valid v1 save preserved');
+  results.checks.v1Preserved = v1Preserved;
 
   // Bridge & water navigation boundaries + Mode/Character switching
   const navBridge = await page.evaluate(() => ({
@@ -162,9 +209,10 @@ try {
   await page.click('#w-mode-adv');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
   assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'adventure', 'Expected adventure mode');
+  const beforeChar = await page.evaluate(() => window.__KAIRO__.character);
   await page.click('#w-char-switch');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
-  assert((await page.evaluate(() => window.__KAIRO__.character)) === 'female', 'Expected female character');
+  assert((await page.evaluate(() => window.__KAIRO__.character)) !== beforeChar, 'Expected character toggle');
   await page.click('#w-mode-town');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
   assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'town', 'Expected town mode');
