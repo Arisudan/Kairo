@@ -18,6 +18,7 @@ export class NPCController {
 
   private anim: AnimationManager;
   private facial = new FacialAnimationManager();
+  private waitingForTraffic = false;
   private secondary = new SecondaryMotionManager();
   private behaviour = new NPCBehaviourManager();
 
@@ -173,6 +174,7 @@ export class NPCController {
       } else if (waitForTraffic && this.fsm.state === 'walking') {
         this.fsm.transition('waiting');
         this.stepTimer = 1.2;
+        this.waitingForTraffic = true;
       }
     }
 
@@ -282,7 +284,10 @@ export class NPCController {
       } else {
         this.stepTimer -= dt;
         if (this.stepTimer <= 0) {
-          this.advanceSchedule(nav);
+          // A walk interrupted by traffic resumes; only a finished step moves the schedule on.
+          if (this.waitingForTraffic && this.fsm.state === 'waiting') this.fsm.transition('walking');
+          else this.advanceSchedule(nav);
+          this.waitingForTraffic = false;
         }
       }
     }

@@ -10,6 +10,7 @@ export type WorldEventMap = {
   'mission:updated': { missionId: string; progress: number; completed: boolean };
   'weather:changed': { weather: string; timeOfDay: number };
   'toast': { message: string };
+  'township:changed': Record<string, never>;
 };
 
 type Handler<T> = (payload: T) => void;

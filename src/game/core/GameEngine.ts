@@ -96,7 +96,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const bus = new EventBus();
   const clock = new GameClock(save.data.timeOfDay);
   const gameState = new GameState(save, bus);
-  const audio = new AudioManager(save.data.muted);
+  const audio = new AudioManager(save.data.muted, (muted) => save.update({ muted }));
   const economy = new EconomyManager(gameState, bus);
   const township = new TownshipManager(gameState, save, bus);
   const missions = new MissionManager(save, gameState, bus);
@@ -734,6 +734,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         title: plotDef?.label ?? 'Open Contributor Plot',
         text: 'This opt-in plot is reserved for future community contributors (PRs, models, animations, docs, audio, or testing).',
         tags: ['Opt-in Only', 'Open Plot'],
+        links: [],
       });
       return;
     }
@@ -1211,7 +1212,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
                 const std = m as MeshStandardMaterial;
                 for (const mapKey of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'] as const) {
                   const tex = std?.[mapKey];
-                  if (tex && tex.image && tex.image.src) externalTextures.push(tex.image.src);
+                  const src = (tex?.image as { src?: string } | undefined)?.src;
+                if (src) externalTextures.push(src);
                 }
               }
             }

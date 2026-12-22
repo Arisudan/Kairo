@@ -16,6 +16,8 @@ export type TrafficCar = {
   vx: number;
   vz: number;
   occupiedByPlayer: boolean;
+  /** Left by the player: stays where it is instead of driving cross-country back to its lane. */
+  parked?: boolean;
 };
 
 export function createStylizedCarMesh(colorHex: number, kind: TrafficCar['kind']): { group: Group; wheels: Mesh[] } {
@@ -102,7 +104,7 @@ export class TrafficManager {
   update(dt: number, phys: PhysicsWorld, playerPos: Vector3): VehicleSample[] {
     const samples: VehicleSample[] = [];
     for (const c of this.cars) {
-      if (c.occupiedByPlayer) {
+      if (c.occupiedByPlayer || c.parked) {
         samples.push({ id: c.id, x: c.position.x, z: c.position.z, vx: c.vx, vz: c.vz });
         continue;
       }

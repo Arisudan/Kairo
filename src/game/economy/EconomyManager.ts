@@ -48,17 +48,15 @@ export const TOWN_BUILDINGS: BuildingDef[] = [
 
 export class EconomyManager {
   private timers: Record<string, number> = {};
-  private readyQueue: Record<string, number> = {
-    bld_eng_hq: 1,
-    bld_uav_hangar: 1,
-    bld_workshop: 1,
-    bld_harbour: 1,
-  };
+  private readyQueue: Record<string, number>;
 
   constructor(
     private readonly state: GameState,
     private readonly bus: EventBus,
-  ) {}
+  ) {
+    // Saved, so that reloading neither refills nor drops what is waiting to be collected.
+    this.readyQueue = { ...(state.readyQueue ?? { bld_eng_hq: 1, bld_uav_hangar: 1, bld_workshop: 1, bld_harbour: 1 }) };
+  }
 
   getReadyCount(buildingId: string): number {
     return this.readyQueue[buildingId] ?? 0;
@@ -83,6 +81,7 @@ export class EconomyManager {
     const qty = this.readyQueue[buildingId] ?? 0;
     if (qty <= 0) return 0;
     this.readyQueue[buildingId] = 0;
+    this.state.setReadyQueue({ ...this.readyQueue });
     this.state.addResource(b.produces, qty);
     this.state.addCurrency(qty * 15);
     this.bus.emit('toast', { message: `Collected +${qty} ${b.produces} (+${qty * 15} coins)` });
@@ -125,6 +124,7 @@ export class EconomyManager {
       if (this.timers[b.id] >= b.intervalSec) {
         this.timers[b.id] = 0;
         this.readyQueue[b.id] = q + 1;
+        this.state.setReadyQueue({ ...this.readyQueue });
       }
     }
   }

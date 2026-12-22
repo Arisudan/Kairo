@@ -2,7 +2,7 @@ export class AudioManager {
   private ctx: AudioContext | null = null;
   private muted: boolean;
 
-  constructor(muted = true) {
+  constructor(muted = true, private readonly onMutedChange?: (muted: boolean) => void) {
     this.muted = muted;
   }
 
@@ -16,6 +16,7 @@ export class AudioManager {
   }
 
   setMuted(muted: boolean) {
+    this.onMutedChange?.(muted);
     this.muted = muted;
   }
 

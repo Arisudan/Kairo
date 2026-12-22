@@ -35,6 +35,7 @@ export class VehicleController {
     if (!this.activeCar) return null;
     const car = this.activeCar;
     car.occupiedByPlayer = false;
+    car.parked = true;
     car.vx = 0;
     car.vz = 0;
     const exitPos = new Vector3(
