@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, Group, Mesh, type Material } from 'three';
+import { BufferAttribute, Box3, BufferGeometry, Group, Mesh, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const DYNAMIC_OR_INTERACTIVE = ['MARKER_', 'ENG_Quadrotor', 'ROB_CageQuadrotor', 'Car', 'Van', 'Rover', 'Tree'];
@@ -61,7 +61,7 @@ export function batchStaticCityMeshes(roots: Group[]): { before: number; after: 
       }
       if (!cloned.attributes.uv) {
         const count = cloned.attributes.position.count;
-        cloned.setAttribute('uv', geo.attributes.uv ?? new (cloned.attributes.position.constructor as never)(new Float32Array(count * 2), 2));
+        cloned.setAttribute('uv', geo.attributes.uv ?? new (cloned.attributes.position.constructor as unknown as typeof BufferAttribute)(new Float32Array(count * 2), 2));
       }
       cloned.applyMatrix4(obj.matrixWorld);
       b.geos.push(cloned);

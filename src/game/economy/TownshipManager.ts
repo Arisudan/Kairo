@@ -153,6 +153,7 @@ export class TownshipManager {
       [plotId]: { buildingId: recipe.id, stage: 'built' as const },
     };
     this.save.update({ plots });
+    this.bus.emit('township:changed', {});
     this.bus.emit('economy:changed', { currency: this.state.currency, reputation: this.state.reputation });
     this.bus.emit('toast', { message: `Built ${recipe.name} on ${plotId} (+${recipe.repReward} rep)` });
     return { ok: true };

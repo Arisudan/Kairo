@@ -100,7 +100,7 @@ export const KAIRO_EXHIBITS: KairoExhibitDef[] = [
     tier: 'B',
     tierLabel: TIER_LABELS.B,
     summary: more[0].text,
-    stack: more[0].stack,
+    stack: [],
     href: more[0].href,
   },
   {

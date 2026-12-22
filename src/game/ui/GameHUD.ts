@@ -195,7 +195,7 @@ export class GameHUD {
     this.bar.innerHTML = `
       <span><b>${this.state.currency}</b> Coins</span>
       <span><b>${this.state.reputation}</b> Rep</span>
-      <span>${this.clock.formatted}</span>
+      <span class="w-hud-clock">${this.clock.formatted}</span>
       <span style="opacity:.75;white-space:nowrap;">${activeM ? activeM.def.title : 'Free Roam'}</span>
       <button type="button" id="w-ops-open" style="padding:3px 9px;border-radius:8px;background:#2a2521;color:#fff6e3;font-size:12px;">Town Ops</button>
     `;
@@ -204,6 +204,8 @@ export class GameHUD {
   }
 
   update(dt: number) {
+    const clockEl = this.bar.querySelector('.w-hud-clock');
+    if (clockEl && clockEl.textContent !== this.clock.formatted) clockEl.textContent = this.clock.formatted;
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;
       if (this.toastTimer <= 0) this.toastEl.style.opacity = '0';

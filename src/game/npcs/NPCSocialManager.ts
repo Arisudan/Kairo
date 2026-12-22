@@ -15,6 +15,17 @@ export class NPCSocialManager {
   private pairs: SocialPair[] = [];
   private cooldowns: Map<string, number> = new Map();
 
+  /** Ends a chat without ending this NPC's talk, for when the player starts talking to them. */
+  release(npc: NPCController) {
+    const i = this.pairs.findIndex((p) => p.a === npc || p.b === npc);
+    if (i < 0) return;
+    const { a, b } = this.pairs[i];
+    (a === npc ? b : a).endTalk();
+    this.cooldowns.set(a.def.id, 14);
+    this.cooldowns.set(b.def.id, 14);
+    this.pairs.splice(i, 1);
+  }
+
   update(dt: number, npcs: NPCController[]) {
     for (const [id, cd] of this.cooldowns) {
       if (cd - dt <= 0) this.cooldowns.delete(id);
