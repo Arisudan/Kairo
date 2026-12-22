@@ -459,6 +459,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
             hud.togglePanel(true);
             return;
           }
+          if (typeof cur.userData?.plotId === 'string') {
+            township.selectedPlotId = cur.userData.plotId;
+            hud.togglePanel(true);
+            return;
+          }
           cur = cur.parent as typeof cur;
         }
       }

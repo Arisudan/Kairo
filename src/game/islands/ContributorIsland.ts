@@ -312,6 +312,7 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
       const def = TOWN_PLOTS.find((p) => p.id === plotId);
       if (!def || def.waterBlocked) return;
       const built = buildTownBuildingMesh(buildingId);
+      built.userData.plotId = plotId;
       built.position.set(def.position[0], def.position[1], def.position[2]);
       group.add(built);
       townPlotMeshes.set(plotId, built);
