@@ -235,7 +235,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 | Island travel | **Prototype — PR #11** | KAIRO Central ↔ Contributor Island transition is demonstrated; other island scenes/routes remain incomplete |
 | Township construction and economy | **Prototype — Hardened** | `wood → sawmill → planks → plot validation → Plank Workshop / Timber Cottage → Harbour & Cottage Supply Orders` with atomic transactions and double-reward guard are verified; full multi-tier logistics remain planned |
 | Save migration | **Prototype — Hardened** | `v1`/`v2` → `v3` migration, reload persistence, and malformed save sanitization (`style`/`accent`/numeric bounds) are verified |
-| Automated gameplay test suite | **Not yet established** | The PR #11 implementation includes a Playwright QA run and JSON evidence, but there is not yet a comprehensive committed regression suite for all gameplay systems |
+| Automated gameplay test suite | **Smoke Suite (`npm run test:smoke`)** | Committed Playwright smoke suite (`scripts/qa_smoke.mjs`) verifying nav, `validateContributorRegistry`, island travel, Township loop, double-reward guard, mobile (`390×844`), and 0 console/page/request errors; broader multi-agent/NPC regression remains planned |
 
 ### Important current-code cleanup
 

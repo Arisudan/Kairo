@@ -1,0 +1,124 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright'));
+} catch {
+  ({ chromium } = await import('/home/htic/.local/lib/node_modules/playwright/index.mjs'));
+}
+
+const PORT = 4323;
+const URL = `http://127.0.0.1:${PORT}/Kairo/`;
+const OUT = path.resolve('evidence/smoke');
+fs.mkdirSync(OUT, { recursive: true });
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(`Assertion failed: ${msg}`);
+}
+
+const preview = spawn('npx', ['astro', 'preview', '--port', String(PORT), '--host', '127.0.0.1'], {
+  stdio: 'ignore',
+  detached: true,
+});
+
+await new Promise((r) => setTimeout(r, 2000));
+
+const results = { consoleErrors: [], pageErrors: [], failedRequests: [], checks: {} };
+
+try {
+  const browser = await chromium.launch({
+    headless: true,
+    args: ['--use-gl=angle', '--use-angle=swiftshader'],
+  });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') results.consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => results.pageErrors.push(String(err)));
+  page.on('requestfailed', (req) => {
+    results.failedRequests.push(`${req.method()} ${req.url()} -> ${req.failure()?.errorText}`);
+  });
+
+  await page.goto(URL, { waitUntil: 'networkidle' });
+  await page.waitForFunction(
+    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
+    { timeout: 25000 },
+  );
+  await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  await page.click('#w-start');
+
+  const navTexts = await page.$$eval('nav.r-nav button', (els) => els.map((e) => e.textContent?.trim()));
+  assert(
+    JSON.stringify(navTexts) === JSON.stringify(['World', 'Build', 'Community']),
+    `Unexpected nav: ${JSON.stringify(navTexts)}`,
+  );
+  results.checks.gameFirstNav = navTexts;
+
+  const regCheck = await page.evaluate(() => window.__KAIRO__.validateContributorRegistry());
+  assert(regCheck.ok === true, `Registry invalid: ${JSON.stringify(regCheck.errors)}`);
+  results.checks.registryValidation = regCheck;
+
+  // Contributor Island travel + customisation
+  await page.click('#w-nav-community');
+  assert((await page.textContent('#w-island-name')) === 'Contributor Island', 'Expected Contributor Island badge');
+  await page.evaluate(() => window.__KAIRO__.inspectContributorPlot('plot_contrib_01'));
+  await page.selectOption('#w-house-style', 'modern');
+  await page.selectOption('#w-house-accent', 'teal');
+  await page.click('#w-house-apply');
+  await page.click('#w-card .c-close');
+  await page.evaluate(() => window.__KAIRO__.travelToIsland('main_city'));
+  assert((await page.textContent('#w-island-name')) === 'KAIRO Central', 'Expected KAIRO Central badge');
+
+  // Township loop + water plot rejection + double-reward guard
+  await page.click('#w-nav-build');
+  await page.selectOption('#w-town-plot-select', 'plot_water_invalid');
+  const waterMsg = (await page.textContent('#w-town-validation'))?.trim();
+  assert(waterMsg?.includes('invalid terrain'), `Expected invalid terrain message, got: ${waterMsg}`);
+
+  await page.selectOption('#w-town-plot-select', 'plot_town_01');
+  await page.click('#w-sawmill-btn');
+  await page.click('#w-build-workshop-btn');
+  await page.click('#w-sawmill-btn');
+  await page.click('[data-complete-order="order_sawmill_01"]');
+  const doubleRes = await page.evaluate(() => window.__KAIRO__.township.completeOrder('order_sawmill_01'));
+  assert(doubleRes.ok === false, 'Expected double-reward rejection');
+
+  const stateAfter = await page.evaluate(() => window.__KAIRO__.township.getState());
+  assert(stateAfter.currency === 310 && stateAfter.reputation === 50, `Unexpected currency/rep: ${JSON.stringify(stateAfter)}`);
+  results.checks.township = stateAfter;
+
+  // Mobile 390x844
+  const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const mPage = await mCtx.newPage();
+  mPage.on('console', (msg) => {
+    if (msg.type() === 'error') results.consoleErrors.push(`[mobile] ${msg.text()}`);
+  });
+  mPage.on('pageerror', (err) => results.pageErrors.push(`[mobile] ${err}`));
+  await mPage.goto(URL, { waitUntil: 'networkidle' });
+  await mPage.waitForFunction(
+    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
+    { timeout: 25000 },
+  );
+  await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  await mPage.click('#w-start');
+  await mPage.click('#w-nav-community');
+  await mCtx.close();
+  await browser.close();
+
+  assert(results.consoleErrors.length === 0, `Console errors: ${results.consoleErrors.join('; ')}`);
+  assert(results.pageErrors.length === 0, `Page errors: ${results.pageErrors.join('; ')}`);
+  assert(results.failedRequests.length === 0, `Failed requests: ${results.failedRequests.join('; ')}`);
+
+  fs.writeFileSync(path.join(OUT, 'smoke_results.json'), JSON.stringify(results, null, 2));
+  console.log('KAIRO smoke suite passed:', JSON.stringify(results.checks));
+} finally {
+  try {
+    process.kill(-preview.pid);
+  } catch {
+    // ignore
+  }
+}
