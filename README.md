@@ -13,7 +13,7 @@ KAIRO is an independent project created by **Arisudan** and intended to grow wit
 ## Start here
 
 - **Play / explore:** [KAIRO on GitHub Pages](https://arisudan.github.io/Kairo/)
-- **Source code:** [github.com/Arisudan/kairo](https://github.com/Arisudan/Kairo)
+- **Source code:** [github.com/Arisudan/Kairo](https://github.com/Arisudan/Kairo)
 - **Report a bug or propose an idea:** [GitHub Issues](https://github.com/Arisudan/Kairo/issues)
 - **Contribute:** Read the [contributor guidance](CONTRIBUTING.md), then open or pick up an issue.
 
@@ -52,7 +52,7 @@ The following visual is the **approved information-architecture concept** for th
 
 ![KAIRO Credits, Exhibits, About KAIRO and Contributor Island interface concept](docs/images/kairo-information-architecture.svg)
 
-### Current game interface — integration preview
+### Current game interface — implementation preview
 
 The following capture shows the new **World | Build | Community** navigation from PR #11. It is evidence from the feature branch, not yet the default-branch release.
 
@@ -197,9 +197,9 @@ Only add more resource types after this end-to-end loop works.
 
 The merged PR #11 adds a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
 
-![Township Operations panel showing the sawmill, plot, workshop construction and completed harbour order in PR #11](docs/images/kairo-township-operations-preview.png)
+![Township Operations panel showing the sawmill, plot, workshop construction and completed harbour order in the merged PR #11 implementation](docs/images/kairo-township-operations-preview.png)
 
-The main navigation, Contributor Island sample and township slice are covered by a Playwright run on the PR branch. Its recorded QA output shows zero console errors, zero page errors and zero failed requests for that run. This should not be treated as broad browser, hardware or long-session certification.
+The main navigation, Contributor Island sample and township slice were covered by a Playwright run before PR #11 was merged. Its recorded QA output shows zero console errors, zero page errors and zero failed requests for that run. This should not be treated as broad browser, hardware or long-session certification.
 
 ### Township systems that the world should eventually support
 
