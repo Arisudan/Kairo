@@ -3,8 +3,8 @@ import type { IslandConfig } from '../core/types';
 export const ISLAND_REGISTRY: IslandConfig[] = [
   {
     id: 'main_city',
-    name: 'Main City',
-    description: 'Engineering HQ & Robotics & UAV District',
+    name: 'KAIRO Central',
+    description: 'KAIRO Central & Aviation District',
     models: ['engineering.glb', 'robotics.glb'],
     spawn: [-1.2, 0.16, 2.2],
     requiredStamps: 0,

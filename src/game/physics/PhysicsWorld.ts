@@ -1,0 +1,152 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Box3, Mesh, Vector3, type Object3D } from 'three';
+
+const IGNORED_STATIC_PREFIXES = [
+  'ENG_EarthBase', 'ENG_WaterStep', 'ENG_Curb', 'ENG_Plaza', 'ENG_ParkRetain', 'ENG_ParkLawn',
+  'ENG_ParkHill', 'ENG_Stepping', 'ENG_Tuft', 'ENG_Pebble', 'ENG_Road_', 'ENG_Quadrotor',
+  'ROB_EarthBase', 'ROB_WaterStep', 'ROB_Curb', 'ROB_Plaza', 'ROB_Road_', 'ROB_TestLawn',
+  'ROB_Tuft', 'ROB_Pebble', 'ROB_CageQuadrotor', 'Pad_', 'Cage_Floor', 'Cage_Pad',
+  'MARKER_', 'Hangar_Floor', 'Pier_',
+];
+
+export type RayHit = {
+  point: Vector3;
+  normal: Vector3;
+  distance: number;
+};
+
+/**
+ * Modular real-time physics world backed by Rapier3D (WASM).
+ * Uses a fixed 1/60s timestep with accumulator so physics and rendering stay synchronized.
+ */
+export class PhysicsWorld {
+  private rapier!: typeof RAPIER;
+  world!: RAPIER.World;
+  private ready = false;
+  private accum = 0;
+  private readonly fixedDt = 1 / 60;
+  private staticColliders: RAPIER.Collider[] = [];
+  private vehicleBodies: Map<string, { body: RAPIER.RigidBody; halfExtents: [number, number, number] }> = new Map();
+
+  async init() {
+    if (this.ready) return;
+    await RAPIER.init({});
+    this.rapier = RAPIER;
+    this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    this.ready = true;
+  }
+
+  get isReady(): boolean {
+    return this.ready;
+  }
+
+  get R(): typeof RAPIER {
+    return this.rapier;
+  }
+
+  /** Build ground plane + static world AABB colliders from city GLB roots. */
+  buildStaticFromRoots(roots: Object3D[], groundY = 0.16) {
+    if (!this.ready) return;
+
+    // Clear previous static colliders
+    for (const c of this.staticColliders) {
+      if (this.world.getCollider(c.handle)) this.world.removeCollider(c, false);
+    }
+    this.staticColliders = [];
+
+    // Main ground slab collider (covers main city + slopes)
+    const groundDesc = this.rapier.ColliderDesc.cuboid(24, 0.25, 16)
+      .setTranslation(6.0, groundY - 0.25, 0.0)
+      .setFriction(0.9)
+      .setRestitution(0.05);
+    this.staticColliders.push(this.world.createCollider(groundDesc));
+
+    const box = new Box3();
+    for (const root of roots) {
+      root.updateMatrixWorld(true);
+      root.traverse((obj) => {
+        if (!(obj instanceof Mesh)) return;
+        const n = obj.name;
+        if (IGNORED_STATIC_PREFIXES.some((p) => n.startsWith(p))) return;
+
+        box.setFromObject(obj);
+        if (box.max.y < 0.23 || box.min.y > 2.4) return;
+        const hx = (box.max.x - box.min.x) * 0.5;
+        const hy = (box.max.y - box.min.y) * 0.5;
+        const hz = (box.max.z - box.min.z) * 0.5;
+        if (hx < 0.05 || hy < 0.05 || hz < 0.05 || hx > 5 || hz > 5) return;
+
+        const cx = (box.min.x + box.max.x) * 0.5;
+        const cy = (box.min.y + box.max.y) * 0.5;
+        const cz = (box.min.z + box.max.z) * 0.5;
+
+        const desc = this.rapier.ColliderDesc.cuboid(hx, hy, hz)
+          .setTranslation(cx, cy, cz)
+          .setFriction(0.75);
+        this.staticColliders.push(this.world.createCollider(desc));
+      });
+    }
+  }
+
+  /** Register or update a moving kinematic vehicle collider so characters/ragdolls collide physically. */
+  syncKinematicVehicle(id: string, x: number, y: number, z: number, yaw: number, halfExtents: [number, number, number] = [0.62, 0.35, 0.32]) {
+    if (!this.ready) return;
+    let entry = this.vehicleBodies.get(id);
+    if (!entry) {
+      const rbDesc = this.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z);
+      const body = this.world.createRigidBody(rbDesc);
+      const colDesc = this.rapier.ColliderDesc.cuboid(halfExtents[0], halfExtents[1], halfExtents[2])
+        .setFriction(0.4)
+        .setRestitution(0.3);
+      this.world.createCollider(colDesc, body);
+      entry = { body, halfExtents };
+      this.vehicleBodies.set(id, entry);
+    }
+    const halfYaw = yaw * 0.5;
+    entry.body.setNextKinematicTranslation({ x, y, z });
+    entry.body.setNextKinematicRotation({ x: 0, y: Math.sin(halfYaw), z: 0, w: Math.cos(halfYaw) });
+  }
+
+  castRay(origin: Vector3, dir: Vector3, maxToi: number, excludeColliderHandle?: number): RayHit | null {
+    if (!this.ready) return null;
+    const ray = new this.rapier.Ray(
+      { x: origin.x, y: origin.y, z: origin.z },
+      { x: dir.x, y: dir.y, z: dir.z },
+    );
+    const hit = this.world.castRayAndGetNormal(
+      ray,
+      maxToi,
+      true,
+      undefined,
+      undefined,
+      excludeColliderHandle !== undefined ? this.world.getCollider(excludeColliderHandle) ?? undefined : undefined,
+    );
+    if (!hit) return null;
+    const pt = ray.pointAt(hit.timeOfImpact);
+    return {
+      point: new Vector3(pt.x, pt.y, pt.z),
+      normal: new Vector3(hit.normal.x, hit.normal.y, hit.normal.z),
+      distance: hit.timeOfImpact,
+    };
+  }
+
+  step(dt: number) {
+    if (!this.ready) return;
+    this.accum += Math.min(dt, 0.085);
+    let substeps = 0;
+    while (this.accum >= this.fixedDt && substeps < 5) {
+      this.world.step();
+      this.accum -= this.fixedDt;
+      substeps++;
+    }
+  }
+
+  dispose() {
+    if (this.ready && this.world) {
+      this.world.free();
+      this.ready = false;
+    }
+    this.staticColliders = [];
+    this.vehicleBodies.clear();
+  }
+}

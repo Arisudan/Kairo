@@ -16,7 +16,7 @@ export class NavigationManager {
   private maxX = 19.0;
   private minZ = -5.5;
   private maxZ = 5.5;
-  private cellSize = 0.5;
+  private cellSize = 0.4;
   private cols = 0;
   private rows = 0;
   private blocked: Uint8Array = new Uint8Array(0);
@@ -52,7 +52,7 @@ export class NavigationManager {
     this.rows = Math.ceil((this.maxZ - this.minZ) / this.cellSize);
     this.blocked = new Uint8Array(this.cols * this.rows);
 
-    const pad = 0.30;
+    const pad = 0.24;
     for (let r = 0; r < this.rows; r++) {
       const z = this.minZ + (r + 0.5) * this.cellSize;
       for (let c = 0; c < this.cols; c++) {
@@ -66,6 +66,19 @@ export class NavigationManager {
 
   getObstacles(): AABB2D[] {
     return this.obstacles;
+  }
+
+  snapToWalkable(x: number, z: number, pad = 0.25): [number, number] {
+    if (!this.isPointBlocked(x, z, pad)) return [x, z];
+    for (let r = 0.35; r <= 3.5; r += 0.35) {
+      for (let a = 0; a < 12; a++) {
+        const ang = (a / 12) * Math.PI * 2;
+        const nx = x + Math.cos(ang) * r;
+        const nz = z + Math.sin(ang) * r;
+        if (!this.isPointBlocked(nx, nz, pad)) return [nx, nz];
+      }
+    }
+    return [x, z];
   }
 
   isInsideBounds(x: number, z: number): boolean {

@@ -1,0 +1,40 @@
+# Asset Sources and Licenses
+
+All 3D assets, textures, Blender tools, and runtime physics libraries used in **KAIRO** are free, open-source, or project-owned and legally redistributable for public web deployment.
+
+---
+
+## 0. Brand Assets
+
+- `public/branding/KAIRO_Logo_Transparent.png`: Canonical KAIRO mountain wordmark lockup (`2172×724` RGBA PNG; supplied master SHA-256 `ac05a15d9399edf3610ca4e6afb3825f66f5aa423fdc39aa534650e98ad73840`, keyed from baked grey checkerboard to true RGBA alpha transparency).
+- `docs/images/kairo_readme_banner.png`: Derived dark-navy (`#141a24`) README header banner compositing `KAIRO_Logo_Transparent.png` without altering the lockup.
+- `public/favicon.svg`: Derived mountain-ridge icon using the same `#141a24` / `#ffffff` / `#F28A20` brand palette.
+
+## 1. Human Models, Textures & Morph Targets
+
+| Asset / Pack | Source URL | Creator / Org | License | Commercial & Redistribution | Usage in Project |
+|---|---|---|---|---|---|
+| **MPFB2 Base Human Mesh (`base.obj`) & Targets** | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** (Assets) | Permitted without restriction (per `LICENSE.md` Sec. C & D) | Base anatomical geometry and morph targets for Male/Female player characters and 4 NPC archetypes |
+| **MPFB2 Bundled Facial & Skin Textures** (`mpfb_face.jpg`, `mpfb_eyelids.jpg`, `mpfb_lips.jpg`, `mpfb_ears.jpg`, `sss.png`) | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** | Permitted without restriction | Packed into character `.blend` / `.glb` PBR skin, eye, and lip materials |
+| **Custom Stylized Hair, Clothing & Accessory Meshes** | Authored in-repo (`blender/characters/shared/rig_common.py`) | Project Author | Project License (MIT / Original) | Full rights | Fitted jackets, shirts, trousers, shoes, glasses/ID badges, backpacks, sculpted hair |
+
+---
+
+## 2. Offline Blender Tooling (Not Bundled in Browser Runtime)
+
+| Tool / Add-on | Source URL | Creator / Org | License | Usage |
+|---|---|---|---|---|
+| **Blender 4.2.9 LTS** | https://www.blender.org/ | Blender Foundation | **GPLv2+ / GPLv3** | Offline 3D modelling, rigging, baking, GLB export |
+| **Rigify** (`rigify.human`) | Bundled with Blender 4.2.9 LTS | Blender Foundation | **GPLv2+ / GPLv3** | Humanoid control & deform (`DEF-*`) skeleton generation |
+| **MPFB2 v2.0.18** (Python source) | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **GPLv3** | Offline character generation & Rigify weight transfer |
+| **Better Ragdoll** | https://github.com/Volko61/better-ragdoll | Volko61 | **GPLv3** | Offline XPBD ragdoll test scenes & impact action baking |
+| **Wiggle Bones v1.1.2** | https://github.com/Hans-xwh/wiggle-bones | Hans-xwh | **GPLv3** | Offline secondary motion reference & keyframe baking |
+
+---
+
+## 3. Browser Runtime Libraries
+
+| Package | Source URL | Creator / Org | License | Usage |
+|---|---|---|---|---|
+| **Three.js (`^0.187.0`)** | https://github.com/mrdoob/three.js | Three.js Authors | **MIT** | WebGL rendering, `GLTFLoader`, `AnimationMixer`, `SkeletonUtils` |
+| **@dimforge/rapier3d-compat** | https://github.com/dimforge/rapier.js | Dimforge | **Apache-2.0** | Real-time WASM 3D rigid-body physics, character collision capsules, articulated ragdoll bodies & joint constraints |

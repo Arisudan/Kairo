@@ -1,0 +1,42 @@
+export class AudioManager {
+  private ctx: AudioContext | null = null;
+  private muted: boolean;
+
+  constructor(muted = true) {
+    this.muted = muted;
+  }
+
+  unlock() {
+    if (!this.ctx && typeof AudioContext !== 'undefined') {
+      this.ctx = new AudioContext();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  setMuted(muted: boolean) {
+    this.muted = muted;
+  }
+
+  get isMuted(): boolean {
+    return this.muted;
+  }
+
+  playChime(freq = 520, duration = 0.14) {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.25, this.ctx.currentTime + duration);
+    gain.gain.setValueAtTime(0.06, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  }
+}

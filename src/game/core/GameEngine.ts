@@ -1,5 +1,6 @@
 import {
   AmbientLight,
+  Box3,
   CanvasTexture,
   DirectionalLight,
   Group,
@@ -21,12 +22,29 @@ import {
   WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { getExhibitByPinId } from '../../data/kairoRegistry';
 import { CameraManager } from '../camera/CameraManager';
 import { CharacterController, type InputState } from '../characters/CharacterController';
+import { AudioManager } from '../audio/AudioManager';
+import { EventBus } from './EventBus';
+import { GameClock } from './GameClock';
+import { GameState } from './GameState';
 import type { CharacterGender, DistrictDef, GameMode, MarkerAnchor, PinData, WorldData } from './types';
+import { EconomyManager } from '../economy/EconomyManager';
 import { getIslandConfig } from '../islands/IslandRegistry';
+import { MissionManager } from '../missions/MissionManager';
 import { NavigationManager } from '../navigation/NavigationManager';
+import { NPCManager } from '../npcs/NPCManager';
+import type { NPCController } from '../npcs/NPCController';
+import type { VehicleSample } from '../npcs/NPCBehaviourManager';
+import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { SaveManager } from '../save/SaveManager';
+import { TransportManager } from '../transport/TransportManager';
+import { GameHUD } from '../ui/GameHUD';
+import { TrafficManager } from '../vehicles/TrafficManager';
+import { VehicleController } from '../vehicles/VehicleController';
+import { EnvironmentManager } from '../world/EnvironmentManager';
+import { batchStaticCityMeshes } from '../world/StaticMeshBatcher';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -57,13 +75,24 @@ function createWaterTexture(): CanvasTexture {
   return tex;
 }
 
-export async function startGame(canvas: HTMLCanvasElement, data: WorldData, baseUrl = '/portfolio') {
+export async function startGame(canvas: HTMLCanvasElement, data: WorldData, baseUrl = '/kairo') {
   const coarse = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const save = new SaveManager();
+  const bus = new EventBus();
+  const clock = new GameClock(save.data.timeOfDay);
+  const gameState = new GameState(save, bus);
+  const audio = new AudioManager(save.data.muted);
+  const economy = new EconomyManager(gameState, bus);
+  const missions = new MissionManager(save, gameState, bus);
+  const transport = new TransportManager();
   const nav = new NavigationManager();
+  const physWorld = new PhysicsWorld();
   const camMgr = new CameraManager();
   const charCtrl = new CharacterController(baseUrl);
+  const npcMgr = new NPCManager();
+  const trafficMgr = new TrafficManager();
+  const vehicleCtrl = new VehicleController(bus);
 
   const renderer = new WebGLRenderer({
     canvas,
@@ -88,7 +117,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const sun = new DirectionalLight(0xffe6c4, 2.35);
   sun.position.set(18, 26, 14);
   sun.castShadow = true;
-  const sres = coarse ? 2048 : 3072;
+  const sres = coarse ? 1024 : 2048;
   sun.shadow.mapSize.set(sres, sres);
   sun.shadow.camera.left = -26;
   sun.shadow.camera.right = 26;
@@ -99,6 +128,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   sun.shadow.bias = -0.00035;
   sun.shadow.normalBias = 0.035;
   scene.add(hemi, ambient, fill, sun, sun.target);
+  const envMgr = new EnvironmentManager(scene, sun, hemi, ambient);
+  envMgr.setWeather(save.data.weather);
+  const hud = new GameHUD(bus, gameState, clock, envMgr, economy, missions, audio);
 
   // Water plane
   const waterGeo = new PlaneGeometry(420, 420);
@@ -154,10 +186,36 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   }
 
   nav.buildFromRoots(loadedRoots);
+  if (bootSpan) bootSpan.textContent = 'Initializing Rapier physics & characters…';
+  await physWorld.init();
+  physWorld.buildStaticFromRoots(loadedRoots, 0.16);
 
-  if (bootSpan) bootSpan.textContent = 'Loading characters…';
-  await charCtrl.init(save.data.character, save.data.position, save.data.yaw);
+  // Register static/parked vehicle colliders from city models
+  const vehicleSamples: VehicleSample[] = [];
+  for (const root of loadedRoots) {
+    root.traverse((obj) => {
+      if (obj instanceof Group && (obj.name.includes('Car') || obj.name.includes('Van') || obj.name.includes('Rover'))) {
+        const wp = new Vector3();
+        obj.getWorldPosition(wp);
+        physWorld.syncKinematicVehicle(obj.name, wp.x, wp.y + 0.35, wp.z, obj.rotation.y);
+        vehicleSamples.push({ id: obj.name, x: wp.x, z: wp.z, vx: 0, vz: 0 });
+      }
+    });
+  }
+
+  const urlParams = new URLSearchParams(location.search);
+  const requestedNpcs = Number(urlParams.get('npcs') || (coarse ? 5 : 8));
+  await Promise.all([
+    charCtrl.init(save.data.character, save.data.position, save.data.yaw, save.data.partnerPosition, save.data.partnerYaw),
+    npcMgr.init(baseUrl, Math.max(1, Math.min(75, requestedNpcs))),
+  ]);
+  charCtrl.attachPhysics(physWorld);
+  envMgr.registerWorldObjects(loadedRoots);
+  batchStaticCityMeshes(loadedRoots);
+  trafficMgr.init(physWorld);
+  scene.add(trafficMgr.group);
   scene.add(charCtrl.group);
+  scene.add(npcMgr.group);
 
   // Restore saved mode
   const setMode = (mode: GameMode) => {
@@ -211,6 +269,25 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
     if (e.code === 'KeyE') {
       handleContextualInteract();
+    }
+    if (e.code === 'KeyF' && camMgr.currentMode === 'adventure') {
+      if (vehicleCtrl.isDriving) {
+        const exitPos = vehicleCtrl.exit();
+        if (exitPos) {
+          charCtrl.position.copy(exitPos);
+          charCtrl.clearPath();
+          bus.emit('toast', { message: 'Exited vehicle' });
+        }
+      } else {
+        const nearCar = trafficMgr.getNearestAvailable(charCtrl.position, 2.8);
+        if (nearCar) {
+          vehicleCtrl.enter(nearCar);
+          bus.emit('toast', { message: `Driving ${nearCar.kind} (W/S/A/D, F to exit)` });
+        }
+      }
+    }
+    if (e.code === 'KeyR' && camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving) {
+      charCtrl.triggerRagdoll();
     }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
@@ -323,9 +400,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (pointers.size === 0) canvas.style.cursor = 'grab';
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
 
-    // Point-and-click movement in Town View on clean tap/click
+    // Point-and-click in Town View: check NPC pick first, then walkable ground
     if (!moved && camMgr.currentMode === 'town' && pointers.size === 0) {
       const ndc = new Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      const pickedNpc = npcMgr.pickAtScreen(ndc, camMgr.ortho);
+      if (pickedNpc) {
+        openNpcDialogue(pickedNpc);
+        const path = nav.findPath(charCtrl.position, pickedNpc.position);
+        if (path.length > 0) charCtrl.setPath(path);
+        return;
+      }
+
       raycaster.setFromCamera(ndc, camMgr.ortho);
       const hitPt = new Vector3();
       if (raycaster.ray.intersectPlane(groundPlane, hitPt)) {
@@ -376,11 +461,22 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
   }
 
+  // Update Start/Continue label from save state
+  const startBtn = $('w-start');
+  if (startBtn && save.hasExistingSave) {
+    startBtn.textContent = 'Continue';
+  }
+  const islandNameEl = $('w-island-name');
+  if (islandNameEl) {
+    islandNameEl.textContent = getIslandConfig(save.data.islandId).name;
+  }
+
   // Project Detail Sheet
   const card = $('w-card');
   const openPinCard = (pin: PinData) => {
     if (!card) return;
-    card.querySelector('.c-kicker')!.textContent = pin.kicker;
+    const ex = getExhibitByPinId(pin.id);
+    card.querySelector('.c-kicker')!.textContent = ex ? `${pin.kicker} · [${ex.tier}] ${ex.tierLabel}` : pin.kicker;
     card.querySelector('.c-title')!.textContent = pin.title;
     card.querySelector('.c-text')!.textContent = pin.text;
 
@@ -403,11 +499,45 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   const closeCard = () => {
     markerEls.forEach((m) => m.el.classList.remove('active'));
+    npcMgr.endDialogue();
     if (!card?.classList.contains('on')) return;
     card.classList.remove('on');
     camMgr.restoreSavedView();
   };
   card?.querySelector('[data-close]')?.addEventListener('click', closeCard);
+
+  const openNpcDialogue = (npc: NPCController) => {
+    if (!card) return;
+    const dlg = npcMgr.beginDialogue(npc, charCtrl.position);
+    missions.recordNpcTalk();
+    audio.playChime(540, 0.12);
+    card.querySelector('.c-kicker')!.textContent = `${npc.def.role} · ${npc.def.category.replace('_', ' ')}`;
+    card.querySelector('.c-title')!.textContent = npc.def.name;
+    card.querySelector('.c-text')!.textContent = `${dlg.greeting} ${dlg.body}`;
+
+    const factsEl = card.querySelector('.c-facts') as HTMLElement;
+    factsEl.hidden = true;
+    factsEl.innerHTML = '';
+
+    card.querySelector('.c-tags')!.innerHTML = `<li>${npc.def.category}</li><li>${npc.fsm.state}</li>`;
+    const linksEl = card.querySelector('.c-links')!;
+    linksEl.innerHTML = '';
+    if (dlg.pinId && dlg.hint) {
+      const targetMarker = markerEls.find((m) => m.pin.id === dlg.pinId);
+      if (targetMarker) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'c-action-btn';
+        btn.textContent = `${dlg.hint} →`;
+        btn.addEventListener('click', () => {
+          npcMgr.endDialogue();
+          selectProjectMarker(targetMarker);
+        });
+        linksEl.appendChild(btn);
+      }
+    }
+    card.classList.add('on');
+  };
 
   // Project markers
   const markerEls: { el: HTMLButtonElement; anchor: MarkerAnchor; pin: PinData }[] = [];
@@ -439,13 +569,31 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
   }
 
-  // Contextual interaction (E key / Interact button near marker)
+  // Contextual interaction (E key / Interact button near NPC or marker)
   const promptEl = $('w-prompt');
   let nearestMarker: { el: HTMLButtonElement; anchor: MarkerAnchor; pin: PinData } | null = null;
+  let nearestNpc: NPCController | null = null;
   function handleContextualInteract() {
+    if (nearestNpc) {
+      charCtrl.triggerInteract();
+      openNpcDialogue(nearestNpc);
+      return;
+    }
     if (nearestMarker) {
       charCtrl.triggerInteract();
       selectProjectMarker(nearestMarker);
+      return;
+    }
+    const nearBld = economy.getNearestBuilding(charCtrl.position, 3.2);
+    if (nearBld && economy.getReadyCount(nearBld.id) > 0) {
+      economy.collect(nearBld.id);
+      return;
+    }
+    const nearTerm = transport.getNearestTerminal(charCtrl.position, 2.8);
+    if (nearTerm) {
+      const dests = transport.getDestinations(save.data.unlockedIslands);
+      const unlockedNames = dests.filter((d) => d.unlocked).map((d) => d.name).join(', ');
+      bus.emit('toast', { message: `${nearTerm.name}: Available (${unlockedNames})` });
     }
   }
 
@@ -568,13 +716,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let prev = performance.now();
   let saveTimer = 0;
   let rafId = 0;
+  let manualStepping = false;
+  let simClockSec = 0;
+  let trafficPaused = false;
+  let pilotPreviewGroup: Group | null = null;
 
-  const loop = (now: number) => {
-    rafId = requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (now - prev) / 1000);
-    prev = now;
-    const t = now / 1000;
-
+  const stepFrame = (dt: number, t: number, rawDtMs: number, skipRender = false) => {
     // Input aggregation
     const forward =
       (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
@@ -591,9 +738,33 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       jump: keys.has('Space') || touchJump,
     };
 
-    charCtrl.update(dt, nav, input, camMgr.adventureYaw);
+    clock.update(dt);
+    economy.update(dt);
+    hud.update(dt);
+    physWorld.step(dt);
+
+    const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
+    const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
+
+    if (vehicleCtrl.isDriving) {
+      const carPos = vehicleCtrl.update(
+        dt,
+        { throttle: input.forward, steer: input.right, brake: input.jump },
+        nav,
+        physWorld,
+      );
+      if (carPos) {
+        charCtrl.position.copy(carPos);
+      }
+    } else {
+      charCtrl.update(dt, nav, input, camMgr.adventureYaw, nearestNpc?.position ?? null);
+    }
+    const npcT0 = performance.now();
+    npcMgr.update(dt, nav, charCtrl.position, allVehicles);
+    const npcUpdateMs = Number((performance.now() - npcT0).toFixed(2));
 
     const lookPt = camMgr.update(dt, charCtrl.position, loadedRoots);
+    envMgr.update(dt, t, clock, lookPt);
     sun.target.position.copy(lookPt);
     sun.position.copy(lookPt).add(new Vector3(18, 26, 14));
 
@@ -612,7 +783,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       destRing.scale.setScalar(1.0 + (1.0 - ringAlpha) * 0.4);
     }
 
-    // Nearest marker proximity prompt
+    // Nearest NPC or marker proximity prompt
+    nearestNpc = npcMgr.getNearest(charCtrl.position, 2.4);
     let best: { el: HTMLButtonElement; anchor: MarkerAnchor; pin: PinData } | null = null;
     let bestDist = 3.2;
     for (const m of markerEls) {
@@ -624,7 +796,19 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
     nearestMarker = best;
     if (promptEl) {
-      if (best && !card?.classList.contains('on')) {
+      const nearCar = camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving
+        ? trafficMgr.getNearestAvailable(charCtrl.position, 2.6)
+        : null;
+      if (vehicleCtrl.isDriving) {
+        promptEl.textContent = 'Driving — Press F to exit vehicle';
+        promptEl.classList.add('on');
+      } else if (nearCar && !card?.classList.contains('on')) {
+        promptEl.textContent = `Press F — Drive ${nearCar.kind}`;
+        promptEl.classList.add('on');
+      } else if (nearestNpc && !card?.classList.contains('on')) {
+        promptEl.textContent = `Press E — Talk to ${nearestNpc.def.name}`;
+        promptEl.classList.add('on');
+      } else if (best && !card?.classList.contains('on')) {
         promptEl.textContent = `Press E to inspect ${best.pin.title}`;
         promptEl.classList.add('on');
       } else {
@@ -632,10 +816,160 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       }
     }
 
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const glRenderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+    const countMeshes = (obj: Group) => {
+      let c = 0;
+      obj.traverse((o) => { if (o instanceof Mesh && o.visible) c++; });
+      return c;
+    };
+
+    const apiObj = {
+      brand: 'KAIRO',
+      tagline: 'Explore. Build. Live.',
+      saveKey: 'kairo_save_v1',
+      hasExistingSave: save.hasExistingSave,
+      migratedFrom: save.migratedFrom,
+      mode: camMgr.currentMode,
+      character: charCtrl.gender,
+      isDriving: vehicleCtrl.isDriving,
+      currency: gameState.currency,
+      reputation: gameState.reputation,
+      timeOfDay: Number(clock.timeOfDay.toFixed(2)),
+      weather: envMgr.weather,
+      activeMission: missions.getActiveMission()?.def.id ?? null,
+      ragdollState: charCtrl.ragdollState,
+      clipCount: charCtrl.getActiveClipNames().length,
+      morphTargets: charCtrl.getActiveMorphNames(),
+      triggerRagdoll: () => charCtrl.triggerRagdoll(),
+      rawFrameMs: Number(rawDtMs.toFixed(1)),
+      simDtMs: Number((dt * 1000).toFixed(1)),
+      frameMs: Number((dt * 1000).toFixed(1)),
+      npcUpdateMs,
+      drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      glRenderer,
+      meshCounts: {
+        cityRoots: loadedRoots.reduce((s, r) => s + countMeshes(r), 0),
+        npcs: countMeshes(npcMgr.group),
+        characters: countMeshes(charCtrl.group),
+        traffic: countMeshes(trafficMgr.group),
+      },
+      playerPos: [charCtrl.position.x, charCtrl.position.y, charCtrl.position.z],
+      partnerPos: charCtrl.getPartnerTransform().position,
+      cars: trafficMgr.cars.map((c) => ({ id: c.id, pos: [Number(c.position.x.toFixed(2)), Number(c.position.z.toFixed(2))] })),
+      npcs: npcMgr.getAll().map((n) => ({
+        id: n.def.id,
+        name: n.def.name,
+        archetype: n.def.archetype,
+        state: n.fsm.state,
+        pos: [Number(n.position.x.toFixed(2)), Number(n.position.z.toFixed(2))],
+        target: n.getCurrentTarget(),
+        pathLen: n.getPathLength(),
+        stuckCount: n.stuckCount,
+        repathCount: n.repathCount,
+        destinationsReached: n.destinationsReached,
+      })),
+      setManualStepping: (enabled: boolean) => {
+        manualStepping = enabled;
+        if (!enabled && rafId === 0) {
+          prev = performance.now();
+          rafId = requestAnimationFrame(loop);
+        } else if (enabled && rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      stepSimulation: (steps: number, fixedDt = 0.05) => {
+        manualStepping = true;
+        for (let i = 0; i < steps; i++) {
+          simClockSec += fixedDt;
+          stepFrame(fixedDt, simClockSec, fixedDt * 1000, i < steps - 1);
+        }
+        return (window as unknown as Record<string, unknown>).__ARISUDAN_WORLD__;
+      },
+      setupGateACorridorFixture: () => {
+        trafficPaused = true;
+        trafficMgr.group.visible = false;
+        npcMgr.setupCorridorTestFixture();
+        camMgr.setMode('town');
+        camMgr.focusPoint(1.5, 2.0, coarse ? 1.0 : 1.15);
+        camMgr.isoTarget.set(1.5, 1.0, 2.0);
+        camMgr.isoZoom = coarse ? 1.0 : 1.15;
+        stepFrame(0.016, simClockSec, 16);
+        return (window as unknown as Record<string, unknown>).__ARISUDAN_WORLD__;
+      },
+      loadGlbSmokeTest: async (url: string) => {
+        if (pilotPreviewGroup) {
+          scene.remove(pilotPreviewGroup);
+          pilotPreviewGroup = null;
+        }
+        const gltf = await loader.loadAsync(url);
+        const root = gltf.scene;
+        let meshCount = 0;
+        let totalVerts = 0;
+        let withNormals = 0;
+        let withUVs = 0;
+        const materialNames: string[] = [];
+        const externalTextures: string[] = [];
+        root.traverse((obj) => {
+          if (obj instanceof Mesh) {
+            meshCount++;
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            const pos = obj.geometry.getAttribute('position');
+            if (pos) totalVerts += pos.count;
+            if (obj.geometry.getAttribute('normal')) withNormals++;
+            if (obj.geometry.getAttribute('uv')) withUVs++;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+              if (m?.name && !materialNames.includes(m.name)) materialNames.push(m.name);
+              const std = m as MeshStandardMaterial;
+              for (const mapKey of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'] as const) {
+                const tex = std?.[mapKey];
+                if (tex && tex.image && tex.image.src) externalTextures.push(tex.image.src);
+              }
+            }
+          }
+        });
+        const bbox = new Box3().setFromObject(root);
+        const size = new Vector3();
+        bbox.getSize(size);
+        pilotPreviewGroup = new Group();
+        pilotPreviewGroup.name = 'GlbSmokeTestPreview';
+        pilotPreviewGroup.add(root);
+        pilotPreviewGroup.position.set(1.5, 0.25, 2.5);
+        scene.add(pilotPreviewGroup);
+        camMgr.setMode('town');
+        camMgr.focusPoint(1.5, 2.5, 1.55);
+        camMgr.isoTarget.set(1.5, 0.4, 2.5);
+        camMgr.isoZoom = 1.55;
+        camMgr.update(0.1, charCtrl.position, loadedRoots);
+        renderer.render(scene, camMgr.activeCamera);
+        return {
+          url,
+          meshCount,
+          totalVerts,
+          withNormals,
+          withUVs,
+          materialNames,
+          externalTextures,
+          boundsSize: [Number(size.x.toFixed(3)), Number(size.y.toFixed(3)), Number(size.z.toFixed(3))],
+          animations: gltf.animations.length,
+        };
+      },
+    };
+    (window as unknown as Record<string, unknown>).__KAIRO__ = apiObj;
+    (window as unknown as Record<string, unknown>).__ARISUDAN_WORLD__ = apiObj;
+
     // Periodic save
     saveTimer += dt;
     if (saveTimer > 1.5) {
       saveTimer = 0;
+      const partnerT = charCtrl.getPartnerTransform();
       save.update({
         position: [
           Number(charCtrl.position.x.toFixed(2)),
@@ -643,10 +977,16 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           Number(charCtrl.position.z.toFixed(2)),
         ],
         yaw: Number(charCtrl.yaw.toFixed(2)),
+        partnerPosition: partnerT.position,
+        partnerYaw: partnerT.yaw,
+        timeOfDay: Number(clock.timeOfDay.toFixed(2)),
+        weather: envMgr.weather,
       });
     }
 
-    renderer.render(scene, camMgr.activeCamera);
+    if (!skipRender) {
+      renderer.render(scene, camMgr.activeCamera);
+    }
 
     // District pills (Town View only)
     const showPills = camMgr.currentMode === 'town' && camMgr.isoZoom < (coarse ? 0.72 : 0.92);
@@ -666,6 +1006,19 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       el.style.pointerEvents = p.visible ? 'auto' : 'none';
     }
   };
+
+  const loop = (now: number) => {
+    if (manualStepping) {
+      rafId = 0;
+      return;
+    }
+    rafId = requestAnimationFrame(loop);
+    const rawDtMs = now - prev;
+    prev = now;
+    const dt = Math.min(0.08, rawDtMs / 1000);
+    const t = now / 1000;
+    stepFrame(dt, t, rawDtMs);
+  };
   rafId = requestAnimationFrame(loop);
 
   addEventListener('pagehide', () => {
@@ -676,6 +1029,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     ringGeo.dispose();
     ringMat.dispose();
     charCtrl.dispose();
+    npcMgr.dispose();
     for (const root of loadedRoots) {
       root.traverse((obj) => {
         if (obj instanceof Mesh) {

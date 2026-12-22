@@ -241,15 +241,32 @@ button.tile:active { box-shadow: 0 1px 0 #dccfbb, 0 8px 16px rgba(74, 61, 51, .1
 #w-title.tile.intro-side {
   left: auto; right: 24px; top: 82px; bottom: auto; transform: none;
   width: min(330px, calc(100% - 32px));
+  z-index: 12;
 }
 #w-title.tile.intro-side.gone { opacity: 0; transform: translateY(-10px); pointer-events: none; visibility: hidden; }
+.kairo-lockup {
+  background: #141a24;
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kairo-lockup img {
+  display: block;
+  width: 100%;
+  max-width: 248px;
+  height: auto;
+}
 .c-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 14px; font-size: .86rem; }
 .c-facts dt { font-weight: 700; color: var(--ink); }
 .c-facts dd { margin: 0; color: var(--ink-soft); }
 @media (max-width: 640px) {
   #w-title.tile.intro-side {
-    top: auto; bottom: max(12px, env(safe-area-inset-bottom)); left: 10px; right: 66px; width: auto; padding: 14px; border-radius: 20px;
+    top: auto; bottom: max(12px, env(safe-area-inset-bottom)); left: 10px; right: 66px; width: auto; padding: 14px; border-radius: 20px; z-index: 12;
   }
+  .kairo-lockup { padding: 8px 12px; margin-bottom: 6px; }
   #w-title.tile.intro-side .name { font-size: 1.25rem; margin-bottom: 4px; }
   #w-title.tile.intro-side .role { font-size: .82rem; margin-bottom: 6px; }
   #w-title.tile.intro-side .line { font-size: .78rem; margin-bottom: 10px; }
@@ -281,4 +298,13 @@ html.adventure-on #w-touch { display: none; }
   .island-tag { display: none; }
   .r-modes { top: 58px; left: 10px; transform: none; max-width: calc(100% - 20px); overflow-x: auto; }
   .r-modes button { padding: 6px 9px; font-size: 12px; white-space: nowrap; }
+  #w-game-hud { top: 102px !important; bottom: auto !important; left: 10px !important; max-width: calc(100% - 20px) !important; padding: 5px 9px !important; font-size: 11.5px !important; }
 }
+
+#w-hint:empty, #w-prompt:empty { display: none; }
+#w-title:not(.gone) ~ #w-prompt { opacity: 0 !important; pointer-events: none !important; }
+.c-links .c-action-btn {
+  cursor: pointer; border: 0; font: 600 .82rem var(--font-body); color: #fff6e3;
+  background: var(--ink); border-radius: 999px; padding: 9px 16px;
+}
+.c-links .c-action-btn:hover { background: #2d231b; }

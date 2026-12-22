@@ -56,6 +56,8 @@ export type IslandConfig = {
   connections: string[];
 };
 
+export type WeatherKind = 'sunny' | 'cloudy' | 'rain' | 'fog';
+
 export type SaveData = {
   version: number;
   mode: GameMode;
@@ -63,8 +65,18 @@ export type SaveData = {
   islandId: string;
   position: [number, number, number];
   yaw: number;
+  partnerPosition: [number, number, number];
+  partnerYaw: number;
   collectedStamps: string[];
   unlockedIslands: string[];
   quality: GraphicsQuality;
   muted: boolean;
+  currency: number;
+  reputation: number;
+  inventory: Record<string, number>;
+  buildingLevels: Record<string, number>;
+  missionProgress: Record<string, number>;
+  completedMissions: string[];
+  timeOfDay: number;
+  weather: WeatherKind;
 };

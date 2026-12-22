@@ -1,0 +1,82 @@
+---
+const base = import.meta.env.BASE_URL;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>KAIRO — Character &amp; Rig Showcase</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; background: #e8dfd1; color: #2a2521; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; z-index: 10; }
+    .panel { pointer-events: auto; background: rgba(251, 247, 240, 0.92); border-radius: 12px; padding: 8px 10px; box-shadow: 0 3px 10px rgba(74,61,51,0.14); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .panel b { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; color: #7a6a5b; }
+    button { border: 1px solid rgba(74,61,51,0.18); background: #fff; color: #2a2521; border-radius: 7px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
+    button:hover { background: #2a2521; color: #fff6e3; }
+  </style>
+</head>
+<body>
+  <canvas id="sc-canvas"></canvas>
+  <div class="hud">
+    <div class="panel">
+      <b>Char</b>
+      <button data-char="male">Male</button>
+      <button data-char="female">Female</button>
+      <button data-char="npc_male_eng">Eng NPC</button>
+      <button data-char="npc_female_res">Res NPC</button>
+      <button data-char="npc_male_senior">Senior NPC</button>
+      <button data-char="npc_female_casual">Casual NPC</button>
+    </div>
+    <div class="panel">
+      <b>Cam</b>
+      <button data-cam="all">All</button>
+      <button data-cam="closeup">Close-up</button>
+      <button data-cam="medium">Medium</button>
+      <button data-cam="full">Full Body</button>
+    </div>
+    <div class="panel">
+      <b>Anim</b>
+      <button data-clip="Player_Idle">Idle</button>
+      <button data-clip="Player_Walk">Walk</button>
+      <button data-clip="Player_Run">Run</button>
+      <button data-clip="Player_Sit">Sit</button>
+      <button data-clip="Player_Talk">Talk</button>
+      <button data-clip="Player_Wave">Wave</button>
+      <button data-clip="Player_FallForward">Fall</button>
+      <button data-clip="Player_GetUp">GetUp</button>
+    </div>
+    <div class="panel">
+      <b>Face</b>
+      <button data-morph="Reset">Reset</button>
+      <button data-morph="Blink_L">Blink_L</button>
+      <button data-morph="Blink_R">Blink_R</button>
+      <button data-morph="Smile">Smile</button>
+      <button data-morph="Frown">Frown</button>
+      <button data-morph="Surprised">Surprised</button>
+      <button data-morph="MouthOpen">MouthOpen</button>
+      <button data-morph="LookLeft">LookLeft</button>
+      <button data-morph="LookRight">LookRight</button>
+      <button data-morph="LookUp">LookUp</button>
+      <button data-morph="LookDown">LookDown</button>
+    </div>
+    <div class="panel">
+      <b>Ragdoll</b>
+      <button data-rag="forward">Fwd</button>
+      <button data-rag="backward">Back</button>
+      <button data-rag="sideways">Side</button>
+    </div>
+  </div>
+  <script type="module" define:vars={{ base }}>
+    window.__SHOWCASE_BASE__ = base;
+  </script>
+  <script>
+    import { mountHumanShowcase } from '../game/showcase/HumanShowcase';
+    const canvas = document.getElementById('sc-canvas') as HTMLCanvasElement;
+    const base = (window as unknown as { __SHOWCASE_BASE__: string }).__SHOWCASE_BASE__ || '/kairo/';
+    mountHumanShowcase(canvas, base);
+  </script>
+</body>
+</html>

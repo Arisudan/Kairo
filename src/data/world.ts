@@ -125,9 +125,9 @@ export const pins: Pin[] = [
 ];
 
 export const intro = {
-  name: person.name,
-  role: person.role,
-  line: 'A small world of the places I have worked and the things I build.',
+  name: 'KAIRO',
+  role: 'Explore. Build. Live.',
+  line: 'An open-world coastal township & interactive engineering island by Arisudan.',
 };
 
 /** Content for the About me and Résumé panels. */

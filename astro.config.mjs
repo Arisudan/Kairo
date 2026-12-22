@@ -1,8 +1,8 @@
 import { defineConfig } from 'astro/config';
 
-// Served at https://arisudan.github.io/portfolio/ (GitHub Pages project site).
+// Served at https://arisudan.github.io/kairo/ (GitHub Pages project site).
 export default defineConfig({
   site: 'https://arisudan.github.io',
-  base: '/portfolio',
+  base: '/kairo',
   trailingSlash: 'ignore',
 });
