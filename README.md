@@ -6,15 +6,15 @@
 
 KAIRO is an independent project created by **Arisudan** and intended to grow with its contributors. It is a game first — not a personal portfolio wrapped in a 3D scene.
 
-> **Development status:** KAIRO is an early prototype. The implementation described in [PR #11](https://github.com/Arisudan/kairo/pull/11) adds a first Contributor Island and township vertical slice, but that PR is still under review and is not yet part of `main`. Screens labelled “concept” are design references; screenshots labelled “integration preview” come from the unmerged PR branch, not the live GitHub Pages build.
+> **Development status:** KAIRO is an early prototype. The first Contributor Island and township gameplay vertical slice from [PR #11](https://github.com/Arisudan/Kairo/pull/11) is now merged into `main`. Screens labelled “concept” are design references; screenshots labelled “implementation preview” are captures from that merged implementation and do not imply that every long-term system is complete.
 
 ---
 
 ## Start here
 
-- **Play / explore:** [KAIRO on GitHub Pages](https://arisudan.github.io/kairo/)
-- **Source code:** [github.com/Arisudan/kairo](https://github.com/Arisudan/kairo)
-- **Report a bug or propose an idea:** [GitHub Issues](https://github.com/Arisudan/kairo/issues)
+- **Play / explore:** [KAIRO on GitHub Pages](https://arisudan.github.io/Kairo/)
+- **Source code:** [github.com/Arisudan/Kairo](https://github.com/Arisudan/Kairo)
+- **Report a bug or propose an idea:** [GitHub Issues](https://github.com/Arisudan/Kairo/issues)
 - **Contribute:** Read the [contributor guidance](CONTRIBUTING.md), then open or pick up an issue.
 
 ## What KAIRO is becoming
@@ -52,7 +52,7 @@ The following visual is the **approved information-architecture concept** for th
 
 ![KAIRO Credits, Exhibits, About KAIRO and Contributor Island interface concept](docs/images/kairo-information-architecture.svg)
 
-### Current game interface — integration preview
+### Current game interface — implementation preview
 
 The following capture shows the new **World | Build | Community** navigation from PR #11. It is evidence from the feature branch, not yet the default-branch release.
 
@@ -161,9 +161,9 @@ This is a target contract; it is not yet implemented as a full contributor onboa
 
 ### Contributor Island — integration preview
 
-The current PR #11 branch includes a sample QA house, a coastal footbridge, open house plots and catalogue-based style/accent customisation. The sample profile is explicitly marked as test data, not a real contributor.
+The current merged PR #11 implementation includes a sample QA house, a coastal footbridge, open house plots and catalogue-based style/accent customisation. The sample profile is explicitly marked as test data, not a real contributor.
 
-![Contributor Island sample house and opt-in profile card from the PR #11 integration build](docs/images/kairo-contributor-island-preview.png)
+![Contributor Island sample house and opt-in profile card from the PR #11 implementation now merged into `main`](docs/images/kairo-contributor-island-preview.png)
 
 ![KAIRO Contributor Island travel and house view on a mobile-sized viewport](docs/images/kairo-mobile-gameplay-preview.png)
 
@@ -195,11 +195,11 @@ Only add more resource types after this end-to-end loop works.
 
 ### Township — integration preview
 
-PR #11 adds a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
+The merged PR #11 adds a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
 
-![Township Operations panel showing the sawmill, plot, workshop construction and completed harbour order in PR #11](docs/images/kairo-township-operations-preview.png)
+![Township Operations panel showing the sawmill, plot, workshop construction and completed harbour order in the merged PR #11 implementation](docs/images/kairo-township-operations-preview.png)
 
-The main navigation, Contributor Island sample and township slice are covered by a Playwright run on the PR branch. Its recorded QA output shows zero console errors, zero page errors and zero failed requests for that run. This should not be treated as broad browser, hardware or long-session certification.
+The main navigation, Contributor Island sample and township slice were covered by a Playwright run before PR #11 was merged. Its recorded QA output shows zero console errors, zero page errors and zero failed requests for that run. This should not be treated as broad browser, hardware or long-session certification.
 
 ### Township systems that the world should eventually support
 
@@ -225,7 +225,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 | System | Status | What exists / what remains |
 |---|---|---|
 | Browser application shell and 3D scene | **Prototype** | Astro + Three.js world entry and a coastal-town scene are present; desktop/mobile and longer-session QA remain |
-| World / Build / Community navigation | **Prototype — PR #11** | Game-first top navigation exists on the feature branch; awaiting merge and default-branch verification |
+| World / Build / Community navigation | **Prototype ** | Game-first top navigation exists on the feature branch; awaiting merge and default-branch verification |
 | Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the project itself still has no root LICENSE file |
 | Exhibits / world destinations | **Prototype** | The World menu still includes pin/marker destinations and the title screen retains an Exhibits entry; a curated physical exhibit system with validated A/B/C interactions is still needed |
 | Town View and Adventure Mode | **Prototype** | Isometric navigation and third-person movement paths exist; full interaction and edge-case QA remain |
@@ -235,7 +235,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 | Island travel | **Prototype — PR #11** | KAIRO Central ↔ Contributor Island transition is demonstrated; other island scenes/routes remain incomplete |
 | Township construction and economy | **Prototype — PR #11** | One wood → planks → workshop → harbour order slice, plot validation and double-reward guard are demonstrated; the full resource, storage and logistics economy remains |
 | Save migration | **Prototype — PR #11** | v1/v2 to v3 migration and reload state are covered in the feature-branch QA evidence; broader malformed-save and long-session testing remains |
-| Automated gameplay test suite | **Not yet established** | PR #11 includes a Playwright QA run and JSON evidence, but there is not yet a comprehensive committed regression suite for all gameplay systems |
+| Automated gameplay test suite | **Not yet established** | The PR #11 implementation includes a Playwright QA run and JSON evidence, but there is not yet a comprehensive committed regression suite for all gameplay systems |
 
 ### Important current-code cleanup
 
@@ -251,7 +251,7 @@ Contributor-provided text and links must be rendered safely: validate URLs, use 
 - **3D rendering:** Three.js.
 - **Physics:** Rapier 3D WASM compatibility package.
 - **3D authoring:** Blender 4.2 LTS; glTF/GLB assets.
-- **Hosting path:** GitHub Pages project site at `/kairo/`.
+- **Hosting path:** GitHub Pages project site at `/Kairo/`.
 
 ### Key source areas
 
@@ -278,13 +278,13 @@ Contributor-provided text and links must be rendered safely: validate URLs, use 
 **Requirements:** Node.js 20+ and npm. Blender is only needed when authoring or exporting 3D assets.
 
 ```bash
-git clone https://github.com/Arisudan/kairo.git
+git clone https://github.com/Arisudan/Kairo.git
 cd kairo
 npm install
 npm run dev
 ```
 
-Open [http://127.0.0.1:4321/kairo/](http://127.0.0.1:4321/kairo/).
+Open [http://127.0.0.1:4321/Kairo/](http://127.0.0.1:4321/Kairo/).
 
 Build and preview:
 

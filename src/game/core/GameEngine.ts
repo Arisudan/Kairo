@@ -87,7 +87,7 @@ function createWaterTexture(): CanvasTexture {
   return tex;
 }
 
-export async function startGame(canvas: HTMLCanvasElement, data: WorldData, baseUrl = '/kairo') {
+export async function startGame(canvas: HTMLCanvasElement, data: WorldData, baseUrl = '/Kairo') {
   const coarse = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const save = new SaveManager();

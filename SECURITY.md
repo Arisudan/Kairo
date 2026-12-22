@@ -6,7 +6,7 @@ KAIRO is currently in active pre-1.0 development. Security fixes are applied to 
 ## Reporting a Vulnerability
 Please **do not** open a public GitHub issue for security vulnerabilities.
 Report vulnerabilities privately through GitHub Security Advisories at:
-https://github.com/Arisudan/kairo/security/advisories/new
+https://github.com/Arisudan/Kairo/security/advisories/new
 
 Please include:
 - A clear description of the issue and potential impact

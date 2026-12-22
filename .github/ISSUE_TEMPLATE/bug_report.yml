@@ -16,7 +16,7 @@ body:
       label: Steps to reproduce
       description: How can a maintainer reproduce this?
       placeholder: |
-        1. Open /kairo/
+        1. Open /Kairo/
         2. Switch to Adventure Mode
         3. ...
     validations:

@@ -3,6 +3,6 @@ import type { WorldData } from '../game/core/types';
 
 export type { PinData, WorldData } from '../game/core/types';
 
-export async function startCity(canvas: HTMLCanvasElement, data: WorldData, baseUrl = '/kairo') {
+export async function startCity(canvas: HTMLCanvasElement, data: WorldData, baseUrl = '/Kairo') {
   return startGame(canvas, data, baseUrl);
 }
