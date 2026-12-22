@@ -9,16 +9,16 @@ Thank you for your interest in contributing to **KAIRO** (`Explore. Build. Live.
 
 ## Local Setup
 ```bash
-git clone https://github.com/Arisudan/kairo.git
-cd kairo
+git clone https://github.com/Arisudan/Kairo.git
+cd Kairo
 npm install
 npm run dev
 ```
-Open `http://127.0.0.1:4321/kairo/` in your browser.
+Open `http://127.0.0.1:4321/Kairo/` in your browser.
 
 ## Workflow & Branching
-1. Check existing [Issues](https://github.com/Arisudan/kairo/issues) or open a new issue first for substantial changes.
-2. Branch from the active development branch (never commit directly to `main`):
+1. Check existing [Issues](https://github.com/Arisudan/Kairo/issues) or open a new issue first for substantial changes.
+2. Branch from `main`, and open your pull request against `main` (do not commit to it directly):
    - `feat/<short-topic>` for features
    - `fix/<short-topic>` for bug fixes
    - `docs/<short-topic>` for documentation
@@ -31,8 +31,8 @@ Open `http://127.0.0.1:4321/kairo/` in your browser.
 
 ## Verification Before Opening a PR
 - Run `npm run build` and confirm `dist/` builds cleanly with zero TypeScript or Astro errors.
-- Test your changes in the browser (`npm run preview` at `/kairo/`).
+- Test your changes in the browser (`npm run preview` at `/Kairo/`).
 - Include before/after screenshots for any visual, UI, or 3D asset change.
 
 ## Good First Issues
-Look for issues labelled [`good first issue`](https://github.com/Arisudan/kairo/labels/good%20first%20issue). For questions, open a GitHub issue with the `question` label.
+Look for issues labelled [`good first issue`](https://github.com/Arisudan/Kairo/labels/good%20first%20issue). For questions, open a GitHub issue with the `question` label.
