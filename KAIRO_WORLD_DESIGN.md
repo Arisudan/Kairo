@@ -428,6 +428,13 @@ The project can use multiple agents and human contributors at once, but parallel
 
 Every parallel task must state its owner, scope, exact files or subsystem, branch, dependencies, acceptance criteria and expected evidence. Do not assign two agents to modify the same files simultaneously. Share findings through the project coordination channel and link to issues/PRs. Agents should not create competing “master” documents or independent long-lived branches for the same feature.
 
+
+### 7.5 Licensing and public contribution status
+
+The current repository tree has `THIRD_PARTY_NOTICES.md` and `ASSET_SOURCES_AND_LICENSES.md`, but no root `LICENSE` file was present when this handbook was prepared. A public repository is not automatically licensed for reuse. Until the maintainer selects, reviews and adds a project licence, contributors must not assume that they have permission to reuse, redistribute or incorporate the project's code or authored assets. Do not add a licence or change asset permissions without the maintainer's explicit approval. Third-party dependencies and art assets retain their own separate licences.
+
+For public announcements, describe KAIRO as a **public project being developed in the open** until the repository has an explicit licence that supports the intended open-source contribution model. Update this section and the README when the licence decision is made.
+
 ### 7.4 Definition of a good contribution
 
 A contribution is complete when:
