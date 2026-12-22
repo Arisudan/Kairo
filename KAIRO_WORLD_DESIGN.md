@@ -3,7 +3,7 @@
 **Product:** KAIRO  
 **Tagline:** Explore. Build. Live.  
 **Status:** Living product specification — implementation must be verified against the current source before a feature is described as complete.  
-**Repository:** https://github.com/Arisudan/kairo  
+**Repository:** https://github.com/Arisudan/Kairo  
 **Primary stack:** Astro, TypeScript, Three.js, Rapier, Blender-authored GLB assets.
 
 > This document is the product-level source of truth for the direction of KAIRO. It explains what the game is, how its world should be organized, how contributors fit into that world, what the township gameplay loop should become, and how new people can contribute without guessing. It supersedes the old portfolio-first framing. Existing architecture/roadmap documents are useful implementation history, but any old “portfolio”, “personal island”, or ARISUDAN WORLD language must not override this KAIRO product direction.

@@ -75,7 +75,7 @@ const base = import.meta.env.BASE_URL;
   <script>
     import { mountHumanShowcase } from '../game/showcase/HumanShowcase';
     const canvas = document.getElementById('sc-canvas') as HTMLCanvasElement;
-    const base = (window as unknown as { __SHOWCASE_BASE__: string }).__SHOWCASE_BASE__ || '/kairo/';
+    const base = (window as unknown as { __SHOWCASE_BASE__: string }).__SHOWCASE_BASE__ || '/Kairo/';
     mountHumanShowcase(canvas, base);
   </script>
 </body>
