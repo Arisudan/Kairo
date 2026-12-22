@@ -6,7 +6,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 ## 0. Brand Assets
 
-- `public/branding/KAIRO_Logo_Transparent.png`: Canonical KAIRO mountain wordmark lockup (`1200×391` transparent RGBA PNG, SHA-256 `ac05a15d9399edf3610ca4e6afb3825f66f5aa423fdc39aa534650e98ad73840`), supplied by the project owner/ChatGPT for KAIRO.
+- `public/branding/KAIRO_Logo_Transparent.png`: Canonical KAIRO mountain wordmark lockup (`2172×724` RGBA PNG; supplied master SHA-256 `ac05a15d9399edf3610ca4e6afb3825f66f5aa423fdc39aa534650e98ad73840`, keyed from baked grey checkerboard to true RGBA alpha transparency).
 - `docs/images/kairo_readme_banner.png`: Derived dark-navy (`#141a24`) README header banner compositing `KAIRO_Logo_Transparent.png` without altering the lockup.
 - `public/favicon.svg`: Derived mountain-ridge icon using the same `#141a24` / `#ffffff` / `#F28A20` brand palette.
 

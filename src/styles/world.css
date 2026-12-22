@@ -241,6 +241,7 @@ button.tile:active { box-shadow: 0 1px 0 #dccfbb, 0 8px 16px rgba(74, 61, 51, .1
 #w-title.tile.intro-side {
   left: auto; right: 24px; top: 82px; bottom: auto; transform: none;
   width: min(330px, calc(100% - 32px));
+  z-index: 12;
 }
 #w-title.tile.intro-side.gone { opacity: 0; transform: translateY(-10px); pointer-events: none; visibility: hidden; }
 .kairo-lockup {
@@ -263,8 +264,9 @@ button.tile:active { box-shadow: 0 1px 0 #dccfbb, 0 8px 16px rgba(74, 61, 51, .1
 .c-facts dd { margin: 0; color: var(--ink-soft); }
 @media (max-width: 640px) {
   #w-title.tile.intro-side {
-    top: auto; bottom: max(12px, env(safe-area-inset-bottom)); left: 10px; right: 66px; width: auto; padding: 14px; border-radius: 20px;
+    top: auto; bottom: max(12px, env(safe-area-inset-bottom)); left: 10px; right: 66px; width: auto; padding: 14px; border-radius: 20px; z-index: 12;
   }
+  .kairo-lockup { padding: 8px 12px; margin-bottom: 6px; }
   #w-title.tile.intro-side .name { font-size: 1.25rem; margin-bottom: 4px; }
   #w-title.tile.intro-side .role { font-size: .82rem; margin-bottom: 6px; }
   #w-title.tile.intro-side .line { font-size: .78rem; margin-bottom: 10px; }
