@@ -50,39 +50,139 @@ export class SaveManager {
     this.state = this.load();
   }
 
-  private migrate(rawParsed: Partial<SaveData>): SaveData {
-    const unlocked = Array.isArray(rawParsed.unlockedIslands) && rawParsed.unlockedIslands.length
-      ? Array.from(new Set([...rawParsed.unlockedIslands, 'main_city', 'contributor_island']))
-      : ['main_city', 'contributor_island'];
+  private migrate(rawInput: unknown): SaveData {
+    if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
+      return { ...DEFAULT_SAVE };
+    }
+    const rawParsed = rawInput as Partial<SaveData>;
+
+    const sanitizeVec3 = (v: unknown, fallback: [number, number, number]): [number, number, number] => {
+      if (!Array.isArray(v) || v.length !== 3) return [...fallback] as [number, number, number];
+      const [x, y, z] = v;
+      if (
+        typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= 200 &&
+        typeof y === 'number' && Number.isFinite(y) && y >= -5 && y <= 50 &&
+        typeof z === 'number' && Number.isFinite(z) && Math.abs(z) <= 200
+      ) {
+        return [x, y, z];
+      }
+      return [...fallback] as [number, number, number];
+    };
+
+    const sanitizeStringArray = (v: unknown): string[] =>
+      Array.isArray(v) ? Array.from(new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0))) : [];
+
+    const allowedIslands = new Set(['main_city', 'contributor_island']);
+    const unlockedRaw = sanitizeStringArray(rawParsed.unlockedIslands).filter((id) => allowedIslands.has(id));
+    const unlocked = Array.from(new Set([...unlockedRaw, 'main_city', 'contributor_island']));
+
+    const allowedInventoryKeys = ['wood', 'planks', 'metal', 'electronics'] as const;
+    const inventory: Record<string, number> = { ...DEFAULT_SAVE.inventory };
+    if (rawParsed.inventory && typeof rawParsed.inventory === 'object' && !Array.isArray(rawParsed.inventory)) {
+      for (const k of allowedInventoryKeys) {
+        const val = (rawParsed.inventory as Record<string, unknown>)[k];
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          inventory[k] = Math.max(0, Math.floor(val));
+        }
+      }
+    }
+
+    const allowedBuildingIds = ['bld_eng_hq', 'bld_uav_hangar', 'bld_workshop', 'bld_harbour'] as const;
+    const buildingLevels: Record<string, number> = { ...DEFAULT_SAVE.buildingLevels };
+    if (rawParsed.buildingLevels && typeof rawParsed.buildingLevels === 'object' && !Array.isArray(rawParsed.buildingLevels)) {
+      for (const bId of allowedBuildingIds) {
+        const val = (rawParsed.buildingLevels as Record<string, unknown>)[bId];
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          buildingLevels[bId] = Math.max(1, Math.floor(val));
+        }
+      }
+    }
+
+    const allowedPlotIds = ['plot_town_01', 'plot_town_02'] as const;
+    const allowedTownBuildings = new Set(['town_workshop', 'town_cottage']);
+    const plots: Record<string, { buildingId: string | null; stage: 'empty' | 'built' }> = {
+      plot_town_01: { ...DEFAULT_SAVE.plots.plot_town_01 },
+      plot_town_02: { ...DEFAULT_SAVE.plots.plot_town_02 },
+    };
+    if (rawParsed.plots && typeof rawParsed.plots === 'object' && !Array.isArray(rawParsed.plots)) {
+      for (const pId of allowedPlotIds) {
+        const entry = (rawParsed.plots as Record<string, unknown>)[pId];
+        if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+          const e = entry as { buildingId?: unknown; stage?: unknown };
+          if (e.stage === 'built' && typeof e.buildingId === 'string' && allowedTownBuildings.has(e.buildingId)) {
+            plots[pId] = { buildingId: e.buildingId, stage: 'built' };
+          } else {
+            plots[pId] = { buildingId: null, stage: 'empty' };
+          }
+        }
+      }
+    }
+
+    const allowedOrders = new Set(['order_sawmill_01', 'order_cottage_01']);
+    const completedOrders = sanitizeStringArray(rawParsed.completedOrders).filter((id) => allowedOrders.has(id));
+
+    const missionProgress: Record<string, number> = {};
+    if (rawParsed.missionProgress && typeof rawParsed.missionProgress === 'object' && !Array.isArray(rawParsed.missionProgress)) {
+      for (const [k, val] of Object.entries(rawParsed.missionProgress)) {
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          missionProgress[k] = Math.max(0, Math.floor(val));
+        }
+      }
+    }
+
+    const mode = rawParsed.mode === 'adventure' ? 'adventure' : 'town';
+    const character = rawParsed.character === 'female' ? 'female' : 'male';
+    const islandId = typeof rawParsed.islandId === 'string' && allowedIslands.has(rawParsed.islandId)
+      ? rawParsed.islandId
+      : DEFAULT_SAVE.islandId;
+    const quality = rawParsed.quality === 'medium' || rawParsed.quality === 'low' ? rawParsed.quality : 'high';
+    const weather =
+      rawParsed.weather === 'cloudy' || rawParsed.weather === 'rain' || rawParsed.weather === 'fog'
+        ? rawParsed.weather
+        : 'sunny';
+    const timeOfDay =
+      typeof rawParsed.timeOfDay === 'number' && Number.isFinite(rawParsed.timeOfDay)
+        ? ((rawParsed.timeOfDay % 24) + 24) % 24
+        : DEFAULT_SAVE.timeOfDay;
+    const yaw = typeof rawParsed.yaw === 'number' && Number.isFinite(rawParsed.yaw) ? rawParsed.yaw : DEFAULT_SAVE.yaw;
+    const partnerYaw =
+      typeof rawParsed.partnerYaw === 'number' && Number.isFinite(rawParsed.partnerYaw)
+        ? rawParsed.partnerYaw
+        : DEFAULT_SAVE.partnerYaw;
+
     return {
-      ...DEFAULT_SAVE,
-      ...rawParsed,
       version: 3,
-      position: Array.isArray(rawParsed.position) && rawParsed.position.length === 3 ? rawParsed.position : DEFAULT_SAVE.position,
-      partnerPosition: Array.isArray(rawParsed.partnerPosition) && rawParsed.partnerPosition.length === 3
-        ? rawParsed.partnerPosition
-        : DEFAULT_SAVE.partnerPosition,
-      collectedStamps: Array.isArray(rawParsed.collectedStamps) ? rawParsed.collectedStamps : [],
+      mode,
+      character,
+      islandId,
+      position: sanitizeVec3(rawParsed.position, DEFAULT_SAVE.position),
+      yaw,
+      partnerPosition: sanitizeVec3(rawParsed.partnerPosition, DEFAULT_SAVE.partnerPosition),
+      partnerYaw,
+      collectedStamps: sanitizeStringArray(rawParsed.collectedStamps),
       unlockedIslands: unlocked,
-      inventory: rawParsed.inventory ? { ...DEFAULT_SAVE.inventory, ...rawParsed.inventory } : { ...DEFAULT_SAVE.inventory },
-      buildingLevels: rawParsed.buildingLevels
-        ? { ...DEFAULT_SAVE.buildingLevels, ...rawParsed.buildingLevels }
-        : { ...DEFAULT_SAVE.buildingLevels },
-      plots:
-        rawParsed.plots && typeof rawParsed.plots === 'object'
-          ? { ...DEFAULT_SAVE.plots, ...rawParsed.plots }
-          : { ...DEFAULT_SAVE.plots },
-      completedOrders: Array.isArray(rawParsed.completedOrders)
-        ? Array.from(new Set(rawParsed.completedOrders.filter((x): x is string => typeof x === 'string')))
-        : [],
+      quality,
+      muted: typeof rawParsed.muted === 'boolean' ? rawParsed.muted : DEFAULT_SAVE.muted,
+      currency:
+        typeof rawParsed.currency === 'number' && Number.isFinite(rawParsed.currency)
+          ? Math.max(0, Math.floor(rawParsed.currency))
+          : DEFAULT_SAVE.currency,
+      reputation:
+        typeof rawParsed.reputation === 'number' && Number.isFinite(rawParsed.reputation)
+          ? Math.max(0, Math.floor(rawParsed.reputation))
+          : DEFAULT_SAVE.reputation,
+      inventory,
+      buildingLevels,
+      plots,
+      completedOrders,
       contributorHouseCustom: {
         style: sanitizeHouseStyle(rawParsed.contributorHouseCustom?.style),
         accent: sanitizeHouseAccent(rawParsed.contributorHouseCustom?.accent),
       },
-      currency: Math.max(0, Number.isFinite(rawParsed.currency) ? Number(rawParsed.currency) : DEFAULT_SAVE.currency),
-      reputation: Math.max(0, Number.isFinite(rawParsed.reputation) ? Number(rawParsed.reputation) : DEFAULT_SAVE.reputation),
-      missionProgress: rawParsed.missionProgress ?? {},
-      completedMissions: Array.isArray(rawParsed.completedMissions) ? rawParsed.completedMissions : [],
+      missionProgress,
+      completedMissions: sanitizeStringArray(rawParsed.completedMissions),
+      timeOfDay,
+      weather,
     };
   }
 
