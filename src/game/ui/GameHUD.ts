@@ -6,6 +6,7 @@ import { TOWN_BUILDINGS, type EconomyManager } from '../economy/EconomyManager';
 import type { MissionManager } from '../missions/MissionManager';
 import type { EnvironmentManager } from '../world/EnvironmentManager';
 import type { AudioManager } from '../audio/AudioManager';
+import { TOWN_ORDERS, TOWN_PLOTS, TOWN_RECIPES, type TownshipManager } from '../economy/TownshipManager';
 
 export class GameHUD {
   private bar: HTMLDivElement;
@@ -21,6 +22,7 @@ export class GameHUD {
     private readonly economy: EconomyManager,
     private readonly missions: MissionManager,
     private readonly audio: AudioManager,
+    private readonly township: TownshipManager,
   ) {
     this.bar = document.createElement('div');
     this.bar.id = 'w-game-hud';
@@ -33,12 +35,13 @@ export class GameHUD {
     this.panel.className = 'tile';
     this.panel.hidden = true;
     this.panel.style.cssText =
-      'position:absolute;bottom:68px;left:16px;z-index:8;width:min(350px,calc(100% - 32px));max-height:58svh;overflow-y:auto;padding:14px 16px;display:grid;gap:10px;';
+      'position:absolute;bottom:68px;left:16px;z-index:8;width:min(350px,calc(100% - 32px));max-height:58svh;overflow-y:auto;padding:14px 16px;display:none;gap:10px;';
 
     this.toastEl = document.createElement('div');
     this.toastEl.id = 'w-toast';
+    const toastTop = window.innerWidth < 760 ? '148px' : '64px';
     this.toastEl.style.cssText =
-      'position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:9;background:#2a2521;color:#fff6e3;padding:7px 14px;border-radius:999px;font:600 12.5px var(--font-body);opacity:0;pointer-events:none;transition:opacity .2s;';
+      `position:absolute;top:${toastTop};left:50%;transform:translateX(-50%);z-index:9;background:#2a2521;color:#fff6e3;padding:7px 14px;border-radius:999px;font:600 12.5px var(--font-body);opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;`;
 
     const world = document.getElementById('world');
     world?.append(this.bar, this.panel, this.toastEl);
@@ -48,6 +51,7 @@ export class GameHUD {
     this.bus.on('mission:updated', () => this.render());
     this.bus.on('inventory:changed', () => this.render());
     this.bus.on('building:upgraded', () => this.render());
+    this.bus.on('township:changed', () => this.render());
 
     this.render();
   }
@@ -81,6 +85,30 @@ export class GameHUD {
         <b>Mission:</b> ${activeM ? `${activeM.def.title} (${activeM.progress}/${activeM.def.target}) — ${activeM.def.description}` : 'All starter missions complete!'}
       </div>
       <div style="font-size:12px;color:#5a4d42;"><b>Storage:</b> ${invStr}</div>
+      <div style="display:grid;gap:6px;padding:8px;background:rgba(44,110,122,0.08);border:1px solid rgba(44,110,122,0.22);border-radius:10px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b>Township Loop (Sawmill → Build → Order)</b>
+          <span style="opacity:.75;">Wood: ${inv.wood ?? 0} · Planks: ${inv.planks ?? 0}</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button type="button" id="w-sawmill-btn" style="padding:4px 9px;border-radius:8px;background:#2a2521;color:#fff6e3;">Sawmill: 2 Wood → 2 Planks</button>
+          <select id="w-town-plot-select" aria-label="Select town plot" style="padding:4px 6px;border-radius:7px;background:#fffaf0;color:#2a2521;border:1px solid rgba(74,61,51,0.2);font-size:11.5px;">
+            ${TOWN_PLOTS.map((p) => {
+              const st = this.township.getPlotState(p.id);
+              const suffix = p.waterBlocked ? ' (Water)' : st.stage === 'built' ? ' (Built)' : ' (Empty)';
+              return `<option value="${p.id}" ${this.township.selectedPlotId === p.id ? 'selected' : ''}>${p.label}${suffix}</option>`;
+            }).join('')}
+          </select>
+          <button type="button" id="w-build-workshop-btn" style="padding:4px 9px;border-radius:8px;background:#c84b31;color:#fff;">Build ${TOWN_RECIPES.town_workshop.name} (2 Planks, 60c)</button>
+        </div>
+        <div id="w-town-validation" style="font-size:11.5px;color:${this.township.validatePlacement(this.township.selectedPlotId, 'town_workshop').ok ? '#2c6e7a' : '#a83824'};">
+          ${this.township.validatePlacement(this.township.selectedPlotId, 'town_workshop').ok ? 'Plot ready for construction.' : this.township.validatePlacement(this.township.selectedPlotId, 'town_workshop').reason}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <span><b>${TOWN_ORDERS[0].title}</b> (+${TOWN_ORDERS[0].coinReward}c, +${TOWN_ORDERS[0].repReward} Rep)</span>
+          <button type="button" id="w-complete-order-btn" style="padding:4px 9px;border-radius:8px;background:${this.township.isOrderCompleted('order_sawmill_01') ? '#8c8379' : '#2c6e7a'};color:#fff;">${this.township.isOrderCompleted('order_sawmill_01') ? 'Completed' : 'Complete Order'}</button>
+        </div>
+      </div>
       <div style="display:grid;gap:6px;">
         ${TOWN_BUILDINGS.map((b) => {
           const lv = this.state.getBuildingLevel(b.id);
@@ -106,6 +134,25 @@ export class GameHUD {
     `;
 
     this.panel.querySelector('#w-ops-close')?.addEventListener('click', () => this.togglePanel(false));
+    this.panel.querySelector('#w-sawmill-btn')?.addEventListener('click', () => {
+      const res = this.township.processSawmill();
+      if (!res.ok && res.reason) this.showToast(res.reason);
+      this.renderPanel();
+    });
+    this.panel.querySelector<HTMLSelectElement>('#w-town-plot-select')?.addEventListener('change', (e) => {
+      this.township.selectedPlotId = (e.target as HTMLSelectElement).value;
+      this.renderPanel();
+    });
+    this.panel.querySelector('#w-build-workshop-btn')?.addEventListener('click', () => {
+      const res = this.township.buildOnPlot(this.township.selectedPlotId, 'town_workshop');
+      if (!res.ok && res.reason) this.showToast(res.reason);
+      this.renderPanel();
+    });
+    this.panel.querySelector('#w-complete-order-btn')?.addEventListener('click', () => {
+      const res = this.township.completeOrder('order_sawmill_01');
+      if (!res.ok && res.reason) this.showToast(res.reason);
+      this.renderPanel();
+    });
     this.panel.querySelectorAll<HTMLButtonElement>('[data-collect]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.economy.collect(btn.dataset.collect!);

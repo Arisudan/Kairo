@@ -32,7 +32,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project maintainer via GitHub Issues (marked confidential/conduct) or GitHub's private reporting tools at `https://github.com/Arisudan/kairo`. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project maintainer via GitHub Issues (marked confidential/conduct) or GitHub's private reporting tools at `https://github.com/Arisudan/Kairo`. All complaints will be reviewed and investigated promptly and fairly.
 
 ## Attribution
 
