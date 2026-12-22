@@ -168,8 +168,8 @@ try {
       partnerYaw: -3 * Math.PI,
       currency: -50,
       reputation: 'NaN',
-      inventory: { wood: 'hack', planks: -3, components: 5, hacked_item: 99 },
-      buildingLevels: { bld_uav_hangar: 2, bld_hacked: 99 },
+      inventory: { wood: 'hack', planks: -3, components: 1e12, hacked_item: 99 },
+      buildingLevels: { bld_uav_hangar: 999999, bld_hacked: 99 },
       plots: {
         plot_town_01: { buildingId: 'bogus_bld', stage: 'built' },
         plot_town_02: { buildingId: 'town_cottage', stage: 'built' },
@@ -208,8 +208,8 @@ try {
   assert(sanitized.mode === 'town' && sanitized.character === 'male' && sanitized.islandId === 'main_city' && sanitized.weather === 'sunny', 'Expected invalid enums normalized');
   assert(sanitized.playerPos.every((n) => typeof n === 'number' && Number.isFinite(n)), 'Expected finite position vector');
   assert(sanitized.township.currency === 0 && sanitized.township.reputation === 10, 'Expected currency clamped to 0 and NaN rep fallback to default 10');
-  assert(sanitized.township.inventory.wood === 4 && sanitized.township.inventory.planks === 0 && sanitized.township.inventory.components === 5 && !('hacked_item' in sanitized.township.inventory), 'Expected polluted inventory sanitized while components preserved');
-  assert(sanitized.rawSave.buildingLevels?.bld_uav_hangar === 2 && !('bld_hacked' in (sanitized.rawSave.buildingLevels || {})), 'Expected buildingLevels sanitized');
+  assert(sanitized.township.inventory.wood === 4 && sanitized.township.inventory.planks === 0 && sanitized.township.inventory.components === 9999 && !('hacked_item' in sanitized.township.inventory), 'Expected polluted inventory sanitized and components clamped to 9999');
+  assert(sanitized.rawSave.buildingLevels?.bld_uav_hangar === 10 && !('bld_hacked' in (sanitized.rawSave.buildingLevels || {})), 'Expected buildingLevels clamped to 10 and invalid stripped');
   assert(sanitized.township.plots.plot_town_01.stage === 'empty' && sanitized.township.plots.plot_town_02.stage === 'built' && !('plot_hacked' in sanitized.township.plots), 'Expected invalid plot sanitized while valid built plot preserved');
   assert(Math.abs(sanitized.rawSave.yaw) <= Math.PI && Math.abs(sanitized.rawSave.partnerYaw) <= Math.PI, 'Expected yaw wrapped to [-PI, PI]');
   assert(
@@ -231,6 +231,37 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected array save fallback to DEFAULT_SAVE');
+
+  // Legacy arisudan_world_save_v1 migration + explicit reset does not resurrect legacy key
+  await page.evaluate(() => {
+    localStorage.removeItem('kairo_save_v1');
+    localStorage.setItem('arisudan_world_save_v1', JSON.stringify({
+      version: 1,
+      character: 'female',
+      currency: 888,
+      reputation: 55,
+      inventory: { wood: 7, components: 3 },
+    }));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  const legacyMigrated = await page.evaluate(() => ({
+    migratedFrom: window.__KAIRO__.migratedFrom,
+    saveError: window.__KAIRO__.saveError,
+    currency: window.__KAIRO__.currency,
+    legacyLeft: localStorage.getItem('arisudan_world_save_v1'),
+  }));
+  assert(legacyMigrated.migratedFrom === 'arisudan_world_save_v1' && legacyMigrated.currency === 888 && legacyMigrated.legacyLeft === null && legacyMigrated.saveError === null, `Legacy migration failed: ${JSON.stringify(legacyMigrated)}`);
+
+  // Reset must clear both primary and legacy keys so reloading does not resurrect old save
+  await page.evaluate(() => {
+    localStorage.setItem('arisudan_world_save_v1', JSON.stringify({ version: 1, currency: 999 }));
+    window.__KAIRO__.resetSave();
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected reset to prevent legacy save resurrection');
 
   await page.evaluate(() => {
     localStorage.setItem('kairo_save_v1', JSON.stringify({
