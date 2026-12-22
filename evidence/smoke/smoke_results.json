@@ -1,0 +1,39 @@
+{
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "checks": {
+    "gameFirstNav": [
+      "World",
+      "Build",
+      "Community"
+    ],
+    "registryValidation": {
+      "ok": true,
+      "errors": []
+    },
+    "township": {
+      "inventory": {
+        "wood": 0,
+        "planks": 1,
+        "metal": 2,
+        "electronics": 1
+      },
+      "currency": 310,
+      "reputation": 50,
+      "plots": {
+        "plot_town_01": {
+          "buildingId": "town_workshop",
+          "stage": "built"
+        },
+        "plot_town_02": {
+          "buildingId": null,
+          "stage": "empty"
+        }
+      },
+      "completedOrders": [
+        "order_sawmill_01"
+      ]
+    }
+  }
+}

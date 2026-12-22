@@ -442,6 +442,26 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       }
 
       raycaster.setFromCamera(ndc, camMgr.ortho);
+      const contribHits = raycaster.intersectObjects(contribIsland.group.children, true);
+      for (const hit of contribHits) {
+        let cur: typeof hit.object | null = hit.object;
+        while (cur) {
+          if (cur.name === 'ContributorHouse_Sample') {
+            inspectContributorPlot('plot_contrib_01');
+            return;
+          }
+          if (cur.name.startsWith('PlotPad_')) {
+            inspectContributorPlot(cur.name.slice('PlotPad_'.length));
+            return;
+          }
+          if (cur.name.startsWith('TownPlotPad_')) {
+            township.selectedPlotId = cur.name.slice('TownPlotPad_'.length);
+            hud.togglePanel(true);
+            return;
+          }
+          cur = cur.parent as typeof cur;
+        }
+      }
       const hitPt = new Vector3();
       if (raycaster.ray.intersectPlane(groundPlane, hitPt)) {
         const path = nav.findPath(charCtrl.position, hitPt);
