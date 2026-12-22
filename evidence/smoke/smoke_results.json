@@ -56,7 +56,8 @@
           "wood": 4,
           "planks": 0,
           "metal": 2,
-          "electronics": 1
+          "electronics": 1,
+          "components": 5
         },
         "currency": 0,
         "reputation": 10,
@@ -84,13 +85,13 @@
           0.16,
           2.2
         ],
-        "yaw": -1.3575641670518799,
+        "yaw": -3.141592653589793,
         "partnerPosition": [
           0.4,
           0.16,
           1.8
         ],
-        "partnerYaw": 1.3575641670416267,
+        "partnerYaw": -3.141592653589793,
         "collectedStamps": [
           "HANGAR"
         ],
@@ -106,11 +107,12 @@
           "wood": 4,
           "planks": 0,
           "metal": 2,
-          "electronics": 1
+          "electronics": 1,
+          "components": 5
         },
         "buildingLevels": {
           "bld_eng_hq": 1,
-          "bld_uav_hangar": 1,
+          "bld_uav_hangar": 2,
           "bld_workshop": 1,
           "bld_harbour": 1
         },
@@ -132,7 +134,8 @@
           "accent": "terracotta"
         },
         "missionProgress": {
-          "m1_talk_npc": 100
+          "m1_talk_npc": 3,
+          "m2_drive_car": 0
         },
         "completedMissions": [
           "m1_talk_npc"
