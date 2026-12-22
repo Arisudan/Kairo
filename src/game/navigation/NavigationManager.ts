@@ -13,9 +13,9 @@ export type AABB2D = { minX: number; maxX: number; minZ: number; maxZ: number };
 export class NavigationManager {
   private obstacles: AABB2D[] = [];
   private minX = -6.0;
-  private maxX = 19.0;
+  private maxX = 37.2;
   private minZ = -5.5;
-  private maxZ = 5.5;
+  private maxZ = 7.4;
   private cellSize = 0.4;
   private cols = 0;
   private rows = 0;
@@ -87,6 +87,14 @@ export class NavigationManager {
 
   isPointBlocked(x: number, z: number, pad = 0.28): boolean {
     if (!this.isInsideBounds(x, z)) return true;
+    // Water channel between KAIRO Central (x=18.6) and Contributor Island (x=24.4)
+    // except across the timber footbridge at z=3.55..5.05
+    if (x > 18.6 - pad && x < 24.4 + pad && (z < 3.55 + pad || z > 5.05 - pad)) {
+      return true;
+    }
+    if (x > 24.0 && (z < -2.8 + pad || z > 7.0 - pad)) {
+      return true;
+    }
     for (const o of this.obstacles) {
       if (x >= o.minX - pad && x <= o.maxX + pad && z >= o.minZ - pad && z <= o.maxZ + pad) {
         return true;
