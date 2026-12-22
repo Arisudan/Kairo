@@ -273,11 +273,11 @@ The in-game Credits, Creator/About panels, and `#world-data` payload (`src/pages
 
 ### Local development
 
-**Requirements:** Node.js 20+ and npm. Blender is only needed when authoring or exporting 3D assets.
+**Requirements:** Node.js 22.23.4+ (CI uses 24) and npm. Blender is only needed when authoring or exporting 3D assets.
 
 ```bash
 git clone https://github.com/Arisudan/Kairo.git
-cd kairo
+cd Kairo
 npm install
 npm run dev
 ```

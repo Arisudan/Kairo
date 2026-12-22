@@ -1,5 +1,6 @@
 """Export editable Male, Female, and NPC archetype .blend sources to runtime GLBs (DEF bones + Shape Keys)."""
 import os
+import sys
 import bpy
 
 
@@ -34,12 +35,22 @@ def export_character_glb(in_blend: str, out_glb: str):
 
 if __name__ == "__main__":
     ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    missing = []
     for g in ("male", "female"):
         src = os.path.join(ROOT, "blender", "characters", g, f"{g}_source.blend")
         if os.path.exists(src):
             export_character_glb(src, os.path.join(ROOT, "public", "models", "characters", f"{g}.glb"))
+        else:
+            missing.append(src)
 
     for npc in ("npc_male_eng", "npc_female_res", "npc_male_senior", "npc_female_casual"):
         src = os.path.join(ROOT, "blender", "characters", "npcs", f"{npc}.blend")
         if os.path.exists(src):
             export_character_glb(src, os.path.join(ROOT, "public", "models", "npcs", f"{npc}.glb"))
+        else:
+            missing.append(src)
+
+    if missing:
+        # Sources are generated locally and are not in the repository; say so instead of exiting quietly.
+        print("Missing .blend sources, nothing exported for:\n  " + "\n  ".join(missing))
+        sys.exit(1)

@@ -8,7 +8,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "test:smoke": "node scripts/qa_smoke.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "astro check"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -17,5 +18,13 @@
     "@fontsource/space-grotesk": "^5.3.1",
     "astro": "^7.5.2",
     "three": "^0.187.0"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/three": "^0.187.0",
+    "typescript": "^6.0.3"
   }
 }
