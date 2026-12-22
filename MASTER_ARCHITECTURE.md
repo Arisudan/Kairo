@@ -1,4 +1,7 @@
-# Master Architecture — ARISUDAN WORLD
+# KAIRO Master Architecture
+
+> Product direction, world layout and contributor requirements are defined in [KAIRO_WORLD_DESIGN.md](KAIRO_WORLD_DESIGN.md). This file is an implementation architecture snapshot, not proof that every listed subsystem is complete. Recheck the current source and tests before treating a module or feature as implemented. Legacy portfolio references are historical and must not define the game UI.
+
 
 ## 1. Architectural Principles
 1. **Modular Domain Managers + `EventBus`**: `GameEngine` orchestrates the main loop and rendering; gameplay domains (`core`, `world`, `characters`, `navigation`, `npcs`, `physics`, `vehicles`, `economy`, `missions`, `transport`, `audio`, `ui`) communicate via typed `EventBus` events and read/write versioned `SaveManager` (`v2`) state.
