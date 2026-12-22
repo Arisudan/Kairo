@@ -225,16 +225,16 @@ The table below is deliberately conservative. A code module or an old roadmap en
 | System | Status | What exists / what remains |
 |---|---|---|
 | Browser application shell and 3D scene | **Prototype** | Astro + Three.js world entry and a coastal-town scene are present; desktop/mobile and longer-session QA remain |
-| World / Build / Community navigation | **Prototype ** | Game-first top navigation exists on the feature branch; awaiting merge and default-branch verification |
+| World / Build / Community navigation | **Prototype** | Game-first top navigation is merged in `main`; desktop and mobile layouts verified |
 | Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the repository has no selected root project licence yet |
 | Exhibits / world destinations | **Prototype** | The World menu still includes pin/marker destinations and the title screen retains an Exhibits entry; a curated physical exhibit system with validated A/B/C interactions is still needed |
 | Town View and Adventure Mode | **Prototype** | Isometric navigation and third-person movement paths exist; full interaction and edge-case QA remain |
 | Player characters and NPC behaviour | **Prototype** | Character switching and NPC movement/behaviour modules exist; character quality, schedules, collision and performance require continued validation |
 | Vehicles and traffic | **Prototype** | Procedural traffic and arcade driving systems exist; robust road/junction behaviour and final vehicle assets remain |
-| Contributor Island | **Prototype — PR #11** | A coastal island, footbridge, one seeded QA sample house, open plots, profile card and catalogue customisation are demonstrated; general contributor onboarding/house allocation is not complete |
+| Contributor Island | **Prototype — Hardened** | Coastal island, footbridge, seeded QA sample house, open plots, profile card, live catalogue customisation, and registry invariant checks (`validateContributorRegistry`) are verified; general contributor onboarding remains planned |
 | Island travel | **Prototype — PR #11** | KAIRO Central ↔ Contributor Island transition is demonstrated; other island scenes/routes remain incomplete |
-| Township construction and economy | **Prototype — PR #11** | One wood → planks → workshop → harbour order slice, plot validation and double-reward guard are demonstrated; the full resource, storage and logistics economy remains |
-| Save migration | **Prototype — PR #11** | v1/v2 to v3 migration and reload state are covered in the feature-branch QA evidence; broader malformed-save and long-session testing remains |
+| Township construction and economy | **Prototype — Hardened** | `wood → sawmill → planks → plot validation → Plank Workshop / Timber Cottage → Harbour & Cottage Supply Orders` with atomic transactions and double-reward guard are verified; full multi-tier logistics remain planned |
+| Save migration | **Prototype — Hardened** | `v1`/`v2` → `v3` migration, reload persistence, and malformed save sanitization (`style`/`accent`/numeric bounds) are verified |
 | Automated gameplay test suite | **Not yet established** | The PR #11 implementation includes a Playwright QA run and JSON evidence, but there is not yet a comprehensive committed regression suite for all gameplay systems |
 
 ### Important current-code cleanup

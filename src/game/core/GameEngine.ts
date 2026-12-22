@@ -30,6 +30,7 @@ import {
   getContributionsForContributor,
   getContributorForPlot,
   isSafeHttpUrl,
+  validateContributorRegistry,
   type HouseAccent,
   type HouseStyle,
 } from '../../data/contributorRegistry';
@@ -1035,6 +1036,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         buildOnPlot: (plotId: string, recipeId: string) => township.buildOnPlot(plotId, recipeId),
         completeOrder: (orderId: string) => township.completeOrder(orderId),
       },
+      validateContributorRegistry,
       mode: camMgr.currentMode,
       character: charCtrl.gender,
       isDriving: vehicleCtrl.isDriving,

@@ -1,4 +1,5 @@
 import type { SaveData } from '../core/types';
+import { sanitizeHouseAccent, sanitizeHouseStyle } from '../../data/contributorRegistry';
 
 const STORAGE_KEY = 'kairo_save_v1';
 const LEGACY_KEYS = ['arisudan_world_save_v1'] as const;
@@ -67,11 +68,19 @@ export class SaveManager {
       buildingLevels: rawParsed.buildingLevels
         ? { ...DEFAULT_SAVE.buildingLevels, ...rawParsed.buildingLevels }
         : { ...DEFAULT_SAVE.buildingLevels },
-      plots: rawParsed.plots ? { ...DEFAULT_SAVE.plots, ...rawParsed.plots } : { ...DEFAULT_SAVE.plots },
-      completedOrders: Array.isArray(rawParsed.completedOrders) ? rawParsed.completedOrders : [],
-      contributorHouseCustom: rawParsed.contributorHouseCustom
-        ? { ...DEFAULT_SAVE.contributorHouseCustom, ...rawParsed.contributorHouseCustom }
-        : { ...DEFAULT_SAVE.contributorHouseCustom },
+      plots:
+        rawParsed.plots && typeof rawParsed.plots === 'object'
+          ? { ...DEFAULT_SAVE.plots, ...rawParsed.plots }
+          : { ...DEFAULT_SAVE.plots },
+      completedOrders: Array.isArray(rawParsed.completedOrders)
+        ? Array.from(new Set(rawParsed.completedOrders.filter((x): x is string => typeof x === 'string')))
+        : [],
+      contributorHouseCustom: {
+        style: sanitizeHouseStyle(rawParsed.contributorHouseCustom?.style),
+        accent: sanitizeHouseAccent(rawParsed.contributorHouseCustom?.accent),
+      },
+      currency: Math.max(0, Number.isFinite(rawParsed.currency) ? Number(rawParsed.currency) : DEFAULT_SAVE.currency),
+      reputation: Math.max(0, Number.isFinite(rawParsed.reputation) ? Number(rawParsed.reputation) : DEFAULT_SAVE.reputation),
       missionProgress: rawParsed.missionProgress ?? {},
       completedMissions: Array.isArray(rawParsed.completedMissions) ? rawParsed.completedMissions : [],
     };

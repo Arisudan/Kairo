@@ -97,6 +97,16 @@ export function isSafeHttpUrl(url: string): boolean {
   }
 }
 
+export function sanitizeHouseStyle(style: unknown): HouseStyle {
+  return style === 'cottage' || style === 'modern' || style === 'studio' ? style : 'cottage';
+}
+
+export function sanitizeHouseAccent(accent: unknown): HouseAccent {
+  return accent === 'terracotta' || accent === 'teal' || accent === 'ochre' || accent === 'sage'
+    ? accent
+    : 'terracotta';
+}
+
 export function getContributorForPlot(houseId: string): Contributor | null {
   const c = CONTRIBUTOR_REGISTRY.find((x) => x.houseId === houseId && x.profileVisible);
   if (!c) return null;
@@ -108,4 +118,27 @@ export function getContributorForPlot(houseId: string): Contributor | null {
 
 export function getContributionsForContributor(contributorId: string): Contribution[] {
   return CONTRIBUTION_REGISTRY.filter((c) => c.contributorId === contributorId && c.status === 'accepted');
+}
+
+export function validateContributorRegistry(): { ok: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const seenIds = new Set<string>();
+  const seenHouses = new Set<string>();
+  const validPlots = new Set(CONTRIBUTOR_PLOTS.map((p) => p.houseId));
+
+  for (const c of CONTRIBUTOR_REGISTRY) {
+    if (seenIds.has(c.id)) errors.push(`Duplicate contributor id: ${c.id}`);
+    seenIds.add(c.id);
+
+    if (c.profileVisible) {
+      if (seenHouses.has(c.houseId)) errors.push(`Duplicate houseId for opted-in contributor: ${c.houseId}`);
+      seenHouses.add(c.houseId);
+      if (!validPlots.has(c.houseId)) errors.push(`Unknown contributor plot: ${c.houseId}`);
+    }
+
+    for (const l of c.links) {
+      if (!isSafeHttpUrl(l.url)) errors.push(`Unsafe link URL on ${c.id}: ${l.url}`);
+    }
+  }
+  return { ok: errors.length === 0, errors };
 }

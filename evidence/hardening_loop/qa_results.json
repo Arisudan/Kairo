@@ -1,0 +1,84 @@
+{
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "checks": {
+    "gameFirstNav": [
+      "World",
+      "Build",
+      "Community"
+    ],
+    "registryValidation": {
+      "ok": true,
+      "errors": []
+    },
+    "travel": {
+      "islandBadgeAfterCommunity": "Contributor Island",
+      "islandBadgeBack": "KAIRO Central"
+    },
+    "township": {
+      "waterValidation": "Blocked: invalid terrain (open water)",
+      "doubleOrder1": {
+        "ok": false,
+        "reason": "Completed (reward already claimed)"
+      },
+      "cottageBlocked": {
+        "ok": false,
+        "reason": "Blocked: need 2 planks (have 1)"
+      },
+      "afterBothOrders": {
+        "inventory": {
+          "wood": 1,
+          "planks": 1,
+          "metal": 2,
+          "electronics": 1
+        },
+        "currency": 325,
+        "reputation": 50,
+        "plots": {
+          "plot_town_01": {
+            "buildingId": "town_workshop",
+            "stage": "built"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": [
+          "order_sawmill_01"
+        ]
+      }
+    },
+    "malformedSanitized": {
+      "saveVersion": 3,
+      "township": {
+        "inventory": {
+          "wood": 4,
+          "planks": 0,
+          "metal": 2,
+          "electronics": 1
+        },
+        "currency": 0,
+        "reputation": 0,
+        "plots": {
+          "plot_town_01": {
+            "buildingId": null,
+            "stage": "empty"
+          },
+          "plot_town_02": {
+            "buildingId": null,
+            "stage": "empty"
+          }
+        },
+        "completedOrders": [
+          "order_sawmill_01"
+        ]
+      },
+      "savedCustom": {
+        "style": "cottage",
+        "accent": "terracotta"
+      }
+    }
+  }
+}

@@ -72,10 +72,20 @@ export const TOWN_ORDERS: TownOrderDef[] = [
     coinReward: 120,
     repReward: 25,
   },
+  {
+    id: 'order_cottage_01',
+    title: 'Coastal Cottage Supply Order',
+    requiredPlotId: 'plot_town_02',
+    requiredBuildingId: 'town_cottage',
+    requiredPlanks: 1,
+    coinReward: 95,
+    repReward: 20,
+  },
 ];
 
 export class TownshipManager {
   selectedPlotId = 'plot_town_01';
+  selectedRecipeId = 'town_workshop';
 
   constructor(
     private readonly state: GameState,
@@ -110,6 +120,7 @@ export class TownshipManager {
     }
     this.state.addResource('wood', -2);
     this.state.addResource('planks', 2);
+    this.bus.emit('township:changed', {});
     this.bus.emit('toast', { message: 'Sawmill processed 2 wood -> 2 planks' });
     return { ok: true };
   }
@@ -153,6 +164,7 @@ export class TownshipManager {
       [plotId]: { buildingId: recipe.id, stage: 'built' as const },
     };
     this.save.update({ plots });
+    this.bus.emit('township:changed', { plotId, buildingId: recipe.id });
     this.bus.emit('economy:changed', { currency: this.state.currency, reputation: this.state.reputation });
     this.bus.emit('toast', { message: `Built ${recipe.name} on ${plotId} (+${recipe.repReward} rep)` });
     return { ok: true };
@@ -166,7 +178,8 @@ export class TownshipManager {
     }
     const plot = this.getPlotState(order.requiredPlotId);
     if (plot.stage !== 'built' || plot.buildingId !== order.requiredBuildingId) {
-      return { ok: false, reason: `Blocked: build Plank Workshop on ${order.requiredPlotId} first` };
+      const reqName = TOWN_RECIPES[order.requiredBuildingId]?.name ?? order.requiredBuildingId;
+      return { ok: false, reason: `Blocked: build ${reqName} on ${order.requiredPlotId} first` };
     }
     const planks = this.state.inventory.planks ?? 0;
     if (planks < order.requiredPlanks) {
@@ -187,6 +200,7 @@ export class TownshipManager {
     this.state.addReputation(order.repReward);
     const completedOrders = [...this.save.data.completedOrders, order.id];
     this.save.update({ completedOrders });
+    this.bus.emit('township:changed', { orderId: order.id });
     this.bus.emit('economy:changed', { currency: this.state.currency, reputation: this.state.reputation });
     this.bus.emit('toast', { message: `Order complete: +${order.coinReward} coins, +${order.repReward} rep` });
     return { ok: true };

@@ -99,15 +99,21 @@ export class GameHUD {
               return `<option value="${p.id}" ${this.township.selectedPlotId === p.id ? 'selected' : ''}>${p.label}${suffix}</option>`;
             }).join('')}
           </select>
-          <button type="button" id="w-build-workshop-btn" style="padding:4px 9px;border-radius:8px;background:#c84b31;color:#fff;">Build ${TOWN_RECIPES.town_workshop.name} (2 Planks, 60c)</button>
+          <select id="w-town-recipe-select" aria-label="Select building recipe" style="padding:4px 6px;border-radius:7px;background:#fffaf0;color:#2a2521;border:1px solid rgba(74,61,51,0.2);font-size:11.5px;">
+            ${Object.values(TOWN_RECIPES).map((r) => `<option value="${r.id}" ${this.township.selectedRecipeId === r.id ? 'selected' : ''}>${r.name} (${r.planksCost}p, ${r.coinsCost}c)</option>`).join('')}
+          </select>
+          <button type="button" id="w-build-workshop-btn" style="padding:4px 9px;border-radius:8px;background:#c84b31;color:#fff;">Build ${TOWN_RECIPES[this.township.selectedRecipeId]?.name ?? TOWN_RECIPES.town_workshop.name}</button>
         </div>
-        <div id="w-town-validation" style="font-size:11.5px;color:${this.township.validatePlacement(this.township.selectedPlotId, 'town_workshop').ok ? '#2c6e7a' : '#a83824'};">
-          ${this.township.validatePlacement(this.township.selectedPlotId, 'town_workshop').ok ? 'Plot ready for construction.' : this.township.validatePlacement(this.township.selectedPlotId, 'town_workshop').reason}
+        <div id="w-town-validation" style="font-size:11.5px;color:${this.township.validatePlacement(this.township.selectedPlotId, this.township.selectedRecipeId).ok ? '#2c6e7a' : '#a83824'};">
+          ${this.township.validatePlacement(this.township.selectedPlotId, this.township.selectedRecipeId).ok ? 'Plot ready for construction.' : this.township.validatePlacement(this.township.selectedPlotId, this.township.selectedRecipeId).reason}
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <span><b>${TOWN_ORDERS[0].title}</b> (+${TOWN_ORDERS[0].coinReward}c, +${TOWN_ORDERS[0].repReward} Rep)</span>
-          <button type="button" id="w-complete-order-btn" style="padding:4px 9px;border-radius:8px;background:${this.township.isOrderCompleted('order_sawmill_01') ? '#8c8379' : '#2c6e7a'};color:#fff;">${this.township.isOrderCompleted('order_sawmill_01') ? 'Completed' : 'Complete Order'}</button>
-        </div>
+        ${TOWN_ORDERS.map((ord, idx) => {
+          const done = this.township.isOrderCompleted(ord.id);
+          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span><b>${ord.title}</b> (+${ord.coinReward}c, +${ord.repReward} Rep)</span>
+            <button type="button" ${idx === 0 ? 'id="w-complete-order-btn"' : ''} data-complete-order="${ord.id}" style="padding:4px 9px;border-radius:8px;background:${done ? '#8c8379' : '#2c6e7a'};color:#fff;">${done ? 'Completed' : 'Complete Order'}</button>
+          </div>`;
+        }).join('')}
       </div>
       <div style="display:grid;gap:6px;">
         ${TOWN_BUILDINGS.map((b) => {
@@ -143,15 +149,21 @@ export class GameHUD {
       this.township.selectedPlotId = (e.target as HTMLSelectElement).value;
       this.renderPanel();
     });
+    this.panel.querySelector<HTMLSelectElement>('#w-town-recipe-select')?.addEventListener('change', (e) => {
+      this.township.selectedRecipeId = (e.target as HTMLSelectElement).value;
+      this.renderPanel();
+    });
     this.panel.querySelector('#w-build-workshop-btn')?.addEventListener('click', () => {
-      const res = this.township.buildOnPlot(this.township.selectedPlotId, 'town_workshop');
+      const res = this.township.buildOnPlot(this.township.selectedPlotId, this.township.selectedRecipeId);
       if (!res.ok && res.reason) this.showToast(res.reason);
       this.renderPanel();
     });
-    this.panel.querySelector('#w-complete-order-btn')?.addEventListener('click', () => {
-      const res = this.township.completeOrder('order_sawmill_01');
-      if (!res.ok && res.reason) this.showToast(res.reason);
-      this.renderPanel();
+    this.panel.querySelectorAll<HTMLButtonElement>('[data-complete-order]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = this.township.completeOrder(btn.dataset.completeOrder!);
+        if (!res.ok && res.reason) this.showToast(res.reason);
+        this.renderPanel();
+      });
     });
     this.panel.querySelectorAll<HTMLButtonElement>('[data-collect]').forEach((btn) => {
       btn.addEventListener('click', () => {
