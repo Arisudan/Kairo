@@ -289,9 +289,10 @@ Build and preview:
 ```bash
 npm run build
 npm run preview
+npm run test:smoke   # Playwright smoke suite (scripts/qa_smoke.mjs) under headless SwiftShader
 ```
 
-Run `npm run` to list the scripts available in the current checkout. At present, do not assume there is a committed automated gameplay-test suite simply because the production build passes.
+`npm run test:smoke` exercises the core navigation, Contributor Island, and Township vertical slice under headless SwiftShader; real-GPU performance and broader NPC/vehicle regression remain separate.
 
 ### Current controls
 
@@ -334,6 +335,14 @@ When Antigravity, OpenCode or another contributor needs to update KAIRO's produc
 - Continue to edit the actual source code, tests, assets and configuration files needed for implementation.
 - Keep each README update concise, factual and consistent with the current code and test evidence.
 - Preserve specialist policy files such as security, code-of-conduct and asset/licence notices; only change them when the maintainer explicitly asks or a legal/security correction is required.
+
+#### Root Markdown inventory
+
+| Classification | Files |
+|---|---|
+| **Living project-context truth** | `README.md` |
+| **Active specialist policy & provenance** (preserve unless maintainer requests) | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `ASSET_SOURCES_AND_LICENSES.md`, `THIRD_PARTY_NOTICES.md` |
+| **Frozen historical / legacy context** (do not edit for routine updates) | `ART_DIRECTION.md`, `AUTONOMOUS_DEVELOPMENT_LOG.md`, `CURRENT_PROJECT_AUDIT.md`, `KAIRO_WORLD_DESIGN.md`, `KNOWN_ISSUES.md`, `MASTER_ARCHITECTURE.md`, `MASTER_ROADMAP.md`, `NEXT_ACTIONS.md` |
 
 ### Swarm responsibilities
 
