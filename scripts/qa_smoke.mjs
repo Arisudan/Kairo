@@ -164,17 +164,23 @@ try {
       weather: 'meteor',
       timeOfDay: 'noon',
       position: ['bad', null, 9999],
-      yaw: 999999,
-      partnerYaw: -999999,
+      yaw: 3 * Math.PI,
+      partnerYaw: -3 * Math.PI,
       currency: -50,
       reputation: 'NaN',
-      inventory: { wood: 'hack', planks: -3, hacked_item: 99 },
+      inventory: { wood: 'hack', planks: -3, components: 5, hacked_item: 99 },
+      buildingLevels: { bld_uav_hangar: 2, bld_hacked: 99 },
       plots: {
         plot_town_01: { buildingId: 'bogus_bld', stage: 'built' },
         plot_town_02: { buildingId: 'town_cottage', stage: 'built' },
         plot_hacked: { buildingId: 'town_workshop', stage: 'built' },
       },
-      missionProgress: { m1_talk_npc: 500, m_hacked: 9 },
+      missionProgress: {
+        m1_talk_npc: 3.7,
+        m2_drive_car: -5,
+        m3_deliver_cargo: [1, 2],
+        m_hacked: null,
+      },
       completedMissions: ['m1_talk_npc', 'm_hacked'],
       collectedStamps: ['HANGAR', 'FAKE_STAMP'],
       completedOrders: ['order_sawmill_01', 'order_sawmill_01', 'order_fake'],
@@ -202,10 +208,17 @@ try {
   assert(sanitized.mode === 'town' && sanitized.character === 'male' && sanitized.islandId === 'main_city' && sanitized.weather === 'sunny', 'Expected invalid enums normalized');
   assert(sanitized.playerPos.every((n) => typeof n === 'number' && Number.isFinite(n)), 'Expected finite position vector');
   assert(sanitized.township.currency === 0 && sanitized.township.reputation === 10, 'Expected currency clamped to 0 and NaN rep fallback to default 10');
-  assert(sanitized.township.inventory.wood === 4 && sanitized.township.inventory.planks === 0 && !('hacked_item' in sanitized.township.inventory), 'Expected polluted inventory sanitized');
+  assert(sanitized.township.inventory.wood === 4 && sanitized.township.inventory.planks === 0 && sanitized.township.inventory.components === 5 && !('hacked_item' in sanitized.township.inventory), 'Expected polluted inventory sanitized while components preserved');
+  assert(sanitized.rawSave.buildingLevels?.bld_uav_hangar === 2 && !('bld_hacked' in (sanitized.rawSave.buildingLevels || {})), 'Expected buildingLevels sanitized');
   assert(sanitized.township.plots.plot_town_01.stage === 'empty' && sanitized.township.plots.plot_town_02.stage === 'built' && !('plot_hacked' in sanitized.township.plots), 'Expected invalid plot sanitized while valid built plot preserved');
   assert(Math.abs(sanitized.rawSave.yaw) <= Math.PI && Math.abs(sanitized.rawSave.partnerYaw) <= Math.PI, 'Expected yaw wrapped to [-PI, PI]');
-  assert(sanitized.rawSave.missionProgress?.m1_talk_npc === 100 && !('m_hacked' in sanitized.rawSave.missionProgress), 'Expected missionProgress clamped/filtered');
+  assert(
+    sanitized.rawSave.missionProgress?.m1_talk_npc === 3 &&
+      sanitized.rawSave.missionProgress?.m2_drive_car === 0 &&
+      !('m3_deliver_cargo' in sanitized.rawSave.missionProgress) &&
+      !('m_hacked' in sanitized.rawSave.missionProgress),
+    `Expected malformed missionProgress sanitized, got: ${JSON.stringify(sanitized.rawSave.missionProgress)}`,
+  );
   assert(JSON.stringify(sanitized.rawSave.completedMissions) === JSON.stringify(['m1_talk_npc']), 'Expected completedMissions filtered');
   assert(JSON.stringify(sanitized.rawSave.collectedStamps) === JSON.stringify(['HANGAR']), 'Expected collectedStamps filtered');
   assert(JSON.stringify(sanitized.township.completedOrders) === JSON.stringify(['order_sawmill_01']), 'Expected invalid/duplicate orders stripped');
