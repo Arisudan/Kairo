@@ -2,52 +2,392 @@
 
 # KAIRO — Explore. Build. Live.
 
-**KAIRO** is a browser-based open-world coastal township and living-world simulation created by **Arisudan TH.** ([github.com/Arisudan/kairo](https://github.com/Arisudan/kairo)). It combines third-person exploration, driving, NPC routines, and town management with interactive in-world engineering exhibits.
+**KAIRO** is a browser-based 3D open-world coastal township and living-world simulation. The goal is to build a place people can enter through a web browser, explore on foot, meet other residents, build a township, move resources, travel between islands and contribute to a shared world.
 
-![KAIRO coastal township title screen showing KAIRO Central, Aviation District, and the Play/Exhibits entry UI](docs/images/kairo_title_screen.png)
+KAIRO is an independent project created by **Arisudan** and intended to grow with its contributors. It is a game first — not a personal portfolio wrapped in a 3D scene.
 
+> **Development status:** KAIRO is an early prototype. The implementation described in [PR #11](https://github.com/Arisudan/kairo/pull/11) adds a first Contributor Island and township vertical slice, but that PR is still under review and is not yet part of `main`. Screens labelled “concept” are design references; screenshots labelled “integration preview” come from the unmerged PR branch, not the live GitHub Pages build.
 
+---
 
-## World design and contributor handbook
+## Start here
 
-The product direction, island layout, Contributor Island home system, township gameplay loop, technical boundaries, roadmap and acceptance criteria are documented in the [KAIRO World Design Handbook](KAIRO_WORLD_DESIGN.md). Read it before proposing or implementing major world, economy, contributor or navigation changes.
+- **Play / explore:** [KAIRO on GitHub Pages](https://arisudan.github.io/kairo/)
+- **Source code:** [github.com/Arisudan/kairo](https://github.com/Arisudan/kairo)
+- **Report a bug or propose an idea:** [GitHub Issues](https://github.com/Arisudan/kairo/issues)
+- **Contribute:** Read the [contributor guidance](CONTRIBUTING.md), then open or pick up an issue.
 
-## Current Status (Honest Scope)
-| System | Status | Notes |
+## What KAIRO is becoming
+
+KAIRO brings together six connected pillars:
+
+1. **Explore** — walk through a coastal town, discover places and travel around the world.
+2. **Build** — claim plots, plan streets, place buildings and expand neighbourhoods.
+3. **Live** — encounter NPCs, homes, shops, services, daily routines and community spaces.
+4. **Produce** — gather materials, operate workshops, store goods and manage supply.
+5. **Travel** — use roads, bridges, rail, boats and airport connections as those systems become available.
+6. **Contribute** — help make the world and, with permission, receive a home on Contributor Island.
+
+## World layout
+
+| Area | Purpose | Current direction |
 |---|---|---|
-| **KAIRO Central & Aviation District** | Implemented | Isometric Town View + third-person Adventure Mode, static mesh batching, animated water, drone pad |
-| **Playable Protagonists & NPCs** | Implemented | Male/female switchable protagonists, 8 scheduled NPCs with dialogue and corridor avoidance |
-| **In-World Exhibit Registry** | Implemented | Data-driven classification (`[A]` Playable, `[B]` Interactive Demo, `[C]` Inspectable Exhibit) in `src/data/kairoRegistry.ts` |
-| **Save Persistence & Migration** | Implemented | `kairo_save_v1` with automatic migration from `arisudan_world_save_v1` |
-| **Road Traffic & Vehicle GLBs** | Prototype | 3 procedural moving vehicles (`TrafficManager.ts`); full Blender vehicle GLBs & junction AI planned |
-| **Research / Industrial / Innovation Districts** | Planned | Registered in `src/data/kairoRegistry.ts` and `IslandRegistry.ts` |
+| **KAIRO Central** | Main township: homes, Town Hall, market, public spaces, roads and services | Main playable world prototype |
+| **Contributor Island** | Community island where each participating contributor can have one opt-in home | Planned |
+| **Aviation District** | Airport, hangars, drone workshops and flight-test spaces | Planned expansion around the existing aviation content |
+| **Research District** | Robotics, computer vision, SLAM and experimental laboratories | Planned |
+| **Industrial District** | Farms, forestry, quarries, factories, warehouses and production chains | Planned |
+| **Harbour District** | Port, fishing, freight, passenger boats and island connections | Planned / partial environment direction |
+| **Innovation District** | Maker spaces, software studios and optional engineering demonstrations | Planned |
 
-![KAIRO in-world inspectable exhibit card for SweepSAR](docs/images/kairo_exhibit_card.png)
+The world should feel connected. Every island needs a clear purpose, a reachable spawn point and a working route to and from the rest of the world. An island must not be shown as “available” merely because it appears in a menu.
 
-## Controls
-- **Town View**: Drag to pan, scroll/pinch to zoom, click ground to navigate, click buildings/exhibits/NPCs to inspect.
-- **Adventure Mode**: `W/A/S/D` or Arrow keys to move, `Shift` to run, `Space` to jump, `E` to interact/talk, `F` to enter/exit vehicles. Touch controls are shown automatically on mobile.
+---
 
-## Local Setup, Build & Verification
-```bash
-npm install
-npm run dev      # Local dev server at http://127.0.0.1:4321/kairo/
-npm run build    # Static build to dist/
-npm run preview  # Preview built site
+## The game interface: Credits, Exhibits and About KAIRO
+
+KAIRO is moving away from the old portfolio-style panels. The game interface should describe the world and the people who build it — not display the creator's résumé, career timeline, contact details or a long list of personal projects.
+
+The following visual is the **approved information-architecture concept** for the redesigned panels. It is a design reference, not a screenshot of the current running game.
+
+![KAIRO Credits, Exhibits, About KAIRO and Contributor Island interface concept](docs/images/kairo-information-architecture.svg)
+
+### Current game interface — integration preview
+
+The following capture shows the new **World | Build | Community** navigation from PR #11. It is evidence from the feature branch, not yet the default-branch release.
+
+![KAIRO Central integration preview with World, Build and Community navigation](docs/images/kairo-current-gameplay-desktop.png)
+
+### Credits — recognise the people and work behind the game
+
+Credits should contain only game-related acknowledgements:
+
+- Contributors who opt in to being credited.
+- Their accepted contributions: code, 3D art, animation, environment design, audio, testing, accessibility, documentation and community work.
+- Third-party libraries, tools, fonts, textures, audio and other assets with their required attribution and licences.
+- Special acknowledgements for people who helped the project.
+
+Credits must **not** be a personal profile for the creator. Do not put the creator's email, education history, employer timeline, skill list or unrelated GitHub project catalogue here. Contributor recognition should be based on meaningful accepted work, not popularity.
+
+### Exhibits — discover real places in the world
+
+Exhibits should be physical places the player can visit, not a menu that dumps every project link into one list.
+
+Examples of suitable locations:
+
+- **Aviation hangar:** aircraft, UAVs, flight-test equipment and safe game simulations.
+- **Research laboratory:** robotics, sensors, computer vision and SLAM demonstrations.
+- **Innovation workshop:** maker projects, electronics and software demonstrations.
+- **Harbour operations centre:** port logistics, shipping and town supply systems.
+
+Every exhibit must use an honest tier:
+
+| Tier | Meaning | What the visitor can do |
+|---|---|---|
+| **A — Playable Simulation** | A real, working game simulation | Operate a meaningful simulation and see its state change |
+| **B — Interactive Demo** | A real interactive demonstration | Manipulate, configure or inspect a working demo |
+| **C — Inspectable Exhibit** | Information and media only | Read about it and optionally open its source page |
+
+A static card or GitHub link is not a playable simulation. Do not label a project Tier A or B until its interaction exists and has been tested. Exhibits should be curated to fit their physical location and should not overwhelm the main game.
+
+### About KAIRO — a concise creator acknowledgement
+
+The creator area should explain the game itself and provide a short acknowledgement, for example:
+
+> **KAIRO is an independent browser-world project created by Arisudan. Its world, systems and experiences are being built with the help of its contributors.**
+
+That is enough for the in-game creator/about panel. Personal career details and unrelated project histories do not belong in the main game interface.
+
+---
+
+## Contributor Island — one home for every participating contributor
+
+Contributor Island is intended to be a dedicated community space. Each person who chooses to participate can receive **one house and plot** in the island.
+
+A contributor's home can include:
+
+- An approved display name or public handle on the house nameplate.
+- A short contributor-written introduction.
+- A few contribution categories, such as code, character art, modelling, animation, testing or documentation.
+- Links the contributor chooses to share.
+- A record of accepted KAIRO contributions.
+- Limited home customisation from a safe in-game catalogue.
+
+The island should be explorable: visitors can walk between homes, inspect a house, view the approved profile and return to KAIRO Central.
+
+### Contributor privacy and recognition
+
+- Profiles and houses are **opt-in**. Do not scrape GitHub contributors or create public profiles without consent.
+- Store only the public information required for the in-game profile.
+- Never expose email addresses, private repository details, private messages, access tokens or real-world addresses.
+- Contributors can request corrections or removal of their profile.
+- Only accepted work should appear as an accepted contribution.
+- A house is community recognition; it does not grant repository permissions or moderation privileges.
+- Do not accept arbitrary executable scripts, HTML or unrestricted uploads for house customisation.
+
+### Contributor profile data direction
+
+The target data model should use stable IDs and separate contributor information from game-owner/about data:
+
+```ts
+type ContributorProfile = {
+  id: string;
+  displayName: string;       // contributor-approved
+  handle?: string;            // optional and approved
+  roleTags: string[];
+  bio?: string;               // contributor-written, plain text
+  links: { label: string; url: string }[];
+  houseId: string;             // one stable house/plot
+  contributionIds: string[];
+  profileVisible: boolean;    // explicit opt-in
+};
+
+type ContributionRecord = {
+  id: string;
+  contributorId: string;
+  category:
+    | 'code' | 'art' | 'animation' | 'design'
+    | 'docs' | 'testing' | 'accessibility' | 'audio' | 'community';
+  title: string;
+  summary: string;
+  sourceUrl?: string;
+  status: 'proposed' | 'accepted' | 'reverted';
+  acceptedAt?: string;
+};
 ```
 
-## Architecture Overview
-- **Frontend**: Astro (`output: "static"`, `base: "/kairo"`), TypeScript, Three.js (`0.187.0`), `@dimforge/rapier3d-compat` (`0.21.0`).
-- **3D Pipeline**: Blender `4.2.9 LTS` (MPFB2 + Rigify + glTF/GLB export under `blender/` -> `public/models/`).
-- **World Modules (`src/game/`)**: Modular split across `core/`, `camera/`, `characters/`, `npcs/`, `physics/`, `vehicles/`, `navigation/`, `world/`, `save/`, and `ui/`.
+This is a target contract; it is not yet implemented as a full contributor onboarding service. PR #11 contains a static registry, one clearly marked QA sample profile, one sample home and open plots to demonstrate the direction.
 
-## Contributing & Community
-- Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, branching, coding conventions, and PR checklist.
-- Follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (Contributor Covenant v2.1).
-- Report security issues privately via [SECURITY.md](SECURITY.md).
-- Browse or file tasks on the [Issue Tracker](https://github.com/Arisudan/kairo/issues).
 
-## Asset Provenance & Licences
-- Project-authored Blender assets and runtime models are documented in [ASSET_SOURCES_AND_LICENSES.md](ASSET_SOURCES_AND_LICENSES.md).
-- Third-party software and asset notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- Curated Blender workflow skills under `.agents/skills/blender-pack/` are pinned from `arjun988/blender-skills` (`7b6c2b12b00c9774d4e504f785db32ce9761f250`, MIT); see `UPSTREAM_ATTRIBUTION.md`.
+### Contributor Island — integration preview
+
+The current PR #11 branch includes a sample QA house, a coastal footbridge, open house plots and catalogue-based style/accent customisation. The sample profile is explicitly marked as test data, not a real contributor.
+
+![Contributor Island sample house and opt-in profile card from the PR #11 integration build](docs/images/kairo-contributor-island-preview.png)
+
+![KAIRO Contributor Island travel and house view on a mobile-sized viewport](docs/images/kairo-mobile-gameplay-preview.png)
+
+---
+
+## Township gameplay
+
+Township management should be a connected gameplay system, not just a coin counter and a few buttons. The intended loop is:
+
+![KAIRO township gameplay loop concept: discover, gather, process, store, deliver, build and grow](docs/images/kairo-township-gameplay-loop.svg)
+
+### First gameplay loop
+
+The first complete slice should be small and reliable:
+
+1. **Discover a need:** Town Hall or a resident requests a building, material or delivery.
+2. **Gather:** collect a resource such as wood or stone.
+3. **Process:** convert wood into planks at a sawmill.
+4. **Store:** place outputs into a warehouse or defined building storage.
+5. **Deliver:** reserve the required cargo and deliver it to a real destination.
+6. **Build:** use the delivered materials to construct or upgrade a building.
+7. **Grow:** receive the correct reward, unlock useful choices and expand the town.
+
+The first chain can be as simple as:
+
+**Wood → Sawmill → Planks → Delivery order → House / Workshop construction**
+
+Only add more resource types after this end-to-end loop works.
+
+### Township — integration preview
+
+PR #11 adds a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
+
+![Township Operations panel showing the sawmill, plot, workshop construction and completed harbour order in PR #11](docs/images/kairo-township-operations-preview.png)
+
+The main navigation, Contributor Island sample and township slice are covered by a Playwright run on the PR branch. Its recorded QA output shows zero console errors, zero page errors and zero failed requests for that run. This should not be treated as broad browser, hardware or long-session certification.
+
+### Township systems that the world should eventually support
+
+- **Land plots:** stable plot IDs, size, permitted use, road access and ownership/claim state.
+- **Building placement:** preview, rotation, snapping, collision checks, confirm and cancel.
+- **Construction:** visible build stages, material requirements and upgrades that alter the building's appearance.
+- **Resources:** a small data-driven catalogue with quantities and defined sources.
+- **Production:** recipes with input costs, output quantities, time, capacity and clear blocked reasons.
+- **Storage:** capacity limits and explicit destinations for produced goods.
+- **Deliveries:** real orders, cargo reservation, destinations, route status and one-time rewards.
+- **Residents:** homes, occupancy, work destinations, schedules and access to services.
+- **Progression:** meaningful unlocks for buildings, plots, transport and districts.
+- **Town services:** roads, water/power where implemented, parks, markets and civic buildings.
+
+Economy transactions must be safe: failed construction should not consume resources, missing inputs must not produce outputs, delivery rewards must not be granted twice, and inventory must never become negative. Production and plot/building state must persist across browser reloads.
+
+---
+
+## Current implementation status
+
+The table below is deliberately conservative. A code module or an old roadmap entry does not prove a feature is complete. Status must be upgraded only after the current branch and the relevant browser/test evidence are checked.
+
+| System | Status | What exists / what remains |
+|---|---|---|
+| Browser application shell and 3D scene | **Prototype** | Astro + Three.js world entry and a coastal-town scene are present; desktop/mobile and longer-session QA remain |
+| World / Build / Community navigation | **Prototype — PR #11** | Game-first top navigation exists on the feature branch; awaiting merge and default-branch verification |
+| Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the project itself still has no root LICENSE file |
+| Exhibits / world destinations | **Prototype** | The World menu still includes pin/marker destinations and the title screen retains an Exhibits entry; a curated physical exhibit system with validated A/B/C interactions is still needed |
+| Town View and Adventure Mode | **Prototype** | Isometric navigation and third-person movement paths exist; full interaction and edge-case QA remain |
+| Player characters and NPC behaviour | **Prototype** | Character switching and NPC movement/behaviour modules exist; character quality, schedules, collision and performance require continued validation |
+| Vehicles and traffic | **Prototype** | Procedural traffic and arcade driving systems exist; robust road/junction behaviour and final vehicle assets remain |
+| Contributor Island | **Prototype — PR #11** | A coastal island, footbridge, one seeded QA sample house, open plots, profile card and catalogue customisation are demonstrated; general contributor onboarding/house allocation is not complete |
+| Island travel | **Prototype — PR #11** | KAIRO Central ↔ Contributor Island transition is demonstrated; other island scenes/routes remain incomplete |
+| Township construction and economy | **Prototype — PR #11** | One wood → planks → workshop → harbour order slice, plot validation and double-reward guard are demonstrated; the full resource, storage and logistics economy remains |
+| Save migration | **Prototype — PR #11** | v1/v2 to v3 migration and reload state are covered in the feature-branch QA evidence; broader malformed-save and long-session testing remains |
+| Automated gameplay test suite | **Not yet established** | PR #11 includes a Playwright QA run and JSON evidence, but there is not yet a comprehensive committed regression suite for all gameplay systems |
+
+### Important current-code cleanup
+
+The in-game Credits and Creator/About panels are reworked on PR #11, but some legacy portfolio data is still imported by `src/data/world.ts` and serialized into the `world-data` payload in `src/pages/index.astro`. It must be decoupled from the game world before contributor profiles are scaled up. The World menu also still enumerates marker pins; Exhibits need a further curation pass so the player discovers relevant physical places instead of a long project directory.
+
+Contributor-provided text and links must be rendered safely: validate URLs, use text-safe DOM APIs, and never pass untrusted names, bios, tags or links directly into `innerHTML`.
+
+---
+
+## Technical overview
+
+- **Application:** Astro static site, TypeScript.
+- **3D rendering:** Three.js.
+- **Physics:** Rapier 3D WASM compatibility package.
+- **3D authoring:** Blender 4.2 LTS; glTF/GLB assets.
+- **Hosting path:** GitHub Pages project site at `/kairo/`.
+
+### Key source areas
+
+| Path | Responsibility |
+|---|---|
+| `src/pages/index.astro` | Browser entry, game shell and UI overlay |
+| `src/data/world.ts` | Existing world places and pins; legacy portfolio content is being separated from game content |
+| `src/data/site.ts` | Existing static content data; should not become the contributor-profile database |
+| `src/data/kairoRegistry.ts` | Current district/exhibit data registry |
+| `src/game/core/GameEngine.ts` | Main game orchestration and interaction wiring |
+| `src/game/core/GameState.ts` | Runtime state |
+| `src/game/save/SaveManager.ts` | Browser save persistence and legacy migration |
+| `src/game/economy/EconomyManager.ts` | Current economy prototype |
+| `src/game/islands/IslandRegistry.ts` | Island definitions |
+| `src/game/transport/TransportManager.ts` | Current transport-terminal prototype |
+| `src/game/npcs/` | NPC registry, behaviour, movement and dialogue |
+| `src/game/vehicles/` | Player vehicle and traffic systems |
+| `src/game/physics/` | Physics world and character collision systems |
+| `public/models/` | Runtime GLB assets |
+| `blender/` | Blender source and asset-authoring scripts |
+
+### Local development
+
+**Requirements:** Node.js 20+ and npm. Blender is only needed when authoring or exporting 3D assets.
+
+```bash
+git clone https://github.com/Arisudan/kairo.git
+cd kairo
+npm install
+npm run dev
+```
+
+Open [http://127.0.0.1:4321/kairo/](http://127.0.0.1:4321/kairo/).
+
+Build and preview:
+
+```bash
+npm run build
+npm run preview
+```
+
+Run `npm run` to list the scripts available in the current checkout. At present, do not assume there is a committed automated gameplay-test suite simply because the production build passes.
+
+### Current controls
+
+| Action | Control |
+|---|---|
+| Move | `W A S D` or arrow keys |
+| Run | `Shift` |
+| Jump | `Space` |
+| Interact / talk | `E` |
+| Enter / exit vehicle | `F` |
+| Town View navigation | Drag to pan; scroll or pinch to zoom; click a ground point to navigate |
+| Mobile | On-screen touch controls where available |
+
+Controls may change as the interface is redesigned. In-game prompts should always match the current implementation.
+
+---
+
+## How we work on KAIRO
+
+KAIRO welcomes developers, 3D artists, animators, game designers, simulation enthusiasts, testers and people learning these skills.
+
+### Contribution areas
+
+- **Three.js / TypeScript:** world systems, UI, gameplay, data structures and performance.
+- **Blender / 3D art:** characters, houses, buildings, vehicles, props, rigging and animation.
+- **NPCs / AI:** navigation, schedules, dialogue and crowd behaviour.
+- **Physics / vehicles:** character collisions, driving, traffic, junctions and safe movement.
+- **Township systems:** resources, recipes, production, storage, construction and deliveries.
+- **World design:** islands, roads, neighbourhoods, landscapes, interiors and public spaces.
+- **Testing / documentation:** bug reproduction, browser compatibility, accessibility and clear guides.
+
+### One README as the project-context source of truth
+
+**Keep this existing `README.md` as the single living project-context document.**
+
+When Antigravity, OpenCode or another contributor needs to update KAIRO's product direction, world structure, feature status, architecture overview, roadmap, contributor workflow or implementation context, update the relevant section of this README rather than creating another overview/roadmap/architecture Markdown file.
+
+- Do not create new project-context Markdown files.
+- Do not edit `KAIRO_WORLD_DESIGN.md`, `MASTER_ARCHITECTURE.md`, `MASTER_ROADMAP.md` or other existing context/audit notes for routine progress updates.
+- Continue to edit the actual source code, tests, assets and configuration files needed for implementation.
+- Keep each README update concise, factual and consistent with the current code and test evidence.
+- Preserve specialist policy files such as security, code-of-conduct and asset/licence notices; only change them when the maintainer explicitly asks or a legal/security correction is required.
+
+### Swarm responsibilities
+
+| Collaborator | Primary responsibility |
+|---|---|
+| **Antigravity** | Main implementation: gameplay, UI, assets, browser integration and feature PRs |
+| **OpenCode** | Independent read-only review/audit unless explicitly assigned a separate implementation task; validate claims, data contracts, risks and tests |
+| **ChatGPT** | Product context, README stewardship, acceptance criteria, task coordination and review support |
+| **Human maintainer** | Final product decisions, asset/licence approvals, public claims, merge and deployment authority |
+
+For parallel work, each task must have one clear owner, a defined subsystem/file scope, acceptance criteria and evidence. Avoid two agents changing the same source files at the same time. Agents should report implementation status and test results in PRs and update this README when a meaningful project-level fact changes.
+
+### Definition of done
+
+A gameplay change is not complete just because it compiles. A good contribution includes:
+
+1. A clear description of the player-visible behaviour.
+2. A focused implementation with no unrelated architecture rewrite.
+3. Relevant tests or a reproducible browser test.
+4. A successful production build.
+5. Screenshots or video for visible world/UI changes.
+6. Save migration checks where persistent state changes.
+7. Asset provenance and licence information for contributed media.
+8. Known limitations and untested cases stated honestly.
+
+---
+
+## Licensing and assets
+
+The repository has third-party notice and asset-provenance documents, but **there is currently no root `LICENSE` file**. A public GitHub repository is not automatically licensed for reuse. Until the maintainer chooses and adds a project licence, contributors must not assume the code or project-authored assets are available for unrestricted reuse or redistribution.
+
+- [Asset sources and licences](ASSET_SOURCES_AND_LICENSES.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md)
+
+Do not import or submit third-party models, textures, fonts, audio or code without checking their actual licence. A code licence does not automatically license artwork or media.
+
+---
+
+## Roadmap
+
+1. **Game-first interface:** remove portfolio-style Credits/Exhibits/Creator content and make the world the primary experience.
+2. **Contributor Island:** create one reusable house/plot, opt-in contributor profiles and reliable travel to/from KAIRO Central.
+3. **Construction slice:** plot selection, placement preview, collision/road checks, construction stages and persistence.
+4. **Economy slice:** one working wood → planks → delivery → building chain, with storage and transaction safety.
+5. **Living township:** homes, residents, jobs, services and schedules.
+6. **Transport:** functional inter-island routes, vehicles, rail/boats/airport as implemented and tested.
+7. **World expansion and polish:** additional districts, streaming, accessibility, browser compatibility and performance.
+
+Build complete vertical slices before adding many disconnected features. A small reliable system is more valuable than a large collection of non-functional menu entries.
+
+---
+
+**KAIRO is being built in the open, one working piece at a time. Explore. Build. Live.**
