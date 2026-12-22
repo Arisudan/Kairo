@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="610" viewBox="0 0 1600 610" role="img" aria-labelledby="title desc">
+<title id="title">KAIRO township gameplay loop concept</title>
+<desc id="desc">A six-stage township gameplay loop: discover a need, gather resources, process goods, store resources, deliver orders, and build and grow the town.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#091727"/><stop offset="1" stop-color="#17344b"/></linearGradient>
+ <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4058"/><stop offset="1" stop-color="#11283b"/></linearGradient>
+ <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#000" flood-opacity=".25"/></filter>
+</defs>
+<rect width="1600" height="610" rx="28" fill="url(#bg)"/>
+<text x="64" y="74" fill="#fff" font-family="Arial,sans-serif" font-size="34" font-weight="700">The township loop</text>
+<text x="64" y="109" fill="#a9c0d0" font-family="Arial,sans-serif" font-size="18">A connected gameplay system — not just coins, static buildings or menu buttons.</text>
+<text x="1530" y="78" text-anchor="end" fill="#f6a34e" font-family="Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="3">DESIGN CONCEPT</text>
+<g transform="translate(50 160)" filter="url(#shadow)">
+ <g>
+  <rect width="220" height="255" rx="18" fill="url(#panel)" stroke="#31536d" stroke-width="2"/>
+  <circle cx="110" cy="63" r="34" fill="#f28a20" opacity=".18" stroke="#f28a20"/>
+  <path d="M89 77 110 39 131 77Z M104 77V58H116V77" fill="none" stroke="#f6a34e" stroke-width="4"/>
+  <text x="110" y="135" text-anchor="middle" fill="#fff" font-family="Arial" font-size="22" font-weight="700">Discover</text>
+  <text x="110" y="168" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">A town need, order</text>
+  <text x="110" y="191" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">or new opportunity</text>
+  <rect x="32" y="215" width="156" height="25" rx="12" fill="#244b64"/><text x="110" y="232" text-anchor="middle" fill="#f4a44e" font-family="Arial" font-size="12" font-weight="700">01 · PLAN</text>
+ </g>
+ <g transform="translate(250 0)">
+  <rect width="220" height="255" rx="18" fill="url(#panel)" stroke="#31536d" stroke-width="2"/>
+  <circle cx="110" cy="63" r="34" fill="#f28a20" opacity=".18" stroke="#f28a20"/>
+  <path d="M92 74 106 47 116 58 128 40 M91 78H130" fill="none" stroke="#f6a34e" stroke-width="4" stroke-linecap="round"/>
+  <text x="110" y="135" text-anchor="middle" fill="#fff" font-family="Arial" font-size="22" font-weight="700">Gather</text>
+  <text x="110" y="168" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">Wood, stone, crops</text>
+  <text x="110" y="191" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">and other materials</text>
+  <rect x="32" y="215" width="156" height="25" rx="12" fill="#244b64"/><text x="110" y="232" text-anchor="middle" fill="#f4a44e" font-family="Arial" font-size="12" font-weight="700">02 · COLLECT</text>
+ </g>
+ <g transform="translate(500 0)">
+  <rect width="220" height="255" rx="18" fill="url(#panel)" stroke="#31536d" stroke-width="2"/>
+  <circle cx="110" cy="63" r="34" fill="#f28a20" opacity=".18" stroke="#f28a20"/>
+  <path d="M89 48H131V78H89Z M99 39V48 M121 39V48 M99 58H121 M99 68H121" fill="none" stroke="#f6a34e" stroke-width="4" stroke-linecap="round"/>
+  <text x="110" y="135" text-anchor="middle" fill="#fff" font-family="Arial" font-size="22" font-weight="700">Process</text>
+  <text x="110" y="168" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">Turn raw goods into</text>
+  <text x="110" y="191" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">useful products</text>
+  <rect x="32" y="215" width="156" height="25" rx="12" fill="#244b64"/><text x="110" y="232" text-anchor="middle" fill="#f4a44e" font-family="Arial" font-size="12" font-weight="700">03 · PRODUCE</text>
+ </g>
+ <g transform="translate(750 0)">
+  <rect width="220" height="255" rx="18" fill="url(#panel)" stroke="#31536d" stroke-width="2"/>
+  <circle cx="110" cy="63" r="34" fill="#f28a20" opacity=".18" stroke="#f28a20"/>
+  <path d="M88 52 110 42 132 52V78H88Z M88 59H132 M110 42V78" fill="none" stroke="#f6a34e" stroke-width="4" stroke-linejoin="round"/>
+  <text x="110" y="135" text-anchor="middle" fill="#fff" font-family="Arial" font-size="22" font-weight="700">Store</text>
+  <text x="110" y="168" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">Manage capacity,</text>
+  <text x="110" y="191" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">inputs and outputs</text>
+  <rect x="32" y="215" width="156" height="25" rx="12" fill="#244b64"/><text x="110" y="232" text-anchor="middle" fill="#f4a44e" font-family="Arial" font-size="12" font-weight="700">04 · MANAGE</text>
+ </g>
+ <g transform="translate(1000 0)">
+  <rect width="220" height="255" rx="18" fill="url(#panel)" stroke="#31536d" stroke-width="2"/>
+  <circle cx="110" cy="63" r="34" fill="#f28a20" opacity=".18" stroke="#f28a20"/>
+  <path d="M88 72H132L126 54H94Z M98 72V82 M122 72V82 M94 59H126" fill="none" stroke="#f6a34e" stroke-width="4" stroke-linejoin="round"/>
+  <text x="110" y="135" text-anchor="middle" fill="#fff" font-family="Arial" font-size="22" font-weight="700">Deliver</text>
+  <text x="110" y="168" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">Move reserved goods</text>
+  <text x="110" y="191" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">to real destinations</text>
+  <rect x="32" y="215" width="156" height="25" rx="12" fill="#244b64"/><text x="110" y="232" text-anchor="middle" fill="#f4a44e" font-family="Arial" font-size="12" font-weight="700">05 · LOGISTICS</text>
+ </g>
+ <g transform="translate(1250 0)">
+  <rect width="220" height="255" rx="18" fill="url(#panel)" stroke="#31536d" stroke-width="2"/>
+  <circle cx="110" cy="63" r="34" fill="#f28a20" opacity=".18" stroke="#f28a20"/>
+  <path d="M85 75 110 50 135 75V82H85Z M99 82V66H121V82 M80 84H140" fill="none" stroke="#f6a34e" stroke-width="4" stroke-linejoin="round"/>
+  <text x="110" y="135" text-anchor="middle" fill="#fff" font-family="Arial" font-size="22" font-weight="700">Build &amp; grow</text>
+  <text x="110" y="168" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">Construct, upgrade</text>
+  <text x="110" y="191" text-anchor="middle" fill="#b8ccd9" font-family="Arial" font-size="15">and expand the town</text>
+  <rect x="32" y="215" width="156" height="25" rx="12" fill="#244b64"/><text x="110" y="232" text-anchor="middle" fill="#f4a44e" font-family="Arial" font-size="12" font-weight="700">06 · PROGRESS</text>
+ </g>
+</g>
+<g stroke="#f28a20" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M275 287H292 M285 279 293 287 285 295"/>
+ <path d="M525 287H542 M535 279 543 287 535 295"/>
+ <path d="M775 287H792 M785 279 793 287 785 295"/>
+ <path d="M1025 287H1042 M1035 279 1043 287 1035 295"/>
+ <path d="M1275 287H1292 M1285 279 1293 287 1285 295"/>
+</g>
+<rect x="64" y="460" width="1472" height="90" rx="17" fill="#0c2031" stroke="#31536d"/>
+<text x="96" y="496" fill="#f6a34e" font-family="Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="2">CORE RULE</text>
+<text x="96" y="526" fill="#fff" font-family="Arial,sans-serif" font-size="20" font-weight="600">Every resource has a source, every product has a recipe, every delivery has a destination, and every reward is granted once.</text>
+</svg>
