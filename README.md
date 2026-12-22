@@ -226,7 +226,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 |---|---|---|
 | Browser application shell and 3D scene | **Prototype** | Astro + Three.js world entry and a coastal-town scene are present; desktop/mobile and longer-session QA remain |
 | World / Build / Community navigation | **Prototype ** | Game-first top navigation exists on the feature branch; awaiting merge and default-branch verification |
-| Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the project code is under the MIT License (`LICENSE`) |
+| Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the repository has no selected root project licence yet |
 | Exhibits / world destinations | **Prototype** | The World menu still includes pin/marker destinations and the title screen retains an Exhibits entry; a curated physical exhibit system with validated A/B/C interactions is still needed |
 | Town View and Adventure Mode | **Prototype** | Isometric navigation and third-person movement paths exist; full interaction and edge-case QA remain |
 | Player characters and NPC behaviour | **Prototype** | Character switching and NPC movement/behaviour modules exist; character quality, schedules, collision and performance require continued validation |
@@ -365,7 +365,7 @@ A gameplay change is not complete just because it compiles. A good contribution 
 
 ## Licensing and assets
 
-The project code is released under the [MIT License](LICENSE). Third-party assets and libraries keep their own licences, listed in the documents below.
+The repository currently has no root `LICENSE` file. A public GitHub repository is not automatically licensed for reuse; the maintainer has not selected a project licence yet. Third-party assets and libraries keep their own licences, listed in the documents below.
 
 - [Asset sources and licences](ASSET_SOURCES_AND_LICENSES.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
