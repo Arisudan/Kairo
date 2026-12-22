@@ -33,7 +33,7 @@ KAIRO brings together six connected pillars:
 | Area | Purpose | Current direction |
 |---|---|---|
 | **KAIRO Central** | Main township: homes, Town Hall, market, public spaces, roads and services | Main playable world prototype |
-| **Contributor Island** | Community island where each participating contributor can have one opt-in home | Planned |
+| **Contributor Island** | Community island where each participating contributor can have one opt-in home | Prototype: first island, QA sample house and open plots are in the current build; contributor onboarding and populated homes remain planned |
 | **Aviation District** | Airport, hangars, drone workshops and flight-test spaces | Planned expansion around the existing aviation content |
 | **Research District** | Robotics, computer vision, SLAM and experimental laboratories | Planned |
 | **Industrial District** | Farms, forestry, quarries, factories, warehouses and production chains | Planned |
@@ -54,9 +54,9 @@ The following visual is the **approved information-architecture concept** for th
 
 ### Current game interface — implementation preview
 
-The following capture shows the new **World | Build | Community** navigation from PR #11. It is evidence from the feature branch, not yet the default-branch release.
+The following capture shows the **World | Build | Community** navigation now merged into the default branch. It is a screenshot of the current integration build, not a claim that every planned world system is complete.
 
-![KAIRO Central integration preview with World, Build and Community navigation](docs/images/kairo-current-gameplay-desktop.png)
+![KAIRO Central gameplay capture with World, Build and Community navigation](docs/images/kairo-current-gameplay-desktop.png)
 
 ### Credits — recognise the people and work behind the game
 
@@ -195,7 +195,7 @@ Only add more resource types after this end-to-end loop works.
 
 ### Township — integration preview
 
-The merged PR #11 adds a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
+The merged The merged game includes a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
 
 ![Township Operations panel showing the sawmill, plot, workshop construction and completed harbour order in the merged PR #11 implementation](docs/images/kairo-township-operations-preview.png)
 
