@@ -293,6 +293,7 @@ export class NPCController {
     const clip = this.fsm.clipForState();
     const timeScale = clip === 'Player_Walk' ? Math.max(0.8, this.def.walkSpeed / 1.45) : 1.0;
     this.anim.play(clip, 0.2, timeScale);
+    this.facial.offsets.revert();
     this.anim.update(dt);
 
     // Facial animation + procedural gaze (near LOD only)

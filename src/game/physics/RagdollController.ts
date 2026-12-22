@@ -81,6 +81,7 @@ export class RagdollController {
   private joints: RAPIER.ImpulseJoint[] = [];
   private bones: Map<string, Bone> = new Map();
   private restBoneWorldQuats: Map<string, Quaternion> = new Map();
+  private preBoneQuats = new Map<string, Quaternion>();
   private restBodyQuat = new Quaternion();
   private restTimer = 0;
   private totalRagdollTime = 0;
@@ -109,6 +110,11 @@ export class RagdollController {
     const yawQuat = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), rootYaw);
     this.restBodyQuat.copy(yawQuat);
     this.restBoneWorldQuats.clear();
+    this.preBoneQuats.clear();
+    for (const spec of LIMB_SPECS) {
+      const bone = this.bones.get(spec.boneName);
+      if (bone) this.preBoneQuats.set(spec.boneName, bone.quaternion.clone());
+    }
     for (const spec of LIMB_SPECS) {
       const b = this.bones.get(spec.boneName);
       if (b) {
@@ -226,11 +232,11 @@ export class RagdollController {
     if (this.state === 'recovering') {
       this.recoverTimer += dt;
       const alpha = Math.min(1, this.recoverTimer / this.recoverDuration);
-      const blend = 1 - alpha;
       for (const [name, savedQ] of this.savedBoneQuats) {
         const bone = this.bones.get(name);
         if (bone) {
-          bone.quaternion.slerpQuaternions(bone.quaternion, savedQ, blend * 0.65);
+          const preQ = this.preBoneQuats.get(name);
+          if (preQ) bone.quaternion.slerpQuaternions(savedQ, preQ, alpha);
         }
       }
       if (alpha >= 1) {

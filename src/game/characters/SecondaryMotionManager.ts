@@ -1,10 +1,12 @@
 import { Bone, Group, MathUtils } from 'three';
+import { ProceduralOffsets } from './ProceduralOffsets';
 
 /**
  * Lightweight runtime spring-damper secondary motion for hair/ponytail and upper-torso/backpack sway.
  * Activated on near/medium LOD characters after AnimationMixer updates.
  */
 export class SecondaryMotionManager {
+  readonly offsets = new ProceduralOffsets();
   private hairBone: Bone | null = null;
   private chestBone: Bone | null = null;
   private hairPitch = 0;
@@ -23,6 +25,7 @@ export class SecondaryMotionManager {
   }
 
   update(dt: number, speed: number, vy: number, yawDelta: number) {
+    this.offsets.revert();
     const safeDt = Math.min(dt, 0.033);
     const stiffness = 68;
     const damping = 9.5;
@@ -40,11 +43,11 @@ export class SecondaryMotionManager {
     this.hairRoll += this.hairRollVel * safeDt;
 
     if (this.hairBone) {
-      this.hairBone.rotation.x += this.hairPitch;
-      this.hairBone.rotation.z += this.hairRoll;
+      this.offsets.add(this.hairBone, 'x', this.hairPitch);
+      this.offsets.add(this.hairBone, 'z', this.hairRoll);
     }
     if (this.chestBone) {
-      this.chestBone.rotation.z += this.hairRoll * 0.14;
+      this.offsets.add(this.chestBone, 'z', this.hairRoll * 0.14);
     }
   }
 }
