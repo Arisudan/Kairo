@@ -1,5 +1,5 @@
 {
-  "name": "arisudan-portfolio",
+  "name": "kairo",
   "version": "2.0.0",
   "private": true,
   "type": "module",
@@ -9,6 +9,7 @@
     "preview": "astro preview"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/pixelify-sans": "^5.3.1",
     "@fontsource/space-grotesk": "^5.3.1",

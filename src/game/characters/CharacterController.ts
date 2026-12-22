@@ -1,32 +1,40 @@
-import { Group, Mesh, Object3D, Vector3 } from 'three';
+import { Group, Mesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharacterGender } from '../core/types';
 import type { NavigationManager } from '../navigation/NavigationManager';
+import { CharacterPhysics } from '../physics/CharacterPhysics';
+import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import { RagdollController } from '../physics/RagdollController';
+import { AnimationManager } from './AnimationManager';
+import { FacialAnimationManager, type FacialEmotion } from './FacialAnimationManager';
+import { FootIKController } from './FootIKController';
+import { SecondaryMotionManager } from './SecondaryMotionManager';
 
-type RigRefs = {
+type RigBundle = {
   root: Group;
-  pelvis?: Object3D;
-  torso?: Object3D;
-  head?: Object3D;
-  armL?: Object3D;
-  armR?: Object3D;
-  legL?: Object3D;
-  legR?: Object3D;
+  anim: AnimationManager;
+  facial: FacialAnimationManager;
+  footIK: FootIKController;
+  secondary: SecondaryMotionManager;
 };
 
 export type InputState = {
-  forward: number; // -1..1
-  right: number;   // -1..1
+  forward: number;
+  right: number;
   run: boolean;
   jump: boolean;
 };
 
 export class CharacterController {
   readonly group = new Group();
-  private rigs: Partial<Record<CharacterGender, RigRefs>> = {};
+  private rigs: Partial<Record<CharacterGender, RigBundle>> = {};
   private currentGender: CharacterGender = 'male';
   private loader = new GLTFLoader();
   private baseUrl: string;
+
+  private phys: PhysicsWorld | null = null;
+  private charPhys: CharacterPhysics | null = null;
+  private ragdoll: RagdollController | null = null;
 
   readonly position = new Vector3(-1.2, 0.16, 2.2);
   yaw = 0;
@@ -34,23 +42,83 @@ export class CharacterController {
   private grounded = true;
   private groundY = 0.16;
   private speedNow = 0;
-  private walkPhase = 0;
+  private prevSpeed = 0;
+  private yawDelta = 0;
   private interactTimer = 0;
+  private collectTimer = 0;
+  private landTimer = 0;
+  private startTimer = 0;
+  private stopTimer = 0;
+  private standTimer = 0;
+  private getUpTimer = 0;
+  private idleTimer = 0;
+  private sitting = false;
+  private partnerPos = new Vector3(0.4, 0.16, 1.8);
+  private partnerYaw = Math.PI * 0.75;
+  private partnerPath: Vector3[] = [];
+  private partnerWaitTimer = 2.0;
+  private partnerWaypointIdx = 0;
+  private readonly partnerWaypoints: [number, number][] = [
+    [0.4, 1.8],
+    [-2.0, 2.2],
+    [1.8, 0.6],
+    [-0.6, 0.4],
+  ];
   private path: Vector3[] = [];
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl.replace(/\/$/, '');
-    this.group.position.copy(this.position);
   }
 
-  async init(initialGender: CharacterGender, initialPos: [number, number, number], initialYaw: number) {
+  attachPhysics(phys: PhysicsWorld) {
+    this.phys = phys;
+    if (phys.isReady) {
+      this.charPhys = new CharacterPhysics(phys, this.position, 0.24, 0.42);
+      this.ragdoll = new RagdollController(phys);
+      const rig = this.rigs[this.currentGender];
+      if (rig) this.ragdoll.bindSkeleton(rig.root);
+    }
+  }
+
+  async init(
+    initialGender: CharacterGender,
+    initialPos: [number, number, number],
+    initialYaw: number,
+    partnerPos: [number, number, number] = [0.4, 0.16, 1.8],
+    partnerYaw = Math.PI * 0.75,
+  ) {
     this.position.set(initialPos[0], initialPos[1], initialPos[2]);
     this.yaw = initialYaw;
-    this.group.position.copy(this.position);
-    this.group.rotation.y = this.yaw;
+    this.partnerPos.set(partnerPos[0], partnerPos[1], partnerPos[2]);
+    this.partnerYaw = partnerYaw;
 
     await Promise.all([this.loadRig('male'), this.loadRig('female')]);
-    this.setGender(initialGender);
+    this.currentGender = initialGender;
+    this.syncRigTransforms();
+    if (this.charPhys) this.charPhys.teleport(this.position);
+  }
+
+  private syncRigTransforms() {
+    const active = this.rigs[this.currentGender];
+    const partnerGender: CharacterGender = this.currentGender === 'male' ? 'female' : 'male';
+    const partner = this.rigs[partnerGender];
+    if (active) {
+      active.root.visible = true;
+      active.root.position.copy(this.position);
+      active.root.rotation.set(0, this.yaw, 0);
+    }
+    if (partner) {
+      partner.root.visible = true;
+      partner.root.position.copy(this.partnerPos);
+      partner.root.rotation.set(0, this.partnerYaw, 0);
+    }
+  }
+
+  getPartnerTransform(): { position: [number, number, number]; yaw: number } {
+    return {
+      position: [Number(this.partnerPos.x.toFixed(2)), Number(this.partnerPos.y.toFixed(2)), Number(this.partnerPos.z.toFixed(2))],
+      yaw: Number(this.partnerYaw.toFixed(2)),
+    };
   }
 
   private async loadRig(gender: CharacterGender) {
@@ -63,19 +131,34 @@ export class CharacterController {
         o.receiveShadow = true;
       }
     });
-    const rig: RigRefs = {
-      root,
-      pelvis: root.getObjectByName('Char_Pelvis'),
-      torso: root.getObjectByName('Char_Torso'),
-      head: root.getObjectByName('Char_Head'),
-      armL: root.getObjectByName('Char_ArmL'),
-      armR: root.getObjectByName('Char_ArmR'),
-      legL: root.getObjectByName('Char_LegL'),
-      legR: root.getObjectByName('Char_LegR'),
-    };
+
+    const anim = new AnimationManager(root, gltf.animations);
+    const facial = new FacialAnimationManager();
+    facial.bind(root);
+    const footIK = new FootIKController();
+    footIK.bind(root);
+    const secondary = new SecondaryMotionManager();
+    secondary.bind(root);
+
     root.visible = false;
     this.group.add(root);
-    this.rigs[gender] = rig;
+    this.rigs[gender] = { root, anim, facial, footIK, secondary };
+  }
+
+  getActiveClipNames(): string[] {
+    return this.rigs[this.currentGender]?.anim.getClipNames() ?? [];
+  }
+
+  getCurrentClipName(): string | undefined {
+    return this.rigs[this.currentGender]?.anim.getCurrentClip();
+  }
+
+  getActiveMorphNames(): string[] {
+    return this.rigs[this.currentGender]?.facial.getMorphNames() ?? [];
+  }
+
+  get ragdollState() {
+    return this.ragdoll?.state ?? 'inactive';
   }
 
   get gender(): CharacterGender {
@@ -83,14 +166,44 @@ export class CharacterController {
   }
 
   setGender(gender: CharacterGender) {
+    if (this.currentGender !== gender) {
+      const prevPos = this.position.clone();
+      const prevYaw = this.yaw;
+      this.position.copy(this.partnerPos);
+      this.yaw = this.partnerYaw;
+      this.partnerPos.copy(prevPos);
+      this.partnerYaw = prevYaw;
+      this.clearPath();
+      this.charPhys?.teleport(this.position);
+    }
     this.currentGender = gender;
-    (['male', 'female'] as CharacterGender[]).forEach((g) => {
-      const r = this.rigs[g];
-      if (r) r.root.visible = g === gender;
-    });
+    this.syncRigTransforms();
+    const activeRig = this.rigs[gender];
+    if (activeRig && this.ragdoll) {
+      this.ragdoll.bindSkeleton(activeRig.root);
+    }
+  }
+
+  setEmotion(emotion: FacialEmotion, talking = false) {
+    const r = this.rigs[this.currentGender];
+    if (!r) return;
+    r.facial.setEmotion(emotion);
+    r.facial.setTalking(talking);
+  }
+
+  triggerRagdoll(impulse = new Vector3(0, 1.4, -2.6)) {
+    const r = this.rigs[this.currentGender];
+    if (!this.ragdoll || !this.phys?.isReady || !r || this.ragdoll.state !== 'inactive') return;
+    this.clearPath();
+    this.sitting = false;
+    this.charPhys?.setEnabled(false);
+    this.ragdoll.bindSkeleton(r.root);
+    r.facial.setEmotion('surprised');
+    this.ragdoll.activate(this.position, this.yaw, impulse);
   }
 
   setPath(waypoints: Vector3[]) {
+    this.sitting = false;
     this.path = waypoints;
   }
 
@@ -99,20 +212,66 @@ export class CharacterController {
   }
 
   triggerInteract() {
-    this.interactTimer = 0.45;
+    this.interactTimer = 0.55;
   }
 
-  update(dt: number, nav: NavigationManager, input: InputState, cameraYaw: number) {
+  triggerCollect() {
+    this.collectTimer = 0.65;
+  }
+
+  toggleSit() {
+    const wasSitting = this.sitting;
+    this.sitting = !this.sitting;
+    if (this.sitting) {
+      this.clearPath();
+    } else if (wasSitting) {
+      this.standTimer = 0.42;
+    }
+  }
+
+  private playClip(name: string, fade = 0.18, timeScale = 1.0) {
+    const rig = this.rigs[this.currentGender];
+    rig?.anim.play(name, fade, timeScale);
+  }
+
+  update(
+    dt: number,
+    nav: NavigationManager,
+    input: InputState,
+    cameraYaw: number,
+    gazeTarget?: Vector3 | null,
+  ) {
+    const rig = this.rigs[this.currentGender];
+
+    // 1. Real-time Rapier Ragdoll active / recovering branch
+    if (this.ragdoll && this.ragdoll.state !== 'inactive' && rig) {
+      const { finishedRecovery } = this.ragdoll.update(dt, rig.root);
+      this.position.copy(rig.root.position);
+      if (this.ragdoll.state === 'recovering') {
+        this.playClip('Player_GetUp', 0.15, 1.0);
+        rig.anim.update(dt);
+      }
+      if (finishedRecovery) {
+        this.getUpTimer = 0.35;
+        this.charPhys?.setEnabled(true);
+        this.charPhys?.teleport(this.position);
+        rig.facial.setEmotion('neutral');
+      }
+      rig.facial.update(dt, this.position, this.yaw, gazeTarget);
+      this.updateInactivePartner(dt, nav);
+      return;
+    }
+
+    // 2. Locomotion input & pathfinding
     let moveX = 0;
     let moveZ = 0;
     let targetSpeed = 0;
 
-    // Direct input (Adventure Mode or WASD override)
     if (Math.abs(input.forward) > 0.05 || Math.abs(input.right) > 0.05) {
+      this.sitting = false;
       this.clearPath();
       const sin = Math.sin(cameraYaw);
       const cos = Math.cos(cameraYaw);
-      // Camera looks along (-sin, -cos) in XZ
       const fx = -sin;
       const fz = -cos;
       const rx = cos;
@@ -124,7 +283,6 @@ export class CharacterController {
       moveZ /= len;
       targetSpeed = input.run ? 5.6 : 3.1;
     } else if (this.path.length > 0) {
-      // Town View point-and-click path following
       const next = this.path[0];
       const dx = next.x - this.position.x;
       const dz = next.z - this.position.z;
@@ -138,89 +296,191 @@ export class CharacterController {
       }
     }
 
-    // Smooth velocity & rotation
+    this.prevSpeed = this.speedNow;
     const accel = 1 - Math.exp(-12 * dt);
     this.speedNow += (targetSpeed - this.speedNow) * accel;
-
-    if (targetSpeed > 0.1) {
-      const nextX = this.position.x + moveX * this.speedNow * dt;
-      const nextZ = this.position.z + moveZ * this.speedNow * dt;
-      const [rx, rz] = nav.resolveMovement(this.position.x, this.position.z, nextX, nextZ, 0.28);
-      this.position.x = rx;
-      this.position.z = rz;
-
-      // Face movement direction (model faces -Z in local space when yaw = 0? Let's align +Z/-Z cleanly)
-      const desiredYaw = Math.atan2(moveX, moveZ) + Math.PI;
-      const diff = Math.atan2(Math.sin(desiredYaw - this.yaw), Math.cos(desiredYaw - this.yaw));
-      this.yaw += diff * (1 - Math.exp(-14 * dt));
+    if (this.prevSpeed <= 0.25 && this.speedNow > 0.25) {
+      this.startTimer = 0.26;
+    } else if (this.prevSpeed > 0.8 && targetSpeed < 0.1 && this.speedNow <= 0.8) {
+      this.stopTimer = 0.28;
     }
+    this.yawDelta = 0;
 
-    // Jump & gravity
     if (input.jump && this.grounded) {
+      this.sitting = false;
       this.vy = 5.4;
       this.grounded = false;
     }
+
     if (!this.grounded) {
       this.vy -= 16.5 * dt;
-      this.position.y += this.vy * dt;
-      if (this.position.y <= this.groundY) {
+    }
+
+    // 3. Rapier capsule collision resolution (with fallback to NavigationManager)
+    if (this.charPhys && this.phys?.isReady) {
+      const delta = new Vector3(
+        targetSpeed > 0.05 ? moveX * this.speedNow * dt : 0,
+        this.grounded ? -0.02 : this.vy * dt,
+        targetSpeed > 0.05 ? moveZ * this.speedNow * dt : 0,
+      );
+      const res = this.charPhys.move(delta);
+      this.position.copy(res.position);
+      if (!this.grounded && res.grounded && this.vy <= 0) {
+        this.vy = 0;
+        this.grounded = true;
+        this.landTimer = 0.18;
+      } else if (res.grounded && this.vy <= 0) {
+        this.grounded = true;
+      }
+      if (this.position.y < this.groundY) {
         this.position.y = this.groundY;
         this.vy = 0;
         this.grounded = true;
       }
+    } else {
+      if (targetSpeed > 0.1) {
+        const nextX = this.position.x + moveX * this.speedNow * dt;
+        const nextZ = this.position.z + moveZ * this.speedNow * dt;
+        const [rx, rz] = nav.resolveMovement(this.position.x, this.position.z, nextX, nextZ, 0.28);
+        this.position.x = rx;
+        this.position.z = rz;
+      }
+      if (!this.grounded) {
+        this.position.y += this.vy * dt;
+        if (this.position.y <= this.groundY) {
+          this.position.y = this.groundY;
+          this.vy = 0;
+          this.grounded = true;
+          this.landTimer = 0.18;
+        }
+      }
     }
 
-    this.group.position.copy(this.position);
-    this.group.rotation.y = this.yaw;
+    if (targetSpeed > 0.1) {
+      const desiredYaw = Math.atan2(moveX, moveZ) + Math.PI;
+      const diff = Math.atan2(Math.sin(desiredYaw - this.yaw), Math.cos(desiredYaw - this.yaw));
+      this.yawDelta = diff;
+      this.yaw += diff * (1 - Math.exp(-14 * dt));
+    }
 
-    // Articulated skeletal-part animation
     if (this.interactTimer > 0) this.interactTimer = Math.max(0, this.interactTimer - dt);
-    this.animateRig(dt);
+    if (this.collectTimer > 0) this.collectTimer = Math.max(0, this.collectTimer - dt);
+    if (this.landTimer > 0) this.landTimer = Math.max(0, this.landTimer - dt);
+    if (this.startTimer > 0) this.startTimer = Math.max(0, this.startTimer - dt);
+    if (this.stopTimer > 0) this.stopTimer = Math.max(0, this.stopTimer - dt);
+    if (this.standTimer > 0) this.standTimer = Math.max(0, this.standTimer - dt);
+    if (this.getUpTimer > 0) this.getUpTimer = Math.max(0, this.getUpTimer - dt);
+
+    if (this.speedNow < 0.25 && this.grounded && !this.sitting) {
+      this.idleTimer += dt;
+    } else {
+      this.idleTimer = 0;
+    }
+
+    // 4. Select blended animation clip synchronized with velocity and state
+    let targetClip = 'Player_Idle';
+    let timeScale = 1.0;
+    if (!this.grounded) {
+      targetClip = this.vy > 0.6 ? 'Player_Jump' : 'Player_Fall';
+    } else if (this.getUpTimer > 0) {
+      targetClip = 'Player_GetUp';
+    } else if (this.landTimer > 0) {
+      targetClip = 'Player_Land';
+    } else if (this.collectTimer > 0) {
+      targetClip = 'Player_Collect';
+    } else if (this.interactTimer > 0) {
+      targetClip = 'Player_Interact';
+    } else if (this.standTimer > 0) {
+      targetClip = 'Player_Stand';
+    } else if (this.sitting) {
+      targetClip = 'Player_Sit';
+    } else if (this.speedNow > 4.2) {
+      targetClip = 'Player_Run';
+      timeScale = Math.max(0.85, Math.min(1.35, this.speedNow / 5.4));
+    } else if (this.startTimer > 0 && this.speedNow > 0.3) {
+      targetClip = 'Player_Start';
+    } else if (this.speedNow > 0.3) {
+      if (Math.abs(this.yawDelta) > 0.95 && this.speedNow < 2.2) {
+        targetClip = this.yawDelta > 0 ? 'Player_TurnLeft' : 'Player_TurnRight';
+      } else {
+        targetClip = 'Player_Walk';
+        timeScale = Math.max(0.75, Math.min(1.35, this.speedNow / 3.1));
+      }
+    } else if (this.stopTimer > 0) {
+      targetClip = 'Player_Stop';
+    } else if (this.idleTimer > 4.5 && (Math.floor(this.idleTimer) % 8) < 2) {
+      targetClip = 'Player_LookAround';
+    } else if (this.idleTimer > 1.8) {
+      targetClip = 'Player_Breathe';
+    }
+
+    this.playClip(targetClip, this.landTimer > 0 ? 0.12 : 0.18, timeScale);
+    if (rig) {
+      rig.root.position.copy(this.position);
+      rig.root.rotation.set(0, this.yaw, 0);
+      rig.anim.update(dt);
+      rig.footIK.update(dt, this.phys, rig.root, this.grounded, this.speedNow);
+      rig.secondary.update(dt, this.speedNow, this.vy, this.yawDelta);
+      rig.facial.update(dt, this.position, this.yaw, gazeTarget);
+    }
+    this.updateInactivePartner(dt, nav);
   }
 
-  private animateRig(dt: number) {
-    const rig = this.rigs[this.currentGender];
-    if (!rig) return;
+  private updateInactivePartner(dt: number, nav: NavigationManager) {
+    const partnerGender: CharacterGender = this.currentGender === 'male' ? 'female' : 'male';
+    const partner = this.rigs[partnerGender];
+    if (!partner) return;
 
-    const moving = this.speedNow > 0.25;
-    const running = this.speedNow > 4.0;
-    const freq = running ? 13.0 : 8.5;
-    if (moving && this.grounded) {
-      this.walkPhase += dt * freq;
+    let moving = false;
+    if (this.partnerPath.length > 0) {
+      const next = this.partnerPath[0];
+      const dx = next.x - this.partnerPos.x;
+      const dz = next.z - this.partnerPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.22) {
+        this.partnerPath.shift();
+        if (this.partnerPath.length === 0) this.partnerWaitTimer = 3.5;
+      } else {
+        moving = true;
+        const speed = 1.35;
+        const [rx, rz] = nav.resolveMovement(
+          this.partnerPos.x,
+          this.partnerPos.z,
+          this.partnerPos.x + (dx / dist) * speed * dt,
+          this.partnerPos.z + (dz / dist) * speed * dt,
+          0.25,
+        );
+        this.partnerPos.x = rx;
+        this.partnerPos.z = rz;
+        const desiredYaw = Math.atan2(dx, dz) + Math.PI;
+        const diff = Math.atan2(Math.sin(desiredYaw - this.partnerYaw), Math.cos(desiredYaw - this.partnerYaw));
+        this.partnerYaw += diff * (1 - Math.exp(-8 * dt));
+      }
+    } else {
+      this.partnerWaitTimer -= dt;
+      if (this.partnerWaitTimer <= 0) {
+        this.partnerWaypointIdx = (this.partnerWaypointIdx + 1) % this.partnerWaypoints.length;
+        const [tx, tz] = this.partnerWaypoints[this.partnerWaypointIdx];
+        this.partnerPath = nav.findPath(this.partnerPos, new Vector3(tx, 0.16, tz));
+        if (this.partnerPath.length === 0) this.partnerWaitTimer = 2.5;
+      }
     }
 
-    const amp = !this.grounded ? 0.35 : moving ? (running ? 0.85 : 0.55) : 0.0;
-    const swing = Math.sin(this.walkPhase) * amp;
-    const bob = moving && this.grounded ? Math.abs(Math.cos(this.walkPhase)) * (running ? 0.05 : 0.025) : 0;
-    const idleBreath = !moving && this.grounded ? Math.sin(performance.now() * 0.0025) * 0.01 : 0;
-
-    const blend = 1 - Math.exp(-14 * dt);
-
-    if (rig.legL) rig.legL.rotation.x += (swing - rig.legL.rotation.x) * blend;
-    if (rig.legR) rig.legR.rotation.x += (-swing - rig.legR.rotation.x) * blend;
-
-    const interactArm = this.interactTimer > 0 ? -1.1 * Math.sin((this.interactTimer / 0.45) * Math.PI) : 0;
-    if (rig.armL) rig.armL.rotation.x += (-swing * 0.85 - rig.armL.rotation.x) * blend;
-    if (rig.armR) rig.armR.rotation.x += ((interactArm !== 0 ? interactArm : swing * 0.85) - rig.armR.rotation.x) * blend;
-
-    if (rig.pelvis) {
-      const targetY = 0.42 + bob + idleBreath;
-      rig.pelvis.position.y += (targetY - rig.pelvis.position.y) * blend;
-    }
-    if (rig.torso) {
-      const lean = !this.grounded ? 0.12 : running ? 0.16 : moving ? 0.06 : 0;
-      rig.torso.rotation.x += (lean - rig.torso.rotation.x) * blend;
-    }
-    if (rig.head) {
-      const look = !moving ? Math.sin(performance.now() * 0.0012) * 0.12 : 0;
-      rig.head.rotation.z += (look - rig.head.rotation.z) * blend;
-    }
+    partner.root.position.copy(this.partnerPos);
+    partner.root.rotation.set(0, this.partnerYaw, 0);
+    partner.anim.play(moving ? 'Player_Walk' : 'Player_Breathe', 0.2, 1.0);
+    partner.anim.update(dt);
+    partner.facial.update(dt, this.partnerPos, this.partnerYaw, this.position);
+    partner.secondary.update(dt, moving ? 1.35 : 0, 0, 0);
   }
 
   dispose() {
+    this.ragdoll?.dispose();
+    this.charPhys?.dispose();
     (['male', 'female'] as CharacterGender[]).forEach((g) => {
       const r = this.rigs[g];
       if (!r) return;
+      r.anim.dispose();
       r.root.traverse((o) => {
         if (o instanceof Mesh) {
           o.geometry.dispose();

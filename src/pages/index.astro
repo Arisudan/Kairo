@@ -18,29 +18,29 @@ const nav = [
 ---
 
 <Base
-  title="Arisudan TH. | Embedded systems, robotics and autonomous AI"
-  description="Portfolio of Arisudan TH.: autonomous UAVs, Visual SLAM, edge-AI perception, flight software and open source. Open to work in Chennai, India."
+  title="KAIRO — Explore. Build. Live."
+  description="KAIRO: a browser-based open-world coastal township and engineering simulation by Arisudan."
 >
   <script is:inline>document.documentElement.classList.add('js');</script>
 
   <header class="bar">
     <div class="wrap">
-      <a class="brand" href="#top" aria-label="Arisudan TH., top of page">AT.</a>
+      <a class="brand" href="#top" aria-label="KAIRO, top of page">KAIRO</a>
       <nav aria-label="Sections">
         {nav.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
       </nav>
-      <button class="mode-toggle" id="mode-toggle" type="button" hidden>3D world</button>
+      <button class="mode-toggle" id="mode-toggle" type="button" hidden>Enter KAIRO</button>
     </div>
   </header>
 
   <div id="world">
     <canvas id="world-canvas" aria-hidden="true" tabindex="-1"></canvas>
-    <div id="world-boot"><b>Arisudan TH.</b><span>Loading miniature city…</span></div>
+    <div id="world-boot" style="background:#141a24;color:#f3ead9;padding:18px 24px;border-radius:16px;"><img src={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/branding/KAIRO_Logo_Transparent.png`} alt="KAIRO — Explore. Build. Live." width="200" height="65" style="display:block;max-width:100%;height:auto;margin-bottom:6px;" /><span>Loading coastal township…</span></div>
     <div id="world-pills"></div>
     <div id="world-pins"></div>
     <div class="tile r-name" id="w-name">
-      <b>Arisudan TH.</b>
-      <span id="w-island-name" class="island-tag">Main City</span>
+      <b>KAIRO</b>
+      <span id="w-island-name" class="island-tag">KAIRO Central</span>
     </div>
     <div class="tile r-modes" role="group" aria-label="Exploration mode">
       <button type="button" id="w-mode-town" class="active">Town View</button>
@@ -48,23 +48,24 @@ const nav = [
       <button type="button" id="w-char-switch" title="Switch character">Explorer: Male</button>
     </div>
     <nav class="tile r-nav" aria-label="World menu">
-      <button type="button" id="w-about">About me</button>
-      <button type="button" id="w-work" aria-expanded="false" aria-controls="w-work-menu">Work</button>
-      <button type="button" id="w-resume">Résumé</button>
+      <button type="button" id="w-about">Credits</button>
+      <button type="button" id="w-work" aria-expanded="false" aria-controls="w-work-menu">Exhibits</button>
+      <button type="button" id="w-resume">Creator</button>
     </nav>
-    <div id="w-work-menu" class="tile" role="menu" aria-label="Projects" hidden></div>
+    <div id="w-work-menu" class="tile" role="menu" aria-label="In-world Exhibits" hidden></div>
     <div class="r-corner l">
-      <button class="tile txt" id="w-plain" type="button">Plain page</button>
+      <button class="tile txt" id="w-plain" type="button">Plain view</button>
     </div>
     <div class="r-corner r">
       <button class="tile sq" id="w-zin" type="button" aria-label="Zoom in">+</button>
       <button class="tile sq" id="w-zout" type="button" aria-label="Zoom out">&minus;</button>
       <button class="tile sq" id="w-fit" type="button" aria-label="See the whole world"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <button class="tile sq" id="w-home" type="button" aria-label="Back to Engineering District"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg></button>
+      <button class="tile sq" id="w-home" type="button" aria-label="Back to KAIRO Central"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg></button>
     </div>
-    <section id="w-title" class="tile intro-side" aria-label="Introduction">
-      <h1 class="name">{intro.name}</h1><p class="role">{intro.role}</p><p class="line">{intro.line}</p>
-      <div class="btns"><button id="w-start" class="ghost" type="button">Explore map</button><button id="w-seework" class="dark" type="button">See my work</button></div>
+    <section id="w-title" class="tile intro-side" aria-label="KAIRO Start">
+      <div class="kairo-lockup"><img src={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/branding/KAIRO_Logo_Transparent.png`} alt="KAIRO — Explore. Build. Live." width="236" height="77" /></div>
+      <h1 class="name sr-only">{intro.name}</h1><p class="role sr-only">{intro.role}</p><p class="line">{intro.line}</p>
+      <div class="btns"><button id="w-start" class="dark" type="button">Play</button><button id="w-seework" class="ghost" type="button">Exhibits</button></div>
     </section>
     <section id="w-card" class="sheet" role="dialog" aria-label="Details">
       <button class="c-close" type="button" data-close aria-label="Close">×</button>
@@ -205,7 +206,7 @@ const nav = [
 
   <footer>
     <div class="wrap">
-      <div>© 2026 Arisudan TH. Built with <a href="https://astro.build" rel="noopener">Astro</a>. No trackers, no cookies.</div>
+      <div>© 2026 KAIRO · Created by Arisudan TH. Built with <a href="https://astro.build" rel="noopener">Astro</a>. No trackers, no cookies.</div>
       <div>Fonts: Space Grotesk, JetBrains Mono and Pixelify Sans (SIL Open Font License, via Fontsource).</div>
     </div>
   </footer>

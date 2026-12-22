@@ -1,0 +1,26 @@
+name: Feature Request
+description: Propose a gameplay, district, vehicle, or tooling improvement for KAIRO
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Goal / Problem
+      description: What gameplay or contributor problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design
+      description: Describe the expected behavior, scope, and any asset/performance considerations.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Scope Checks
+      options:
+        - label: Uses only original or verified-licence assets
+        - label: Keeps static Astro GitHub Pages compatibility
