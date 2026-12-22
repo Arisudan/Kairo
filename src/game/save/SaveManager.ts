@@ -98,6 +98,8 @@ export class SaveManager {
       }
     }
 
+    // Built plots are persisted independently of current resource/coin balances
+    // because construction costs are atomically deducted when built.
     const allowedPlotIds = ['plot_town_01', 'plot_town_02'] as const;
     const allowedTownBuildings = new Set(['town_workshop', 'town_cottage']);
     const plots: Record<string, { buildingId: string | null; stage: 'empty' | 'built' }> = {
@@ -121,14 +123,25 @@ export class SaveManager {
     const allowedOrders = new Set(['order_sawmill_01', 'order_cottage_01']);
     const completedOrders = sanitizeStringArray(rawParsed.completedOrders).filter((id) => allowedOrders.has(id));
 
+    const allowedMissions = new Set(['m1_talk_npc', 'm2_drive_car', 'm3_deliver_goods', 'm4_upgrade_facility']);
+    const allowedStamps = new Set(['HANGAR', 'BENCH', 'SJCE', 'JAYEM', 'PSG', 'HTIC']);
+
     const missionProgress: Record<string, number> = {};
     if (rawParsed.missionProgress && typeof rawParsed.missionProgress === 'object' && !Array.isArray(rawParsed.missionProgress)) {
       for (const [k, val] of Object.entries(rawParsed.missionProgress)) {
-        if (typeof val === 'number' && Number.isFinite(val)) {
-          missionProgress[k] = Math.max(0, Math.floor(val));
+        if (allowedMissions.has(k) && typeof val === 'number' && Number.isFinite(val)) {
+          missionProgress[k] = Math.min(100, Math.max(0, Math.floor(val)));
         }
       }
     }
+
+    const normalizeYaw = (v: unknown, fallback: number): number => {
+      if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;
+      const twoPi = Math.PI * 2;
+      let a = ((v + Math.PI) % twoPi + twoPi) % twoPi - Math.PI;
+      if (a < -Math.PI) a += twoPi;
+      return a;
+    };
 
     const mode = rawParsed.mode === 'adventure' ? 'adventure' : 'town';
     const character = rawParsed.character === 'female' ? 'female' : 'male';
@@ -144,11 +157,8 @@ export class SaveManager {
       typeof rawParsed.timeOfDay === 'number' && Number.isFinite(rawParsed.timeOfDay)
         ? ((rawParsed.timeOfDay % 24) + 24) % 24
         : DEFAULT_SAVE.timeOfDay;
-    const yaw = typeof rawParsed.yaw === 'number' && Number.isFinite(rawParsed.yaw) ? rawParsed.yaw : DEFAULT_SAVE.yaw;
-    const partnerYaw =
-      typeof rawParsed.partnerYaw === 'number' && Number.isFinite(rawParsed.partnerYaw)
-        ? rawParsed.partnerYaw
-        : DEFAULT_SAVE.partnerYaw;
+    const yaw = normalizeYaw(rawParsed.yaw, DEFAULT_SAVE.yaw);
+    const partnerYaw = normalizeYaw(rawParsed.partnerYaw, DEFAULT_SAVE.partnerYaw);
 
     return {
       version: 3,
@@ -159,7 +169,7 @@ export class SaveManager {
       yaw,
       partnerPosition: sanitizeVec3(rawParsed.partnerPosition, DEFAULT_SAVE.partnerPosition),
       partnerYaw,
-      collectedStamps: sanitizeStringArray(rawParsed.collectedStamps),
+      collectedStamps: sanitizeStringArray(rawParsed.collectedStamps).filter((s) => allowedStamps.has(s)),
       unlockedIslands: unlocked,
       quality,
       muted: typeof rawParsed.muted === 'boolean' ? rawParsed.muted : DEFAULT_SAVE.muted,
@@ -180,7 +190,7 @@ export class SaveManager {
         accent: sanitizeHouseAccent(rawParsed.contributorHouseCustom?.accent),
       },
       missionProgress,
-      completedMissions: sanitizeStringArray(rawParsed.completedMissions),
+      completedMissions: sanitizeStringArray(rawParsed.completedMissions).filter((m) => allowedMissions.has(m)),
       timeOfDay,
       weather,
     };
