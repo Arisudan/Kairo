@@ -1080,6 +1080,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         completeOrder: (orderId: string) => township.completeOrder(orderId),
       },
       validateContributorRegistry,
+      isWalkable: (x: number, z: number) => !nav.isPointBlocked(x, z),
       mode: camMgr.currentMode,
       character: charCtrl.gender,
       isDriving: vehicleCtrl.isDriving,

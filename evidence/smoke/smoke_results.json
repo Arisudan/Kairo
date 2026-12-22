@@ -34,6 +34,11 @@
       "completedOrders": [
         "order_sawmill_01"
       ]
+    },
+    "navigation": {
+      "bridgeWalkable": true,
+      "channelBlocked": true,
+      "islandWalkable": true
     }
   }
 }
