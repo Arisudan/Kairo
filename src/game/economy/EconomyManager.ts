@@ -90,6 +90,7 @@ export class EconomyManager {
   }
 
   deliver(resource: string, amount = 1): boolean {
+    if (!Number.isInteger(amount) || amount <= 0) return false;
     if (!this.state.addResource(resource, -amount)) return false;
     const reward = amount * 45;
     this.state.addCurrency(reward);
@@ -100,6 +101,7 @@ export class EconomyManager {
   }
 
   upgradeBuilding(buildingId: string): boolean {
+    if (!TOWN_BUILDINGS.some((b) => b.id === buildingId)) return false;
     const cur = this.state.getBuildingLevel(buildingId);
     const cost = cur * 120;
     if (this.state.currency < cost) {
