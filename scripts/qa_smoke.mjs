@@ -104,6 +104,33 @@ try {
   assert(stateAfter.currency === 310 && stateAfter.reputation === 50, `Unexpected currency/rep: ${JSON.stringify(stateAfter)}`);
   results.checks.township = stateAfter;
 
+  // Malformed save sanitization check
+  await page.evaluate(() => {
+    localStorage.setItem('kairo_save_v1', JSON.stringify({
+      version: 2,
+      currency: -50,
+      reputation: -10,
+      completedOrders: ['order_sawmill_01', 'order_sawmill_01'],
+      contributorHouseCustom: { style: 'invalid_style', accent: 'invalid_accent' },
+    }));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
+    { timeout: 25000 },
+  );
+  await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  const sanitized = await page.evaluate(() => ({
+    saveVersion: window.__KAIRO__.saveVersion,
+    township: window.__KAIRO__.township.getState(),
+    custom: JSON.parse(localStorage.getItem('kairo_save_v1') || '{}').contributorHouseCustom,
+  }));
+  assert(sanitized.saveVersion === 3, 'Expected saveVersion 3');
+  assert(sanitized.township.currency === 0 && sanitized.township.reputation === 0, 'Expected negative currency/rep clamped to 0');
+  assert(sanitized.township.completedOrders.length === 1, 'Expected duplicate completedOrders deduped');
+  assert(sanitized.custom?.style === 'cottage' && sanitized.custom?.accent === 'terracotta', 'Expected invalid house customisation fallback');
+  results.checks.malformedSanitized = sanitized;
+
   // Bridge & water navigation boundaries + Mode/Character switching
   const navBridge = await page.evaluate(() => ({
     bridgeWalkable: window.__KAIRO__.isWalkable(21.5, 4.3),
