@@ -6,7 +6,7 @@
 
 KAIRO is an independent project created by **Arisudan** and intended to grow with its contributors. It is a game first — not a personal portfolio wrapped in a 3D scene.
 
-> **Development status:** KAIRO is an early prototype. Some browser-world, player, NPC, vehicle and economy foundations exist, but the full Contributor Island, reliable inter-island travel, plot construction and connected township-production loop are still planned or under development. Screens labelled “concept” below show the intended direction, not completed gameplay.
+> **Development status:** KAIRO is an early prototype. The implementation described in [PR #11](https://github.com/Arisudan/kairo/pull/11) adds a first Contributor Island and township vertical slice, but that PR is still under review and is not yet part of `main`. Screens labelled “concept” are design references; screenshots labelled “integration preview” come from the unmerged PR branch, not the live GitHub Pages build.
 
 ---
 
@@ -51,6 +51,12 @@ KAIRO is moving away from the old portfolio-style panels. The game interface sho
 The following visual is the **approved information-architecture concept** for the redesigned panels. It is a design reference, not a screenshot of the current running game.
 
 ![KAIRO Credits, Exhibits, About KAIRO and Contributor Island interface concept](docs/images/kairo-information-architecture.svg)
+
+### Current game interface — integration preview
+
+The following capture shows the new **World | Build | Community** navigation from PR #11. It is evidence from the feature branch, not yet the default-branch release.
+
+![KAIRO Central integration preview with World, Build and Community navigation](docs/images/kairo-current-gameplay-desktop.png)
 
 ### Credits — recognise the people and work behind the game
 
@@ -150,7 +156,16 @@ type ContributionRecord = {
 };
 ```
 
-This is a target contract; it is not yet implemented in the current game.
+This is a target contract; it is not yet implemented as a full contributor onboarding service. PR #11 contains a static registry, one clearly marked QA sample profile, one sample home and open plots to demonstrate the direction.
+
+
+### Contributor Island — integration preview
+
+The current PR #11 branch includes a sample QA house, a coastal footbridge, open house plots and catalogue-based style/accent customisation. The sample profile is explicitly marked as test data, not a real contributor.
+
+![Contributor Island sample house and opt-in profile card from the PR #11 integration build](docs/images/kairo-contributor-island-preview.png)
+
+![KAIRO Contributor Island travel and house view on a mobile-sized viewport](docs/images/kairo-mobile-gameplay-preview.png)
 
 ---
 
@@ -178,6 +193,14 @@ The first chain can be as simple as:
 
 Only add more resource types after this end-to-end loop works.
 
+### Township — integration preview
+
+PR #11 adds a first wood → sawmill → planks → plot validation → workshop construction → harbour order path, with a completed-order guard and save/reload evidence. This is a narrow prototype slice, not a full balanced township economy.
+
+![Township Operations panel showing the sawmill, plot, workshop construction and completed harbour order in PR #11](docs/images/kairo-township-operations-preview.png)
+
+The main navigation, Contributor Island sample and township slice are covered by a Playwright run on the PR branch. Its recorded QA output shows zero console errors, zero page errors and zero failed requests for that run. This should not be treated as broad browser, hardware or long-session certification.
+
 ### Township systems that the world should eventually support
 
 - **Land plots:** stable plot IDs, size, permitted use, road access and ownership/claim state.
@@ -201,22 +224,22 @@ The table below is deliberately conservative. A code module or an old roadmap en
 
 | System | Status | What exists / what remains |
 |---|---|---|
-| Browser application shell and 3D scene | **Prototype** | Astro + Three.js world entry and a coastal-town scene are present; browser/device QA remains necessary |
+| Browser application shell and 3D scene | **Prototype** | Astro + Three.js world entry and a coastal-town scene are present; desktop/mobile and longer-session QA remain |
+| World / Build / Community navigation | **Prototype — PR #11** | Game-first top navigation exists on the feature branch; awaiting merge and default-branch verification |
+| Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the project itself still has no root LICENSE file |
+| Exhibits / world destinations | **Prototype** | The World menu still includes pin/marker destinations and the title screen retains an Exhibits entry; a curated physical exhibit system with validated A/B/C interactions is still needed |
 | Town View and Adventure Mode | **Prototype** | Isometric navigation and third-person movement paths exist; full interaction and edge-case QA remain |
 | Player characters and NPC behaviour | **Prototype** | Character switching and NPC movement/behaviour modules exist; character quality, schedules, collision and performance require continued validation |
 | Vehicles and traffic | **Prototype** | Procedural traffic and arcade driving systems exist; robust road/junction behaviour and final vehicle assets remain |
-| Economy | **Prototype** | A small fixed-building collect/deliver/upgrade system exists; it is not yet a full recipe, storage, order or logistics economy |
-| Exhibits | **Prototype** | Registry and information cards exist; tiers and locations need validation, and most are not yet full simulations |
-| Island registry | **Prototype** | Destination data exists, but several island scenes/spawn points remain placeholders |
-| Inter-island travel | **Planned** | Current terminal interaction does not yet provide a complete island transition with state preservation |
-| Contributor Island and houses | **Planned** | Contributor registry, opt-in profiles, house allocation and visitor travel are not implemented yet |
-| Plots and construction | **Planned** | Plot ownership, placement validation, construction stages and saved buildings remain to be built |
-| Connected township production loop | **Planned** | Resource recipes, storage, reliable orders and idempotent deliveries remain to be built |
-| Automated gameplay test suite | **Not yet established** | Do not assume the build check is a complete gameplay QA suite; add focused tests and browser evidence as systems are implemented |
+| Contributor Island | **Prototype — PR #11** | A coastal island, footbridge, one seeded QA sample house, open plots, profile card and catalogue customisation are demonstrated; general contributor onboarding/house allocation is not complete |
+| Island travel | **Prototype — PR #11** | KAIRO Central ↔ Contributor Island transition is demonstrated; other island scenes/routes remain incomplete |
+| Township construction and economy | **Prototype — PR #11** | One wood → planks → workshop → harbour order slice, plot validation and double-reward guard are demonstrated; the full resource, storage and logistics economy remains |
+| Save migration | **Prototype — PR #11** | v1/v2 to v3 migration and reload state are covered in the feature-branch QA evidence; broader malformed-save and long-session testing remains |
+| Automated gameplay test suite | **Not yet established** | PR #11 includes a Playwright QA run and JSON evidence, but there is not yet a comprehensive committed regression suite for all gameplay systems |
 
 ### Important current-code cleanup
 
-The current source still contains legacy portfolio-oriented data and panel wiring. In particular, the old `Credits`, `Exhibits` and `Creator` controls still need to be reworked in the actual game UI. The old personal project/career data should be decoupled from the world payload before contributor profiles are introduced.
+The in-game Credits and Creator/About panels are reworked on PR #11, but some legacy portfolio data is still imported by `src/data/world.ts` and serialized into the `world-data` payload in `src/pages/index.astro`. It must be decoupled from the game world before contributor profiles are scaled up. The World menu also still enumerates marker pins; Exhibits need a further curation pass so the player discovers relevant physical places instead of a long project directory.
 
 Contributor-provided text and links must be rendered safely: validate URLs, use text-safe DOM APIs, and never pass untrusted names, bios, tags or links directly into `innerHTML`.
 
