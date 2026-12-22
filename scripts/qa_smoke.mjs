@@ -123,6 +123,27 @@ try {
   );
   results.checks.township = stateAfterCottage;
 
+  // Verify 3D canvas click on built Township building (plot_town_02 at [2.4, 0.6, -2.8]) opens Township Operations with plot_town_02 selected
+  await page.click('#w-ops-close');
+  assert(await page.evaluate(() => document.getElementById('w-ops-panel')?.hidden === true), 'Expected ops panel closed');
+  await page.evaluate(() => {
+    window.__KAIRO__.travelToIsland('main_city');
+    window.__KAIRO__.stepSimulation(2, 0.03);
+  });
+  const plot2Pt = await page.evaluate(() => window.__KAIRO__.projectWorldToScreen(2.4, 0.6, -2.8));
+  assert(plot2Pt.visible, 'Expected plot_town_02 visible on screen');
+  await page.mouse.click(plot2Pt.x, plot2Pt.y);
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
+  const selectedAfter3DClick = await page.evaluate(() => ({
+    panelHidden: document.getElementById('w-ops-panel')?.hidden,
+    selectedPlot: document.getElementById('w-town-plot-select')?.value,
+  }));
+  assert(
+    selectedAfter3DClick.panelHidden === false && selectedAfter3DClick.selectedPlot === 'plot_town_02',
+    `Expected 3D click to open plot_town_02, got: ${JSON.stringify(selectedAfter3DClick)}`,
+  );
+  results.checks.raycast3DClick = selectedAfter3DClick;
+
   // Adversarial save sanitization & legacy v1 preservation checks
   await page.evaluate(() => {
     localStorage.setItem('kairo_save_v1', JSON.stringify({

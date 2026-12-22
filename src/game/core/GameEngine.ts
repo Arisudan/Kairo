@@ -1086,6 +1086,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       },
       validateContributorRegistry,
       isWalkable: (x: number, z: number) => !nav.isPointBlocked(x, z),
+      projectWorldToScreen: (x: number, y: number, z: number) => {
+        const p = projectToScreen(new Vector3(x, y, z));
+        return { x: p.x, y: p.y, visible: p.visible };
+      },
       mode: camMgr.currentMode,
       character: charCtrl.gender,
       isDriving: vehicleCtrl.isDriving,
