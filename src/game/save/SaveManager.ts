@@ -41,10 +41,15 @@ const DEFAULT_SAVE: SaveData = {
   weather: 'sunny',
 };
 
+const MAX_INVENTORY = 9999;
+const MAX_BUILDING_LEVEL = 10;
+const MAX_ARRAY_ITEMS = 64;
+
 export class SaveManager {
   private state: SaveData;
   hasExistingSave = false;
   migratedFrom: string | null = null;
+  lastSaveError: string | null = null;
 
   constructor() {
     this.state = this.load();
@@ -70,7 +75,9 @@ export class SaveManager {
     };
 
     const sanitizeStringArray = (v: unknown): string[] =>
-      Array.isArray(v) ? Array.from(new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0))) : [];
+      Array.isArray(v)
+        ? Array.from(new Set(v.slice(0, MAX_ARRAY_ITEMS).filter((x): x is string => typeof x === 'string' && x.length > 0)))
+        : [];
 
     const allowedIslands = new Set(['main_city', 'contributor_island']);
     const unlockedRaw = sanitizeStringArray(rawParsed.unlockedIslands).filter((id) => allowedIslands.has(id));
@@ -82,7 +89,7 @@ export class SaveManager {
       for (const k of allowedInventoryKeys) {
         const val = (rawParsed.inventory as Record<string, unknown>)[k];
         if (typeof val === 'number' && Number.isFinite(val)) {
-          inventory[k] = Math.max(0, Math.floor(val));
+          inventory[k] = Math.min(MAX_INVENTORY, Math.max(0, Math.floor(val)));
         }
       }
     }
@@ -93,7 +100,7 @@ export class SaveManager {
       for (const bId of allowedBuildingIds) {
         const val = (rawParsed.buildingLevels as Record<string, unknown>)[bId];
         if (typeof val === 'number' && Number.isFinite(val)) {
-          buildingLevels[bId] = Math.max(1, Math.floor(val));
+          buildingLevels[bId] = Math.min(MAX_BUILDING_LEVEL, Math.max(1, Math.floor(val)));
         }
       }
     }
@@ -211,8 +218,10 @@ export class SaveManager {
           this.migratedFrom = legacyKey;
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-          } catch {
-            // Ignore storage quota errors
+            localStorage.removeItem(legacyKey);
+            this.lastSaveError = null;
+          } catch (err) {
+            this.lastSaveError = err instanceof Error ? err.message : 'Save failed';
           }
           return migrated;
         }
@@ -231,8 +240,9 @@ export class SaveManager {
     this.state = { ...this.state, ...patch };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
-    } catch {
-      // Ignore storage quota errors
+      this.lastSaveError = null;
+    } catch (err) {
+      this.lastSaveError = err instanceof Error ? err.message : 'Save failed';
     }
   }
 
@@ -240,10 +250,14 @@ export class SaveManager {
     this.state = { ...DEFAULT_SAVE };
     this.hasExistingSave = false;
     this.migratedFrom = null;
+    this.lastSaveError = null;
     try {
       localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignore
+      for (const legacyKey of LEGACY_KEYS) {
+        localStorage.removeItem(legacyKey);
+      }
+    } catch (err) {
+      this.lastSaveError = err instanceof Error ? err.message : 'Reset failed';
     }
     return this.state;
   }

@@ -57,7 +57,7 @@
           "planks": 0,
           "metal": 2,
           "electronics": 1,
-          "components": 5
+          "components": 9999
         },
         "currency": 0,
         "reputation": 10,
@@ -108,11 +108,11 @@
           "planks": 0,
           "metal": 2,
           "electronics": 1,
-          "components": 5
+          "components": 9999
         },
         "buildingLevels": {
           "bld_eng_hq": 1,
-          "bld_uav_hangar": 2,
+          "bld_uav_hangar": 10,
           "bld_workshop": 1,
           "bld_harbour": 1
         },

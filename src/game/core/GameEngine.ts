@@ -1065,6 +1065,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       tagline: 'Explore. Build. Live.',
       saveKey: 'kairo_save_v1',
       saveVersion: save.data.version,
+      saveError: save.lastSaveError,
+      resetSave: () => save.reset(),
       islandId: save.data.islandId,
       hasExistingSave: save.hasExistingSave,
       migratedFrom: save.migratedFrom,
