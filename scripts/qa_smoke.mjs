@@ -123,6 +123,16 @@ try {
   );
   results.checks.township = stateAfterCottage;
 
+  // Collect UAV Hangar components + deliver electronics + upgrade facility check
+  await page.click('[data-collect="bld_uav_hangar"]');
+  await page.click('#w-deliver-btn');
+  await page.click('[data-upgrade="bld_eng_hq"]');
+  const afterEco = await page.evaluate(() => window.__KAIRO__.township.getState());
+  assert(
+    afterEco.inventory.components >= 1 && afterEco.inventory.electronics === 0 && afterEco.reputation > 82,
+    `Unexpected economy state after collect/deliver/upgrade: ${JSON.stringify(afterEco)}`,
+  );
+
   // Verify 3D canvas click on built Township building (plot_town_02 at [2.4, 0.6, -2.8]) opens Township Operations with plot_town_02 selected
   await page.click('#w-ops-close');
   assert(await page.evaluate(() => document.getElementById('w-ops-panel')?.hidden === true), 'Expected ops panel closed');

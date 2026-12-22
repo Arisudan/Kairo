@@ -76,7 +76,7 @@ export class SaveManager {
     const unlockedRaw = sanitizeStringArray(rawParsed.unlockedIslands).filter((id) => allowedIslands.has(id));
     const unlocked = Array.from(new Set([...unlockedRaw, 'main_city', 'contributor_island']));
 
-    const allowedInventoryKeys = ['wood', 'planks', 'metal', 'electronics'] as const;
+    const allowedInventoryKeys = ['wood', 'planks', 'metal', 'electronics', 'components'] as const;
     const inventory: Record<string, number> = { ...DEFAULT_SAVE.inventory };
     if (rawParsed.inventory && typeof rawParsed.inventory === 'object' && !Array.isArray(rawParsed.inventory)) {
       for (const k of allowedInventoryKeys) {
