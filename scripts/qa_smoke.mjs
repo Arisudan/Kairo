@@ -102,7 +102,26 @@ try {
 
   const stateAfter = await page.evaluate(() => window.__KAIRO__.township.getState());
   assert(stateAfter.currency === 310 && stateAfter.reputation === 50, `Unexpected currency/rep: ${JSON.stringify(stateAfter)}`);
-  results.checks.township = stateAfter;
+
+  // Step simulation so Coastal Harbour Pier produces wood, then build Timber Cottage on plot_town_02 & complete order_cottage_01
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(220, 0.1));
+  await page.click('[data-collect="bld_harbour"]');
+  await page.click('#w-sawmill-btn');
+  await page.selectOption('#w-town-plot-select', 'plot_town_02');
+  await page.selectOption('#w-town-recipe-select', 'town_cottage');
+  await page.click('#w-build-workshop-btn');
+  await page.click('[data-complete-order="order_cottage_01"]');
+  const doubleCottageRes = await page.evaluate(() => window.__KAIRO__.township.completeOrder('order_cottage_01'));
+  assert(doubleCottageRes.ok === false, 'Expected double-reward rejection for order_cottage_01');
+  const stateAfterCottage = await page.evaluate(() => window.__KAIRO__.township.getState());
+  assert(
+    stateAfterCottage.plots.plot_town_02?.buildingId === 'town_cottage' &&
+      stateAfterCottage.completedOrders.includes('order_cottage_01') &&
+      stateAfterCottage.currency === 385 &&
+      stateAfterCottage.reputation === 82,
+    `Unexpected cottage state: ${JSON.stringify(stateAfterCottage)}`,
+  );
+  results.checks.township = stateAfterCottage;
 
   // Malformed save sanitization check
   await page.evaluate(() => {

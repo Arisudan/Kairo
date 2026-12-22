@@ -15,24 +15,25 @@
     "township": {
       "inventory": {
         "wood": 0,
-        "planks": 1,
+        "planks": 0,
         "metal": 2,
         "electronics": 1
       },
-      "currency": 310,
-      "reputation": 50,
+      "currency": 385,
+      "reputation": 82,
       "plots": {
         "plot_town_01": {
           "buildingId": "town_workshop",
           "stage": "built"
         },
         "plot_town_02": {
-          "buildingId": null,
-          "stage": "empty"
+          "buildingId": "town_cottage",
+          "stage": "built"
         }
       },
       "completedOrders": [
-        "order_sawmill_01"
+        "order_sawmill_01",
+        "order_cottage_01"
       ]
     },
     "malformedSanitized": {
