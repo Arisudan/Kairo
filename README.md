@@ -6,6 +6,12 @@
 
 ![KAIRO coastal township title screen showing KAIRO Central, Aviation District, and the Play/Exhibits entry UI](docs/images/kairo_title_screen.png)
 
+
+
+## World design and contributor handbook
+
+The product direction, island layout, Contributor Island home system, township gameplay loop, technical boundaries, roadmap and acceptance criteria are documented in the [KAIRO World Design Handbook](KAIRO_WORLD_DESIGN.md). Read it before proposing or implementing major world, economy, contributor or navigation changes.
+
 ## Current Status (Honest Scope)
 | System | Status | Notes |
 |---|---|---|
