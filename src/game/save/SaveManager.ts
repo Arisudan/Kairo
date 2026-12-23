@@ -1,5 +1,5 @@
 import type { SaveData } from '../core/types';
-import { sanitizeHouseAccent, sanitizeHouseStyle } from '../../data/contributorRegistry';
+import { sanitizeHouseAccent, sanitizeHouseStyle } from '../../data/contributorRegistry.ts';
 
 const STORAGE_KEY = 'kairo_save_v1';
 const LEGACY_KEYS = ['arisudan_world_save_v1'] as const;
