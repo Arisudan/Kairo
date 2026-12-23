@@ -49,7 +49,7 @@ try {
     headless: true,
     args: ['--use-gl=angle', '--use-angle=swiftshader'],
   });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   await seedProfile(context);
   const page = await context.newPage();
 
@@ -81,6 +81,10 @@ try {
   await page.goto(URL, { waitUntil: 'domcontentloaded' });
   await page.locator('#entry-screen').waitFor({ state: 'visible' });
   assert(await page.locator('#entry-play').isVisible(), 'Entry screen did not show the saved QA profile');
+  const desktopPanel = await page.locator('.entry-panel').boundingBox();
+  assert(desktopPanel && desktopPanel.x >= 0 && desktopPanel.y >= 0 &&
+    desktopPanel.x + desktopPanel.width <= 1920 && desktopPanel.y + desktopPanel.height <= 1080,
+    'Entry profile panel escaped the 1920x1080 viewport');
   await page.waitForTimeout(250);
   await page.screenshot({ path: path.join(OUT, 'entry-desktop.png'), fullPage: true });
   assert(prePlayHeavy.length === 0, `Heavy game assets requested before Play: ${prePlayHeavy.join(', ')}`);
@@ -102,6 +106,22 @@ try {
   };
   await page.locator('#entry-screen').waitFor({ state: 'hidden' });
   await page.screenshot({ path: path.join(OUT, 'world-first-playable.png'), fullPage: false });
+
+  const beforeProfileTyping = await page.evaluate(() => window.__KAIRO__.playerPos);
+  await page.click('#w-plain');
+  await page.click('#entry-edit');
+  await page.locator('#entry-name').fill('WASD');
+  await page.keyboard.press('W');
+  await page.keyboard.press('A');
+  await page.keyboard.press('S');
+  await page.keyboard.press('D');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(12, 0.05));
+  const afterProfileTyping = await page.evaluate(() => window.__KAIRO__.playerPos);
+  assert(Math.hypot(afterProfileTyping[0] - beforeProfileTyping[0], afterProfileTyping[2] - beforeProfileTyping[2]) < 0.02,
+    'Typing WASD in the profile editor leaked into player movement');
+  await page.keyboard.press('Escape');
+  assert(await page.locator('#entry-welcome').isVisible(), 'Escape should return from profile editor to welcome');
+  await page.keyboard.press('Escape');
 
   const navTexts = await page.$$eval('nav.r-nav button', (els) => els.map((e) => e.textContent?.trim()));
   assert(
@@ -156,13 +176,23 @@ try {
     await profilePage.locator('[data-gender="female"]').click();
     await profilePage.locator('#entry-profile-form button[type="submit"]').click();
     assert(await profilePage.locator('#entry-welcome').isVisible(), 'Valid profile should open the welcome card');
-    assert((await profilePage.locator('#entry-profile-name').textContent()) === 'Mira Coast', 'Profile name not displayed');
+    assert((await profilePage.locator('#entry-profile-name').textContent()) === 'Mira Coastal', 'Profile name not displayed');
     assert((await profilePage.locator('#entry-profile-role').textContent()).includes('Female'), 'Selected avatar identity not displayed');
+    await profilePage.click('#entry-edit');
+    await profilePage.locator('#entry-name').fill('Uncommitted');
+    await profilePage.locator('[data-gender="male"]').click();
+    await profilePage.keyboard.press('Escape');
+    assert(await profilePage.locator('#entry-welcome').isVisible(), 'Escape should return from profile editing');
+    assert((await profilePage.locator('#entry-profile-name').textContent()) === 'Mira Coast', 'Cancelled edit changed the committed profile');
+    await profilePage.click('#entry-edit');
+    await profilePage.locator('#entry-name').fill('Mira Coastal');
+    await profilePage.locator('[data-gender="male"]').click();
+    await profilePage.locator('#entry-profile-form button[type="submit"]').click();
     const storedProfile = await profilePage.evaluate(() => JSON.parse(localStorage.getItem('kairo_profile_v1') || 'null'));
-    assert(storedProfile?.name === 'Mira Coast' && storedProfile.gender === 'female', 'Explorer profile was not persisted locally');
+    assert(storedProfile?.name === 'Mira Coastal' && storedProfile.gender === 'male', 'Explorer profile was not persisted locally');
     await profilePage.reload({ waitUntil: 'domcontentloaded' });
     assert(await profilePage.locator('#entry-welcome').isVisible(), 'Saved profile should be shown after reload');
-    assert((await profilePage.locator('#entry-profile-name').textContent()) === 'Mira Coast', 'Saved profile name was not restored');
+    assert((await profilePage.locator('#entry-profile-name').textContent()) === 'Mira Coastal', 'Saved profile name was not restored');
     assert(heavyBeforePlay.length === 0, `Profile flow requested game assets before Play: ${heavyBeforePlay.join(', ')}`);
     results.checks.profilePersistence = { name: storedProfile.name, gender: storedProfile.gender, heavyRequestsBeforePlay: heavyBeforePlay.length };
     await profileCtx.close();
@@ -541,7 +571,7 @@ try {
     character: window.__KAIRO__.character,
     township: window.__KAIRO__.township.getState(),
   }));
-  assert(v1Preserved.character === 'female' && v1Preserved.township.currency === 777 && v1Preserved.township.reputation === 42 && v1Preserved.township.inventory.wood === 6, 'Expected valid v1 save preserved');
+  assert(v1Preserved.character === 'male' && v1Preserved.township.currency === 777 && v1Preserved.township.reputation === 42 && v1Preserved.township.inventory.wood === 6, 'Expected profile avatar and existing v1 gameplay progress to be preserved');
   results.checks.v1Preserved = v1Preserved;
 
   // Bridge & water navigation boundaries + Mode/Character switching
@@ -574,6 +604,9 @@ try {
   mPage.on('pageerror', (err) => results.pageErrors.push(`[mobile] ${err}`));
   await mPage.goto(URL, { waitUntil: 'domcontentloaded' });
   await mPage.locator('#entry-screen').waitFor({ state: 'visible' });
+  const mobilePanel = await mPage.locator('.entry-panel').boundingBox();
+  assert(mobilePanel && mobilePanel.x >= 0 && mobilePanel.x + mobilePanel.width <= 390,
+    'Entry profile panel overflowed the 390px mobile viewport');
   await mPage.screenshot({ path: path.join(OUT, 'entry-mobile.png'), fullPage: true });
   await enterGame(mPage);
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
