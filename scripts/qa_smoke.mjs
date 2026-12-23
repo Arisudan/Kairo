@@ -43,6 +43,10 @@ function percentile(values, fraction) {
 
 function startupSummary(metrics) {
   return {
+    landingVisibleMs: metrics.landingVisibleMs,
+    playClickMs: metrics.playClickMs,
+    firstSceneRenderMs: metrics.firstSceneRenderMs,
+    firstPlayableMs: metrics.firstPlayableMs,
     timeToFirstPlayableMs: metrics.timeToFirstPlayableMs,
     avatarReadyAtFirstPlayable: metrics.avatarReadyAtFirstPlayable,
     transferBytes: metrics.transferBytes,
