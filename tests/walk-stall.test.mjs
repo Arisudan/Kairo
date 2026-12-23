@@ -56,3 +56,26 @@ test('a new path after a blocked one gets its own time to make progress', () => 
   walk(c, blockedAtX1, 3);
   assert.ok(Math.abs(c.position.x + 2) < 0.3, `ended at ${c.position.x}`);
 });
+
+test('only a blocked walk is reported as blocked', () => {
+  const c = walker();
+  c.setPath([new Vector3(3, 0.16, 0)]);
+  walk(c, openNav, 4);
+  assert.equal(c.pathBlocked, false, 'arriving is not being blocked');
+  c.setPath([new Vector3(8, 0.16, 0)]);
+  walk(c, { ...openNav, resolveMovement: (x, z, nx, nz) => [Math.min(nx, 4), nz] }, 5);
+  assert.equal(c.pathBlocked, true);
+});
+
+test('a new path, or dropping the walk, clears the blocked report', () => {
+  const c = walker();
+  for (const next of [() => c.setPath([new Vector3(-2, 0.16, 0)]), () => c.clearPath()]) {
+    c.position.set(0, 0.16, 0);
+    c.yaw = Math.PI / 2;
+    c.setPath([new Vector3(5, 0.16, 0)]);
+    walk(c, blockedAtX1, 5);
+    assert.equal(c.pathBlocked, true);
+    next();
+    assert.equal(c.pathBlocked, false);
+  }
+});

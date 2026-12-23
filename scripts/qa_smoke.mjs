@@ -1032,6 +1032,25 @@ try {
   results.checks.worldMapMobile = await checkWorldMap(mPage, 'mobile');
   results.checks.worldMapGestures = await checkMapGestures(mPage);
   await mPage.click('#w-map .wmap-close');
+
+  // A walk that runs into something is announced once, then the notice clears. Phone layout.
+  await mPage.evaluate(() => {
+    window.__blockedSaid = [];
+    const el = document.querySelector('.wblocked');
+    new MutationObserver(() => el.textContent && window.__blockedSaid.push(el.textContent))
+      .observe(el, { childList: true, characterData: true, subtree: true });
+    // Straight off toward -z, ignoring the walking grid, so something solid is in the way.
+    window.__KAIRO__.walkStraightTo(window.__KAIRO__.playerPos[0], -30);
+  });
+  await mPage.evaluate(() => window.__KAIRO__.stepSimulation(120, 0.05));
+  await mPage.screenshot({ path: path.join(OUT, 'walk-blocked-mobile.png') });
+  const notice = await mPage.locator('.wblocked').boundingBox();
+  assert(notice && notice.x >= 0 && notice.x + notice.width <= 390, `Blocked notice off screen: ${JSON.stringify(notice)}`);
+  await mPage.evaluate(() => window.__KAIRO__.stepSimulation(160, 0.05));
+  const said = await mPage.evaluate(() => window.__blockedSaid);
+  assert(said.length === 1 && said[0].startsWith('Path blocked'), `Expected one blocked notice, got ${JSON.stringify(said)}`);
+  assert((await mPage.textContent('.wblocked')) === '', 'The blocked notice did not clear');
+  results.checks.walkBlockedNotice = said[0];
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(false));
   const ragdollBeforeRequest = await mPage.evaluate(() =>
     performance.getEntriesByType('resource').some((item) => /RagdollController/i.test(item.name)));

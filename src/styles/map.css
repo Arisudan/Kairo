@@ -48,3 +48,7 @@
   .r-corner.l { left: 10px; gap: 6px; }
   .r-corner.l .tile.txt { padding: 0 10px; }
 }
+
+.wblocked { position: absolute; left: 50%; top: 166px; transform: translateX(-50%); z-index: 5; margin: 0; padding: 8px 14px; width: max-content; max-width: calc(100% - 20px); text-align: center; font-size: 13px; pointer-events: none; }
+.wblocked:empty { opacity: 0; }
+@media (max-width: 760px) { .wblocked { top: 188px; } }
