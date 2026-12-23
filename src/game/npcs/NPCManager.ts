@@ -5,7 +5,7 @@ import type { NavigationManager } from '../navigation/NavigationManager';
 import type { VehicleSample } from './NPCBehaviourManager';
 import { NPCController } from './NPCController';
 import { NPC_DIALOGUES, type DialogueEntry } from './NPCDialogue';
-import { NPC_REGISTRY } from './NPCRegistry';
+import { NPC_REGISTRY, type NPCDef } from './NPCRegistry';
 import { NPCSocialManager } from './NPCSocialManager';
 
 export class NPCManager {
@@ -20,7 +20,7 @@ export class NPCManager {
 
   async init(baseUrl: string, maxNpcs = 8, onProgress?: (loaded: number, total: number) => void) {
     const cleanBase = baseUrl.replace(/\/$/, '');
-    const list = [];
+    const list: NPCDef[] = [];
     for (let i = 0; i < maxNpcs; i++) {
       const baseDef = NPC_REGISTRY[i % NPC_REGISTRY.length];
       if (i < NPC_REGISTRY.length) {
