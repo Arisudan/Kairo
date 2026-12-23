@@ -288,6 +288,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       await charCtrl.setGender(gender);
       if (btn) btn.textContent = gender === 'male' ? 'Explorer: Male' : 'Explorer: Female';
       save.update({ character: gender });
+      try {
+        const storedProfile = JSON.parse(localStorage.getItem('kairo_profile_v1') || 'null');
+        if (storedProfile?.version === 1 && typeof storedProfile.name === 'string') {
+          localStorage.setItem('kairo_profile_v1', JSON.stringify({ ...storedProfile, gender }));
+        }
+      } catch { /* Profile storage must never block a gameplay avatar switch. */ }
     } finally {
       if (btn) btn.disabled = false;
     }
