@@ -8,14 +8,14 @@ export type DialogueEntry = {
 export const NPC_DIALOGUES: Record<string, DialogueEntry> = {
   eng_lead: {
     greeting: 'Welcome to the Engineering Campus!',
-    body: 'Up on the terraced HQ roof is SweepSAR—Arisudan’s zero-dependency Python planner for offline search-and-rescue drone surveys.',
-    hint: 'Inspect SweepSAR on the Engineering HQ',
+    body: 'Up on the terraced HQ roof is the Survey Planning Deck, where we plan search patterns over the coast.',
+    hint: 'Inspect the Survey Planning Deck',
     pinId: 'sweepsar',
   },
   uav_tech: {
     greeting: 'Watch the rotor wash near the helipad!',
-    body: 'That’s Drone 1.5 on the pad—a GPS-denied indoor quadrotor with Jetson Orin NX, RealSense D435i, and LiDAR.',
-    hint: 'Inspect Drone 1.5',
+    body: 'That’s the town quadrotor on the pad. It tests its wings inside the netted cage.',
+    hint: 'Inspect the Quadrotor Pad',
     pinId: 'drone15',
   },
   resident_park: {
@@ -24,18 +24,18 @@ export const NPC_DIALOGUES: Record<string, DialogueEntry> = {
   },
   gardener: {
     greeting: 'Keeping the pocket park green and tidy!',
-    body: 'The corner studio across the plaza houses Walle GCS—the ground control station for Betaflight & ELRS FPV drones.',
-    hint: 'Inspect Walle GCS',
+    body: 'The corner studio across the plaza is Ground Control. They watch every flight from there.',
+    hint: 'Inspect the Ground Control Studio',
     pinId: 'walle',
   },
   harbour_worker: {
     greeting: 'Dock checks are looking clear today.',
-    body: 'Soon, inter-island passenger ships will connect this waterfront to the Research, Open Source, Aviation, and Personal islands.',
+    body: 'Soon, inter-island passenger ships will connect this waterfront to the Research, Open Source, Aviation, and Innovation islands.',
   },
   student: {
     greeting: 'Hey! Heading over to the Robotics & UAV yard?',
-    body: 'Check out the electronics workstation by the hangar—that’s where droneforge-toolkit analyses Betaflight blackbox CSV logs.',
-    hint: 'Inspect droneforge-toolkit',
+    body: 'Check out the electronics workstation by the hangar—that’s the Flight Log Bench, where flights get picked apart.',
+    hint: 'Inspect the Flight Log Bench',
     pinId: 'toolkit',
   },
   commuter: {

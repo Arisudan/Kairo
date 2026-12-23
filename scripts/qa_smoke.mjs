@@ -64,6 +64,18 @@ try {
   assert(regCheck.ok === true, `Registry invalid: ${JSON.stringify(regCheck.errors)}`);
   results.checks.registryValidation = regCheck;
 
+  // Fallback pages are KAIRO only: 3D switched off, and no WebGL
+  for (const [label, query, noGL] of [['3D off', '?3d=0', false], ['no WebGL', '', true]]) {
+    const other = await browser.newPage();
+    if (noGL) await other.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+    await other.goto(URL + query);
+    const text = await other.textContent('body');
+    assert(await other.locator('#fallback-note').isVisible(), `${label}: fallback not shown`);
+    assert(!/SweepSAR|Walle|Drone 1\.5|QuickSplit|Journey|Projects|Say hello|IEEE/.test(text), `${label}: portfolio content present`);
+    assert((await other.locator('#mode-toggle').isVisible()) === !noGL, `${label}: wrong Enter KAIRO visibility`);
+    await other.close();
+  }
+
   // World menu curation + Credits & About KAIRO
   await page.click('#w-work');
   const menuText = await page.textContent('#w-work-menu');
