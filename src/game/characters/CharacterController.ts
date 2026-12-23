@@ -4,7 +4,7 @@ import type { CharacterGender } from '../core/types';
 import type { NavigationManager } from '../navigation/NavigationManager';
 import { CharacterPhysics } from '../physics/CharacterPhysics';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
-import { RagdollController } from '../physics/RagdollController';
+import type { RagdollController } from '../physics/RagdollController';
 import { AnimationManager } from './AnimationManager';
 import { alignment, approachSpeed, gait, headingTo, turnToward } from './locomotion';
 import { FacialAnimationManager, type FacialEmotion } from './FacialAnimationManager';
@@ -37,6 +37,7 @@ export class CharacterController {
   private phys: PhysicsWorld | null = null;
   private charPhys: CharacterPhysics | null = null;
   private ragdoll: RagdollController | null = null;
+  private ragdollLoading: Promise<void> | null = null;
 
   readonly position = new Vector3(-1.2, 0.16, 2.2);
   yaw = 0;
@@ -75,10 +76,9 @@ export class CharacterController {
   attachPhysics(phys: PhysicsWorld) {
     this.phys = phys;
     if (phys.isReady) {
+      // Capsule collision is essential for play; articulated ragdoll is an optional,
+      // separately loaded feature and is created only when the player requests it.
       this.charPhys = new CharacterPhysics(phys, this.position, 0.24, 0.42);
-      this.ragdoll = new RagdollController(phys);
-      const rig = this.rigs[this.currentGender];
-      if (rig) this.ragdoll.bindSkeleton(rig.root);
     }
   }
 
@@ -258,15 +258,33 @@ export class CharacterController {
     r.facial.setTalking(talking);
   }
 
-  triggerRagdoll(impulse = new Vector3(0, 1.4, -2.6)) {
-    const r = this.rigs[this.currentGender];
-    if (!this.ragdoll || !this.phys?.isReady || !r || this.ragdoll.state !== 'inactive') return;
+  private async ensureRagdoll(): Promise<RagdollController | null> {
+    if (this.ragdoll || !this.phys?.isReady) return this.ragdoll;
+    if (!this.ragdollLoading) {
+      this.ragdollLoading = (async () => {
+        const { RagdollController: Ragdoll } = await import('../physics/RagdollController');
+        if (!this.phys?.isReady || this.ragdoll) return;
+        const instance = new Ragdoll(this.phys);
+        const rig = this.rigs[this.currentGender];
+        if (rig) instance.bindSkeleton(rig.root);
+        this.ragdoll = instance;
+      })().finally(() => { this.ragdollLoading = null; });
+    }
+    await this.ragdollLoading;
+    return this.ragdoll;
+  }
+
+  async triggerRagdoll(impulse = new Vector3(0, 1.4, -2.6)): Promise<void> {
+    const rig = this.rigs[this.currentGender];
+    if (!this.phys?.isReady || !rig || this.ragdollState !== 'inactive') return;
+    const ragdoll = await this.ensureRagdoll();
+    if (!ragdoll || this.ragdollState !== 'inactive' || this.driving) return;
     this.clearPath();
     this.sitting = false;
     this.charPhys?.setEnabled(false);
-    this.ragdoll.bindSkeleton(r.root);
-    r.facial.setEmotion('surprised');
-    this.ragdoll.activate(this.position, this.yaw, impulse);
+    ragdoll.bindSkeleton(rig.root);
+    rig.facial.setEmotion('surprised');
+    ragdoll.activate(this.position, this.yaw, impulse);
   }
 
   setPath(waypoints: Vector3[]) {
