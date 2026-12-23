@@ -37,10 +37,15 @@ function percentile(values, fraction) {
 function startupSummary(metrics) {
   return {
     timeToFirstPlayableMs: metrics.timeToFirstPlayableMs,
+    transferBytes: metrics.transferBytes,
+    encodedBytes: metrics.encodedBytes,
+    decodedBytes: metrics.decodedBytes,
+    resourceCount: metrics.resourceCount,
     heavyTransferBytes: metrics.heavyTransferBytes,
     heavyEncodedBytes: metrics.heavyEncodedBytes,
     heavyResourceCount: metrics.heavyResourceCount,
     phases: metrics.phaseTimeline,
+    resources: metrics.resources,
   };
 }
 
@@ -655,8 +660,10 @@ try {
   for (let i = 1; i <= 3; i++) startupPairs.push(await runThrottledBootPair(browser, i));
   const coldTimes = startupPairs.map((pair) => pair.cold.timeToFirstPlayableMs);
   const warmTimes = startupPairs.map((pair) => pair.warm.timeToFirstPlayableMs);
+  // The first-playable budget includes every resource fetched after Play (dynamic JS,
+  // city/character GLBs and Rapier WASM), not only the model files.
   const criticalBytes = startupPairs.flatMap((pair) => [pair.cold, pair.warm])
-    .map((run) => Math.max(run.heavyTransferBytes || 0, run.heavyEncodedBytes || 0));
+    .map((run) => Math.max(run.transferBytes || 0, run.encodedBytes || 0));
   const performanceReport = {
     profile: { browser: 'Chromium', viewport: '1920x1080', cpuSlowdown: '4x', downloadMbps: 20, uploadMbps: 2, latencyMs: 100 },
     coldP50Ms: percentile(coldTimes, 0.50),
@@ -664,6 +671,8 @@ try {
     warmP50Ms: percentile(warmTimes, 0.50),
     warmP75Ms: percentile(warmTimes, 0.75),
     maxCriticalPathBytes: Math.max(...criticalBytes),
+    maxHeavyAssetTransferBytes: Math.max(...startupPairs.flatMap((pair) => [pair.cold, pair.warm])
+      .map((run) => Math.max(run.heavyTransferBytes || 0, run.heavyEncodedBytes || 0))),
     runs: startupPairs,
   };
   results.checks.startupBenchmark = performanceReport;
