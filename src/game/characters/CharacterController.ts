@@ -254,6 +254,10 @@ export class CharacterController {
     return this.rigs[this.currentGender]?.facial.getMorphNames() ?? [];
   }
 
+  get isAvatarReady(): boolean {
+    return Boolean(this.rigs[this.currentGender]);
+  }
+
   get ragdollState() {
     return this.ragdoll?.state ?? 'inactive';
   }
