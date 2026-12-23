@@ -344,7 +344,7 @@ html.adventure-on #w-touch { display: none; }
 .entry-backdrop {
   position: absolute;
   inset: 0;
-  z-index: -3;
+  z-index: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -354,11 +354,12 @@ html.adventure-on #w-touch { display: none; }
 .entry-shade {
   position: absolute;
   inset: 0;
-  z-index: -2;
+  z-index: 1;
   background:
     linear-gradient(90deg, rgba(4, 18, 27, .78) 0%, rgba(4, 18, 27, .42) 42%, rgba(4, 18, 27, .22) 67%, rgba(4, 18, 27, .68) 100%),
     linear-gradient(180deg, rgba(4, 18, 27, .18) 0%, transparent 32%, rgba(4, 18, 27, .58) 100%);
 }
+.entry-topline, .entry-layout, .entry-footer { position: relative; z-index: 2; }
 .entry-topline {
   width: min(1480px, calc(100% - 56px));
   margin: 0 auto;
