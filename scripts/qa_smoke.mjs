@@ -209,6 +209,8 @@ try {
   await sceneOnlyStyle.evaluate((element) => element.remove());
 
   const beforeProfileTyping = await page.evaluate(() => window.__KAIRO__.playerPos);
+  // Clear any earlier click-to-move route so this checks only typed key leakage.
+  await page.evaluate((position) => window.__KAIRO__.teleportPlayer(position[0], position[2]), beforeProfileTyping);
   await page.click('#w-plain');
   await page.click('#entry-edit');
   await page.locator('#entry-name').fill('WASD');
@@ -227,7 +229,7 @@ try {
   await page.evaluate(() => window.__KAIRO__.stepSimulation(12, 0.05));
   const afterProfileTyping = await page.evaluate(() => window.__KAIRO__.playerPos);
   assert(Math.hypot(afterProfileTyping[0] - beforeProfileTyping[0], afterProfileTyping[2] - beforeProfileTyping[2]) < 0.02,
-    'Typing WASD in the profile editor leaked into player movement');
+    `Typing WASD in the profile editor leaked into player movement: before=${JSON.stringify(beforeProfileTyping)}, after=${JSON.stringify(afterProfileTyping)}`);
   await page.keyboard.press('Escape');
   assert(await page.locator('#entry-welcome').isVisible(), 'Escape should return from profile editor to welcome');
   await page.keyboard.press('Escape');
