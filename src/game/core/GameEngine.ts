@@ -371,7 +371,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       }
     }
     if (e.code === 'KeyR' && camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving) {
-      charCtrl.triggerRagdoll();
+      void charCtrl.triggerRagdoll().catch((error) => {
+        console.error('Could not initialize ragdoll physics:', error);
+        bus.emit('toast', { message: 'Ragdoll physics could not be initialized.' });
+      });
     }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
