@@ -76,6 +76,32 @@ try {
     await other.close();
   }
 
+  // The player faces the way they travel (rigs look along +Z). Own page: walking advances the economy.
+  const walker = await (await browser.newContext()).newPage();
+  await walker.goto(URL);
+  await walker.waitForFunction(() => window.__KAIRO__, null, { timeout: 120000 });
+  await walker.click('#w-start');
+  await walker.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  await walker.click('#w-mode-adv');
+  const headings = [];
+  for (const key of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) {
+    await walker.keyboard.down(key);
+    await walker.evaluate(() => window.__KAIRO__.stepSimulation(20, 0.05));
+    const a = await walker.evaluate(() => window.__KAIRO__.playerPos);
+    await walker.evaluate(() => window.__KAIRO__.stepSimulation(6, 0.05));
+    const { b, yaw } = await walker.evaluate(() => ({ b: window.__KAIRO__.playerPos, yaw: window.__KAIRO__.playerYaw }));
+    await walker.keyboard.up(key);
+    const dx = b[0] - a[0];
+    const dz = b[2] - a[2];
+    if (Math.hypot(dx, dz) < 0.1) continue; // walking into a wall proves nothing
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - yaw), Math.cos(Math.atan2(dx, dz) - yaw)));
+    assert(off < 0.35, `${key}: facing ${off.toFixed(2)} rad away from travel`);
+    headings.push({ key, off: Number(off.toFixed(3)) });
+  }
+  assert(headings.length >= 2, `Player could not move: ${JSON.stringify(headings)}`);
+  results.checks.headings = headings;
+  await walker.context().close();
+
   // World menu curation + Credits & About KAIRO
   await page.click('#w-work');
   const menuText = await page.textContent('#w-work-menu');

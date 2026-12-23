@@ -1,6 +1,7 @@
 import { AnimationClip, Group, Mesh, Vector3 } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { AnimationManager } from '../characters/AnimationManager';
+import { alignment, angleDiff, approachSpeed, headingTo, steerAround, turnToward, type Point } from '../characters/locomotion';
 import { CharacterAppearance } from '../characters/CharacterAppearance';
 import { FacialAnimationManager } from '../characters/FacialAnimationManager';
 import { SecondaryMotionManager } from '../characters/SecondaryMotionManager';
@@ -23,6 +24,9 @@ export class NPCController {
   private behaviour = new NPCBehaviourManager();
 
   private yaw = 0;
+  private targetYaw: number | null = null;
+  private pace = 0;
+  private repathTries = 0;
   private prevYaw = 0;
   private speedNow = 0;
   private scheduleIdx = -1;
@@ -66,10 +70,7 @@ export class NPCController {
   beginTalk(playerPos: Vector3) {
     this.fsm.beginTalk(true);
     this.lookTarget = playerPos.clone();
-    const dx = playerPos.x - this.position.x;
-    const dz = playerPos.z - this.position.z;
-    this.yaw = Math.atan2(dx, dz) + Math.PI;
-    this.group.rotation.y = this.yaw;
+    this.targetYaw = headingTo(playerPos.x - this.position.x, playerPos.z - this.position.z);
     this.facial.setEmotion('talking');
     this.facial.setTalking(true);
     this.anim.play('Player_Talk', 0.15);
@@ -78,9 +79,7 @@ export class NPCController {
   beginSocialChat(peerPos: Vector3, isSpeaker: boolean) {
     this.fsm.beginTalk(isSpeaker);
     this.lookTarget = peerPos.clone();
-    const dx = peerPos.x - this.position.x;
-    const dz = peerPos.z - this.position.z;
-    this.yaw = Math.atan2(dx, dz) + Math.PI;
+    this.targetYaw = headingTo(peerPos.x - this.position.x, peerPos.z - this.position.z);
     this.facial.setEmotion(isSpeaker ? 'talking' : 'happy');
     this.facial.setTalking(isSpeaker);
   }
@@ -115,6 +114,8 @@ export class NPCController {
   private advanceSchedule(nav: NavigationManager) {
     if (this.def.schedule.length === 0) return;
     this.scheduleIdx = (this.scheduleIdx + 1) % this.def.schedule.length;
+    this.repathTries = 0;
+    this.targetYaw = null;
     const step = this.def.schedule[this.scheduleIdx];
     this.stepTimer = step.duration;
 
@@ -133,7 +134,7 @@ export class NPCController {
       };
       this.fsm.transition(map[step.action] ?? 'idle');
       if (step.faceYaw !== undefined) {
-        this.yaw = step.faceYaw;
+        this.targetYaw = step.faceYaw;
       }
     }
   }
@@ -141,7 +142,7 @@ export class NPCController {
   update(
     dt: number,
     nav: NavigationManager,
-    others: NPCController[],
+    others: Point[],
     distToPlayer: number,
     playerPos: Vector3,
     vehicles: VehicleSample[],
@@ -215,34 +216,16 @@ export class NPCController {
             let vx = dx / dist;
             let vz = dz / dist;
 
-            // Smooth right-hand-rule separation from nearby NPCs (never deadlocks)
-            for (const other of others) {
-              if (other === this) continue;
-              const ox = this.position.x - other.position.x;
-              const oz = this.position.z - other.position.z;
-              const od = Math.hypot(ox, oz);
-              if (od > 0.01 && od < 1.35) {
-                const push = (1.35 - od) / 1.35;
-                const radialWeight = od < 0.75 ? 1.8 : 0.95;
-                // Radial separation + right-hand tangential pass
-                vx += (ox / od) * push * radialWeight + (-oz / od) * push * 0.95;
-                vz += (oz / od) * push * radialWeight + (ox / od) * push * 0.95;
-              }
-            }
-
-            // Avoid colliding directly with player
-            const px = this.position.x - playerPos.x;
-            const pz = this.position.z - playerPos.z;
-            const pd = Math.hypot(px, pz);
-            if (pd > 0.01 && pd < 0.80) {
-              vx += (px / pd) * 0.95 + (-pz / pd) * 0.4;
-              vz += (pz / pd) * 0.95 + (px / pd) * 0.4;
-            }
-
-            const vlen = Math.hypot(vx, vz) || 1;
-            const ux = vx / vlen;
-            const uz = vz / vlen;
-            const speed = this.def.walkSpeed;
+            const nearby = Math.hypot(this.position.x - playerPos.x, this.position.z - playerPos.z) < 0.8
+              ? [...others, playerPos]
+              : others;
+            const [ux, uz] = steerAround(this.position, dx / dist, dz / dist, nearby);
+            const desiredYaw = headingTo(ux, uz);
+            this.yaw = turnToward(this.yaw, desiredYaw, dt, 8, 10);
+            const facing = alignment(this.yaw, desiredYaw);
+            this.pace = approachSpeed(this.pace, this.def.walkSpeed, dt, 4, 6);
+            // Never step past the waypoint: distant residents update with a large dt.
+            const speed = Math.min(this.pace * facing, dist / dt);
             const nx = this.position.x + ux * speed * dt;
             const nz = this.position.z + uz * speed * dt;
             let [rx, rz] = nav.resolveMovement(this.position.x, this.position.z, nx, nz, 0.24);
@@ -265,20 +248,24 @@ export class NPCController {
             this.position.z = rz;
             this.speedNow = moved > 0.001 ? speed : 0;
 
-            if (moved < speed * dt * 0.15) {
+            // Turning on the spot is not being stuck.
+            if (facing > 0.5 && moved < speed * dt * 0.15) {
               this.stuckTimer += dt;
               if (this.stuckTimer > 1.2) {
                 this.stuckTimer = 0;
                 this.stuckCount++;
-                this.advanceSchedule(nav);
+                // Try a fresh route to the same place a few times before giving up on it.
+                if (this.repathTries++ < 3) {
+                  this.path = nav.findPath(this.position, new Vector3(step.target[0], 0.16, step.target[1]));
+                  this.repathCount++;
+                } else {
+                  this.advanceSchedule(nav);
+                }
               }
             } else {
               this.stuckTimer = 0;
             }
 
-            const desiredYaw = Math.atan2(ux, uz) + Math.PI;
-            const diff = Math.atan2(Math.sin(desiredYaw - this.yaw), Math.cos(desiredYaw - this.yaw));
-            this.yaw += diff * (1 - Math.exp(-10 * dt));
           }
         }
       } else {
@@ -289,6 +276,13 @@ export class NPCController {
           else this.advanceSchedule(nav);
           this.waitingForTraffic = false;
         }
+      }
+    }
+
+    if (this.fsm.state !== 'walking') {
+      this.pace = 0;
+      if (this.targetYaw !== null && Math.abs(angleDiff(this.yaw, this.targetYaw)) > 1e-3) {
+        this.yaw = turnToward(this.yaw, this.targetYaw, dt, 7, 10);
       }
     }
 

@@ -6,6 +6,7 @@ import { CharacterPhysics } from '../physics/CharacterPhysics';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { RagdollController } from '../physics/RagdollController';
 import { AnimationManager } from './AnimationManager';
+import { alignment, approachSpeed, headingTo, turnToward } from './locomotion';
 import { FacialAnimationManager, type FacialEmotion } from './FacialAnimationManager';
 import { FootIKController } from './FootIKController';
 import { SecondaryMotionManager } from './SecondaryMotionManager';
@@ -327,14 +328,24 @@ export class CharacterController {
     }
 
     this.prevSpeed = this.speedNow;
-    const accel = 1 - Math.exp(-12 * dt);
-    this.speedNow += (targetSpeed - this.speedNow) * accel;
+    this.speedNow = approachSpeed(this.speedNow, targetSpeed, dt, 16, 20);
+
+    // Turn first, then travel: the body never slides one way while facing another.
+    const moving = targetSpeed > 0.05;
+    const desiredYaw = moving ? headingTo(moveX, moveZ) : this.yaw;
+    const turned = turnToward(this.yaw, desiredYaw, dt, 12);
+    this.yawDelta = turned - this.yaw;
+    this.yaw = turned;
+    const groundSpeed = this.speedNow * (moving ? alignment(this.yaw, desiredYaw) : 1);
+    if (!moving) {
+      moveX = Math.sin(this.yaw);
+      moveZ = Math.cos(this.yaw);
+    }
     if (this.prevSpeed <= 0.25 && this.speedNow > 0.25) {
       this.startTimer = 0.26;
     } else if (this.prevSpeed > 0.8 && targetSpeed < 0.1 && this.speedNow <= 0.8) {
       this.stopTimer = 0.28;
     }
-    this.yawDelta = 0;
 
     if (input.jump && this.grounded) {
       this.sitting = false;
@@ -349,9 +360,9 @@ export class CharacterController {
     // 3. Rapier capsule collision resolution (with fallback to NavigationManager)
     if (this.charPhys && this.phys?.isReady) {
       const delta = new Vector3(
-        targetSpeed > 0.05 ? moveX * this.speedNow * dt : 0,
+        moveX * groundSpeed * dt,
         this.grounded ? -0.02 : this.vy * dt,
-        targetSpeed > 0.05 ? moveZ * this.speedNow * dt : 0,
+        moveZ * groundSpeed * dt,
       );
       const res = this.charPhys.move(delta);
       this.position.copy(res.position);
@@ -368,9 +379,9 @@ export class CharacterController {
         this.grounded = true;
       }
     } else {
-      if (targetSpeed > 0.1) {
-        const nextX = this.position.x + moveX * this.speedNow * dt;
-        const nextZ = this.position.z + moveZ * this.speedNow * dt;
+      if (groundSpeed > 0.05) {
+        const nextX = this.position.x + moveX * groundSpeed * dt;
+        const nextZ = this.position.z + moveZ * groundSpeed * dt;
         const [rx, rz] = nav.resolveMovement(this.position.x, this.position.z, nextX, nextZ, 0.28);
         this.position.x = rx;
         this.position.z = rz;
@@ -384,13 +395,6 @@ export class CharacterController {
           this.landTimer = 0.18;
         }
       }
-    }
-
-    if (targetSpeed > 0.1) {
-      const desiredYaw = Math.atan2(moveX, moveZ) + Math.PI;
-      const diff = Math.atan2(Math.sin(desiredYaw - this.yaw), Math.cos(desiredYaw - this.yaw));
-      this.yawDelta = diff;
-      this.yaw += diff * (1 - Math.exp(-14 * dt));
     }
 
     if (this.interactTimer > 0) this.interactTimer = Math.max(0, this.interactTimer - dt);
@@ -430,7 +434,8 @@ export class CharacterController {
     } else if (this.startTimer > 0 && this.speedNow > 0.3) {
       targetClip = 'Player_Start';
     } else if (this.speedNow > 0.3) {
-      if (Math.abs(this.yawDelta) > 0.95 && this.speedNow < 2.2) {
+      // Still swinging round (a sharp reversal): step on the spot with the turn clip.
+      if (moving && groundSpeed < 0.8 && Math.abs(this.yawDelta) > 2 * dt) {
         targetClip = this.yawDelta > 0 ? 'Player_TurnLeft' : 'Player_TurnRight';
       } else {
         targetClip = 'Player_Walk';
@@ -484,9 +489,7 @@ export class CharacterController {
         );
         this.partnerPos.x = rx;
         this.partnerPos.z = rz;
-        const desiredYaw = Math.atan2(dx, dz) + Math.PI;
-        const diff = Math.atan2(Math.sin(desiredYaw - this.partnerYaw), Math.cos(desiredYaw - this.partnerYaw));
-        this.partnerYaw += diff * (1 - Math.exp(-8 * dt));
+        this.partnerYaw = turnToward(this.partnerYaw, headingTo(dx, dz), dt, 9);
       }
     } else {
       this.partnerWaitTimer -= dt;

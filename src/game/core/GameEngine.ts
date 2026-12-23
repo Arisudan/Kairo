@@ -1169,6 +1169,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           traffic: countMeshes(trafficMgr.group),
         },
         playerPos: [charCtrl.position.x, charCtrl.position.y, charCtrl.position.z],
+        playerYaw: charCtrl.yaw,
         partnerPos: charCtrl.getPartnerTransform().position,
         cars: trafficMgr.cars.map((c) => ({ id: c.id, pos: [Number(c.position.x.toFixed(2)), Number(c.position.z.toFixed(2))] })),
         npcs: npcMgr.getAll().map((n) => ({
