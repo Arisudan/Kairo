@@ -95,10 +95,11 @@ try {
     const dz = b[2] - a[2];
     if (Math.hypot(dx, dz) < 0.1) continue; // walking into a wall proves nothing
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - yaw), Math.cos(Math.atan2(dx, dz) - yaw)));
-    assert(off < 0.35, `${key}: facing ${off.toFixed(2)} rad away from travel`);
+    // Sliding along a wall bends the path away from the facing; backwards or sideways would exceed this.
+    assert(off < 1.2, `${key}: facing ${off.toFixed(2)} rad away from travel`);
     headings.push({ key, off: Number(off.toFixed(3)) });
   }
-  assert(headings.length >= 2, `Player could not move: ${JSON.stringify(headings)}`);
+  assert(headings.filter((h) => h.off < 0.1).length >= 2, `Facing does not match travel on open ground: ${JSON.stringify(headings)}`);
   results.checks.headings = headings;
   await walker.context().close();
 
