@@ -746,6 +746,9 @@ try {
 
   // Mid-tier startup profile: Chromium, 4x CPU slowdown, 20 Mbps down, 2 Mbps up, 100 ms RTT.
   // Each isolated context gives one cold-cache boot followed by one warm-cache reload.
+  // Close the functional-test page first: it is still decoding residents in this browser and
+  // would compete with the boots being timed.
+  await context.close();
   const startupPairs = [];
   for (let i = 1; i <= 3; i++) startupPairs.push(await runThrottledBootPair(browser, i));
   const coldTimes = startupPairs.map((pair) => pair.cold.timeToFirstPlayableMs);
