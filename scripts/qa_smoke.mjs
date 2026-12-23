@@ -245,6 +245,33 @@ try {
   assert(regCheck.ok === true, `Registry invalid: ${JSON.stringify(regCheck.errors)}`);
   results.checks.registryValidation = regCheck;
 
+  // The entry overlay must not be covered by the site bar, and must not block the page without scripts.
+  {
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    const plain = await ctx.newPage();
+    await plain.goto(URL);
+    assert(!(await plain.locator('#entry-screen').isVisible()), 'Entry overlay blocks the no-script fallback');
+    assert(await plain.locator('#main').isVisible(), 'No-script fallback page is not visible');
+    await ctx.close();
+    const other = await browser.newPage();
+    await other.goto(URL);
+    assert(!(await other.locator('header.bar').isVisible()), 'Site bar overlaps the entry screen');
+    const hero = await other.evaluate(async () => {
+      const img = document.querySelector('.entry-backdrop');
+      await img.decode();
+      const res = await fetch(img.currentSrc);
+      return { url: img.currentSrc, bytes: (await res.arrayBuffer()).byteLength };
+    });
+    assert(hero.url.endsWith('.webp') && hero.bytes <= 250 * 1024, `Entry backdrop over budget: ${JSON.stringify(hero)}`);
+    results.checks.entryHero = hero;
+    // A user must be able to scroll to the profile submit button on a short landscape phone.
+    await other.setViewportSize({ width: 844, height: 390 });
+    await other.mouse.move(400, 200);
+    await other.mouse.wheel(0, 2000);
+    await other.waitForFunction(() => document.querySelector('#entry-profile-form button[type="submit"]').getBoundingClientRect().bottom <= innerHeight, null, { timeout: 5000 });
+    await other.close();
+  }
+
   // Entry shell must stay lightweight with 3D off and on browsers without WebGL 2.
   {
     const other = await browser.newPage();

@@ -11,7 +11,10 @@ import '../styles/world.css';
   <script is:inline>document.documentElement.classList.add('js');</script>
 
   <section id="entry-screen" class="entry-screen" aria-labelledby="entry-title">
-    <img class="entry-backdrop" src={import.meta.env.BASE_URL.replace(/\/$/, '') + '/entry/kairo-title.png'} alt="" fetchpriority="high" decoding="async" />
+    <picture>
+      <source media="(max-width: 700px)" srcset={import.meta.env.BASE_URL.replace(/\/$/, '') + '/entry/kairo-central-mobile.webp'} />
+      <img class="entry-backdrop" src={import.meta.env.BASE_URL.replace(/\/$/, '') + '/entry/kairo-central.webp'} alt="" fetchpriority="high" decoding="async" />
+    </picture>
     <div class="entry-shade" aria-hidden="true"></div>
     <header class="entry-topline">
       <span class="entry-wordmark">KAIRO <i>WORLD</i></span>

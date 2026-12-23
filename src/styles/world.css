@@ -319,6 +319,10 @@ html.adventure-on #w-touch { display: none; }
 
 /* KAIRO game-entry shell: lightweight first paint, independent of the 3D runtime. */
 .entry-open, .entry-open body { overflow: hidden; }
+/* The site bar sits above the overlay and would cover the entry wordmark. */
+.entry-open .bar { visibility: hidden; }
+/* Without scripts the entry controls cannot work; show the plain fallback page instead. */
+html:not(.js) .entry-screen { display: none; }
 
 .entry-screen {
   position: fixed;
@@ -327,7 +331,9 @@ html.adventure-on #w-touch { display: none; }
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /* Short (landscape phone) screens must be able to reach the form buttons. */
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   color: #f8f1e4;
   background: #071923;
   font-family: var(--font-body, system-ui, sans-serif);
@@ -359,6 +365,9 @@ html.adventure-on #w-touch { display: none; }
     linear-gradient(90deg, rgba(4, 18, 27, .78) 0%, rgba(4, 18, 27, .42) 42%, rgba(4, 18, 27, .22) 67%, rgba(4, 18, 27, .68) 100%),
     linear-gradient(180deg, rgba(4, 18, 27, .18) 0%, transparent 32%, rgba(4, 18, 27, .58) 100%);
 }
+.entry-backdrop, .entry-shade { position: fixed !important; }
+.entry-topline, .entry-layout, .entry-footer { flex-shrink: 0; }
+.entry-layout { flex-grow: 1; }
 .entry-topline, .entry-layout, .entry-footer { position: relative; z-index: 2; }
 .entry-topline {
   width: min(1480px, calc(100% - 56px));
