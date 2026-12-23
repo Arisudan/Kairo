@@ -46,6 +46,8 @@ import { EconomyManager } from '../economy/EconomyManager';
 import { TOWN_PLOTS, TownshipManager } from '../economy/TownshipManager';
 import { buildContributorIsland } from '../islands/ContributorIsland';
 import { getIslandConfig } from '../islands/IslandRegistry';
+import { planRoute, type MapPlace } from '../map/mapModel';
+import { WorldMap } from '../map/WorldMap';
 import { MissionManager } from '../missions/MissionManager';
 import { NavigationManager } from '../navigation/NavigationManager';
 import { NPCManager } from '../npcs/NPCManager';
@@ -343,6 +345,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (target?.closest(textEntry) || active?.closest(textEntry)) return;
     const entryOverlay = document.getElementById('entry-screen');
     if (entryOverlay && !entryOverlay.hidden && !entryOverlay.classList.contains('is-exiting')) return;
+    if (worldMap.isOpen) return; // the map has the keyboard
     keys.add(e.code);
     if (e.repeat) return;
     if (e.code === 'Escape') {
@@ -384,6 +387,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const releaseInput = () => {
     keys.clear();
     touchJump = false;
+    joyX = 0;
+    joyY = 0;
   };
   addEventListener('blur', releaseInput);
   document.addEventListener('visibilitychange', releaseInput);
@@ -857,6 +862,75 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
   }
 
+  // World Map: the place being guided to in Adventure Mode, if any.
+  let guideTo: MapPlace | null = null;
+  const guideEl = document.createElement('div');
+  guideEl.className = 'tile wguide';
+  guideEl.hidden = true;
+  const guideText = document.createElement('span');
+  guideText.setAttribute('role', 'status');
+  const guideStop = document.createElement('button');
+  guideStop.type = 'button';
+  guideStop.textContent = '×';
+  guideStop.setAttribute('aria-label', 'Stop guidance');
+  guideStop.addEventListener('click', () => {
+    guideTo = null;
+    guideEl.hidden = true;
+  });
+  guideEl.append(guideText, guideStop);
+  $('world')?.appendChild(guideEl);
+
+  const routeTo = (place: MapPlace) =>
+    planRoute(
+      nav,
+      (from, to) => nav.findPath(new Vector3(from.x, 0.16, from.z), new Vector3(to.x, 0.16, to.z)),
+      charCtrl.position,
+      place,
+    );
+  const showDestination = (x: number, z: number) => {
+    destRing.position.set(x, 0.19, z);
+    ringAlpha = 0.95;
+  };
+  const worldMap = new WorldMap($('world'), {
+    anchors: () => markerEls.map((m) => ({
+      id: m.anchor.pinId,
+      name: m.pin.title,
+      x: m.anchor.position.x,
+      z: m.anchor.position.z,
+    })),
+    bounds: () => nav.getBounds(),
+    obstacles: () => nav.getObstacles(),
+    player: () => ({ x: charCtrl.position.x, z: charCtrl.position.z, yaw: charCtrl.yaw }),
+    route: routeTo,
+    mode: () => camMgr.currentMode,
+    driving: () => vehicleCtrl.isDriving,
+    walk: (place) => {
+      const route = routeTo(place);
+      if (route.status !== 'ok' || vehicleCtrl.isDriving) return;
+      guideTo = null;
+      guideEl.hidden = true;
+      charCtrl.setPath(route.points.map((p) => new Vector3(p.x, 0.16, p.z)));
+      const end = route.points[route.points.length - 1];
+      showDestination(end.x, end.z);
+      camMgr.focusPoint(place.x, place.z, camMgr.isoZoom, false);
+    },
+    guide: (place) => {
+      guideTo = place;
+      guideEl.hidden = false;
+    },
+    canOpen: () => {
+      const entryOverlay = document.getElementById('entry-screen');
+      return !entryOverlay || Boolean(entryOverlay.hidden) || entryOverlay.classList.contains('is-exiting');
+    },
+    opened: () => {
+      releaseInput();
+      closeCard();
+      toggleWorkMenu(false);
+      titleCard?.classList.add('gone');
+    },
+  });
+  $('w-map-open')?.addEventListener('click', () => worldMap.open());
+
   // Contextual interaction (E key / Interact button near NPC or marker)
   const promptEl = $('w-prompt');
   let nearestMarker: { el: HTMLButtonElement; anchor: MarkerAnchor; pin: PinData } | null = null;
@@ -1111,6 +1185,19 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       ringAlpha = Math.max(0, ringAlpha - dt * 0.9);
       ringMat.opacity = ringAlpha;
       destRing.scale.setScalar(1.0 + (1.0 - ringAlpha) * 0.4);
+    }
+
+    worldMap.tick();
+    if (guideTo) {
+      const away = Math.hypot(guideTo.x - charCtrl.position.x, guideTo.z - charCtrl.position.z);
+      // Compass words match the north-up map.
+      const dz = guideTo.z - charCtrl.position.z;
+      const dx = guideTo.x - charCtrl.position.x;
+      const bearing = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][
+        (Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8
+      ];
+      const text = away < 2.4 ? `Arrived at ${guideTo.name}` : `${guideTo.name}: ${Math.round(away)} m ${bearing}`;
+      if (guideText.textContent !== text) guideText.textContent = text;
     }
 
     // Nearest NPC or marker proximity prompt

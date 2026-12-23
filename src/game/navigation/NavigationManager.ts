@@ -11,6 +11,9 @@ const IGNORED_PREFIXES = [
 
 export type AABB2D = { minX: number; maxX: number; minZ: number; maxZ: number };
 
+/** Water between KAIRO Central and Contributor Island, crossed only by the timber footbridge. */
+export const WATER_CHANNEL = { minX: 18.6, maxX: 24.4, bridgeMinZ: 3.55, bridgeMaxZ: 5.05 };
+
 export class NavigationManager {
   private obstacles: AABB2D[] = [];
   private minX = -6.0;
@@ -83,6 +86,10 @@ export class NavigationManager {
     }
   }
 
+  getBounds(): AABB2D {
+    return { minX: this.minX, maxX: this.maxX, minZ: this.minZ, maxZ: this.maxZ };
+  }
+
   getObstacles(): AABB2D[] {
     return this.obstacles;
   }
@@ -108,7 +115,8 @@ export class NavigationManager {
     if (!this.isInsideBounds(x, z)) return true;
     // Water channel between KAIRO Central (x=18.6) and Contributor Island (x=24.4)
     // except across the timber footbridge at z=3.55..5.05
-    if (x > 18.6 - pad && x < 24.4 + pad && (z < 3.55 + pad || z > 5.05 - pad)) {
+    const { minX, maxX, bridgeMinZ, bridgeMaxZ } = WATER_CHANNEL;
+    if (x > minX - pad && x < maxX + pad && (z < bridgeMinZ + pad || z > bridgeMaxZ - pad)) {
       return true;
     }
     if (x > 24.0 && (z < -2.8 + pad || z > 7.0 - pad)) {
@@ -177,6 +185,14 @@ export class NavigationManager {
       }
     }
     return null;
+  }
+
+  /** True when both points resolve to one walkable cell, so findPath has nothing to add. */
+  sharesCell(ax: number, az: number, bx: number, bz: number): boolean {
+    if (!this.cols || !this.rows) return false;
+    const a = this.findNearestWalkable(...this.toCell(ax, az));
+    const b = this.findNearestWalkable(...this.toCell(bx, bz));
+    return !!a && !!b && a[0] === b[0] && a[1] === b[1];
   }
 
   /** A* pathfinding for Town View point-and-click character navigation. */

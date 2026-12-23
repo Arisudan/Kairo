@@ -227,6 +227,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 | Browser application shell and 3D scene | **Prototype** | Astro + Three.js world entry and a coastal-town scene are present; desktop/mobile and longer-session QA remain |
 | Game entry screen and staged startup | **Prototype** | Entry screen with a browser-local explorer profile; the 3D runtime and models are requested only after Play; the selected avatar, second avatar and residents stream in after the first playable frame (a simple stand-in is shown until then). Covered by `npm run test:smoke` including a throttled Chromium startup profile; real-device and real-GPU timing remain |
 | World / Build / Community navigation | **Prototype** | Game-first top navigation is merged in `main`; desktop and mobile layouts verified |
+| World Map and walking routes | **Prototype** | `M` or the Map button: schematic drawn from the loaded scene, player position, search, pan/zoom, route preview from the walking grid; Town View walks the route, Adventure Mode shows distance and direction only. Planned districts are named but have no location or route. No transport beyond the footbridge. Covered by unit tests and `npm run test:smoke` (desktop and `390×844`); real-device QA remains |
 | Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the repository has no selected root project licence yet |
 | Exhibits / world destinations | **Prototype** | World menu destinations are badged with `[A]`/`[B]`/`[C]` exhibit tiers from `kairoRegistry.ts` and covered by `npm run test:smoke`; full physical exhibit interaction curation remains planned |
 | Town View and Adventure Mode | **Prototype** | Isometric navigation, footbridge traversal, third-person mode, and male/female switching are covered by `npm run test:smoke`; full edge-case and real-GPU QA remain |
@@ -306,6 +307,7 @@ npm run test:smoke   # Playwright smoke suite (scripts/qa_smoke.mjs) under headl
 | Jump | `Space` |
 | Interact / talk | `E` |
 | Enter / exit vehicle | `F` |
+| World Map | `M` or the Map button; `Escape` closes it |
 | Town View navigation | Drag to pan; scroll or pinch to zoom; click a ground point to navigate |
 | Mobile | On-screen touch controls where available |
 

@@ -28,7 +28,7 @@ export class GameHUD {
     this.bar.id = 'w-game-hud';
     this.bar.className = 'tile';
     this.bar.style.cssText =
-      'position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:134px;z-index:5;display:flex;align-items:center;gap:10px;padding:7px 12px;font-size:12.5px;max-width:calc(100% - 210px);overflow-x:auto;';
+      'position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:164px;z-index:5;display:flex;align-items:center;gap:10px;padding:7px 12px;font-size:12.5px;max-width:calc(100% - 240px);overflow-x:auto;';
 
     this.panel = document.createElement('div');
     this.panel.id = 'w-ops-panel';

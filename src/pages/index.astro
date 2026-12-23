@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { pins, intro, about } from '../data/world';
 import '../styles/world.css';
+import '../styles/map.css';
 ---
 
 <Base
@@ -119,6 +120,7 @@ import '../styles/world.css';
     <div id="w-work-menu" class="tile" role="menu" aria-label="World destinations and exhibits" hidden></div>
     <div class="r-corner l">
       <button class="tile txt" id="w-plain" type="button">Guide</button>
+      <button class="tile txt" id="w-map-open" type="button" aria-keyshortcuts="M">Map</button>
     </div>
     <div class="r-corner r">
       <button class="tile sq" id="w-zin" type="button" aria-label="Zoom in">+</button>

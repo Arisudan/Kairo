@@ -40,6 +40,87 @@ async function enterGame(page) {
     `Exactly one of stand-in or authored avatar should represent the player: ${JSON.stringify(player)}`);
 }
 
+// Tab stays inside the dialog, and closing gives focus back to whatever opened it.
+async function checkMapFocus(page, label) {
+  await page.locator('#w-map-open').press('Enter');
+  const focused = () => page.evaluate(() => {
+    const a = document.activeElement;
+    return { inside: Boolean(a?.closest('#w-map')), name: a?.getAttribute('aria-label') || a?.dataset?.id || a?.id || '' };
+  });
+  assert((await focused()).name === 'Close map', `${label}: the map should open with focus on Close`);
+  await page.keyboard.press('Shift+Tab');
+  const last = await focused();
+  assert(last.inside && last.name !== 'Close map', `${label}: Shift+Tab left the map: ${JSON.stringify(last)}`);
+  await page.keyboard.press('Tab');
+  const wrapped = await focused();
+  assert(wrapped.name === 'Close map', `${label}: Tab did not wrap to the first control: ${JSON.stringify(wrapped)}`);
+  await page.keyboard.press('Escape');
+  assert((await page.evaluate(() => document.activeElement?.id)) === 'w-map-open',
+    `${label}: closing the map did not restore focus`);
+}
+
+// Real touch input, so the drag and pinch go through the browser's own pointer events.
+async function checkMapGestures(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const view = async () => (await page.getAttribute('#w-map .wmap-svg', 'viewBox')).split(' ').map(Number);
+  const box = await page.locator('#w-map .wmap-svg').boundingBox();
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 3;
+  const touch = async (frames) => {
+    for (const [i, points] of frames.entries()) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: i ? 'touchMove' : 'touchStart',
+        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const steps = [0, 1, 2, 3, 4, 5];
+  const fitted = await view();
+  await touch(steps.map((i) => [[cx - 30 - i * 12, cy], [cx + 30 + i * 12, cy]]));
+  const pinched = await view();
+  assert(pinched[2] < fitted[2] * 0.7, `Pinch did not zoom the map: ${fitted[2]} -> ${pinched[2]}`);
+  await touch(steps.map((i) => [[cx - i * 14, cy]]));
+  const dragged = await view();
+  assert(dragged[0] > pinched[0] + 0.5 && dragged[2] === pinched[2], `Drag did not pan the map: ${pinched} -> ${dragged}`);
+  await cdp.detach();
+  return { fittedWidth: fitted[2], pinchedWidth: pinched[2], pannedBy: Number((dragged[0] - pinched[0]).toFixed(2)) };
+}
+
+// World Map: open and close, search, select and preview a route. Run on desktop and phone.
+async function checkWorldMap(page, label) {
+  const dialog = page.locator('#w-map .wmap-panel');
+  await page.keyboard.press('KeyM');
+  assert(await dialog.isVisible(), `${label}: M did not open the World Map`);
+  await page.keyboard.press('Escape');
+  assert(!(await dialog.isVisible()), `${label}: Escape did not close the World Map`);
+  await page.click('#w-map-open');
+  assert(await dialog.isVisible(), `${label}: the Map button did not open the World Map`);
+  const box = await dialog.boundingBox();
+  const view = page.viewportSize();
+  assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height,
+    `${label}: the map does not fit the viewport: ${JSON.stringify(box)}`);
+  await page.locator('#w-map .wmap-search').fill('research');
+  assert((await page.locator('#w-map .wmap-list button').count()) === 0 &&
+    (await page.locator('#w-map .wmap-planned').count()) === 1,
+    `${label}: a planned district must be named but not selectable`);
+  const before = await page.evaluate(() => window.__KAIRO__.playerPos);
+  await page.locator('#w-map .wmap-search').pressSequentially(' wasdm');
+  await page.locator('#w-map .wmap-search').fill('flight log');
+  assert(await dialog.isVisible(), `${label}: typing M in the search closed the map`);
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(8, 0.05));
+  const typed = await page.evaluate(() => window.__KAIRO__.playerPos);
+  assert(Math.hypot(typed[0] - before[0], typed[2] - before[2]) < 0.02, `${label}: typing moved the player`);
+  await page.locator('#w-map .wmap-list button[data-id="toolkit"]').press('Enter');
+  assert((await page.evaluate(() => document.activeElement?.dataset?.id)) === 'toolkit',
+    `${label}: choosing a place from the keyboard lost focus`);
+  const detail = await page.textContent('#w-map .wmap-detail');
+  const route = await page.getAttribute('#w-map .wmap-route', 'points');
+  assert(/\d+ m on foot/.test(detail) && route.split(' ').length > 1, `${label}: no route preview: ${detail}`);
+  await page.screenshot({ path: path.join(OUT, `map-${label}.png`) });
+  return { detail, waypoints: route.split(' ').length - 1 };
+}
+
 function percentile(values, fraction) {
   const sorted = [...values].sort((a, b) => a - b);
   if (sorted.length === 0) return null;
@@ -237,6 +318,51 @@ try {
   await page.keyboard.press('Escape');
   assert(await page.locator('#entry-welcome').isVisible(), 'Escape should return from profile editor to welcome');
   await page.keyboard.press('Escape');
+
+  // Town View: "Walk there" follows the previewed route with the game's own click-to-move.
+  {
+    const start = await page.evaluate(() => window.__KAIRO__.playerPos);
+    await checkMapFocus(page, 'desktop');
+    const preview = await checkWorldMap(page, 'desktop');
+    await page.click('#w-map .wmap-go');
+    await page.evaluate(() => window.__KAIRO__.stepSimulation(30, 0.05));
+    const walked = await page.evaluate(() => window.__KAIRO__.playerPos);
+    const moved = Math.hypot(walked[0] - start[0], walked[2] - start[2]);
+    assert(moved > 1, `Walk there did not move the player: ${moved}`);
+    await page.screenshot({ path: path.join(OUT, 'map-route-in-world.png') });
+    // Adventure Mode only guides: the player stays put until they steer.
+    await page.evaluate((p) => window.__KAIRO__.teleportPlayer(p[0], p[2]), start);
+    await page.click('#w-mode-adv');
+    await page.click('#w-map-open');
+    await page.click('#w-map .wmap-list button[data-id="drone15"]');
+    await page.click('#w-map .wmap-go');
+    await page.evaluate(() => window.__KAIRO__.stepSimulation(20, 0.05));
+    const still = await page.evaluate(() => window.__KAIRO__.playerPos);
+    assert(Math.hypot(still[0] - start[0], still[2] - start[2]) < 0.1, 'Guidance must not walk for the player');
+    const guide = await page.textContent('.wguide span');
+    assert(/Quadrotor Pad: \d+ m /.test(guide), `No guidance shown: ${guide}`);
+    await page.click('.wguide button');
+    await page.click('#w-mode-town');
+    results.checks.worldMapDesktop = { ...preview, walkedMeters: Number(moved.toFixed(2)), guide };
+
+    // Every city place, on the real scene: standing where its route ends, the map says you are there.
+    // Teleported rather than walked, so a vehicle in the way cannot make this flaky.
+    await page.click('#w-map-open');
+    await page.fill('#w-map .wmap-search', '');
+    for (const id of ['drone15', 'toolkit', 'sweepsar', 'walle']) {
+      const row = `#w-map .wmap-list button[data-id="${id}"]`;
+      await page.evaluate((p) => window.__KAIRO__.teleportPlayer(p[0], p[2]), start);
+      await page.click(row);
+      const route = await page.getAttribute('#w-map .wmap-route', 'points');
+      const [x, z] = route.split(' ').at(-1).split(',').map(Number);
+      await page.evaluate(([px, pz]) => window.__KAIRO__.teleportPlayer(px, pz), [x, z]);
+      await page.click(row);
+      const detail = await page.textContent('#w-map .wmap-detail');
+      assert(detail.startsWith('You are at'), `${id}: at the route's end the map says "${detail}"`);
+    }
+    await page.keyboard.press('Escape');
+    await page.evaluate((p) => window.__KAIRO__.teleportPlayer(p[0], p[2]), start);
+  }
 
   const navTexts = await page.$$eval('nav.r-nav button', (els) => els.map((e) => e.textContent?.trim()));
   assert(
@@ -903,6 +1029,9 @@ try {
   assert(overflow <= 0, `Mobile world overflows horizontally by ${overflow}px`);
   await mPage.screenshot({ path: path.join(OUT, 'world-mobile-390x844.png') });
   results.checks.mobileWorld = { canvas, touchMovedMeters: Number(touchMoved.toFixed(3)), overflowPx: overflow };
+  results.checks.worldMapMobile = await checkWorldMap(mPage, 'mobile');
+  results.checks.worldMapGestures = await checkMapGestures(mPage);
+  await mPage.click('#w-map .wmap-close');
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(false));
   const ragdollBeforeRequest = await mPage.evaluate(() =>
     performance.getEntriesByType('resource').some((item) => /RagdollController/i.test(item.name)));
