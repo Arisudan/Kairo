@@ -26,6 +26,13 @@ async function enterGame(page) {
     { timeout: 120000 },
   );
   await page.waitForFunction(() => Boolean(window.__KAIRO_STARTUP__), { timeout: 120000 });
+  const player = await page.evaluate(() => ({
+    position: window.__KAIRO__.playerPos,
+    avatarReady: window.__KAIRO__.playerAvatarReady,
+  }));
+  assert(Array.isArray(player.position) && player.position.every(Number.isFinite),
+    'The first playable frame needs a finite, controllable player position');
+  assert(typeof player.avatarReady === 'boolean', 'The first-playable avatar readiness flag is missing');
 }
 
 function percentile(values, fraction) {
@@ -37,6 +44,7 @@ function percentile(values, fraction) {
 function startupSummary(metrics) {
   return {
     timeToFirstPlayableMs: metrics.timeToFirstPlayableMs,
+    avatarReadyAtFirstPlayable: metrics.avatarReadyAtFirstPlayable,
     transferBytes: metrics.transferBytes,
     encodedBytes: metrics.encodedBytes,
     decodedBytes: metrics.decodedBytes,
