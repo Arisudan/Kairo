@@ -183,7 +183,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   setBootPhase('Loading the coastal township…');
   const islandRoots = await Promise.all(island.models.map(async (file, i) => {
     setBootPhase('Loading ' + file.replace('.glb', '') + ' (' + (i + 1) + '/' + island.models.length + ')…');
-    const gltf = await loader.loadAsync(cleanBase + '/models/' + file);
+    const gltf = await loader.loadAsync(cleanBase + '/models/' + file, (progress) => {
+      if (!progress.lengthComputable || progress.total <= 0) return;
+      document.dispatchEvent(new CustomEvent('kairo:progress', {
+        detail: {
+          file,
+          loaded: progress.loaded,
+          total: progress.total,
+          percent: progress.loaded / progress.total,
+        },
+      }));
+    });
     const root = gltf.scene;
     root.updateMatrixWorld(true);
     root.traverse((obj) => {
@@ -326,6 +336,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest('input, textarea, select, button, a, [contenteditable="true"], [role="button"]')) return;
+    const entryOverlay = document.getElementById('entry-screen');
+    if (entryOverlay && !entryOverlay.hidden && !entryOverlay.classList.contains('is-exiting')) return;
     keys.add(e.code);
     if (e.repeat) return;
     if (e.code === 'Escape') {
