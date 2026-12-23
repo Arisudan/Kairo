@@ -215,7 +215,7 @@ try {
   await page.locator('#entry-name').focus();
   const profileFocus = await page.evaluate(() => ({
     activeId: document.activeElement?.id ?? null,
-    entryHidden: (document.getElementById('entry-screen') as HTMLElement).hidden,
+    entryHidden: document.getElementById('entry-screen')?.hidden ?? true,
     entryExiting: document.getElementById('entry-screen')?.classList.contains('is-exiting') ?? false,
   }));
   assert(profileFocus.activeId === 'entry-name' && !profileFocus.entryHidden && !profileFocus.entryExiting,
