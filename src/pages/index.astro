@@ -71,7 +71,7 @@ import '../styles/world.css';
           <p class="entry-state-label">PREPARING YOUR WORLD</p>
           <h2 id="entry-loading-title">Bringing KAIRO to life</h2>
           <p id="entry-loading-stage">Preparing the game engine…</p>
-          <div class="entry-progress-track"><span></span></div>
+          <div id="entry-progress-track" class="entry-progress-track"><span></span></div>
           <small>Large world assets load only after you enter. Residents and your second avatar join in the background.</small>
         </div>
         <div id="entry-fatal-error" class="entry-fatal-error" hidden role="alert">
@@ -180,6 +180,8 @@ import '../styles/world.css';
     const loadingPanel = document.getElementById('entry-loading') as HTMLElement;
     const fatalPanel = document.getElementById('entry-fatal-error') as HTMLElement;
     const loadingStage = document.getElementById('entry-loading-stage') as HTMLElement;
+    const progressTrack = document.getElementById('entry-progress-track') as HTMLElement;
+    const startupPhases: Array<{ phase: string; atMs: number }> = [];
     const playButton = document.getElementById('entry-play') as HTMLButtonElement;
     let selectedGender: 'male' | 'female' = 'male';
     let profile = parseProfile(localStorage.getItem(PROFILE_STORAGE_KEY));
@@ -298,6 +300,24 @@ import '../styles/world.css';
     });
     document.getElementById('entry-retry')?.addEventListener('click', () => location.reload());
 
+    window.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || entry.classList.contains('is-exiting') || !entry.isConnected) return;
+      if (!fatalPanel.hidden) {
+        if (profile) showWelcome(); else showForm(false);
+        return;
+      }
+      if (!loadingPanel.hidden) return; // Do not abandon a boot that is still initializing.
+      if (!form.hidden) {
+        if (profile) showWelcome();
+        else nameInput.blur();
+        return;
+      }
+      if (!welcome.hidden && gameStarted) {
+        document.documentElement.classList.add('world-on');
+        entry.classList.add('is-exiting');
+      }
+    });
+
     const finishEntry = () => {
       if (!entry.isConnected || entry.classList.contains('is-exiting')) return;
       gameStarted = true;
@@ -305,23 +325,61 @@ import '../styles/world.css';
         performance.mark('kairo:first-playable');
         performance.measure('kairo:time-to-first-playable', 'kairo:play-click', 'kairo:first-playable');
       } catch {}
+      const clickTime = performance.getEntriesByName('kairo:play-click')[0]?.startTime ?? 0;
       const resources = performance.getEntriesByType('resource')
-        .filter((item) => item.name.includes('.glb') || item.name.includes('.wasm'));
-      const encodedBytes = resources.reduce((sum, item) => sum + ((item as PerformanceResourceTiming).encodedBodySize || 0), 0);
+        .filter((item) => item.startTime >= clickTime)
+        .map((item) => {
+          const resource = item as PerformanceResourceTiming;
+          return {
+            name: item.name,
+            startMs: Number(item.startTime.toFixed(1)),
+            durationMs: Number(item.duration.toFixed(1)),
+            transferBytes: resource.transferSize || 0,
+            encodedBytes: resource.encodedBodySize || 0,
+            decodedBytes: resource.decodedBodySize || 0,
+          };
+        });
+      const heavyResources = resources.filter((item) => /\\.(?:glb|wasm)(?:$|\\?)/i.test(item.name));
+      const heavyEncodedBytes = heavyResources.reduce((sum, item) => sum + item.encodedBytes, 0);
+      const heavyTransferBytes = heavyResources.reduce((sum, item) => sum + item.transferBytes, 0);
       (window as Window & { __KAIRO_STARTUP__?: unknown }).__KAIRO_STARTUP__ = {
         landingVisibleMs: performance.getEntriesByName('kairo:landing-visible')[0]?.startTime ?? 0,
-        playClickMs: performance.getEntriesByName('kairo:play-click')[0]?.startTime ?? 0,
+        playClickMs: clickTime,
+        firstSceneRenderMs: performance.getEntriesByName('kairo:first-scene-render')[0]?.startTime ?? null,
+        firstPlayableMs: performance.getEntriesByName('kairo:first-playable')[0]?.startTime ?? null,
         timeToFirstPlayableMs: performance.getEntriesByName('kairo:time-to-first-playable').at(-1)?.duration ?? null,
-        heavyResourceCount: resources.length,
-        heavyEncodedBytes: encodedBytes,
-        heavyResources: resources.map((item) => ({ name: item.name, bytes: (item as PerformanceResourceTiming).encodedBodySize || 0 })),
+        phaseTimeline: startupPhases.slice(),
+        resourceCount: resources.length,
+        transferBytes: resources.reduce((sum, item) => sum + item.transferBytes, 0),
+        encodedBytes: resources.reduce((sum, item) => sum + item.encodedBytes, 0),
+        decodedBytes: resources.reduce((sum, item) => sum + item.decodedBytes, 0),
+        heavyResourceCount: heavyResources.length,
+        heavyEncodedBytes,
+        heavyTransferBytes,
+        heavyResources,
+        resources,
       };
       entry.classList.add('is-exiting');
     };
     document.addEventListener('kairo:first-render', finishEntry, { once: true });
     document.addEventListener('kairo:loading', (event) => {
       const custom = event as CustomEvent<{ phase?: string }>;
-      if (custom.detail?.phase && !loadingPanel.hidden) loadingStage.textContent = custom.detail.phase;
+      if (!custom.detail?.phase) return;
+      startupPhases.push({ phase: custom.detail.phase, atMs: Number(performance.now().toFixed(1)) });
+      try { performance.mark('kairo:phase-' + startupPhases.length); } catch {}
+      if (!loadingPanel.hidden) {
+        loadingStage.textContent = custom.detail.phase;
+        progressTrack.classList.remove('is-determinate');
+        progressTrack.style.removeProperty('--entry-progress');
+      }
+    });
+    document.addEventListener('kairo:progress', (event) => {
+      const detail = (event as CustomEvent<{ file: string; loaded: number; total: number; percent: number }>).detail;
+      if (!detail || !loadingPanel || loadingPanel.hidden || !Number.isFinite(detail.percent)) return;
+      const percent = Math.max(0, Math.min(100, Math.round(detail.percent * 100)));
+      progressTrack.classList.add('is-determinate');
+      progressTrack.style.setProperty('--entry-progress', percent + '%');
+      loadingStage.textContent = 'Downloading ' + detail.file + ' · ' + percent + '%';
     });
     document.addEventListener('kairo:open-menu', () => {
       entry.hidden = false;
