@@ -173,6 +173,11 @@ export class CharacterController {
         standIn.position.copy(position);
         standIn.rotation.set(0, yaw, 0);
       }
+      // Every path that shows the explorer comes through here, including a late model load.
+      if (isPlayer && this.driving) {
+        standIn.visible = false;
+        if (rig) rig.root.visible = false;
+      }
     }
     // Keep the not-yet-loaded companion stand-in visible at its saved position.
     const partnerRig = this.rigs[partnerGender];
@@ -301,8 +306,7 @@ export class CharacterController {
   setDriving(driving: boolean) {
     this.driving = driving;
     this.charPhys?.setEnabled(!driving);
-    const rig = this.rigs[this.currentGender];
-    if (rig) rig.root.visible = !driving;
+    this.syncRigTransforms();
   }
 
   private undoProceduralOffsets() {
