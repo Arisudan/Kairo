@@ -40,6 +40,53 @@ async function enterGame(page) {
     `Exactly one of stand-in or authored avatar should represent the player: ${JSON.stringify(player)}`);
 }
 
+// Tab stays inside the dialog, and closing gives focus back to whatever opened it.
+async function checkMapFocus(page, label) {
+  await page.locator('#w-map-open').press('Enter');
+  const focused = () => page.evaluate(() => {
+    const a = document.activeElement;
+    return { inside: Boolean(a?.closest('#w-map')), name: a?.getAttribute('aria-label') || a?.dataset?.id || a?.id || '' };
+  });
+  assert((await focused()).name === 'Close map', `${label}: the map should open with focus on Close`);
+  await page.keyboard.press('Shift+Tab');
+  const last = await focused();
+  assert(last.inside && last.name !== 'Close map', `${label}: Shift+Tab left the map: ${JSON.stringify(last)}`);
+  await page.keyboard.press('Tab');
+  const wrapped = await focused();
+  assert(wrapped.name === 'Close map', `${label}: Tab did not wrap to the first control: ${JSON.stringify(wrapped)}`);
+  await page.keyboard.press('Escape');
+  assert((await page.evaluate(() => document.activeElement?.id)) === 'w-map-open',
+    `${label}: closing the map did not restore focus`);
+}
+
+// Real touch input, so the drag and pinch go through the browser's own pointer events.
+async function checkMapGestures(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const view = async () => (await page.getAttribute('#w-map .wmap-svg', 'viewBox')).split(' ').map(Number);
+  const box = await page.locator('#w-map .wmap-svg').boundingBox();
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 3;
+  const touch = async (frames) => {
+    for (const [i, points] of frames.entries()) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: i ? 'touchMove' : 'touchStart',
+        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const steps = [0, 1, 2, 3, 4, 5];
+  const fitted = await view();
+  await touch(steps.map((i) => [[cx - 30 - i * 12, cy], [cx + 30 + i * 12, cy]]));
+  const pinched = await view();
+  assert(pinched[2] < fitted[2] * 0.7, `Pinch did not zoom the map: ${fitted[2]} -> ${pinched[2]}`);
+  await touch(steps.map((i) => [[cx - i * 14, cy]]));
+  const dragged = await view();
+  assert(dragged[0] > pinched[0] + 0.5 && dragged[2] === pinched[2], `Drag did not pan the map: ${pinched} -> ${dragged}`);
+  await cdp.detach();
+  return { fittedWidth: fitted[2], pinchedWidth: pinched[2], pannedBy: Number((dragged[0] - pinched[0]).toFixed(2)) };
+}
+
 // World Map: open and close, search, select and preview a route. Run on desktop and phone.
 async function checkWorldMap(page, label) {
   const dialog = page.locator('#w-map .wmap-panel');
@@ -275,6 +322,7 @@ try {
   // Town View: "Walk there" follows the previewed route with the game's own click-to-move.
   {
     const start = await page.evaluate(() => window.__KAIRO__.playerPos);
+    await checkMapFocus(page, 'desktop');
     const preview = await checkWorldMap(page, 'desktop');
     await page.click('#w-map .wmap-go');
     await page.evaluate(() => window.__KAIRO__.stepSimulation(30, 0.05));
@@ -964,6 +1012,7 @@ try {
   await mPage.screenshot({ path: path.join(OUT, 'world-mobile-390x844.png') });
   results.checks.mobileWorld = { canvas, touchMovedMeters: Number(touchMoved.toFixed(3)), overflowPx: overflow };
   results.checks.worldMapMobile = await checkWorldMap(mPage, 'mobile');
+  results.checks.worldMapGestures = await checkMapGestures(mPage);
   await mPage.click('#w-map .wmap-close');
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(false));
   const ragdollBeforeRequest = await mPage.evaluate(() =>
