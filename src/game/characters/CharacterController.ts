@@ -130,7 +130,17 @@ export class CharacterController {
     if (pending) return pending;
 
     const loading = (async () => {
-      const gltf = await this.loader.loadAsync(`${this.baseUrl}/models/characters/${gender}.glb`);
+      const gltf = await this.loader.loadAsync(`${this.baseUrl}/models/characters/${gender}.glb`, (progress) => {
+        if (!progress.lengthComputable || progress.total <= 0) return;
+        document.dispatchEvent(new CustomEvent('kairo:progress', {
+          detail: {
+            file: gender + ' explorer',
+            loaded: progress.loaded,
+            total: progress.total,
+            percent: progress.loaded / progress.total,
+          },
+        }));
+      });
       const root = gltf.scene;
       root.traverse((o) => {
         if (o instanceof Mesh) {
