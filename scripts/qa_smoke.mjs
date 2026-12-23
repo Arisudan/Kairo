@@ -13,6 +13,20 @@ function assert(cond, msg) {
   if (!cond) throw new Error(`Assertion failed: ${msg}`);
 }
 
+const QA_PROFILE = { version: 1, name: 'QA Scout', gender: 'male' };
+async function seedProfile(context) {
+  await context.addInitScript((profile) => {
+    localStorage.setItem('kairo_profile_v1', JSON.stringify(profile));
+  }, QA_PROFILE);
+}
+async function enterGame(page) {
+  await page.locator('#entry-play').click();
+  await page.waitForFunction(
+    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
+    { timeout: 120000 },
+  );
+}
+
 const preview = spawn('npx', ['astro', 'preview', '--port', String(PORT), '--host', '127.0.0.1'], {
   stdio: 'ignore',
   detached: true,
@@ -35,6 +49,7 @@ try {
     args: ['--use-gl=angle', '--use-angle=swiftshader'],
   });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await seedProfile(context);
   const page = await context.newPage();
 
   page.on('console', (msg) => {
@@ -45,13 +60,18 @@ try {
     results.failedRequests.push(`${req.method()} ${req.url()} -> ${req.failure()?.errorText}`);
   });
 
+  const prePlayHeavy = [];
+  page.on('request', (request) => {
+    if (/\\.(?:glb|wasm)(?:$|\\?)/i.test(request.url())) prePlayHeavy.push(request.url());
+  });
   await page.goto(URL, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(
-    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
-    { timeout: 25000 },
-  );
+  await page.locator('#entry-screen').waitFor({ state: 'visible' });
+  assert(await page.locator('#entry-play').isVisible(), 'Entry screen did not show the saved QA profile');
+  await page.waitForTimeout(250);
+  assert(prePlayHeavy.length === 0, `Heavy game assets requested before Play: ${prePlayHeavy.join(', ')}`);
+  results.checks.entryShell = { visibleBeforePlay: true, heavyRequestsBeforePlay: prePlayHeavy.length };
+  await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
-  await page.click('#w-start');
 
   const navTexts = await page.$$eval('nav.r-nav button', (els) => els.map((e) => e.textContent?.trim()));
   assert(
@@ -64,23 +84,37 @@ try {
   assert(regCheck.ok === true, `Registry invalid: ${JSON.stringify(regCheck.errors)}`);
   results.checks.registryValidation = regCheck;
 
-  // Fallback pages are KAIRO only: 3D switched off, and no WebGL
-  for (const [label, query, noGL] of [['3D off', '?3d=0', false], ['no WebGL', '', true]]) {
+  // Entry shell must stay lightweight with 3D off and on browsers without WebGL 2.
+  {
     const other = await browser.newPage();
-    if (noGL) await other.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
-    await other.goto(URL + query);
-    const text = await other.textContent('body');
-    assert(await other.locator('#fallback-note').isVisible(), `${label}: fallback not shown`);
-    assert(!/SweepSAR|Walle|Drone 1\.5|QuickSplit|Journey|Projects|Say hello|IEEE/.test(text), `${label}: portfolio content present`);
-    assert((await other.locator('#mode-toggle').isVisible()) === !noGL, `${label}: wrong Enter KAIRO visibility`);
+    await seedProfile(other.context());
+    await other.goto(URL + '?3d=0');
+    assert(await other.locator('#entry-screen').isVisible(), '3D-off entry shell not visible');
+    const beforePlay = await other.evaluate(() => performance.getEntriesByType('resource')
+      .filter((r) => /\\.(?:glb|wasm)(?:$|\\?)/i.test(r.name)).map((r) => r.name));
+    assert(beforePlay.length === 0, '3D-off entry requested heavy assets');
+    await other.close();
+  }
+  {
+    const other = await browser.newPage();
+    await seedProfile(other.context());
+    await other.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+    await other.goto(URL);
+    assert(await other.locator('#entry-screen').isVisible(), 'No-WebGL entry shell not visible');
+    await other.click('#entry-play');
+    assert(await other.locator('#entry-fatal-error').isVisible(), 'No-WebGL Play should show an explicit error');
+    const heavy = await other.evaluate(() => performance.getEntriesByType('resource')
+      .filter((r) => /\\.(?:glb|wasm)(?:$|\\?)/i.test(r.name)).map((r) => r.name));
+    assert(heavy.length === 0, `No-WebGL browser downloaded game assets: ${heavy.join(', ')}`);
     await other.close();
   }
 
   // The player faces the way they travel (rigs look along +Z). Own page: walking advances the economy.
-  const walker = await (await browser.newContext()).newPage();
+  const walkerContext = await browser.newContext();
+  await seedProfile(walkerContext);
+  const walker = await walkerContext.newPage();
   await walker.goto(URL);
-  await walker.waitForFunction(() => window.__KAIRO__, null, { timeout: 120000 });
-  await walker.click('#w-start');
+  await enterGame(walker);
   await walker.evaluate(() => window.__KAIRO__.setManualStepping(true));
   await walker.click('#w-mode-adv');
   // A spot with nothing to bump into, so travel must match the pressed direction exactly
@@ -331,10 +365,7 @@ try {
     }));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(
-    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
-    { timeout: 25000 },
-  );
+  await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const sanitized = await page.evaluate(() => ({
     saveVersion: window.__KAIRO__.saveVersion,
@@ -371,7 +402,7 @@ try {
   // Null/array JSON save pollution + legacy v1 preservation
   await page.evaluate(() => localStorage.setItem('kairo_save_v1', JSON.stringify([1, 2, 3])));
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  await enterGame(page);
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected array save fallback to DEFAULT_SAVE');
 
   // Legacy arisudan_world_save_v1 migration + explicit reset does not resurrect legacy key
@@ -386,7 +417,7 @@ try {
     }));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const legacyMigrated = await page.evaluate(() => ({
     migratedFrom: window.__KAIRO__.migratedFrom,
@@ -402,7 +433,7 @@ try {
     window.__KAIRO__.resetSave();
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  await enterGame(page);
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected reset to prevent legacy save resurrection');
 
   await page.evaluate(() => {
@@ -415,7 +446,7 @@ try {
     }));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const v1Preserved = await page.evaluate(() => ({
     character: window.__KAIRO__.character,
@@ -446,18 +477,16 @@ try {
 
   // Mobile 390x844
   const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await seedProfile(mCtx);
   const mPage = await mCtx.newPage();
   mPage.on('console', (msg) => {
     if (msg.type() === 'error') results.consoleErrors.push(`[mobile] ${msg.text()}`);
   });
   mPage.on('pageerror', (err) => results.pageErrors.push(`[mobile] ${err}`));
   await mPage.goto(URL, { waitUntil: 'domcontentloaded' });
-  await mPage.waitForFunction(
-    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
-    { timeout: 25000 },
-  );
+  await mPage.locator('#entry-screen').waitFor({ state: 'visible' });
+  await enterGame(mPage);
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
-  await mPage.click('#w-start');
   await mPage.click('#w-nav-community');
   await mCtx.close();
   await browser.close();
