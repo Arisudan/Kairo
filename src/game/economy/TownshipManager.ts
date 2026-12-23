@@ -1,6 +1,7 @@
 import type { EventBus } from '../core/EventBus';
 import type { GameState } from '../core/GameState';
 import type { SaveManager } from '../save/SaveManager';
+import type { SaveData } from '../core/types';
 
 export type TownPlotDef = {
   id: string;
@@ -155,17 +156,13 @@ export class TownshipManager {
       return check;
     }
     const recipe = TOWN_RECIPES[recipeId];
-    this.state.addResource('planks', -recipe.planksCost);
-    this.state.addCurrency(-recipe.coinsCost);
-    this.state.addReputation(recipe.repReward);
-
     const plots = {
       ...this.save.data.plots,
       [plotId]: { buildingId: recipe.id, stage: 'built' as const },
     };
-    this.save.update({ plots });
+    const failed = this.commitTrade(-recipe.planksCost, -recipe.coinsCost, recipe.repReward, { plots });
+    if (failed) return failed;
     this.bus.emit('township:changed', { plotId, buildingId: recipe.id });
-    this.bus.emit('economy:changed', { currency: this.state.currency, reputation: this.state.reputation });
     this.bus.emit('toast', { message: `Built ${recipe.name} on ${plotId} (+${recipe.repReward} rep)` });
     return { ok: true };
   }
@@ -195,14 +192,29 @@ export class TownshipManager {
       return check;
     }
     const order = TOWN_ORDERS.find((o) => o.id === orderId)!;
-    this.state.addResource('planks', -order.requiredPlanks);
-    this.state.addCurrency(order.coinReward);
-    this.state.addReputation(order.repReward);
     const completedOrders = [...this.save.data.completedOrders, order.id];
-    this.save.update({ completedOrders });
+    const failed = this.commitTrade(-order.requiredPlanks, order.coinReward, order.repReward, { completedOrders });
+    if (failed) return failed;
     this.bus.emit('township:changed', { orderId: order.id });
-    this.bus.emit('economy:changed', { currency: this.state.currency, reputation: this.state.reputation });
     this.bus.emit('toast', { message: `Order complete: +${order.coinReward} coins, +${order.repReward} rep` });
     return { ok: true };
+  }
+
+  /** Saves planks, coins, reputation and the township change in one write. Returns the failure, if any. */
+  private commitTrade(planks: number, coins: number, rep: number, patch: Partial<SaveData>): ActionResult | null {
+    const { inventory, currency, reputation } = this.save.data;
+    const next = {
+      inventory: { ...inventory, planks: Math.max(0, (inventory.planks ?? 0) + planks) },
+      currency: Math.max(0, currency + coins),
+      reputation: Math.max(0, reputation + rep),
+    };
+    if (!this.save.commit({ ...patch, ...next })) {
+      const reason = 'Blocked: could not save, nothing was changed';
+      this.bus.emit('toast', { message: reason });
+      return { ok: false, reason };
+    }
+    this.bus.emit('inventory:changed', { inventory: next.inventory });
+    this.bus.emit('economy:changed', { currency: next.currency, reputation: next.reputation });
+    return null;
   }
 }

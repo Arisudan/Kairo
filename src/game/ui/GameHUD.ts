@@ -52,6 +52,11 @@ export class GameHUD {
     this.bus.on('inventory:changed', () => this.render());
     this.bus.on('building:upgraded', () => this.render());
     this.bus.on('township:changed', () => this.render());
+    // Only the count is rewritten, so open menus and keyboard focus in the panel survive production ticks.
+    this.bus.on('production:changed', ({ buildingId, ready }) => {
+      const el = this.panel.querySelector(`[data-ready="${buildingId}"]`);
+      if (el) el.textContent = String(ready);
+    });
 
     this.render();
   }
@@ -121,7 +126,7 @@ export class GameHUD {
           const ready = this.economy.getReadyCount(b.id);
           return `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:rgba(74,61,51,0.05);border-radius:10px;font-size:12px;">
-              <div><b>${b.name}</b> <span style="opacity:.7">Lv.${lv} · ${b.produces} (${ready})</span></div>
+              <div><b>${b.name}</b> <span style="opacity:.7">Lv.${lv} · ${b.produces} (<span data-ready="${b.id}">${ready}</span>)</span></div>
               <div style="display:flex;gap:4px;">
                 <button type="button" data-collect="${b.id}" style="padding:3px 7px;border-radius:7px;background:#2a2521;color:#fff6e3;">Collect</button>
                 <button type="button" data-upgrade="${b.id}" style="padding:3px 7px;border-radius:7px;background:#e8dfd1;">Up (${lv * 120})</button>

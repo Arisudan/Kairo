@@ -80,10 +80,13 @@ export class EconomyManager {
     if (!b) return 0;
     const qty = this.readyQueue[buildingId] ?? 0;
     if (qty <= 0) return 0;
-    this.readyQueue[buildingId] = 0;
-    this.state.setReadyQueue({ ...this.readyQueue });
-    this.state.addResource(b.produces, qty);
-    this.state.addCurrency(qty * 15);
+    const next = { ...this.readyQueue, [buildingId]: 0 };
+    if (!this.state.collectProduction(next, b.produces, qty, qty * 15)) {
+      this.bus.emit('toast', { message: 'Could not save, nothing was collected' });
+      return 0;
+    }
+    this.readyQueue = next;
+    this.bus.emit('production:changed', { buildingId, ready: 0 });
     this.bus.emit('toast', { message: `Collected +${qty} ${b.produces} (+${qty * 15} coins)` });
     return qty;
   }
@@ -125,6 +128,7 @@ export class EconomyManager {
         this.timers[b.id] = 0;
         this.readyQueue[b.id] = q + 1;
         this.state.setReadyQueue({ ...this.readyQueue });
+        this.bus.emit('production:changed', { buildingId: b.id, ready: q + 1 });
       }
     }
   }

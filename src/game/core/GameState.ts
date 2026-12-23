@@ -23,6 +23,16 @@ export class GameState {
     this.save.update({ readyQueue });
   }
 
+  /** Takes a finished batch in one write: queue, resource and coins all change, or none do. */
+  collectProduction(readyQueue: Record<string, number>, resource: string, qty: number, coins: number): boolean {
+    const inventory = { ...this.save.data.inventory, [resource]: (this.save.data.inventory[resource] ?? 0) + qty };
+    const currency = Math.max(0, this.save.data.currency + coins);
+    if (!this.save.commit({ readyQueue, inventory, currency })) return false;
+    this.bus.emit('inventory:changed', { inventory });
+    this.bus.emit('economy:changed', { currency, reputation: this.save.data.reputation });
+    return true;
+  }
+
   get inventory(): Record<string, number> {
     return this.save.data.inventory;
   }
