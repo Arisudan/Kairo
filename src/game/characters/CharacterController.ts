@@ -1,10 +1,10 @@
-import { Group, Mesh, Vector3 } from 'three';
+import { BoxGeometry, CapsuleGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharacterGender } from '../core/types';
 import type { NavigationManager } from '../navigation/NavigationManager';
 import { CharacterPhysics } from '../physics/CharacterPhysics';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
-import { RagdollController } from '../physics/RagdollController';
+import type { RagdollController } from '../physics/RagdollController';
 import { AnimationManager } from './AnimationManager';
 import { alignment, approachSpeed, gait, headingTo, turnToward } from './locomotion';
 import { FacialAnimationManager, type FacialEmotion } from './FacialAnimationManager';
@@ -29,13 +29,17 @@ export type InputState = {
 export class CharacterController {
   readonly group = new Group();
   private rigs: Partial<Record<CharacterGender, RigBundle>> = {};
+  private placeholders!: Record<CharacterGender, Group>;
   private currentGender: CharacterGender = 'male';
   private loader = new GLTFLoader();
+  private failedRigs = new Set<CharacterGender>();
+  private rigLoads = new Map<CharacterGender, Promise<void>>();
   private baseUrl: string;
 
   private phys: PhysicsWorld | null = null;
   private charPhys: CharacterPhysics | null = null;
   private ragdoll: RagdollController | null = null;
+  private ragdollLoading: Promise<void> | null = null;
 
   readonly position = new Vector3(-1.2, 0.16, 2.2);
   yaw = 0;
@@ -69,15 +73,57 @@ export class CharacterController {
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl.replace(/\/$/, '');
+    this.placeholders = {
+      male: this.createLoadingExplorer('male'),
+      female: this.createLoadingExplorer('female'),
+    };
+    this.group.add(this.placeholders.male, this.placeholders.female);
+    this.syncRigTransforms();
+  }
+
+  /**
+   * Lightweight, fully controllable stand-in used while the selected 3D avatar
+   * downloads. It is replaced in-place by the authored GLB when that finishes.
+   */
+  private createLoadingExplorer(gender: CharacterGender): Group {
+    const root = new Group();
+    root.name = `LoadingExplorer_${gender}`;
+    const jacket = new MeshStandardMaterial({
+      color: gender === 'male' ? 0x2e7180 : 0x9a5878,
+      roughness: 0.92,
+    });
+    const trousers = new MeshStandardMaterial({
+      color: gender === 'male' ? 0x263849 : 0x3b426d,
+      roughness: 0.96,
+    });
+    const skin = new MeshStandardMaterial({ color: 0xc99570, roughness: 0.96 });
+    const pack = new MeshStandardMaterial({ color: 0xc58c4a, roughness: 0.92 });
+    const add = (geometry: BoxGeometry | CapsuleGeometry | SphereGeometry, material: MeshStandardMaterial, x: number, y: number, z: number, rz = 0) => {
+      const mesh = new Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.z = rz;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      root.add(mesh);
+      return mesh;
+    };
+
+    add(new CapsuleGeometry(0.205, 0.54, 3, 8), jacket, 0, 0.98, 0);
+    add(new SphereGeometry(0.135, 10, 8), skin, 0, 1.49, 0.005);
+    add(new BoxGeometry(0.26, 0.30, 0.13), pack, 0, 0.98, -0.205);
+    add(new CapsuleGeometry(0.075, 0.40, 3, 7), trousers, -0.105, 0.36, 0, -0.035);
+    add(new CapsuleGeometry(0.075, 0.40, 3, 7), trousers, 0.105, 0.36, 0, 0.035);
+    add(new CapsuleGeometry(0.065, 0.40, 3, 7), jacket, -0.275, 0.99, 0, -0.16);
+    add(new CapsuleGeometry(0.065, 0.40, 3, 7), jacket, 0.275, 0.99, 0, 0.16);
+    return root;
   }
 
   attachPhysics(phys: PhysicsWorld) {
     this.phys = phys;
     if (phys.isReady) {
+      // Capsule collision is essential for play; articulated ragdoll is an optional,
+      // separately loaded feature and is created only when the player requests it.
       this.charPhys = new CharacterPhysics(phys, this.position, 0.24, 0.42);
-      this.ragdoll = new RagdollController(phys);
-      const rig = this.rigs[this.currentGender];
-      if (rig) this.ragdoll.bindSkeleton(rig.root);
     }
   }
 
@@ -93,25 +139,51 @@ export class CharacterController {
     this.partnerPos.set(partnerPos[0], partnerPos[1], partnerPos[2]);
     this.partnerYaw = partnerYaw;
 
-    await Promise.all([this.loadRig('male'), this.loadRig('female')]);
+    // Both explorers are immediately visible and controllable as lightweight stand-ins.
+    // The selected authored GLB streams in parallel with the city and physics; it never
+    // blocks the first interactive frame.
     this.currentGender = initialGender;
     this.syncRigTransforms();
     if (this.charPhys) this.charPhys.teleport(this.position);
+    // A failed load leaves the stand-in in play; loadRig records it in failedRigs.
+    void this.loadRig(initialGender).then(() => {
+      this.syncRigTransforms();
+      document.dispatchEvent(new CustomEvent('kairo:avatar-ready', { detail: { gender: initialGender } }));
+    }).catch((error) => {
+      console.error('Selected explorer model failed to load; keeping the playable stand-in:', error);
+      document.dispatchEvent(new CustomEvent('kairo:avatar-error', { detail: { gender: initialGender } }));
+    });
   }
 
   private syncRigTransforms() {
-    const active = this.rigs[this.currentGender];
     const partnerGender: CharacterGender = this.currentGender === 'male' ? 'female' : 'male';
-    const partner = this.rigs[partnerGender];
-    if (active) {
-      active.root.visible = true;
-      active.root.position.copy(this.position);
-      active.root.rotation.set(0, this.yaw, 0);
+    for (const gender of ['male', 'female'] as const) {
+      const isPlayer = gender === this.currentGender;
+      const rig = this.rigs[gender];
+      const standIn = this.placeholders[gender];
+      const position = isPlayer ? this.position : this.partnerPos;
+      const yaw = isPlayer ? this.yaw : this.partnerYaw;
+      if (rig) {
+        rig.root.visible = true;
+        rig.root.position.copy(position);
+        rig.root.rotation.set(0, yaw, 0);
+        standIn.visible = false;
+      } else {
+        standIn.visible = true;
+        standIn.position.copy(position);
+        standIn.rotation.set(0, yaw, 0);
+      }
+      // Every path that shows the explorer comes through here, including a late model load.
+      if (isPlayer && this.driving) {
+        standIn.visible = false;
+        if (rig) rig.root.visible = false;
+      }
     }
-    if (partner) {
-      partner.root.visible = true;
-      partner.root.position.copy(this.partnerPos);
-      partner.root.rotation.set(0, this.partnerYaw, 0);
+    // Keep the not-yet-loaded companion stand-in visible at its saved position.
+    const partnerRig = this.rigs[partnerGender];
+    if (!partnerRig) {
+      this.placeholders[partnerGender].position.copy(this.partnerPos);
+      this.placeholders[partnerGender].rotation.set(0, this.partnerYaw, 0);
     }
   }
 
@@ -122,28 +194,63 @@ export class CharacterController {
     };
   }
 
-  private async loadRig(gender: CharacterGender) {
+  private async loadRig(gender: CharacterGender): Promise<void> {
     if (this.rigs[gender]) return;
-    const gltf = await this.loader.loadAsync(`${this.baseUrl}/models/characters/${gender}.glb`);
-    const root = gltf.scene;
-    root.traverse((o) => {
-      if (o instanceof Mesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    });
+    const pending = this.rigLoads.get(gender);
+    if (pending) return pending;
 
-    const anim = new AnimationManager(root, gltf.animations);
-    const facial = new FacialAnimationManager();
-    facial.bind(root);
-    const footIK = new FootIKController();
-    footIK.bind(root);
-    const secondary = new SecondaryMotionManager();
-    secondary.bind(root);
+    const loading = (async () => {
+      const gltf = await this.loader.loadAsync(`${this.baseUrl}/models/characters/${gender}.glb`, (progress) => {
+        if (!progress.lengthComputable || progress.total <= 0) return;
+        document.dispatchEvent(new CustomEvent('kairo:progress', {
+          detail: {
+            file: gender + ' explorer',
+            loaded: progress.loaded,
+            total: progress.total,
+            percent: progress.loaded / progress.total,
+          },
+        }));
+      });
+      const root = gltf.scene;
+      root.traverse((o) => {
+        if (o instanceof Mesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
 
-    root.visible = false;
-    this.group.add(root);
-    this.rigs[gender] = { root, anim, facial, footIK, secondary };
+      const anim = new AnimationManager(root, gltf.animations);
+      const facial = new FacialAnimationManager();
+      facial.bind(root);
+      const footIK = new FootIKController();
+      footIK.bind(root);
+      const secondary = new SecondaryMotionManager();
+      secondary.bind(root);
+
+      // Keep a streamed inactive avatar hidden until the player switches to it.
+      root.visible = false;
+      this.group.add(root);
+      this.rigs[gender] = { root, anim, facial, footIK, secondary };
+      this.syncRigTransforms();
+    })();
+
+    this.rigLoads.set(gender, loading);
+    this.failedRigs.delete(gender);
+    try {
+      await loading;
+    } catch (error) {
+      this.failedRigs.add(gender);
+      throw error;
+    } finally {
+      if (this.rigLoads.get(gender) === loading) this.rigLoads.delete(gender);
+    }
+  }
+
+  /** Streams the inactive avatar during idle time without making it visible prematurely. */
+  async preloadInactiveGender(): Promise<void> {
+    const inactive: CharacterGender = this.currentGender === 'male' ? 'female' : 'male';
+    await this.loadRig(inactive);
+    this.syncRigTransforms();
   }
 
   getActiveClipNames(): string[] {
@@ -158,6 +265,20 @@ export class CharacterController {
     return this.rigs[this.currentGender]?.facial.getMorphNames() ?? [];
   }
 
+  /** The authored GLB for the current explorer is in the scene. */
+  get isAuthoredAvatarReady(): boolean {
+    return Boolean(this.rigs[this.currentGender]);
+  }
+
+  /** The controllable low-poly stand-in is what the player currently sees. */
+  get isStandInActive(): boolean {
+    return !this.rigs[this.currentGender] && this.placeholders[this.currentGender].visible;
+  }
+
+  get authoredAvatarFailed(): boolean {
+    return this.failedRigs.has(this.currentGender);
+  }
+
   get ragdollState() {
     return this.ragdoll?.state ?? 'inactive';
   }
@@ -166,11 +287,14 @@ export class CharacterController {
     return this.currentGender;
   }
 
-  /** Moves the player and the physics capsule together. */
+  /** Moves the player and physics capsule together, cancelling all locomotion momentum. */
   teleport(pos: Vector3) {
     this.position.copy(pos);
     this.vy = 0;
     this.grounded = true;
+    this.speedNow = 0;
+    this.prevSpeed = 0;
+    this.yawDelta = 0;
     this.clearPath();
     this.charPhys?.teleport(pos);
     this.syncRigTransforms();
@@ -182,8 +306,7 @@ export class CharacterController {
   setDriving(driving: boolean) {
     this.driving = driving;
     this.charPhys?.setEnabled(!driving);
-    const rig = this.rigs[this.currentGender];
-    if (rig) rig.root.visible = !driving;
+    this.syncRigTransforms();
   }
 
   private undoProceduralOffsets() {
@@ -194,24 +317,24 @@ export class CharacterController {
     }
   }
 
-  setGender(gender: CharacterGender) {
+  async setGender(gender: CharacterGender): Promise<void> {
+    if (this.ragdollState !== 'inactive' || this.driving || this.currentGender === gender) return;
+    // The inactive avatar is requested only when the player actually switches.
+    await this.loadRig(gender);
     if (this.ragdollState !== 'inactive' || this.driving) return;
-    if (this.currentGender !== gender) {
-      const prevPos = this.position.clone();
-      const prevYaw = this.yaw;
-      this.position.copy(this.partnerPos);
-      this.yaw = this.partnerYaw;
-      this.partnerPos.copy(prevPos);
-      this.partnerYaw = prevYaw;
-      this.clearPath();
-      this.charPhys?.teleport(this.position);
-    }
+
+    const prevPos = this.position.clone();
+    const prevYaw = this.yaw;
+    this.position.copy(this.partnerPos);
+    this.yaw = this.partnerYaw;
+    this.partnerPos.copy(prevPos);
+    this.partnerYaw = prevYaw;
+    this.clearPath();
+    this.charPhys?.teleport(this.position);
     this.currentGender = gender;
     this.syncRigTransforms();
     const activeRig = this.rigs[gender];
-    if (activeRig && this.ragdoll) {
-      this.ragdoll.bindSkeleton(activeRig.root);
-    }
+    if (activeRig && this.ragdoll) this.ragdoll.bindSkeleton(activeRig.root);
   }
 
   setEmotion(emotion: FacialEmotion, talking = false) {
@@ -221,15 +344,37 @@ export class CharacterController {
     r.facial.setTalking(talking);
   }
 
-  triggerRagdoll(impulse = new Vector3(0, 1.4, -2.6)) {
-    const r = this.rigs[this.currentGender];
-    if (!this.ragdoll || !this.phys?.isReady || !r || this.ragdoll.state !== 'inactive') return;
+  private async ensureRagdoll(): Promise<RagdollController | null> {
+    if (this.ragdoll || !this.phys?.isReady) return this.ragdoll;
+    if (!this.ragdollLoading) {
+      this.ragdollLoading = (async () => {
+        const { RagdollController: Ragdoll } = await import('../physics/RagdollController');
+        if (!this.phys?.isReady || this.ragdoll) return;
+        const instance = new Ragdoll(this.phys);
+        const rig = this.rigs[this.currentGender];
+        if (rig) instance.bindSkeleton(rig.root);
+        this.ragdoll = instance;
+      })().finally(() => { this.ragdollLoading = null; });
+    }
+    await this.ragdollLoading;
+    return this.ragdoll;
+  }
+
+  async triggerRagdoll(impulse = new Vector3(0, 1.4, -2.6)): Promise<void> {
+    if (!this.phys?.isReady || this.ragdollState !== 'inactive') return;
+    // If the user asks for ragdoll before the detailed avatar has arrived, finish
+    // streaming that avatar first, then load the optional articulated-physics module.
+    await this.loadRig(this.currentGender);
+    const rig = this.rigs[this.currentGender];
+    if (!rig || this.ragdollState !== 'inactive') return;
+    const ragdoll = await this.ensureRagdoll();
+    if (!ragdoll || this.ragdollState !== 'inactive' || this.driving) return;
     this.clearPath();
     this.sitting = false;
     this.charPhys?.setEnabled(false);
-    this.ragdoll.bindSkeleton(r.root);
-    r.facial.setEmotion('surprised');
-    this.ragdoll.activate(this.position, this.yaw, impulse);
+    ragdoll.bindSkeleton(rig.root);
+    rig.facial.setEmotion('surprised');
+    ragdoll.activate(this.position, this.yaw, impulse);
   }
 
   setPath(waypoints: Vector3[]) {
@@ -456,6 +601,7 @@ export class CharacterController {
       rig.facial.update(dt, this.position, this.yaw, gazeTarget);
     }
     this.updateInactivePartner(dt, nav);
+    this.syncRigTransforms();
   }
 
   updateInactivePartner(dt: number, nav: NavigationManager) {
@@ -463,7 +609,6 @@ export class CharacterController {
     this.rigs[this.currentGender === 'male' ? 'female' : 'male']?.secondary.offsets.revert();
     const partnerGender: CharacterGender = this.currentGender === 'male' ? 'female' : 'male';
     const partner = this.rigs[partnerGender];
-    if (!partner) return;
 
     let moving = false;
     if (this.partnerPath.length > 0) {
@@ -501,17 +646,29 @@ export class CharacterController {
       }
     }
 
-    partner.root.position.copy(this.partnerPos);
-    partner.root.rotation.set(0, this.partnerYaw, 0);
-    partner.anim.play(moving ? 'Player_Walk' : 'Player_Breathe', 0.2, moving ? gait(1.35).timeScale : 1.0);
-    partner.anim.update(dt);
-    partner.facial.update(dt, this.partnerPos, this.partnerYaw, this.position);
-    partner.secondary.update(dt, moving ? 1.35 : 0, 0, 0);
+    const partnerRoot = partner?.root ?? this.placeholders[partnerGender];
+    partnerRoot.position.copy(this.partnerPos);
+    partnerRoot.rotation.set(0, this.partnerYaw, 0);
+    if (partner) {
+      partner.anim.play(moving ? 'Player_Walk' : 'Player_Breathe', 0.2, moving ? gait(1.35).timeScale : 1.0);
+      partner.anim.update(dt);
+      partner.facial.update(dt, this.partnerPos, this.partnerYaw, this.position);
+      partner.secondary.update(dt, moving ? 1.35 : 0, 0, 0);
+    }
   }
 
   dispose() {
     this.ragdoll?.dispose();
     this.charPhys?.dispose();
+    for (const standIn of Object.values(this.placeholders)) {
+      standIn.traverse((obj) => {
+        if (!(obj instanceof Mesh)) return;
+        obj.geometry.dispose();
+        const material = obj.material;
+        if (Array.isArray(material)) material.forEach((item) => item.dispose());
+        else material.dispose();
+      });
+    }
     (['male', 'female'] as CharacterGender[]).forEach((g) => {
       const r = this.rigs[g];
       if (!r) return;

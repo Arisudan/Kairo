@@ -7,10 +7,97 @@ import { chromium } from 'playwright';
 const PORT = 4323;
 const URL = `http://127.0.0.1:${PORT}/Kairo/`;
 const OUT = path.resolve('evidence/smoke');
+fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 function assert(cond, msg) {
   if (!cond) throw new Error(`Assertion failed: ${msg}`);
+}
+
+const QA_PROFILE = { version: 1, name: 'QA Scout', gender: 'male' };
+async function seedProfile(context) {
+  await context.addInitScript((profile) => {
+    localStorage.setItem('kairo_profile_v1', JSON.stringify(profile));
+  }, QA_PROFILE);
+}
+async function enterGame(page) {
+  await page.locator('#entry-play').click();
+  await page.waitForFunction(
+    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
+    { timeout: 120000 },
+  );
+  await page.waitForFunction(() => Boolean(window.__KAIRO_STARTUP__), { timeout: 120000 });
+  const player = await page.evaluate(() => ({
+    position: window.__KAIRO__.playerPos,
+    playable: window.__KAIRO__.playerPlayable,
+    standIn: window.__KAIRO__.standInReady,
+    authored: window.__KAIRO__.authoredAvatarReady,
+  }));
+  assert(Array.isArray(player.position) && player.position.every(Number.isFinite),
+    'The first playable frame needs a finite, controllable player position');
+  assert(player.playable === true, 'The first playable frame must report playerPlayable');
+  assert(typeof player.authored === 'boolean' && player.standIn === !player.authored,
+    `Exactly one of stand-in or authored avatar should represent the player: ${JSON.stringify(player)}`);
+}
+
+function percentile(values, fraction) {
+  const sorted = [...values].sort((a, b) => a - b);
+  if (sorted.length === 0) return null;
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
+}
+
+function startupSummary(metrics) {
+  return {
+    landingVisibleMs: metrics.landingVisibleMs,
+    playClickMs: metrics.playClickMs,
+    firstSceneRenderMs: metrics.firstSceneRenderMs,
+    firstPlayableMs: metrics.firstPlayableMs,
+    timeToFirstPlayableMs: metrics.timeToFirstPlayableMs,
+    authoredAvatarReadyAtFirstPlayable: metrics.authoredAvatarReadyAtFirstPlayable,
+    transferBytes: metrics.transferBytes,
+    encodedBytes: metrics.encodedBytes,
+    decodedBytes: metrics.decodedBytes,
+    resourceCount: metrics.resourceCount,
+    heavyTransferBytes: metrics.heavyTransferBytes,
+    heavyEncodedBytes: metrics.heavyEncodedBytes,
+    heavyResourceCount: metrics.heavyResourceCount,
+    phases: metrics.phaseTimeline,
+    resources: metrics.resources,
+  };
+}
+
+async function runThrottledBootPair(browser, iteration) {
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  await seedProfile(context);
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 100,
+    downloadThroughput: 20 * 1024 * 1024 / 8,
+    uploadThroughput: 2 * 1024 * 1024 / 8,
+    connectionType: 'cellular4g',
+  });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+  const run = async (cacheLabel) => {
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await page.locator('#entry-screen').waitFor({ state: 'visible' });
+    await enterGame(page);
+    const metrics = await page.evaluate(() => window.__KAIRO_STARTUP__);
+    const summary = startupSummary(metrics);
+    assert(Number.isFinite(summary.timeToFirstPlayableMs) && summary.timeToFirstPlayableMs > 0,
+      `Missing ${cacheLabel} time-to-first-playable for run ${iteration}`);
+    return summary;
+  };
+
+  const cold = await run('cold');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const warm = await run('warm');
+  await cdp.detach();
+  await context.close();
+  return { iteration, cold, warm };
 }
 
 const preview = spawn('npx', ['astro', 'preview', '--port', String(PORT), '--host', '127.0.0.1'], {
@@ -27,14 +114,15 @@ for (let attempt = 0; ; attempt++) {
   await new Promise((r) => setTimeout(r, 500));
 }
 
-const results = { consoleErrors: [], pageErrors: [], failedRequests: [], checks: {} };
+const results = { consoleErrors: [], pageErrors: [], failedRequests: [], httpErrors: [], checks: {} };
 
 try {
   const browser = await chromium.launch({
     headless: true,
     args: ['--use-gl=angle', '--use-angle=swiftshader'],
   });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  await seedProfile(context);
   const page = await context.newPage();
 
   page.on('console', (msg) => {
@@ -44,14 +132,111 @@ try {
   page.on('requestfailed', (req) => {
     results.failedRequests.push(`${req.method()} ${req.url()} -> ${req.failure()?.errorText}`);
   });
+  page.on('response', (response) => {
+    if (response.status() >= 400) results.httpErrors.push({ page: 'desktop', status: response.status(), url: response.url() });
+  });
 
+  const prePlayHeavy = [];
+  const firstPlayAssetResponses = [];
+  const firstPlayAssetTasks = [];
+  page.on('response', (response) => {
+    const url = response.url();
+    if ((!url.includes('.glb') && !url.includes('.wasm')) ||
+        url.includes('/models/npcs/') ||
+        url.includes('/models/characters/female.glb')) return;
+    firstPlayAssetTasks.push(response.body().then((body) => {
+      firstPlayAssetResponses.push({ name: url, bytes: body.byteLength });
+    }).catch(() => {
+      firstPlayAssetResponses.push({ name: url, bytes: 0 });
+    }));
+  });
+  page.on('request', (request) => {
+    if (/\.(?:glb|wasm)(?:$|\?)/i.test(request.url())) prePlayHeavy.push(request.url());
+  });
   await page.goto(URL, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(
-    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
-    { timeout: 25000 },
-  );
+  await page.locator('#entry-screen').waitFor({ state: 'visible' });
+  assert(await page.locator('#entry-play').isVisible(), 'Entry screen did not show the saved QA profile');
+  const desktopPanel = await page.locator('.entry-panel').boundingBox();
+  assert(desktopPanel && desktopPanel.x >= 0 && desktopPanel.y >= 0 &&
+    desktopPanel.x + desktopPanel.width <= 1920 && desktopPanel.y + desktopPanel.height <= 1080,
+    'Entry profile panel escaped the 1920x1080 viewport');
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: path.join(OUT, 'entry-desktop.png'), fullPage: true });
+  assert(prePlayHeavy.length === 0, `Heavy game assets requested before Play: ${prePlayHeavy.join(', ')}`);
+  results.checks.entryShell = { visibleBeforePlay: true, heavyRequestsBeforePlay: prePlayHeavy.length };
+  await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
-  await page.click('#w-start');
+
+  // A first render is only "first playable" if player input already moves the explorer.
+  // The lightweight stand-in is intentionally controllable while the authored rig streams.
+  const firstPlayableStart = await page.evaluate(() => window.__KAIRO__.playerPos);
+  await page.click('#w-mode-adv');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.05));
+  await page.keyboard.down('KeyW');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(8, 0.05));
+  await page.keyboard.up('KeyW');
+  const firstPlayableEnd = await page.evaluate(() => window.__KAIRO__.playerPos);
+  const firstPlayableMovement = Math.hypot(
+    firstPlayableEnd[0] - firstPlayableStart[0],
+    firstPlayableEnd[2] - firstPlayableStart[2],
+  );
+  assert(firstPlayableMovement > 0.05,
+    `First-playable event fired before movement input worked: ${firstPlayableMovement.toFixed(3)} m`);
+  results.checks.firstPlayableControls = {
+    movementMeters: Number(firstPlayableMovement.toFixed(3)),
+    standInAllowed: true,
+  };
+  await page.evaluate((position) => window.__KAIRO__.teleportPlayer(position[0], position[2]), firstPlayableStart);
+  await page.click('#w-mode-town');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.05));
+
+  const startupMetrics = await page.evaluate(() => window.__KAIRO_STARTUP__);
+  assert(Number.isFinite(startupMetrics.timeToFirstPlayableMs) && startupMetrics.timeToFirstPlayableMs > 0,
+    'Expected measured time-to-first-playable');
+  await Promise.all(firstPlayAssetTasks);
+  const postPlayCoreAssetBytes = firstPlayAssetResponses.reduce((sum, item) => sum + item.bytes, 0);
+  assert(firstPlayAssetResponses.length > 0 && postPlayCoreAssetBytes > 0,
+    'Expected direct post-Play core GLB/WASM response byte measurements');
+  results.checks.startupMetrics = {
+    ...startupMetrics,
+    postPlayCoreAssets: firstPlayAssetResponses,
+    postPlayCoreAssetBytes,
+    postPlayCoreAssetMiB: Number((postPlayCoreAssetBytes / (1024 * 1024)).toFixed(2)),
+  };
+  await page.locator('#entry-screen').waitFor({ state: 'hidden' });
+  await page.screenshot({ path: path.join(OUT, 'world-first-playable.png'), fullPage: false });
+  // Capture only the Three.js canvas (no DOM HUD) as an authentic KAIRO hero still.
+  const sceneOnlyStyle = await page.addStyleTag({
+    content: '#world > :not(#world-canvas) { visibility: hidden !important; } #world-canvas { visibility: visible !important; }',
+  });
+  await page.locator('#world-canvas').screenshot({ path: path.join(OUT, 'kairo-world-scene.png') });
+  await sceneOnlyStyle.evaluate((element) => element.remove());
+
+  const beforeProfileTyping = await page.evaluate(() => window.__KAIRO__.playerPos);
+  // Clear any earlier click-to-move route so this checks only typed key leakage.
+  await page.evaluate((position) => window.__KAIRO__.teleportPlayer(position[0], position[2]), beforeProfileTyping);
+  await page.click('#w-plain');
+  await page.click('#entry-edit');
+  await page.locator('#entry-name').fill('WASD');
+  await page.locator('#entry-name').focus();
+  const profileFocus = await page.evaluate(() => ({
+    activeId: document.activeElement?.id ?? null,
+    entryHidden: document.getElementById('entry-screen')?.hidden ?? true,
+    entryExiting: document.getElementById('entry-screen')?.classList.contains('is-exiting') ?? false,
+  }));
+  assert(profileFocus.activeId === 'entry-name' && !profileFocus.entryHidden && !profileFocus.entryExiting,
+    `Profile editor did not retain focus while typing: ${JSON.stringify(profileFocus)}`);
+  await page.keyboard.press('W');
+  await page.keyboard.press('A');
+  await page.keyboard.press('S');
+  await page.keyboard.press('D');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(12, 0.05));
+  const afterProfileTyping = await page.evaluate(() => window.__KAIRO__.playerPos);
+  assert(Math.hypot(afterProfileTyping[0] - beforeProfileTyping[0], afterProfileTyping[2] - beforeProfileTyping[2]) < 0.02,
+    `Typing WASD in the profile editor leaked into player movement: before=${JSON.stringify(beforeProfileTyping)}, after=${JSON.stringify(afterProfileTyping)}`);
+  await page.keyboard.press('Escape');
+  assert(await page.locator('#entry-welcome').isVisible(), 'Escape should return from profile editor to welcome');
+  await page.keyboard.press('Escape');
 
   const navTexts = await page.$$eval('nav.r-nav button', (els) => els.map((e) => e.textContent?.trim()));
   assert(
@@ -64,23 +249,139 @@ try {
   assert(regCheck.ok === true, `Registry invalid: ${JSON.stringify(regCheck.errors)}`);
   results.checks.registryValidation = regCheck;
 
-  // Fallback pages are KAIRO only: 3D switched off, and no WebGL
-  for (const [label, query, noGL] of [['3D off', '?3d=0', false], ['no WebGL', '', true]]) {
+  // The entry overlay must not be covered by the site bar, and must not block the page without scripts.
+  {
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    const plain = await ctx.newPage();
+    await plain.goto(URL);
+    assert(!(await plain.locator('#entry-screen').isVisible()), 'Entry overlay blocks the no-script fallback');
+    assert(await plain.locator('#main').isVisible(), 'No-script fallback page is not visible');
+    await ctx.close();
     const other = await browser.newPage();
-    if (noGL) await other.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
-    await other.goto(URL + query);
-    const text = await other.textContent('body');
-    assert(await other.locator('#fallback-note').isVisible(), `${label}: fallback not shown`);
-    assert(!/SweepSAR|Walle|Drone 1\.5|QuickSplit|Journey|Projects|Say hello|IEEE/.test(text), `${label}: portfolio content present`);
-    assert((await other.locator('#mode-toggle').isVisible()) === !noGL, `${label}: wrong Enter KAIRO visibility`);
+    await other.goto(URL);
+    assert(!(await other.locator('header.bar').isVisible()), 'Site bar overlaps the entry screen');
+    const hero = await other.evaluate(async () => {
+      const img = document.querySelector('.entry-backdrop');
+      await img.decode();
+      const res = await fetch(img.currentSrc);
+      return { url: img.currentSrc, bytes: (await res.arrayBuffer()).byteLength };
+    });
+    assert(hero.url.endsWith('.webp') && hero.bytes <= 250 * 1024, `Entry backdrop over budget: ${JSON.stringify(hero)}`);
+    results.checks.entryHero = hero;
+    // A user must be able to scroll to the profile submit button on a short landscape phone.
+    await other.setViewportSize({ width: 844, height: 390 });
+    await other.mouse.move(400, 200);
+    await other.mouse.wheel(0, 2000);
+    await other.waitForFunction(() => document.querySelector('#entry-profile-form button[type="submit"]').getBoundingClientRect().bottom <= innerHeight, null, { timeout: 5000 });
     await other.close();
   }
 
+  // Entry shell must stay lightweight with 3D off and on browsers without WebGL 2.
+  {
+    const other = await browser.newPage();
+    await seedProfile(other.context());
+    await other.goto(URL + '?3d=0');
+    assert(await other.locator('#entry-screen').isVisible(), '3D-off entry shell not visible');
+    const beforePlay = await other.evaluate(() => performance.getEntriesByType('resource')
+      .filter((r) => /\.(?:glb|wasm)(?:$|\?)/i.test(r.name)).map((r) => r.name));
+    assert(beforePlay.length === 0, '3D-off entry requested heavy assets');
+    await other.close();
+  }
+  {
+    const other = await browser.newPage();
+    await seedProfile(other.context());
+    await other.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+    await other.goto(URL);
+    assert(await other.locator('#entry-screen').isVisible(), 'No-WebGL entry shell not visible');
+    await other.click('#entry-play');
+    assert(await other.locator('#entry-fatal-error').isVisible(), 'No-WebGL Play should show an explicit error');
+    const retryNavigation = other.waitForEvent('framenavigated');
+    await other.click('#entry-retry');
+    await retryNavigation;
+    await other.locator('#entry-screen').waitFor({ state: 'visible' });
+    await other.click('#entry-play');
+    assert(await other.locator('#entry-fatal-error').isVisible(), 'Retry should re-run the entry boot and report the still-present WebGL blocker');
+    const heavy = await other.evaluate(() => performance.getEntriesByType('resource')
+      .filter((r) => /\.(?:glb|wasm)(?:$|\?)/i.test(r.name)).map((r) => r.name));
+    assert(heavy.length === 0, `No-WebGL browser downloaded game assets: ${heavy.join(', ')}`);
+    await other.close();
+  }
+
+  // New profile creation, validation, avatar choice and browser-local persistence.
+  {
+    const profileCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const profilePage = await profileCtx.newPage();
+    const heavyBeforePlay = [];
+    profilePage.on('request', (request) => {
+      if (/\.(?:glb|wasm)(?:$|\?)/i.test(request.url())) heavyBeforePlay.push(request.url());
+    });
+    await profilePage.goto(URL, { waitUntil: 'domcontentloaded' });
+    assert(await profilePage.locator('#entry-profile-form').isVisible(), 'New visitor should see profile creation');
+    await profilePage.locator('#entry-name').fill('Bad<script>');
+    await profilePage.locator('#entry-profile-form button[type="submit"]').click();
+    assert(await profilePage.locator('#entry-profile-error').isVisible(), 'Invalid profile name should be rejected');
+    await profilePage.locator('#entry-name').fill('Mira Coast');
+    await profilePage.locator('[data-gender="female"]').click();
+    await profilePage.locator('#entry-profile-form button[type="submit"]').click();
+    assert(await profilePage.locator('#entry-welcome').isVisible(), 'Valid profile should open the welcome card');
+    const displayedProfileName = await profilePage.locator('#entry-profile-name').textContent();
+    const storedProfileForDebug = await profilePage.evaluate(() => localStorage.getItem('kairo_profile_v1'));
+    assert(displayedProfileName === 'Mira Coast',
+      `Profile name not displayed; visible=${JSON.stringify(displayedProfileName)}, stored=${JSON.stringify(storedProfileForDebug)}`);
+    assert((await profilePage.locator('#entry-profile-role').textContent()).includes('Female'), 'Selected avatar identity not displayed');
+    await profilePage.click('#entry-edit');
+    await profilePage.locator('#entry-name').fill('Uncommitted');
+    await profilePage.locator('[data-gender="male"]').click();
+    await profilePage.keyboard.press('Escape');
+    assert(await profilePage.locator('#entry-welcome').isVisible(), 'Escape should return from profile editing');
+    assert((await profilePage.locator('#entry-profile-name').textContent()) === 'Mira Coast', 'Cancelled edit changed the committed profile');
+    await profilePage.click('#entry-edit');
+    await profilePage.locator('#entry-name').fill('Mira Coastal');
+    await profilePage.locator('[data-gender="male"]').click();
+    await profilePage.locator('#entry-profile-form button[type="submit"]').click();
+    const storedProfile = await profilePage.evaluate(() => JSON.parse(localStorage.getItem('kairo_profile_v1') || 'null'));
+    assert(storedProfile?.name === 'Mira Coastal' && storedProfile.gender === 'male', 'Explorer profile was not persisted locally');
+    await profilePage.reload({ waitUntil: 'domcontentloaded' });
+    assert(await profilePage.locator('#entry-welcome').isVisible(), 'Saved profile should be shown after reload');
+    assert((await profilePage.locator('#entry-profile-name').textContent()) === 'Mira Coastal', 'Saved profile name was not restored');
+    assert(heavyBeforePlay.length === 0, `Profile flow requested game assets before Play: ${heavyBeforePlay.join(', ')}`);
+    results.checks.profilePersistence = { name: storedProfile.name, gender: storedProfile.gender, heavyRequestsBeforePlay: heavyBeforePlay.length };
+    await profileCtx.close();
+  }
+
+  // Legacy saves from the old key are recognised as returning players without overwriting progress.
+  {
+    const legacyCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await legacyCtx.addInitScript(() => {
+      localStorage.setItem('arisudan_world_save_v1', JSON.stringify({
+        version: 1, character: 'female', currency: 987, reputation: 55,
+        inventory: { wood: 11, components: 2 },
+      }));
+    });
+    const legacyPage = await legacyCtx.newPage();
+    await legacyPage.goto(URL, { waitUntil: 'domcontentloaded' });
+    assert(await legacyPage.locator('#entry-welcome').isVisible(), 'Legacy save should show Welcome Back');
+    assert((await legacyPage.locator('#entry-profile-name').textContent()) === 'Explorer', 'Legacy save fallback profile should use Explorer');
+    assert((await legacyPage.locator('#entry-profile-role').textContent()).includes('Female'), 'Legacy avatar identity was not restored');
+    await enterGame(legacyPage);
+    await legacyPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
+    const restored = await legacyPage.evaluate(() => ({
+      currency: window.__KAIRO__.currency,
+      character: window.__KAIRO__.character,
+      save: JSON.parse(localStorage.getItem('kairo_save_v1') || '{}'),
+    }));
+    assert(restored.currency === 987 && restored.character === 'female', `Legacy game progress or avatar was lost: ${JSON.stringify(restored)}`);
+    assert(restored.save.inventory?.wood === 11, 'Legacy inventory was not preserved');
+    results.checks.legacySaveEntry = { currency: restored.currency, character: restored.character, wood: restored.save.inventory.wood };
+    await legacyCtx.close();
+  }
+
   // The player faces the way they travel (rigs look along +Z). Own page: walking advances the economy.
-  const walker = await (await browser.newContext()).newPage();
+  const walkerContext = await browser.newContext();
+  await seedProfile(walkerContext);
+  const walker = await walkerContext.newPage();
   await walker.goto(URL);
-  await walker.waitForFunction(() => window.__KAIRO__, null, { timeout: 120000 });
-  await walker.click('#w-start');
+  await enterGame(walker);
   await walker.evaluate(() => window.__KAIRO__.setManualStepping(true));
   await walker.click('#w-mode-adv');
   // A spot with nothing to bump into, so travel must match the pressed direction exactly
@@ -227,8 +528,10 @@ try {
   const stateAfter = await page.evaluate(() => window.__KAIRO__.township.getState());
   assert(stateAfter.currency === 310 && stateAfter.reputation === 50, `Unexpected currency/rep: ${JSON.stringify(stateAfter)}`);
 
-  // Step simulation so Coastal Harbour Pier produces wood, then build Timber Cottage on plot_town_02 & complete order_cottage_01
-  await page.evaluate(() => window.__KAIRO__.stepSimulation(220, 0.1));
+  // Drain the initial harbour queue, then advance exactly one production interval.
+  // This keeps the cottage scenario's currency expectation deterministic.
+  await page.click('[data-collect="bld_harbour"]');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(110, 0.1));
   await page.click('[data-collect="bld_harbour"]');
   await page.click('#w-sawmill-btn');
   await page.selectOption('#w-town-plot-select', 'plot_town_02');
@@ -331,10 +634,7 @@ try {
     }));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(
-    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
-    { timeout: 25000 },
-  );
+  await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const sanitized = await page.evaluate(() => ({
     saveVersion: window.__KAIRO__.saveVersion,
@@ -371,7 +671,7 @@ try {
   // Null/array JSON save pollution + legacy v1 preservation
   await page.evaluate(() => localStorage.setItem('kairo_save_v1', JSON.stringify([1, 2, 3])));
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  await enterGame(page);
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected array save fallback to DEFAULT_SAVE');
 
   // Legacy arisudan_world_save_v1 migration + explicit reset does not resurrect legacy key
@@ -386,7 +686,7 @@ try {
     }));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const legacyMigrated = await page.evaluate(() => ({
     migratedFrom: window.__KAIRO__.migratedFrom,
@@ -402,7 +702,7 @@ try {
     window.__KAIRO__.resetSave();
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  await enterGame(page);
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected reset to prevent legacy save resurrection');
 
   await page.evaluate(() => {
@@ -413,15 +713,18 @@ try {
       reputation: 42,
       inventory: { wood: 6, electronics: 2 },
     }));
+    const profile = JSON.parse(localStorage.getItem('kairo_profile_v1') || '{}');
+    profile.gender = 'female';
+    localStorage.setItem('kairo_profile_v1', JSON.stringify(profile));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')), { timeout: 25000 });
+  await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const v1Preserved = await page.evaluate(() => ({
     character: window.__KAIRO__.character,
     township: window.__KAIRO__.township.getState(),
   }));
-  assert(v1Preserved.character === 'female' && v1Preserved.township.currency === 777 && v1Preserved.township.reputation === 42 && v1Preserved.township.inventory.wood === 6, 'Expected valid v1 save preserved');
+  assert(v1Preserved.character === 'male' && v1Preserved.township.currency === 777 && v1Preserved.township.reputation === 42 && v1Preserved.township.inventory.wood === 6, 'Expected profile avatar and existing v1 gameplay progress to be preserved');
   results.checks.v1Preserved = v1Preserved;
 
   // Bridge & water navigation boundaries + Mode/Character switching
@@ -438,37 +741,200 @@ try {
   assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'adventure', 'Expected adventure mode');
   const beforeChar = await page.evaluate(() => window.__KAIRO__.character);
   await page.click('#w-char-switch');
-  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
-  assert((await page.evaluate(() => window.__KAIRO__.character)) !== beforeChar, 'Expected character toggle');
+  // The other GLB streams asynchronously; wait for the real controller state, not one simulation tick.
+  await page.waitForFunction((previous) => window.__KAIRO__.character !== previous, beforeChar, { timeout: 120000 });
+  assert((await page.evaluate(() => window.__KAIRO__.character)) !== beforeChar, 'Expected deferred character toggle');
   await page.click('#w-mode-town');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
   assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'town', 'Expected town mode');
 
+  // Mid-tier startup profile: Chromium, 4x CPU slowdown, 20 Mbps down, 2 Mbps up, 100 ms RTT.
+  // Each isolated context gives one cold-cache boot followed by one warm-cache reload.
+  // Close the functional-test page first: it is still decoding residents in this browser and
+  // would compete with the boots being timed.
+  await context.close();
+  const startupPairs = [];
+  for (let i = 1; i <= 3; i++) startupPairs.push(await runThrottledBootPair(browser, i));
+  const coldTimes = startupPairs.map((pair) => pair.cold.timeToFirstPlayableMs);
+  const warmTimes = startupPairs.map((pair) => pair.warm.timeToFirstPlayableMs);
+  // The first-playable budget includes every resource fetched after Play (dynamic JS,
+  // city/character GLBs and Rapier WASM), not only the model files.
+  const criticalBytes = startupPairs.flatMap((pair) => [pair.cold, pair.warm])
+    .map((run) => Math.max(run.transferBytes || 0, run.encodedBytes || 0));
+  const performanceReport = {
+    profile: { browser: 'Chromium', viewport: '1920x1080', cpuSlowdown: '4x', downloadMbps: 20, uploadMbps: 2, latencyMs: 100 },
+    coldP50Ms: percentile(coldTimes, 0.50),
+    coldP75Ms: percentile(coldTimes, 0.75),
+    warmP50Ms: percentile(warmTimes, 0.50),
+    warmP75Ms: percentile(warmTimes, 0.75),
+    maxCriticalPathBytes: Math.max(...criticalBytes),
+    maxHeavyAssetTransferBytes: Math.max(...startupPairs.flatMap((pair) => [pair.cold, pair.warm])
+      .map((run) => Math.max(run.heavyTransferBytes || 0, run.heavyEncodedBytes || 0))),
+    runs: startupPairs,
+  };
+  results.checks.startupBenchmark = performanceReport;
+  console.log('KAIRO startup benchmark:', JSON.stringify(performanceReport));
+  assert(performanceReport.maxCriticalPathBytes <= 18 * 1024 * 1024,
+    `Critical startup path exceeded 18 MiB: ${performanceReport.maxCriticalPathBytes} bytes`);
+  assert(performanceReport.coldP75Ms <= 8000,
+    `Cold first-playable p75 exceeded 8 s: ${performanceReport.coldP75Ms} ms`);
+
+  // Avatar readiness: hold the authored model back, then fail it outright.
+  const readState = (p) => p.evaluate(() => ({
+    playable: window.__KAIRO__.playerPlayable,
+    standIn: window.__KAIRO__.standInReady,
+    authored: window.__KAIRO__.authoredAvatarReady,
+    failed: window.__KAIRO__.authoredAvatarFailed,
+  }));
+  const walk = async (p) => {
+    await p.evaluate(() => window.__KAIRO__.setManualStepping(true));
+    await p.click('#w-mode-adv');
+    const from = await p.evaluate(() => window.__KAIRO__.playerPos);
+    let best = 0;
+    // Try both ways so a wall behind the spawn point cannot hide working input.
+    for (const key of ['KeyW', 'KeyS']) {
+      await p.keyboard.down(key);
+      await p.evaluate(() => window.__KAIRO__.stepSimulation(8, 0.05));
+      await p.keyboard.up(key);
+      const to = await p.evaluate(() => window.__KAIRO__.playerPos);
+      best = Math.max(best, Math.hypot(to[0] - from[0], to[2] - from[2]));
+    }
+    return Number(best.toFixed(3));
+  };
+  const avatarUrl = '**/models/characters/male.glb';
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await seedProfile(ctx);
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await ctx.route(avatarUrl, async (route) => { await held; await route.continue(); });
+    const p = await ctx.newPage();
+    await p.goto(URL, { waitUntil: 'domcontentloaded' });
+    await enterGame(p);
+    const before = await readState(p);
+    assert(before.playable && before.standIn && !before.authored && !before.failed,
+      `Stand-in state at first playable is wrong: ${JSON.stringify(before)}`);
+    const standInMoved = await walk(p);
+    assert(standInMoved > 0.05, `Stand-in did not move: ${standInMoved} m`);
+    release();
+    await p.waitForFunction(() => {
+      window.__KAIRO__.stepSimulation(1, 0.05);
+      return window.__KAIRO__.authoredAvatarReady;
+    }, null, { timeout: 120000, polling: 250 });
+    const after = await readState(p);
+    assert(after.authored && !after.standIn && !after.failed, `Authored state is wrong: ${JSON.stringify(after)}`);
+    assert(await p.evaluate(() => performance.getEntriesByName('kairo:authored-avatar-ready').length === 1),
+      'Authored avatar readiness was not recorded');
+    results.checks.avatarReadiness = { before, standInMoved, after };
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await seedProfile(ctx);
+    await ctx.route(avatarUrl, (route) => route.fulfill({ status: 404, body: '' }));
+    const p = await ctx.newPage(); // its expected 404 is kept out of the shared error lists
+    await p.goto(URL, { waitUntil: 'domcontentloaded' });
+    await enterGame(p);
+    await p.waitForFunction(() => window.__KAIRO__.authoredAvatarFailed, null, { timeout: 120000 });
+    const state = await readState(p);
+    assert(state.playable && state.standIn && !state.authored, `A failed model must not look ready: ${JSON.stringify(state)}`);
+    assert(await p.evaluate(() => performance.getEntriesByName('kairo:authored-avatar-ready').length === 0),
+      'A failed model was recorded as ready');
+    const moved = await walk(p);
+    assert(moved > 0.05, `Stand-in did not move after the model failed: ${moved} m`);
+    results.checks.avatarFailure = { state, moved };
+    await ctx.close();
+  }
+
   // Mobile 390x844
   const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await seedProfile(mCtx);
   const mPage = await mCtx.newPage();
   mPage.on('console', (msg) => {
     if (msg.type() === 'error') results.consoleErrors.push(`[mobile] ${msg.text()}`);
   });
   mPage.on('pageerror', (err) => results.pageErrors.push(`[mobile] ${err}`));
+  mPage.on('response', (response) => {
+    if (response.status() >= 400) results.httpErrors.push({ page: 'mobile', status: response.status(), url: response.url() });
+  });
+  mPage.on('requestfailed', (req) => {
+    results.failedRequests.push(`[mobile] ${req.url()} -> ${req.failure()?.errorText}`);
+  });
+  const ragdollRequests = [];
+  mPage.on('request', (request) => {
+    if (/RagdollController/i.test(request.url())) ragdollRequests.push(request.url());
+  });
   await mPage.goto(URL, { waitUntil: 'domcontentloaded' });
-  await mPage.waitForFunction(
-    () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
-    { timeout: 25000 },
-  );
+  await mPage.locator('#entry-screen').waitFor({ state: 'visible' });
+  const mobilePanel = await mPage.locator('.entry-panel').boundingBox();
+  assert(mobilePanel && mobilePanel.x >= 0 && mobilePanel.x + mobilePanel.width <= 390,
+    'Entry profile panel overflowed the 390px mobile viewport');
+  await mPage.screenshot({ path: path.join(OUT, 'entry-mobile.png'), fullPage: true });
+  await enterGame(mPage);
+  // In-world mobile evidence: a settled scene, on screen, movable by touch joystick.
+  await mPage.waitForFunction(() => window.__KAIRO__.authoredAvatarReady, null, { timeout: 120000 });
+  await mPage.locator('#entry-screen').waitFor({ state: 'hidden' });
+  await mPage.click('#w-mode-adv');
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
-  await mPage.click('#w-start');
+  const canvas = await mPage.locator('#world-canvas').boundingBox();
+  assert(await mPage.locator('#world-canvas').isVisible() && canvas && canvas.width > 0 && canvas.height > 0 &&
+    canvas.x >= 0 && canvas.y >= 0 && canvas.x + canvas.width <= 390.5 && canvas.y + canvas.height <= 844.5,
+    `Mobile canvas is not inside the viewport: ${JSON.stringify(canvas)}`);
+  const joy = await mPage.locator('#w-touch .joy').boundingBox();
+  assert(joy, 'Touch joystick is not visible on mobile');
+  const guide = await mPage.locator('#w-plain').boundingBox();
+  assert(guide && (guide.y + guide.height <= joy.y || guide.x >= joy.x + joy.width),
+    `Guide button overlaps the joystick: ${JSON.stringify({ guide, joy })}`);
+  const start = await mPage.evaluate(() => window.__KAIRO__.playerPos);
+  let touchMoved = 0;
+  for (const dy of [-1, 1]) {
+    await mPage.mouse.move(joy.x + joy.width / 2, joy.y + joy.height / 2);
+    await mPage.mouse.down();
+    await mPage.mouse.move(joy.x + joy.width / 2, joy.y + joy.height / 2 + (dy * joy.height) / 2);
+    await mPage.evaluate(() => window.__KAIRO__.stepSimulation(8, 0.05));
+    await mPage.mouse.up();
+    const now = await mPage.evaluate(() => window.__KAIRO__.playerPos);
+    assert(now.every(Number.isFinite), 'Mobile player position is not finite');
+    touchMoved = Math.max(touchMoved, Math.hypot(now[0] - start[0], now[2] - start[2]));
+  }
+  assert(touchMoved > 0.05, `Joystick did not move the player: ${touchMoved.toFixed(3)} m`);
+  await mPage.evaluate(() => window.__KAIRO__.stepSimulation(20, 0.05));
+  const overflow = await mPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 0, `Mobile world overflows horizontally by ${overflow}px`);
+  await mPage.screenshot({ path: path.join(OUT, 'world-mobile-390x844.png') });
+  results.checks.mobileWorld = { canvas, touchMovedMeters: Number(touchMoved.toFixed(3)), overflowPx: overflow };
+  await mPage.evaluate(() => window.__KAIRO__.setManualStepping(false));
+  const ragdollBeforeRequest = await mPage.evaluate(() =>
+    performance.getEntriesByType('resource').some((item) => /RagdollController/i.test(item.name)));
+  assert(!ragdollBeforeRequest && ragdollRequests.length === 0,
+    'Optional ragdoll module was downloaded before the player requested it');
+  const ragdollStateAfterRequest = await mPage.evaluate(async () => {
+    await window.__KAIRO__.triggerRagdoll();
+    return window.__KAIRO__.ragdollState;
+  });
+  assert(ragdollStateAfterRequest === 'active', 'Deferred ragdoll should activate when explicitly requested');
+  assert(ragdollRequests.length > 0, 'Ragdoll chunk should load on demand after the request');
+  results.checks.ragdollOnDemand = { initialRequests: ragdollBeforeRequest ? 1 : 0, requestsAfterInput: ragdollRequests.length };
+  await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
   await mPage.click('#w-nav-community');
   await mCtx.close();
   await browser.close();
 
-  assert(results.consoleErrors.length === 0, `Console errors: ${results.consoleErrors.join('; ')}`);
+  console.log('KAIRO HTTP errors:', JSON.stringify(results.httpErrors));
+  assert(results.consoleErrors.length === 0,
+    `Console errors: ${results.consoleErrors.join('; ')}; HTTP errors: ${JSON.stringify(results.httpErrors)}`);
   assert(results.pageErrors.length === 0, `Page errors: ${results.pageErrors.join('; ')}`);
   assert(results.failedRequests.length === 0, `Failed requests: ${results.failedRequests.join('; ')}`);
 
   fs.writeFileSync(path.join(OUT, 'smoke_results.json'), JSON.stringify(results, null, 2));
   console.log('KAIRO smoke suite passed:', JSON.stringify(results.checks));
 } finally {
+  // Persist diagnostics even when an assertion fails; do not ship stale evidence from checkout.
+  try {
+    fs.writeFileSync(path.join(OUT, 'smoke_results.json'), JSON.stringify(results, null, 2));
+  } catch (error) {
+    console.error('Could not write smoke diagnostics:', error);
+  }
   try {
     process.kill(-preview.pid);
   } catch {

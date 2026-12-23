@@ -1,4 +1,4 @@
-import RAPIER from '@dimforge/rapier3d-compat';
+import type RAPIER from '@dimforge/rapier3d-compat';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
 const IGNORED_STATIC_PREFIXES = [
@@ -30,9 +30,12 @@ export class PhysicsWorld {
 
   async init() {
     if (this.ready) return;
-    await RAPIER.init();
-    this.rapier = RAPIER;
-    this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    // Rapier is a large runtime dependency; load it only when the game starts
+    // preparing physics, rather than evaluating it with the lightweight scene shell.
+    const { default: runtime } = await import('@dimforge/rapier3d-compat');
+    await runtime.init();
+    this.rapier = runtime;
+    this.world = new runtime.World({ x: 0, y: -9.81, z: 0 });
     this.ready = true;
   }
 

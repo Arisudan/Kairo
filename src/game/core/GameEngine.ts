@@ -166,19 +166,47 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(destRing);
   let ringAlpha = 0;
 
-  // Load current island GLBs
+  // Load current island GLBs in parallel while Rapier prepares its WASM runtime.
   const island = getIslandConfig(save.data.islandId);
   const loader = new GLTFLoader();
   const cleanBase = baseUrl.replace(/\/$/, '');
   const bootSpan = document.querySelector('#world-boot span');
+  const setBootPhase = (phase: string) => {
+    if (bootSpan) bootSpan.textContent = phase;
+    document.dispatchEvent(new CustomEvent('kairo:loading', { detail: { phase } }));
+  };
   const loadedRoots: Group[] = [];
   const markerAnchors: MarkerAnchor[] = [];
   const hoverDrones: { obj: Group; baseY: number; phase: number }[] = [];
+  // Start all first-playable downloads together. CharacterController can move with
+  // NavigationManager until Rapier becomes available and is attached below.
+  const urlParams = new URLSearchParams(location.search);
+  const requestedNpcs = Math.max(1, Math.min(75, Number(urlParams.get('npcs') || (coarse ? 5 : 8))));
+  // A profile avatar is an identity choice; update only that field in the existing game save.
+  try {
+    const profile = JSON.parse(localStorage.getItem('kairo_profile_v1') || 'null');
+    if (profile?.gender === 'male' || profile?.gender === 'female') {
+      if (profile.gender !== save.data.character) save.update({ character: profile.gender });
+    }
+  } catch { /* A malformed local profile must never block loading the game save. */ }
+  setBootPhase('Preparing your explorer…');
+  const characterReady = charCtrl.init(save.data.character, save.data.position, save.data.yaw, save.data.partnerPosition, save.data.partnerYaw);
+  const physicsReady = physWorld.init();
 
-  for (let i = 0; i < island.models.length; i++) {
-    const file = island.models[i];
-    if (bootSpan) bootSpan.textContent = `Loading ${file.replace('.glb', '')} (${i + 1}/${island.models.length})…`;
-    const gltf = await loader.loadAsync(`${cleanBase}/models/${file}`);
+  setBootPhase('Loading the coastal township…');
+  const islandRoots = await Promise.all(island.models.map(async (file, i) => {
+    setBootPhase('Loading ' + file.replace('.glb', '') + ' (' + (i + 1) + '/' + island.models.length + ')…');
+    const gltf = await loader.loadAsync(cleanBase + '/models/' + file, (progress) => {
+      if (!progress.lengthComputable || progress.total <= 0) return;
+      document.dispatchEvent(new CustomEvent('kairo:progress', {
+        detail: {
+          file,
+          loaded: progress.loaded,
+          total: progress.total,
+          percent: progress.loaded / progress.total,
+        },
+      }));
+    });
     const root = gltf.scene;
     root.updateMatrixWorld(true);
     root.traverse((obj) => {
@@ -196,6 +224,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         hoverDrones.push({ obj, baseY: obj.position.y, phase: obj.name === 'ENG_Quadrotor' ? 0.3 : 1.9 });
       }
     });
+    return root;
+  }));
+  for (const root of islandRoots) {
     scene.add(root);
     loadedRoots.push(root);
   }
@@ -224,11 +255,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
 
   nav.buildFromRoots(loadedRoots);
-  if (bootSpan) bootSpan.textContent = 'Initializing Rapier physics & characters…';
-  await physWorld.init();
+  setBootPhase('Preparing collision and physics…');
+  await Promise.all([physicsReady, characterReady]);
   physWorld.buildStaticFromRoots(loadedRoots, 0.16);
   rebuildCollision();
-
   // Register static/parked vehicle colliders from city models
   const vehicleSamples: VehicleSample[] = [];
   for (const root of loadedRoots) {
@@ -242,12 +272,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     });
   }
 
-  const urlParams = new URLSearchParams(location.search);
-  const requestedNpcs = Number(urlParams.get('npcs') || (coarse ? 5 : 8));
-  await Promise.all([
-    charCtrl.init(save.data.character, save.data.position, save.data.yaw, save.data.partnerPosition, save.data.partnerYaw),
-    npcMgr.init(baseUrl, Math.max(1, Math.min(75, requestedNpcs))),
-  ]);
+
   charCtrl.attachPhysics(physWorld);
   unstickPlayer(); // a saved position can now be inside a building
   envMgr.registerWorldObjects(loadedRoots);
@@ -267,13 +292,24 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   };
   setMode(save.data.mode);
 
-  const setCharacter = (gender: CharacterGender) => {
-    charCtrl.setGender(gender);
-    const btn = $('w-char-switch');
-    if (btn) btn.textContent = gender === 'male' ? 'Explorer: Male' : 'Explorer: Female';
-    save.update({ character: gender });
+  const setCharacter = async (gender: CharacterGender) => {
+    const btn = $<HTMLButtonElement>('w-char-switch');
+    if (btn) btn.disabled = true;
+    try {
+      await charCtrl.setGender(gender);
+      if (btn) btn.textContent = gender === 'male' ? 'Explorer: Male' : 'Explorer: Female';
+      save.update({ character: gender });
+      try {
+        const storedProfile = JSON.parse(localStorage.getItem('kairo_profile_v1') || 'null');
+        if (storedProfile?.version === 1 && typeof storedProfile.name === 'string') {
+          localStorage.setItem('kairo_profile_v1', JSON.stringify({ ...storedProfile, gender }));
+        }
+      } catch { /* Profile storage must never block a gameplay avatar switch. */ }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   };
-  setCharacter(save.data.character);
+  await setCharacter(save.data.character);
 
   const islandBadge = $('w-island-name');
   if (islandBadge) islandBadge.textContent = island.name;
@@ -301,6 +337,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target instanceof Element ? e.target : null;
+    const active = document.activeElement;
+    const textEntry = 'input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]';
+    if (target?.closest(textEntry) || active?.closest(textEntry)) return;
+    const entryOverlay = document.getElementById('entry-screen');
+    if (entryOverlay && !entryOverlay.hidden && !entryOverlay.classList.contains('is-exiting')) return;
     keys.add(e.code);
     if (e.repeat) return;
     if (e.code === 'Escape') {
@@ -331,7 +373,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       }
     }
     if (e.code === 'KeyR' && camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving) {
-      charCtrl.triggerRagdoll();
+      void charCtrl.triggerRagdoll().catch((error) => {
+        console.error('Could not initialize ragdoll physics:', error);
+        bus.emit('toast', { message: 'Ragdoll physics could not be initialized.' });
+      });
     }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
@@ -919,7 +964,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     setMode('adventure');
   });
   $('w-char-switch')?.addEventListener('click', () => {
-    setCharacter(charCtrl.gender === 'male' ? 'female' : 'male');
+    void setCharacter(charCtrl.gender === 'male' ? 'female' : 'male').catch((error) => {
+      console.error('Could not load the selected explorer:', error);
+      bus.emit('toast', { message: 'The other explorer could not be loaded. Please try again.' });
+    });
   });
 
   // Corner controls
@@ -974,9 +1022,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
 
   $('w-plain')?.addEventListener('click', () => {
-    document.documentElement.classList.remove('world-on');
-    const mt = $('mode-toggle');
-    if (mt) mt.hidden = false;
+    document.dispatchEvent(new CustomEvent('kairo:open-menu'));
   });
   $('mode-toggle')?.addEventListener('click', () => {
     document.documentElement.classList.add('world-on');
@@ -1002,6 +1048,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let trafficPaused = false;
   let pilotPreviewGroup: Group | null = null;
 
+  let firstRenderSent = false;
+  let residentsWarmupStarted = false;
   const stepFrame = (dt: number, t: number, rawDtMs: number, skipRender = false) => {
     // Input aggregation
     const forward =
@@ -1121,7 +1169,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         migratedFrom: save.migratedFrom,
         travelToIsland,
       teleportPlayer: (x: number, z: number) => charCtrl.teleport(new Vector3(x, 0.16, z)),
-      setPlayerGender: (gender: 'male' | 'female') => charCtrl.setGender(gender),
+      setPlayerGender: (gender: 'male' | 'female') => setCharacter(gender),
       walkPlayerTo: (x: number, z: number) => {
         const path = nav.findPath(charCtrl.position, new Vector3(x, 0.16, z));
         charCtrl.setPath(path);
@@ -1156,6 +1204,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         timeOfDay: Number(clock.timeOfDay.toFixed(2)),
         weather: envMgr.weather,
         activeMission: missions.getActiveMission()?.def.id ?? null,
+        // Published once per rendered frame, so movement and input are live by now.
+        playerPlayable: true,
+        standInReady: charCtrl.isStandInActive,
+        authoredAvatarReady: charCtrl.isAuthoredAvatarReady,
+        authoredAvatarFailed: charCtrl.authoredAvatarFailed,
         ragdollState: charCtrl.ragdollState,
         clipCount: charCtrl.getActiveClipNames().length,
         morphTargets: charCtrl.getActiveMorphNames(),
@@ -1309,6 +1362,42 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
     if (!skipRender) {
       renderer.render(scene, camMgr.activeCamera);
+      if (!firstRenderSent) {
+        firstRenderSent = true;
+        try { performance.mark('kairo:first-scene-render'); } catch {}
+        document.dispatchEvent(new CustomEvent('kairo:first-render'));
+        const warmResidents = () => {
+          if (residentsWarmupStarted) return;
+          residentsWarmupStarted = true;
+          void (async () => {
+            // Stream the inactive player rig first, but keep it invisible until selected.
+            setBootPhase('Streaming your second explorer in the background…');
+            try {
+              await charCtrl.preloadInactiveGender();
+              document.dispatchEvent(new CustomEvent('kairo:companion-ready'));
+            } catch (error) {
+              console.error('Inactive explorer preload failed:', error);
+              document.dispatchEvent(new CustomEvent('kairo:companion-error'));
+            }
+
+            // Resident archetypes are batched after the companion to avoid competing GLB decodes.
+            setBootPhase('Bringing residents into the township…');
+            try {
+              await npcMgr.init(baseUrl, requestedNpcs, (loaded, total) => {
+                document.dispatchEvent(new CustomEvent('kairo:residents-progress', { detail: { loaded, total } }));
+              });
+              document.dispatchEvent(new CustomEvent('kairo:residents-ready'));
+              bus.emit('toast', { message: 'Residents have joined the township' });
+            } catch (error) {
+              console.error('Resident background loading failed:', error);
+              document.dispatchEvent(new CustomEvent('kairo:residents-error'));
+            }
+          })();
+        };
+        const idleWindow = window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number };
+        if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(warmResidents, { timeout: 2200 });
+        else window.setTimeout(warmResidents, 1100);
+      }
     }
 
     // District pills (Town View only)

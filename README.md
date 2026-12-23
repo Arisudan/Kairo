@@ -225,6 +225,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 | System | Status | What exists / what remains |
 |---|---|---|
 | Browser application shell and 3D scene | **Prototype** | Astro + Three.js world entry and a coastal-town scene are present; desktop/mobile and longer-session QA remain |
+| Game entry screen and staged startup | **Prototype** | Entry screen with a browser-local explorer profile; the 3D runtime and models are requested only after Play; the selected avatar, second avatar and residents stream in after the first playable frame (a simple stand-in is shown until then). Covered by `npm run test:smoke` including a throttled Chromium startup profile; real-device and real-GPU timing remain |
 | World / Build / Community navigation | **Prototype** | Game-first top navigation is merged in `main`; desktop and mobile layouts verified |
 | Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the repository has no selected root project licence yet |
 | Exhibits / world destinations | **Prototype** | World menu destinations are badged with `[A]`/`[B]`/`[C]` exhibit tiers from `kairoRegistry.ts` and covered by `npm run test:smoke`; full physical exhibit interaction curation remains planned |
@@ -239,7 +240,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 
 ### Important current-code cleanup
 
-The in-game Credits, Creator/About panels, and `#world-data` payload (`src/pages/index.astro` now serializes only `{ name, github }` for `about`) have been decoupled from personal résumé fields, and `openPinCard` / contributor pins use text-safe DOM APIs (`textContent` + `isSafeHttpUrl`). The legacy portfolio page and `src/data/site.ts` are removed. When the 3D world is off or unavailable, `/` shows a KAIRO-only fallback (the in-game **Guide** button opens it). `/showcase` is a developer rig viewer: unlinked and marked `noindex`. Exhibits still need a curation pass so the player discovers physical places instead of a marker list.
+The in-game Credits, Creator/About panels, and `#world-data` payload (`src/pages/index.astro` now serializes only `{ name, github }` for `about`) have been decoupled from personal résumé fields, and `openPinCard` / contributor pins use text-safe DOM APIs (`textContent` + `isSafeHttpUrl`). The legacy portfolio page and `src/data/site.ts` are removed. `/` opens on the entry screen (the in-game **Guide** button returns to it). Without WebGL 2, Play shows an error; without JavaScript, `/` shows a KAIRO-only fallback page. `/showcase` is a developer rig viewer: unlinked and marked `noindex`. Exhibits still need a curation pass so the player discovers physical places instead of a marker list.
 
 ---
 

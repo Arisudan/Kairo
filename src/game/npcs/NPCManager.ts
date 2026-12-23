@@ -5,7 +5,7 @@ import type { NavigationManager } from '../navigation/NavigationManager';
 import type { VehicleSample } from './NPCBehaviourManager';
 import { NPCController } from './NPCController';
 import { NPC_DIALOGUES, type DialogueEntry } from './NPCDialogue';
-import { NPC_REGISTRY } from './NPCRegistry';
+import { NPC_REGISTRY, type NPCDef } from './NPCRegistry';
 import { NPCSocialManager } from './NPCSocialManager';
 
 export class NPCManager {
@@ -18,9 +18,9 @@ export class NPCManager {
   private loader = new GLTFLoader();
   private raycaster = new Raycaster();
 
-  async init(baseUrl: string, maxNpcs = 8) {
+  async init(baseUrl: string, maxNpcs = 8, onProgress?: (loaded: number, total: number) => void) {
     const cleanBase = baseUrl.replace(/\/$/, '');
-    const list = [];
+    const list: NPCDef[] = [];
     for (let i = 0; i < maxNpcs; i++) {
       const baseDef = NPC_REGISTRY[i % NPC_REGISTRY.length];
       if (i < NPC_REGISTRY.length) {
@@ -36,20 +36,28 @@ export class NPCManager {
     }
     const needed = [...new Set(list.map((d) => d.archetype))];
 
-    await Promise.all(
-      needed.map(async (id) => {
-        const asset = NPC_ARCHETYPES[id];
-        const gltf = await this.loader.loadAsync(`${cleanBase}${asset.path}`);
-        this.loadedBundles.set(id, { scene: gltf.scene, animations: gltf.animations });
-      }),
-    );
+    // Warm residents in pairs so a dozen-megabyte decode does not monopolise
+    // the main thread with all four archetypes at once after first playable.
+    const batchSize = 2;
+    for (let offset = 0; offset < needed.length; offset += batchSize) {
+      const batch = needed.slice(offset, offset + batchSize);
+      await Promise.all(batch.map(async (id) => {
+        if (!this.loadedBundles.has(id)) {
+          const asset = NPC_ARCHETYPES[id];
+          const gltf = await this.loader.loadAsync(`${cleanBase}${asset.path}`);
+          this.loadedBundles.set(id, { scene: gltf.scene, animations: gltf.animations });
+        }
 
-    for (const def of list) {
-      const bundle = this.loadedBundles.get(def.archetype);
-      if (!bundle) continue;
-      const npc = new NPCController(def, bundle.scene, bundle.animations);
-      this.npcs.push(npc);
-      this.group.add(npc.group);
+        const bundle = this.loadedBundles.get(id);
+        if (!bundle) return;
+        for (const def of list.filter((entry) => entry.archetype === id)) {
+          if (this.npcs.some((resident) => resident.def.id === def.id)) continue;
+          const npc = new NPCController(def, bundle.scene, bundle.animations);
+          this.npcs.push(npc);
+          this.group.add(npc.group);
+        }
+      }));
+      onProgress?.(Math.min(offset + batch.length, needed.length), needed.length);
     }
   }
 

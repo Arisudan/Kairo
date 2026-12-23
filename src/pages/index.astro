@@ -10,6 +10,86 @@ import '../styles/world.css';
 >
   <script is:inline>document.documentElement.classList.add('js');</script>
 
+  <section id="entry-screen" class="entry-screen" aria-labelledby="entry-title">
+    <picture>
+      <source media="(max-width: 700px)" srcset={import.meta.env.BASE_URL.replace(/\/$/, '') + '/entry/kairo-central-mobile.webp'} />
+      <img class="entry-backdrop" src={import.meta.env.BASE_URL.replace(/\/$/, '') + '/entry/kairo-central.webp'} alt="" fetchpriority="high" decoding="async" />
+    </picture>
+    <div class="entry-shade" aria-hidden="true"></div>
+    <header class="entry-topline">
+      <span class="entry-wordmark">KAIRO <i>WORLD</i></span>
+      <span class="entry-status"><b></b> A COASTAL WORLD TO EXPLORE</span>
+    </header>
+    <div class="entry-layout">
+      <div class="entry-intro">
+        <p class="entry-eyebrow">YOUR NEXT ADVENTURE STARTS HERE</p>
+        <h1 id="entry-title">Explore.<br />Build.<br /><em>Live.</em></h1>
+        <p class="entry-description">A living coastal township shaped by the people who explore it. Walk its streets, meet its residents, build your place and discover what lies beyond the harbour.</p>
+        <div class="entry-highlights" aria-label="Game features">
+          <span><b>01</b> Explore a living world</span>
+          <span><b>02</b> Build your township</span>
+          <span><b>03</b> Meet the community</span>
+        </div>
+      </div>
+      <section class="entry-panel" aria-label="Explorer profile">
+        <div class="entry-panel-heading">
+          <span class="entry-panel-kicker">KAIRO CENTRAL · WORLD ACCESS</span>
+          <span class="entry-panel-mark" aria-hidden="true">✦</span>
+        </div>
+        <div id="entry-welcome" hidden>
+          <p class="entry-state-label">WELCOME BACK</p>
+          <div class="entry-profile-row">
+            <div id="entry-profile-avatar" class="entry-avatar male" aria-hidden="true"><span>✦</span></div>
+            <div class="entry-profile-copy"><h2 id="entry-profile-name">Explorer</h2><p id="entry-profile-role">Coastal Scout</p></div>
+            <span class="entry-saved-badge">SAVED</span>
+          </div>
+          <button id="entry-play" class="entry-primary" type="button">Continue exploring <span aria-hidden="true">→</span></button>
+          <div class="entry-secondary-row">
+            <button id="entry-edit" class="entry-text-button" type="button">Edit explorer</button>
+            <button id="entry-new" class="entry-text-button" type="button">New profile</button>
+          </div>
+          <p class="entry-storage-note">Profile and game progress stay in this browser.</p>
+        </div>
+        <form id="entry-profile-form" novalidate hidden>
+          <p id="entry-form-label" class="entry-state-label">CREATE YOUR EXPLORER</p>
+          <label class="entry-field-label" for="entry-name">Player name</label>
+          <div class="entry-name-field"><input id="entry-name" name="name" type="text" maxlength="18" minlength="2" autocomplete="nickname" placeholder="Enter a name" required /><span id="entry-name-count">0/18</span></div>
+          <p class="entry-field-hint">This is how your explorer appears in KAIRO.</p>
+          <span class="entry-field-label">Choose your avatar</span>
+          <div class="entry-avatar-options" role="group" aria-label="Choose avatar">
+            <button class="entry-avatar-option selected" type="button" data-gender="male" aria-pressed="true">
+              <span class="entry-avatar male" aria-hidden="true"><span>✦</span></span><span><b>Male</b><small>Explorer</small></span><i aria-hidden="true">✓</i>
+            </button>
+            <button class="entry-avatar-option" type="button" data-gender="female" aria-pressed="false">
+              <span class="entry-avatar female" aria-hidden="true"><span>✦</span></span><span><b>Female</b><small>Explorer</small></span><i aria-hidden="true">✓</i>
+            </button>
+          </div>
+          <p id="entry-profile-error" class="entry-error" role="alert" hidden></p>
+          <button class="entry-primary" type="submit">Save explorer <span aria-hidden="true">→</span></button>
+          <button id="entry-form-back" class="entry-text-button entry-back-button" type="button" hidden>← Back</button>
+          <p class="entry-storage-note">No sign-in required. Your profile is stored locally in this browser.</p>
+        </form>
+        <div id="entry-loading" class="entry-loading" hidden role="status" aria-live="polite">
+          <div class="entry-loader-orbit" aria-hidden="true"><span></span><i></i></div>
+          <p class="entry-state-label">PREPARING YOUR WORLD</p>
+          <h2 id="entry-loading-title">Bringing KAIRO to life</h2>
+          <p id="entry-loading-stage">Preparing the game engine…</p>
+          <div id="entry-progress-track" class="entry-progress-track"><span></span></div>
+          <small>Large world assets load only after you enter. Residents and your second avatar join in the background.</small>
+        </div>
+        <div id="entry-fatal-error" class="entry-fatal-error" hidden role="alert">
+          <span class="entry-error-icon" aria-hidden="true">!</span>
+          <p class="entry-state-label">WORLD CONNECTION INTERRUPTED</p>
+          <h2>KAIRO could not finish loading.</h2>
+          <p id="entry-fatal-message">Check your connection and try again. Your saved profile and game progress are kept.</p>
+          <button id="entry-retry" class="entry-primary" type="button">Retry loading <span aria-hidden="true">↻</span></button>
+          <button id="entry-error-back" class="entry-text-button" type="button">Back to profile</button>
+        </div>
+      </section>
+    </div>
+    <div class="entry-footer"><span>© 2026 KAIRO</span><span>EXPLORE · BUILD · LIVE</span><span>LOCAL PROFILE · NO ACCOUNT REQUIRED</span></div>
+  </section>
+
   <header class="bar">
     <div class="wrap">
       <a class="brand" href="#top" aria-label="KAIRO, top of page">KAIRO</a>
@@ -19,7 +99,7 @@ import '../styles/world.css';
 
   <div id="world">
     <canvas id="world-canvas" aria-hidden="true" tabindex="-1"></canvas>
-    <div id="world-boot" style="background:#141a24;color:#f3ead9;padding:18px 24px;border-radius:16px;"><img src={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/branding/KAIRO_Logo_Transparent.png`} alt="KAIRO — Explore. Build. Live." width="200" height="65" style="display:block;max-width:100%;height:auto;margin-bottom:6px;" /><span>Loading coastal township…</span></div>
+    <div id="world-boot" style="background:#141a24;color:#f3ead9;padding:18px 24px;border-radius:16px;"><b style="display:block;font-size:1.5rem;letter-spacing:.18em;">KAIRO</b><span>Loading coastal township…</span></div>
     <div id="world-pills"></div>
     <div id="world-pins"></div>
     <div class="tile r-name" id="w-name">
@@ -46,8 +126,8 @@ import '../styles/world.css';
       <button class="tile sq" id="w-fit" type="button" aria-label="See the whole world"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button class="tile sq" id="w-home" type="button" aria-label="Back to KAIRO Central"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg></button>
     </div>
-    <section id="w-title" class="tile intro-side" aria-label="KAIRO Start">
-      <div class="kairo-lockup"><img src={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/branding/KAIRO_Logo_Transparent.png`} alt="KAIRO — Explore. Build. Live." width="236" height="77" /></div>
+    <section id="w-title" class="tile intro-side gone" aria-label="KAIRO Start">
+
       <h1 class="name sr-only">{intro.name}</h1><p class="role sr-only">{intro.role}</p><p class="line">{intro.line}</p>
       <div class="btns"><button id="w-start" class="dark" type="button">Play</button><button id="w-seework" class="ghost" type="button">Exhibits</button></div>
     </section>
@@ -92,34 +172,309 @@ import '../styles/world.css';
   </footer>
 
   <script>
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    import { createProfile, parseProfile, PROFILE_STORAGE_KEY } from '../game/entry/profile';
 
-    // The 3D world: loaded only when the device and the visitor allow it. Otherwise the fallback above is shown.
-    const params = new URLSearchParams(location.search);
-    const saved = localStorage.getItem('world3d');
-    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    const canGL = (() => {
-      try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
-    })();
-    const toggle = document.getElementById('mode-toggle') as HTMLButtonElement | null;
-    const wantsOn = params.get('3d') === '1' || saved === 'on' || params.has('still');
-    const wantsOff = params.get('3d') === '0' || saved === 'off';
-    const lowPower = reduce || !!conn?.saveData;
-    const setMode = (v: 'on' | 'off') => { localStorage.setItem('world3d', v); location.href = location.pathname; };
-    if (canGL) {
-      if (toggle) { toggle.hidden = false; toggle.addEventListener('click', () => setMode('on')); }
-      document.getElementById('w-plain')?.addEventListener('click', () => setMode('off'));
-      if (!wantsOff && (wantsOn || !lowPower)) {
-        document.documentElement.classList.add('world-on');
-        const data = JSON.parse(document.getElementById('world-data')!.textContent!);
-        import('../world/viewer')
-          .then(async ({ startCity }) => {
-            await startCity(document.getElementById('world-canvas') as HTMLCanvasElement, data, import.meta.env.BASE_URL);
-            document.getElementById('world')!.classList.add('ready');
-            setTimeout(() => document.getElementById('world-boot')?.remove(), 400);
-          })
-          .catch((err) => { console.error('3D world init failed:', err); document.documentElement.classList.remove('world-on'); });
+    const entry = document.getElementById('entry-screen') as HTMLElement;
+    document.documentElement.classList.add('entry-open');
+    const welcome = document.getElementById('entry-welcome') as HTMLElement;
+    const form = document.getElementById('entry-profile-form') as HTMLFormElement;
+    const nameInput = document.getElementById('entry-name') as HTMLInputElement;
+    const nameCount = document.getElementById('entry-name-count') as HTMLElement;
+    const profileError = document.getElementById('entry-profile-error') as HTMLElement;
+    const loadingPanel = document.getElementById('entry-loading') as HTMLElement;
+    const fatalPanel = document.getElementById('entry-fatal-error') as HTMLElement;
+    const loadingStage = document.getElementById('entry-loading-stage') as HTMLElement;
+    const progressTrack = document.getElementById('entry-progress-track') as HTMLElement;
+    const startupPhases: Array<{ phase: string; atMs: number }> = [];
+    const playButton = document.getElementById('entry-play') as HTMLButtonElement;
+    let selectedGender: 'male' | 'female' = 'male';
+    const safeReadLocal = (key: string): string | null => {
+      try { return localStorage.getItem(key); } catch { return null; }
+    };
+    const safeWriteLocal = (key: string, value: string): boolean => {
+      try { localStorage.setItem(key, value); return true; } catch { return false; }
+    };
+    let profile = parseProfile(safeReadLocal(PROFILE_STORAGE_KEY));
+    let returningFromOldSave = false;
+    let gameStarted = false;
+    let startPromise: Promise<void> | null = null;
+    let previousProfile: typeof profile = null;
+
+    const readLegacySave = () => {
+      for (const key of ['kairo_save_v1', 'arisudan_world_save_v1']) {
+        try {
+          const value = JSON.parse(safeReadLocal(key) ?? 'null');
+          if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+        } catch { /* Try the next known save key; malformed data is handled by SaveManager. */ }
       }
+      return null;
+    };
+    const oldSave = readLegacySave();
+    if (!profile && oldSave) {
+      const legacyGender = oldSave.character === 'female' ? 'female' : 'male';
+      profile = createProfile('Explorer', legacyGender);
+      returningFromOldSave = Boolean(profile);
     }
+
+    const showWelcome = () => {
+      if (!profile) return showForm(false);
+      welcome.hidden = false;
+      form.hidden = true;
+      loadingPanel.hidden = true;
+      fatalPanel.hidden = true;
+      (document.getElementById('entry-profile-name') as HTMLElement).textContent = profile.name;
+      (document.getElementById('entry-profile-role') as HTMLElement).textContent =
+        profile.gender === 'female' ? 'Coastal Explorer · Female' : 'Coastal Explorer · Male';
+      const avatar = document.getElementById('entry-profile-avatar') as HTMLElement;
+      avatar.className = 'entry-avatar ' + profile.gender;
+      avatar.innerHTML = '<span aria-hidden="true">✦</span>';
+      playButton.textContent = oldSave || returningFromOldSave ? 'Continue exploring →' : 'Enter KAIRO →';
+    };
+
+    const showForm = (editing: boolean) => {
+      welcome.hidden = true;
+      form.hidden = false;
+      loadingPanel.hidden = true;
+      fatalPanel.hidden = true;
+      (document.getElementById('entry-form-label') as HTMLElement).textContent =
+        editing ? 'EDIT YOUR EXPLORER' : 'CREATE YOUR EXPLORER';
+      nameInput.value = editing && profile ? profile.name : '';
+      selectedGender = editing && profile ? profile.gender : 'male';
+      nameCount.textContent = String(nameInput.value.length) + '/18';
+      profileError.hidden = true;
+      document.querySelectorAll<HTMLButtonElement>('.entry-avatar-option').forEach((button) => {
+        const selected = button.dataset.gender === selectedGender;
+        button.classList.toggle('selected', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
+      (document.getElementById('entry-form-back') as HTMLButtonElement).hidden = !profile;
+      if (!editing) nameInput.focus({ preventScroll: true });
+    };
+
+    const showLoading = (phase: string) => {
+      welcome.hidden = true;
+      form.hidden = true;
+      fatalPanel.hidden = true;
+      loadingPanel.hidden = false;
+      loadingStage.textContent = phase;
+      (document.getElementById('entry-loading-title') as HTMLElement).textContent = 'Bringing KAIRO to life';
+    };
+
+    const showFailure = (error: unknown) => {
+      document.documentElement.classList.remove('world-on');
+      entry.classList.remove('is-loading');
+      loadingPanel.hidden = true;
+      fatalPanel.hidden = false;
+      (document.getElementById('entry-fatal-message') as HTMLElement).textContent =
+        error instanceof Error ? error.message : 'The game could not finish loading. Check your connection and try again.';
+    };
+
+    nameInput.addEventListener('input', () => { nameCount.textContent = String(nameInput.value.length) + '/18'; });
+    document.querySelectorAll<HTMLButtonElement>('.entry-avatar-option').forEach((button) => {
+      button.addEventListener('click', () => {
+        selectedGender = button.dataset.gender === 'female' ? 'female' : 'male';
+        document.querySelectorAll<HTMLButtonElement>('.entry-avatar-option').forEach((item) => {
+          const selected = item === button;
+          item.classList.toggle('selected', selected);
+          item.setAttribute('aria-pressed', String(selected));
+        });
+      });
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const next = createProfile(nameInput.value, selectedGender);
+      if (!next) {
+        profileError.textContent = 'Choose a name with 2–18 letters or numbers and select an avatar.';
+        profileError.hidden = false;
+        nameInput.focus();
+        return;
+      }
+      if (!safeWriteLocal(PROFILE_STORAGE_KEY, JSON.stringify(next))) {
+        profileError.textContent = 'KAIRO could not save this profile in your browser. Enable site storage and try again.';
+        profileError.hidden = false;
+        return;
+      }
+      profile = next;
+      previousProfile = next;
+      returningFromOldSave = false;
+      showWelcome();
+      if (gameStarted) {
+        const runtime = (window as Window & {
+          __KAIRO__?: { setPlayerGender?: (gender: 'male' | 'female') => Promise<void> };
+        }).__KAIRO__;
+        const change = runtime?.setPlayerGender?.(next.gender);
+        if (change) {
+          void change.catch((error) => console.error('Could not apply the updated explorer profile:', error));
+        }
+      }
+    });
+
+    document.getElementById('entry-edit')?.addEventListener('click', () => showForm(true));
+    document.getElementById('entry-new')?.addEventListener('click', () => {
+      previousProfile = profile;
+      showForm(false);
+    });
+    document.getElementById('entry-form-back')?.addEventListener('click', () => {
+      if (previousProfile) profile = previousProfile;
+      showWelcome();
+    });
+    document.getElementById('entry-error-back')?.addEventListener('click', () => {
+      if (profile) showWelcome(); else showForm(false);
+    });
+    document.getElementById('entry-retry')?.addEventListener('click', () => location.reload());
+
+    window.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || entry.classList.contains('is-exiting') || !entry.isConnected) return;
+      if (!fatalPanel.hidden) {
+        if (profile) showWelcome(); else showForm(false);
+        return;
+      }
+      if (!loadingPanel.hidden) return; // Do not abandon a boot that is still initializing.
+      if (!form.hidden) {
+        if (profile) showWelcome();
+        else nameInput.blur();
+        return;
+      }
+      if (!welcome.hidden && gameStarted) {
+        document.documentElement.classList.remove('entry-open');
+        document.documentElement.classList.add('world-on');
+        entry.classList.add('is-exiting');
+      }
+    });
+
+    // Recorded on its own: the authored model is never part of first playable.
+    document.addEventListener('kairo:avatar-ready', () => {
+      try { performance.mark('kairo:authored-avatar-ready'); } catch {}
+    }, { once: true });
+
+    const finishEntry = () => {
+      if (!entry.isConnected || entry.classList.contains('is-exiting')) return;
+      gameStarted = true;
+      try { performance.mark('kairo:first-playable'); } catch {}
+      const clickTime = performance.getEntriesByName('kairo:play-click')[0]?.startTime ?? null;
+      const firstPlayableTime = performance.getEntriesByName('kairo:first-playable').at(-1)?.startTime ?? null;
+      const timeToFirstPlayableMs = clickTime !== null && firstPlayableTime !== null
+        ? Math.max(0, firstPlayableTime - clickTime)
+        : null;
+      const resources = performance.getEntriesByType('resource')
+        .filter((item) => clickTime !== null && item.startTime >= clickTime)
+        .map((item) => {
+          const resource = item as PerformanceResourceTiming;
+          return {
+            name: item.name,
+            startMs: Number(item.startTime.toFixed(1)),
+            startAfterPlayMs: Number((item.startTime - (clickTime ?? item.startTime)).toFixed(1)),
+            durationMs: Number(item.duration.toFixed(1)),
+            transferBytes: resource.transferSize || 0,
+            encodedBytes: resource.encodedBodySize || 0,
+            decodedBytes: resource.decodedBodySize || 0,
+          };
+        });
+      const heavyResources = resources.filter((item) => /\.(?:glb|wasm)(?:$|\?)/i.test(item.name));
+      const heavyEncodedBytes = heavyResources.reduce((sum, item) => sum + item.encodedBytes, 0);
+      const heavyTransferBytes = heavyResources.reduce((sum, item) => sum + item.transferBytes, 0);
+      (window as Window & { __KAIRO_STARTUP__?: unknown }).__KAIRO_STARTUP__ = {
+        landingVisibleMs: performance.getEntriesByName('kairo:landing-visible')[0]?.startTime ?? 0,
+        playClickMs: clickTime,
+        firstSceneRenderMs: performance.getEntriesByName('kairo:first-scene-render')[0]?.startTime ?? null,
+        firstPlayableMs: performance.getEntriesByName('kairo:first-playable')[0]?.startTime ?? null,
+        timeToFirstPlayableMs,
+        authoredAvatarReadyAtFirstPlayable: performance.getEntriesByName('kairo:authored-avatar-ready').length > 0,
+        phaseTimeline: startupPhases.map((item) => ({
+          phase: item.phase,
+          atMs: item.atMs,
+          afterPlayMs: Number((item.atMs - (clickTime ?? item.atMs)).toFixed(1)),
+        })),
+        resourceCount: resources.length,
+        transferBytes: resources.reduce((sum, item) => sum + item.transferBytes, 0),
+        encodedBytes: resources.reduce((sum, item) => sum + item.encodedBytes, 0),
+        decodedBytes: resources.reduce((sum, item) => sum + item.decodedBytes, 0),
+        heavyResourceCount: heavyResources.length,
+        heavyEncodedBytes,
+        heavyTransferBytes,
+        heavyResources,
+        resources,
+      };
+      entry.classList.add('is-exiting');
+      document.documentElement.classList.remove('entry-open');
+    };
+    document.addEventListener('kairo:first-render', finishEntry, { once: true });
+    document.addEventListener('kairo:loading', (event) => {
+      const custom = event as CustomEvent<{ phase?: string }>;
+      if (!custom.detail?.phase) return;
+      startupPhases.push({ phase: custom.detail.phase, atMs: Number(performance.now().toFixed(1)) });
+      try { performance.mark('kairo:phase-' + startupPhases.length); } catch {}
+      if (!loadingPanel.hidden) {
+        loadingStage.textContent = custom.detail.phase;
+        progressTrack.classList.remove('is-determinate');
+        progressTrack.style.removeProperty('--entry-progress');
+      }
+    });
+    document.addEventListener('kairo:progress', (event) => {
+      const detail = (event as CustomEvent<{ file: string; loaded: number; total: number; percent: number }>).detail;
+      if (!detail || !loadingPanel || loadingPanel.hidden || !Number.isFinite(detail.percent)) return;
+      const percent = Math.max(0, Math.min(100, Math.round(detail.percent * 100)));
+      progressTrack.classList.add('is-determinate');
+      progressTrack.style.setProperty('--entry-progress', percent + '%');
+      loadingStage.textContent = 'Downloading ' + detail.file + ' · ' + percent + '%';
+    });
+    document.addEventListener('kairo:open-menu', () => {
+      entry.hidden = false;
+      entry.classList.remove('is-exiting', 'is-loading');
+      document.documentElement.classList.add('entry-open');
+      document.documentElement.classList.remove('world-on');
+      if (gameStarted) {
+        showWelcome();
+        playButton.textContent = 'Resume KAIRO →';
+      }
+    });
+
+    const startGame = async () => {
+      if (startPromise) return startPromise;
+      if (!profile) return showForm(false);
+      if (!safeWriteLocal(PROFILE_STORAGE_KEY, JSON.stringify(profile))) {
+        showFailure(new Error('KAIRO could not read or save your local explorer profile. Enable site storage and retry.'));
+        return;
+      }
+      previousProfile = profile;
+      try {
+        const webgl2 = (() => {
+          try { return Boolean(document.createElement('canvas').getContext('webgl2')); }
+          catch { return false; }
+        })();
+        if (!webgl2) {
+          showFailure(new Error('KAIRO needs WebGL 2. Please enable hardware acceleration or use a browser/device that supports WebGL 2.'));
+          return;
+        }
+        performance.mark('kairo:play-click');
+        entry.classList.add('is-loading');
+        document.documentElement.classList.add('world-on');
+        showLoading('Loading the coastal township…');
+        const data = JSON.parse(document.getElementById('world-data')!.textContent!);
+        startPromise = (async () => {
+          const { startCity } = await import('../world/viewer');
+          await startCity(document.getElementById('world-canvas') as HTMLCanvasElement, data, import.meta.env.BASE_URL);
+          gameStarted = true;
+        })();
+        await startPromise;
+      } catch (error) {
+        startPromise = null;
+        showFailure(error);
+      }
+    };
+
+    playButton.addEventListener('click', () => {
+      if (gameStarted) {
+        document.documentElement.classList.remove('entry-open');
+        document.documentElement.classList.add('world-on');
+        entry.classList.add('is-exiting');
+        return;
+      }
+      void startGame();
+    });
+
+    try { performance.mark('kairo:landing-visible'); } catch {}
+    if (profile) showWelcome(); else showForm(false);
   </script>
 </Base>
