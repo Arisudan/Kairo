@@ -8,7 +8,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "test:smoke": "node scripts/qa_smoke.mjs",
-    "test": "node --test tests/save-manager.test.mjs"
+    "test": "node --experimental-transform-types --test tests/save-manager.test.mjs tests/township-save.test.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

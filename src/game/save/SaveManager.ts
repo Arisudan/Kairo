@@ -246,6 +246,20 @@ export class SaveManager {
     }
   }
 
+  /** All or nothing: the change is adopted only if it reaches storage. */
+  commit(patch: Partial<SaveData>): boolean {
+    const next = { ...this.state, ...patch };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch (err) {
+      this.lastSaveError = err instanceof Error ? err.message : 'Save failed';
+      return false;
+    }
+    this.state = next;
+    this.lastSaveError = null;
+    return true;
+  }
+
   reset(): SaveData {
     this.state = { ...DEFAULT_SAVE };
     this.hasExistingSave = false;
