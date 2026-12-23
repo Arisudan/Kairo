@@ -282,7 +282,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   setMode(save.data.mode);
 
   const setCharacter = async (gender: CharacterGender) => {
-    const btn = $('w-char-switch');
+    const btn = $<HTMLButtonElement>('w-char-switch');
     if (btn) btn.disabled = true;
     try {
       await charCtrl.setGender(gender);
