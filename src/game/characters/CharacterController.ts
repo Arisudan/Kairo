@@ -266,11 +266,14 @@ export class CharacterController {
     return this.currentGender;
   }
 
-  /** Moves the player and the physics capsule together. */
+  /** Moves the player and physics capsule together, cancelling all locomotion momentum. */
   teleport(pos: Vector3) {
     this.position.copy(pos);
     this.vy = 0;
     this.grounded = true;
+    this.speedNow = 0;
+    this.prevSpeed = 0;
+    this.yawDelta = 0;
     this.clearPath();
     this.charPhys?.teleport(pos);
     this.syncRigTransforms();
