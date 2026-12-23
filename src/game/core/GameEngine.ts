@@ -1163,7 +1163,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         migratedFrom: save.migratedFrom,
         travelToIsland,
       teleportPlayer: (x: number, z: number) => charCtrl.teleport(new Vector3(x, 0.16, z)),
-      setPlayerGender: (gender: 'male' | 'female') => charCtrl.setGender(gender),
+      setPlayerGender: (gender: 'male' | 'female') => setCharacter(gender),
       walkPlayerTo: (x: number, z: number) => {
         const path = nav.findPath(charCtrl.position, new Vector3(x, 0.16, z));
         charCtrl.setPath(path);
