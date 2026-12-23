@@ -648,8 +648,9 @@ try {
   assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'adventure', 'Expected adventure mode');
   const beforeChar = await page.evaluate(() => window.__KAIRO__.character);
   await page.click('#w-char-switch');
-  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
-  assert((await page.evaluate(() => window.__KAIRO__.character)) !== beforeChar, 'Expected character toggle');
+  // The other GLB streams asynchronously; wait for the real controller state, not one simulation tick.
+  await page.waitForFunction((previous) => window.__KAIRO__.character !== previous, beforeChar, { timeout: 120000 });
+  assert((await page.evaluate(() => window.__KAIRO__.character)) !== beforeChar, 'Expected deferred character toggle');
   await page.click('#w-mode-town');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
   assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'town', 'Expected town mode');
