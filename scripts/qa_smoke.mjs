@@ -208,6 +208,12 @@ try {
     assert(await other.locator('#entry-screen').isVisible(), 'No-WebGL entry shell not visible');
     await other.click('#entry-play');
     assert(await other.locator('#entry-fatal-error').isVisible(), 'No-WebGL Play should show an explicit error');
+    const retryNavigation = other.waitForEvent('framenavigated');
+    await other.click('#entry-retry');
+    await retryNavigation;
+    await other.locator('#entry-screen').waitFor({ state: 'visible' });
+    await other.click('#entry-play');
+    assert(await other.locator('#entry-fatal-error').isVisible(), 'Retry should re-run the entry boot and report the still-present WebGL blocker');
     const heavy = await other.evaluate(() => performance.getEntriesByType('resource')
       .filter((r) => /\.(?:glb|wasm)(?:$|\?)/i.test(r.name)).map((r) => r.name));
     assert(heavy.length === 0, `No-WebGL browser downloaded game assets: ${heavy.join(', ')}`);
