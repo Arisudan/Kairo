@@ -93,7 +93,8 @@ export class CharacterController {
     this.partnerPos.set(partnerPos[0], partnerPos[1], partnerPos[2]);
     this.partnerYaw = partnerYaw;
 
-    await Promise.all([this.loadRig('male'), this.loadRig('female')]);
+    // Only the selected explorer blocks first play. The other rig streams on demand.
+    await this.loadRig(initialGender);
     this.currentGender = initialGender;
     this.syncRigTransforms();
     if (this.charPhys) this.charPhys.teleport(this.position);
@@ -194,24 +195,24 @@ export class CharacterController {
     }
   }
 
-  setGender(gender: CharacterGender) {
+  async setGender(gender: CharacterGender): Promise<void> {
+    if (this.ragdollState !== 'inactive' || this.driving || this.currentGender === gender) return;
+    // The inactive avatar is requested only when the player actually switches.
+    await this.loadRig(gender);
     if (this.ragdollState !== 'inactive' || this.driving) return;
-    if (this.currentGender !== gender) {
-      const prevPos = this.position.clone();
-      const prevYaw = this.yaw;
-      this.position.copy(this.partnerPos);
-      this.yaw = this.partnerYaw;
-      this.partnerPos.copy(prevPos);
-      this.partnerYaw = prevYaw;
-      this.clearPath();
-      this.charPhys?.teleport(this.position);
-    }
+
+    const prevPos = this.position.clone();
+    const prevYaw = this.yaw;
+    this.position.copy(this.partnerPos);
+    this.yaw = this.partnerYaw;
+    this.partnerPos.copy(prevPos);
+    this.partnerYaw = prevYaw;
+    this.clearPath();
+    this.charPhys?.teleport(this.position);
     this.currentGender = gender;
     this.syncRigTransforms();
     const activeRig = this.rigs[gender];
-    if (activeRig && this.ragdoll) {
-      this.ragdoll.bindSkeleton(activeRig.root);
-    }
+    if (activeRig && this.ragdoll) this.ragdoll.bindSkeleton(activeRig.root);
   }
 
   setEmotion(emotion: FacialEmotion, talking = false) {
