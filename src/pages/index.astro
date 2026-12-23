@@ -189,10 +189,13 @@ import '../styles/world.css';
     let previousProfile: typeof profile = null;
 
     const readLegacySave = () => {
-      try {
-        const value = JSON.parse(localStorage.getItem('kairo_save_v1') ?? 'null');
-        return value && typeof value === 'object' ? value : null;
-      } catch { return null; }
+      for (const key of ['kairo_save_v1', 'arisudan_world_save_v1']) {
+        try {
+          const value = JSON.parse(localStorage.getItem(key) ?? 'null');
+          if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+        } catch { /* Try the next known save key; malformed data is handled by SaveManager. */ }
+      }
+      return null;
     };
     const oldSave = readLegacySave();
     if (!profile && oldSave) {
