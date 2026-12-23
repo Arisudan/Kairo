@@ -178,6 +178,19 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const loadedRoots: Group[] = [];
   const markerAnchors: MarkerAnchor[] = [];
   const hoverDrones: { obj: Group; baseY: number; phase: number }[] = [];
+  // Start all first-playable downloads together. CharacterController can move with
+  // NavigationManager until Rapier becomes available and is attached below.
+  const urlParams = new URLSearchParams(location.search);
+  const requestedNpcs = Math.max(1, Math.min(75, Number(urlParams.get('npcs') || (coarse ? 5 : 8))));
+  // A profile avatar is an identity choice; update only that field in the existing game save.
+  try {
+    const profile = JSON.parse(localStorage.getItem('kairo_profile_v1') || 'null');
+    if (profile?.gender === 'male' || profile?.gender === 'female') {
+      if (profile.gender !== save.data.character) save.update({ character: profile.gender });
+    }
+  } catch { /* A malformed local profile must never block loading the game save. */ }
+  setBootPhase('Preparing your explorer…');
+  const characterReady = charCtrl.init(save.data.character, save.data.position, save.data.yaw, save.data.partnerPosition, save.data.partnerYaw);
   const physicsReady = physWorld.init();
 
   setBootPhase('Loading the coastal township…');
@@ -243,7 +256,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   nav.buildFromRoots(loadedRoots);
   setBootPhase('Preparing collision and physics…');
-  await physicsReady;
+  await Promise.all([physicsReady, characterReady]);
   physWorld.buildStaticFromRoots(loadedRoots, 0.16);
   rebuildCollision();
 
@@ -260,20 +273,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     });
   }
 
-  const urlParams = new URLSearchParams(location.search);
-  const requestedNpcs = Math.max(1, Math.min(75, Number(urlParams.get('npcs') || (coarse ? 5 : 8))));
-  // A profile avatar is an identity choice; update only that field in the existing game save.
-  try {
-    const profile = JSON.parse(localStorage.getItem('kairo_profile_v1') || 'null');
-    if (profile?.gender === 'male' || profile?.gender === 'female') {
-      if (profile.gender !== save.data.character) save.update({ character: profile.gender });
-    }
-  } catch { /* A malformed local profile must never block loading the game save. */ }
-  setBootPhase('Preparing your explorer…');
-  await charCtrl.init(save.data.character, save.data.position, save.data.yaw, save.data.partnerPosition, save.data.partnerYaw);
 
   charCtrl.attachPhysics(physWorld);
-  unstickPlayer(); // a saved position can now be inside a building
+  // Rapier is ready now; the character was already moving against the nav mesh during boot.\n  unstickPlayer(); // a saved position can now be inside a building
   envMgr.registerWorldObjects(loadedRoots);
   batchStaticCityMeshes(loadedRoots);
   trafficMgr.init(physWorld);
