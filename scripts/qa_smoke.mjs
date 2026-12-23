@@ -214,7 +214,7 @@ try {
   await page.locator('#entry-name').fill('WASD');
   await page.locator('#entry-name').focus();
   const profileFocus = await page.evaluate(() => ({
-    activeId: (document.activeElement as HTMLElement | null)?.id ?? null,
+    activeId: document.activeElement?.id ?? null,
     entryHidden: (document.getElementById('entry-screen') as HTMLElement).hidden,
     entryExiting: document.getElementById('entry-screen')?.classList.contains('is-exiting') ?? false,
   }));
