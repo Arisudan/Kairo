@@ -660,6 +660,11 @@ html.adventure-on #w-touch { display: none; }
   animation: entry-progress 1.8s ease-in-out infinite;
 }
 @keyframes entry-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(330%); } }
+.entry-progress-track.is-determinate span {
+  width: var(--entry-progress, 0%);
+  transform: none;
+  animation: none;
+}
 .entry-loading small { display: block; color: rgba(255,245,228,.42); font-size: .63rem; line-height: 1.5; }
 .entry-fatal-error { padding-top: 20px; text-align: center; }
 .entry-error-icon {
