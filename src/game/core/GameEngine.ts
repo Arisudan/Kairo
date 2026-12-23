@@ -861,9 +861,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const ex = getExhibitByPinId(m.pin.id);
       const badge = ex ? `[${ex.tier}] ${ex.tierLabel}` : m.pin.kicker;
       const item = appendMenuBtn(m.pin.title, `${badge} · ${m.pin.tags.slice(0, 2).join(', ')}`);
-      item.addEventListener('click', () => {
+      item.addEventListener('click', (e) => {
         toggleWorkMenu(false);
         titleCard?.classList.add('gone');
+        // Keyboard only: the menu item is now hidden, so the card returns focus to the menu button.
+        if (e.detail === 0) workBtn?.focus({ preventScroll: true });
         selectProjectMarker(m);
       });
     }
