@@ -37,6 +37,7 @@ import {
 import { CameraManager } from '../camera/CameraManager';
 import { CharacterController, type InputState } from '../characters/CharacterController';
 import { AudioManager } from '../audio/AudioManager';
+import { moveToSpawn } from './travelTransition';
 import { EventBus } from './EventBus';
 import { GameClock } from './GameClock';
 import { GameState } from './GameState';
@@ -683,8 +684,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     save.update({ islandId });
     const badge = $('w-island-name');
     if (badge) badge.textContent = cfg.name;
-    charCtrl.position.set(cfg.spawn[0], cfg.spawn[1], cfg.spawn[2]);
-    charCtrl.clearPath();
+    moveToSpawn(charCtrl, vehicleCtrl, new Vector3(cfg.spawn[0], cfg.spawn[1], cfg.spawn[2]));
     if (camMgr.currentMode === 'town') {
       if (islandId === 'contributor_island') {
         camMgr.focusPoint(30.2, 2.1, 1.08, true);
