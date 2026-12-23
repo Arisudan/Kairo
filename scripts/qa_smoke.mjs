@@ -84,7 +84,12 @@ try {
     !startupMetrics.heavyResources.some((item) => item.name.includes('/models/characters/female.glb')),
     'Inactive female avatar should not block male first play',
   );
+  assert(Number.isFinite(startupMetrics.timeToFirstPlayableMs) && startupMetrics.timeToFirstPlayableMs > 0,
+    'Expected measured time-to-first-playable');
+  assert(Number.isFinite(startupMetrics.heavyEncodedBytes) && startupMetrics.heavyEncodedBytes > 0,
+    'Expected encoded critical asset byte measurement');
   results.checks.startupMetrics = startupMetrics;
+  await page.locator('#entry-screen').waitFor({ state: 'hidden' });
   await page.screenshot({ path: path.join(OUT, 'world-first-playable.png'), fullPage: false });
 
   const navTexts = await page.$$eval('nav.r-nav button', (els) => els.map((e) => e.textContent?.trim()));
