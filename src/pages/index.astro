@@ -370,6 +370,7 @@ import '../styles/world.css';
         firstSceneRenderMs: performance.getEntriesByName('kairo:first-scene-render')[0]?.startTime ?? null,
         firstPlayableMs: performance.getEntriesByName('kairo:first-playable')[0]?.startTime ?? null,
         timeToFirstPlayableMs: performance.getEntriesByName('kairo:time-to-first-playable').at(-1)?.duration ?? null,
+        avatarReadyAtFirstPlayable: Boolean((window as Window & { __KAIRO__?: { playerAvatarReady?: boolean } }).__KAIRO__?.playerAvatarReady),
         phaseTimeline: startupPhases.slice(),
         resourceCount: resources.length,
         transferBytes: resources.reduce((sum, item) => sum + item.transferBytes, 0),
