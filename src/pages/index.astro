@@ -40,7 +40,7 @@ import '../styles/world.css';
             <div class="entry-profile-copy"><h2 id="entry-profile-name">Explorer</h2><p id="entry-profile-role">Coastal Scout</p></div>
             <span class="entry-saved-badge">SAVED</span>
           </div>
-          <button id="entry-play" class="entry-primary" type="button">Continue journey <span aria-hidden="true">→</span></button>
+          <button id="entry-play" class="entry-primary" type="button">Continue exploring <span aria-hidden="true">→</span></button>
           <div class="entry-secondary-row">
             <button id="entry-edit" class="entry-text-button" type="button">Edit explorer</button>
             <button id="entry-new" class="entry-text-button" type="button">New profile</button>
@@ -213,7 +213,7 @@ import '../styles/world.css';
       const avatar = document.getElementById('entry-profile-avatar') as HTMLElement;
       avatar.className = 'entry-avatar ' + profile.gender;
       avatar.innerHTML = '<span aria-hidden="true">✦</span>';
-      playButton.textContent = oldSave || returningFromOldSave ? 'Continue journey →' : 'Enter KAIRO →';
+      playButton.textContent = oldSave || returningFromOldSave ? 'Continue exploring →' : 'Enter KAIRO →';
     };
 
     const showForm = (editing: boolean) => {
@@ -298,14 +298,17 @@ import '../styles/world.css';
     const finishEntry = () => {
       if (!entry.isConnected || entry.classList.contains('is-exiting')) return;
       gameStarted = true;
-      try { performance.mark('kairo:first-scene-render'); performance.mark('kairo:first-playable'); } catch {}
+      try {
+        performance.mark('kairo:first-playable');
+        performance.measure('kairo:time-to-first-playable', 'kairo:play-click', 'kairo:first-playable');
+      } catch {}
       const resources = performance.getEntriesByType('resource')
         .filter((item) => item.name.includes('.glb') || item.name.includes('.wasm'));
       const encodedBytes = resources.reduce((sum, item) => sum + ((item as PerformanceResourceTiming).encodedBodySize || 0), 0);
       (window as Window & { __KAIRO_STARTUP__?: unknown }).__KAIRO_STARTUP__ = {
         landingVisibleMs: performance.getEntriesByName('kairo:landing-visible')[0]?.startTime ?? 0,
         playClickMs: performance.getEntriesByName('kairo:play-click')[0]?.startTime ?? 0,
-        firstPlayableMs: performance.now(),
+        timeToFirstPlayableMs: performance.getEntriesByName('kairo:time-to-first-playable').at(-1)?.duration ?? null,
         heavyResourceCount: resources.length,
         heavyEncodedBytes: encodedBytes,
         heavyResources: resources.map((item) => ({ name: item.name, bytes: (item as PerformanceResourceTiming).encodedBodySize || 0 })),
@@ -333,6 +336,14 @@ import '../styles/world.css';
       localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
       previousProfile = profile;
       try {
+        const webgl2 = (() => {
+          try { return Boolean(document.createElement('canvas').getContext('webgl2')); }
+          catch { return false; }
+        })();
+        if (!webgl2) {
+          showFailure(new Error('KAIRO needs WebGL 2. Please enable hardware acceleration or use a browser/device that supports WebGL 2.'));
+          return;
+        }
         performance.mark('kairo:play-click');
         entry.classList.add('is-loading');
         document.documentElement.classList.add('world-on');
