@@ -162,18 +162,42 @@ try {
   results.checks.entryShell = { visibleBeforePlay: true, heavyRequestsBeforePlay: prePlayHeavy.length };
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
+
+  // A first render is only "first playable" if player input already moves the explorer.
+  // The lightweight stand-in is intentionally controllable while the authored rig streams.
+  const firstPlayableStart = await page.evaluate(() => window.__KAIRO__.playerPos);
+  await page.click('#w-mode-adv');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.05));
+  await page.keyboard.down('KeyW');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(8, 0.05));
+  await page.keyboard.up('KeyW');
+  const firstPlayableEnd = await page.evaluate(() => window.__KAIRO__.playerPos);
+  const firstPlayableMovement = Math.hypot(
+    firstPlayableEnd[0] - firstPlayableStart[0],
+    firstPlayableEnd[2] - firstPlayableStart[2],
+  );
+  assert(firstPlayableMovement > 0.05,
+    `First-playable event fired before movement input worked: ${firstPlayableMovement.toFixed(3)} m`);
+  results.checks.firstPlayableControls = {
+    movementMeters: Number(firstPlayableMovement.toFixed(3)),
+    standInAllowed: true,
+  };
+  await page.evaluate((position) => window.__KAIRO__.teleportPlayer(position[0], position[2]), firstPlayableStart);
+  await page.click('#w-mode-town');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.05));
+
   const startupMetrics = await page.evaluate(() => window.__KAIRO_STARTUP__);
   assert(Number.isFinite(startupMetrics.timeToFirstPlayableMs) && startupMetrics.timeToFirstPlayableMs > 0,
     'Expected measured time-to-first-playable');
   await Promise.all(firstPlayAssetTasks);
-  const firstPlayAssetBytes = firstPlayAssetResponses.reduce((sum, item) => sum + item.bytes, 0);
-  assert(firstPlayAssetResponses.length > 0 && firstPlayAssetBytes > 0,
-    'Expected direct first-play GLB/WASM response byte measurements');
+  const postPlayCoreAssetBytes = firstPlayAssetResponses.reduce((sum, item) => sum + item.bytes, 0);
+  assert(firstPlayAssetResponses.length > 0 && postPlayCoreAssetBytes > 0,
+    'Expected direct post-Play core GLB/WASM response byte measurements');
   results.checks.startupMetrics = {
     ...startupMetrics,
-    networkMeasuredCriticalAssets: firstPlayAssetResponses,
-    networkMeasuredCriticalBytes: firstPlayAssetBytes,
-    networkMeasuredCriticalMiB: Number((firstPlayAssetBytes / (1024 * 1024)).toFixed(2)),
+    postPlayCoreAssets: firstPlayAssetResponses,
+    postPlayCoreAssetBytes,
+    postPlayCoreAssetMiB: Number((postPlayCoreAssetBytes / (1024 * 1024)).toFixed(2)),
   };
   await page.locator('#entry-screen').waitFor({ state: 'hidden' });
   await page.screenshot({ path: path.join(OUT, 'world-first-playable.png'), fullPage: false });
