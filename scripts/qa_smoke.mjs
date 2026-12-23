@@ -25,6 +25,7 @@ async function enterGame(page) {
     () => Boolean(window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready')),
     { timeout: 120000 },
   );
+  await page.waitForFunction(() => Boolean(window.__KAIRO_STARTUP__), { timeout: 120000 });
 }
 
 const preview = spawn('npx', ['astro', 'preview', '--port', String(PORT), '--host', '127.0.0.1'], {
@@ -73,6 +74,11 @@ try {
   results.checks.entryShell = { visibleBeforePlay: true, heavyRequestsBeforePlay: prePlayHeavy.length };
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  const startupMetrics = await page.evaluate(() => window.__KAIRO_STARTUP__);
+  assert(startupMetrics.heavyResourceCount > 0, 'Expected first-play critical resources to be measured');
+  assert(!startupMetrics.heavyResources.some((item) => /\\/models\\/npcs\\//i.test(item.name)), 'NPC archetypes should stream after first playable');
+  assert(!startupMetrics.heavyResources.some((item) => /\\/models\\/characters\\/female\\.glb/i.test(item.name)), 'Inactive female avatar should not block male first play');
+  results.checks.startupMetrics = startupMetrics;
   await page.screenshot({ path: path.join(OUT, 'world-first-playable.png'), fullPage: false });
 
   const navTexts = await page.$$eval('nav.r-nav button', (els) => els.map((e) => e.textContent?.trim()));
