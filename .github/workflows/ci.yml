@@ -24,6 +24,13 @@ jobs:
       # The browser version follows the playwright version pinned in package-lock.json.
       - run: npx playwright install --with-deps chromium
       - run: npm run test:smoke
+      - name: Upload KAIRO entry and startup evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kairo-entry-startup-evidence
+          path: evidence/smoke/
+          if-no-files-found: warn
       - name: Upload browser smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
