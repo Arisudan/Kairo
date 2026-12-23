@@ -68,10 +68,12 @@ try {
   await page.locator('#entry-screen').waitFor({ state: 'visible' });
   assert(await page.locator('#entry-play').isVisible(), 'Entry screen did not show the saved QA profile');
   await page.waitForTimeout(250);
+  await page.screenshot({ path: path.join(OUT, 'entry-desktop.png'), fullPage: true });
   assert(prePlayHeavy.length === 0, `Heavy game assets requested before Play: ${prePlayHeavy.join(', ')}`);
   results.checks.entryShell = { visibleBeforePlay: true, heavyRequestsBeforePlay: prePlayHeavy.length };
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  await page.screenshot({ path: path.join(OUT, 'world-first-playable.png'), fullPage: false });
 
   const navTexts = await page.$$eval('nav.r-nav button', (els) => els.map((e) => e.textContent?.trim()));
   assert(
@@ -544,6 +546,7 @@ try {
   mPage.on('pageerror', (err) => results.pageErrors.push(`[mobile] ${err}`));
   await mPage.goto(URL, { waitUntil: 'domcontentloaded' });
   await mPage.locator('#entry-screen').waitFor({ state: 'visible' });
+  await mPage.screenshot({ path: path.join(OUT, 'entry-mobile.png'), fullPage: true });
   await enterGame(mPage);
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
   await mPage.click('#w-nav-community');
