@@ -123,12 +123,12 @@ export class NavigationManager {
   }
 
   /** Smooth circle-vs-AABB collision sliding for Adventure Mode WASD movement. */
-  resolveMovement(curX: number, curZ: number, nextX: number, nextZ: number, radius = 0.28): [number, number] {
+  resolveMovement(curX: number, curZ: number, nextX: number, nextZ: number, radius = 0.28, walker = false): [number, number] {
     let x = Math.min(this.maxX - radius, Math.max(this.minX + radius, nextX));
     let z = Math.min(this.maxZ - radius, Math.max(this.minZ + radius, nextZ));
 
-    // Inside an obstacle (pushed or spawned there): walk out to the nearest open spot.
-    if (this.isPointBlocked(curX, curZ, 0.02)) {
+    // People only, never vehicles. Inside an obstacle (pushed or spawned there): walk out to the nearest open spot.
+    if (walker && this.isPointBlocked(curX, curZ, 0.02)) {
       const [ox, oz] = this.snapToWalkable(curX, curZ, radius);
       const away = Math.hypot(ox - curX, oz - curZ);
       const step = away > 0 ? Math.min(1, Math.hypot(nextX - curX, nextZ - curZ) / away) : 0;
@@ -136,7 +136,7 @@ export class NavigationManager {
     }
 
     // Already inside the safety margin: every step would be refused, so only keep out of the obstacle itself.
-    if (this.isPointBlocked(curX, curZ, radius)) radius = 0.02;
+    if (walker && this.isPointBlocked(curX, curZ, radius)) radius = 0.02;
 
     // Try X then Z separately if combined target hits an obstacle
     if (this.isPointBlocked(x, z, radius)) {

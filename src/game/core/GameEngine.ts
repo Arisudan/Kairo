@@ -1120,6 +1120,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         hasExistingSave: save.hasExistingSave,
         migratedFrom: save.migratedFrom,
         travelToIsland,
+      teleportPlayer: (x: number, z: number) => charCtrl.teleport(new Vector3(x, 0.16, z)),
         inspectContributorPlot,
         customizeContributorHouse,
         township: {

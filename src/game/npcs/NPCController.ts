@@ -87,6 +87,8 @@ export class NPCController {
   endTalk() {
     this.fsm.endTalk();
     this.lookTarget = null;
+    // Forget who we were talking to; a resident back at work turns to the work again.
+    this.targetYaw = this.fsm.state === 'walking' ? null : this.def.schedule[this.scheduleIdx]?.faceYaw ?? null;
     this.facial.setTalking(false);
     this.facial.setEmotion(this.def.defaultEmotion);
   }
@@ -228,14 +230,14 @@ export class NPCController {
             const speed = Math.min(this.pace * facing, dist / dt);
             const nx = this.position.x + ux * speed * dt;
             const nz = this.position.z + uz * speed * dt;
-            let [rx, rz] = nav.resolveMovement(this.position.x, this.position.z, nx, nz, 0.24);
+            let [rx, rz] = nav.resolveMovement(this.position.x, this.position.z, nx, nz, 0.24, true);
 
             // Tangential slide if blocked by an obstacle corner
             let moved = Math.hypot(rx - this.position.x, rz - this.position.z);
             if (moved < speed * dt * 0.12) {
               const tx = this.position.x + (-uz) * speed * dt;
               const tz = this.position.z + ux * speed * dt;
-              const [rx2, rz2] = nav.resolveMovement(this.position.x, this.position.z, tx, tz, 0.24);
+              const [rx2, rz2] = nav.resolveMovement(this.position.x, this.position.z, tx, tz, 0.24, true);
               const m2 = Math.hypot(rx2 - this.position.x, rz2 - this.position.z);
               if (m2 > moved) {
                 rx = rx2;

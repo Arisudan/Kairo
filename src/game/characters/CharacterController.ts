@@ -382,7 +382,7 @@ export class CharacterController {
       if (groundSpeed > 0.05) {
         const nextX = this.position.x + moveX * groundSpeed * dt;
         const nextZ = this.position.z + moveZ * groundSpeed * dt;
-        const [rx, rz] = nav.resolveMovement(this.position.x, this.position.z, nextX, nextZ, 0.28);
+        const [rx, rz] = nav.resolveMovement(this.position.x, this.position.z, nextX, nextZ, 0.28, true);
         this.position.x = rx;
         this.position.z = rz;
       }
@@ -486,6 +486,7 @@ export class CharacterController {
           this.partnerPos.x + (dx / dist) * speed * dt,
           this.partnerPos.z + (dz / dist) * speed * dt,
           0.25,
+          true,
         );
         this.partnerPos.x = rx;
         this.partnerPos.z = rz;

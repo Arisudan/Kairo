@@ -83,23 +83,37 @@ try {
   await walker.click('#w-start');
   await walker.evaluate(() => window.__KAIRO__.setManualStepping(true));
   await walker.click('#w-mode-adv');
+  // A spot with nothing to bump into, so travel must match the pressed direction exactly
+  const open = await walker.evaluate(() => {
+    const clear = (x, z) => {
+      for (let dx = -1.7; dx <= 1.7; dx += 0.17)
+        for (let dz = -1.7; dz <= 1.7; dz += 0.17)
+          if (Math.hypot(dx, dz) <= 1.7 && !window.__KAIRO__.isWalkable(x + dx, z + dz)) return false;
+      return true;
+    };
+    for (let x = -16; x <= 24; x += 0.4) for (let z = -14; z <= 14; z += 0.4) if (clear(x, z)) return [x, z];
+    return null;
+  });
+  assert(open, 'No open ground for the heading check');
   const headings = [];
   for (const key of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) {
+    await walker.evaluate(([x, z]) => {
+      window.__KAIRO__.teleportPlayer(x, z);
+      window.__KAIRO__.stepSimulation(10, 0.05);
+    }, open);
     await walker.keyboard.down(key);
-    await walker.evaluate(() => window.__KAIRO__.stepSimulation(20, 0.05));
+    await walker.evaluate(() => window.__KAIRO__.stepSimulation(5, 0.05));
     const a = await walker.evaluate(() => window.__KAIRO__.playerPos);
-    await walker.evaluate(() => window.__KAIRO__.stepSimulation(6, 0.05));
+    await walker.evaluate(() => window.__KAIRO__.stepSimulation(4, 0.05));
     const { b, yaw } = await walker.evaluate(() => ({ b: window.__KAIRO__.playerPos, yaw: window.__KAIRO__.playerYaw }));
     await walker.keyboard.up(key);
     const dx = b[0] - a[0];
     const dz = b[2] - a[2];
-    if (Math.hypot(dx, dz) < 0.1) continue; // walking into a wall proves nothing
+    const moved = Math.hypot(dx, dz);
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - yaw), Math.cos(Math.atan2(dx, dz) - yaw)));
-    // Sliding along a wall bends the path away from the facing; backwards or sideways would exceed this.
-    assert(off < 1.2, `${key}: facing ${off.toFixed(2)} rad away from travel`);
-    headings.push({ key, off: Number(off.toFixed(3)) });
+    headings.push({ key, moved: Number(moved.toFixed(2)), off: Number(off.toFixed(3)) });
+    assert(moved > 0.4 && off < 0.1, `${key}: ${JSON.stringify(headings.at(-1))}`);
   }
-  assert(headings.filter((h) => h.off < 0.1).length >= 2, `Facing does not match travel on open ground: ${JSON.stringify(headings)}`);
   results.checks.headings = headings;
   await walker.context().close();
 
