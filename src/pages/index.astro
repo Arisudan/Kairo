@@ -348,7 +348,7 @@ import '../styles/world.css';
             decodedBytes: resource.decodedBodySize || 0,
           };
         });
-      const heavyResources = resources.filter((item) => /\\.(?:glb|wasm)(?:$|\\?)/i.test(item.name));
+      const heavyResources = resources.filter((item) => /\.(?:glb|wasm)(?:$|\?)/i.test(item.name));
       const heavyEncodedBytes = heavyResources.reduce((sum, item) => sum + item.encodedBytes, 0);
       const heavyTransferBytes = heavyResources.reduce((sum, item) => sum + item.transferBytes, 0);
       (window as Window & { __KAIRO_STARTUP__?: unknown }).__KAIRO_STARTUP__ = {
