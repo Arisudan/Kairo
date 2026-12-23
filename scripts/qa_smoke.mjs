@@ -125,6 +125,17 @@ try {
   );
   results.checks.township = stateAfterCottage;
 
+  // Buildings made in code block the player (issue #51); open ground beside them does not
+  const walkable = await page.evaluate(() => {
+    const at = window.__KAIRO__.isWalkable;
+    return { house: at(28, 1), workshop: at(-2.8, -2.8), cottage: at(2.4, -2.8), spawn: at(-1.2, 2.2), island: at(26.2, 4.3) };
+  });
+  assert(
+    !walkable.house && !walkable.workshop && !walkable.cottage && walkable.spawn && walkable.island,
+    `Unexpected building collision: ${JSON.stringify(walkable)}`,
+  );
+  results.checks.buildingCollision = walkable;
+
   // Ready counts update while Town Ops stays open (issue #52)
   const harbourCount = () => page.textContent('[data-ready="bld_harbour"]');
   await page.click('[data-collect="bld_harbour"]');

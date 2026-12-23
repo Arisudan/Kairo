@@ -61,6 +61,22 @@ export class PhysicsWorld {
       .setRestitution(0.05);
     this.staticColliders.push(this.world.createCollider(groundDesc));
 
+    this.staticColliders.push(...this.addBoxColliders(roots));
+  }
+
+  private buildingColliders: RAPIER.Collider[] = [];
+
+  /** Replaces the colliders of buildings made in code; the city's own stay as they are. */
+  setBuildingRoots(roots: Object3D[]) {
+    if (!this.ready) return;
+    for (const c of this.buildingColliders) {
+      if (this.world.getCollider(c.handle)) this.world.removeCollider(c, false);
+    }
+    this.buildingColliders = this.addBoxColliders(roots);
+  }
+
+  private addBoxColliders(roots: Object3D[]): RAPIER.Collider[] {
+    const added: RAPIER.Collider[] = [];
     const box = new Box3();
     for (const root of roots) {
       root.updateMatrixWorld(true);
@@ -83,9 +99,10 @@ export class PhysicsWorld {
         const desc = this.rapier.ColliderDesc.cuboid(hx, hy, hz)
           .setTranslation(cx, cy, cz)
           .setFriction(0.75);
-        this.staticColliders.push(this.world.createCollider(desc));
+        added.push(this.world.createCollider(desc));
       });
     }
+    return added;
   }
 
   /** Register or update a moving kinematic vehicle collider so characters/ragdolls collide physically. */

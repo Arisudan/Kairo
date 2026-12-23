@@ -209,16 +209,25 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const st = township.getPlotState(tp.id);
     contribIsland.updateTownPlot(tp.id, st.buildingId);
   }
+  // Replaced as a set each time, so a removed building leaves no collider behind.
+  const rebuildCollision = () => {
+    const roots = contribIsland.collisionRoots();
+    nav.setBuildingRoots(roots);
+    physWorld.setBuildingRoots(roots);
+  };
   bus.on('township:changed', () => {
     for (const tp of TOWN_PLOTS) {
       contribIsland.updateTownPlot(tp.id, township.getPlotState(tp.id).buildingId);
     }
+    rebuildCollision();
+    unstickPlayer();
   });
 
   nav.buildFromRoots(loadedRoots);
   if (bootSpan) bootSpan.textContent = 'Initializing Rapier physics & characters…';
   await physWorld.init();
   physWorld.buildStaticFromRoots(loadedRoots, 0.16);
+  rebuildCollision();
 
   // Register static/parked vehicle colliders from city models
   const vehicleSamples: VehicleSample[] = [];
@@ -240,6 +249,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     npcMgr.init(baseUrl, Math.max(1, Math.min(75, requestedNpcs))),
   ]);
   charCtrl.attachPhysics(physWorld);
+  unstickPlayer(); // a saved position can now be inside a building
   envMgr.registerWorldObjects(loadedRoots);
   batchStaticCityMeshes(loadedRoots);
   trafficMgr.init(physWorld);
@@ -702,6 +712,14 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
   }
 
+  /** A building that appears around the player would otherwise pin them in place. */
+  function unstickPlayer() {
+    const { x, y, z } = charCtrl.position;
+    if (vehicleCtrl.isDriving || !nav.isPointBlocked(x, z)) return;
+    const [nx, nz] = nav.snapToWalkable(x, z);
+    charCtrl.teleport(new Vector3(nx, y, nz));
+  }
+
   function travelToIsland(islandId: 'main_city' | 'contributor_island') {
     const cfg = getIslandConfig(islandId);
     save.update({ islandId });
@@ -720,6 +738,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   function customizeContributorHouse(style: HouseStyle, accent: HouseAccent) {
     contribIsland.updateHouseStyle(style, accent);
+    rebuildCollision();
+    unstickPlayer();
     save.update({ contributorHouseCustom: { style, accent } });
     bus.emit('toast', {
       message: `Updated house: ${HOUSE_STYLE_LABELS[style]} · ${HOUSE_ACCENT_HEX[accent].label}`,
