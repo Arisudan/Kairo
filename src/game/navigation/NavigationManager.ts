@@ -21,8 +21,22 @@ export class NavigationManager {
   private rows = 0;
   private blocked: Uint8Array = new Uint8Array(0);
 
+  private cityObstacles: AABB2D[] = [];
+  private buildingObstacles: AABB2D[] = [];
+
   buildFromRoots(roots: Object3D[]) {
-    this.obstacles = [];
+    this.cityObstacles = this.collect(roots);
+    this.rebuildGrid();
+  }
+
+  /** Replaces the obstacles of buildings made in code; the city's own stay as they are. */
+  setBuildingRoots(roots: Object3D[]) {
+    this.buildingObstacles = this.collect(roots);
+    this.rebuildGrid();
+  }
+
+  private collect(roots: Object3D[]): AABB2D[] {
+    const found: AABB2D[] = [];
     const box = new Box3();
 
     for (const root of roots) {
@@ -39,7 +53,7 @@ export class NavigationManager {
         const d = box.max.z - box.min.z;
         if (w > 10 || d > 10) return; // skip huge ground slabs
 
-        this.obstacles.push({
+        found.push({
           minX: box.min.x,
           maxX: box.max.x,
           minZ: box.min.z,
@@ -47,7 +61,11 @@ export class NavigationManager {
         });
       });
     }
+    return found;
+  }
 
+  private rebuildGrid() {
+    this.obstacles = [...this.cityObstacles, ...this.buildingObstacles];
     this.cols = Math.ceil((this.maxX - this.minX) / this.cellSize);
     this.rows = Math.ceil((this.maxZ - this.minZ) / this.cellSize);
     this.blocked = new Uint8Array(this.cols * this.rows);

@@ -12,6 +12,8 @@ export interface ContributorIslandHandle {
   plotAnchors: { houseId: string; label: string; position: THREE.Vector3 }[];
   updateHouseStyle: (style: HouseStyle, accent: HouseAccent) => void;
   updateTownPlot: (plotId: string, buildingId: string | null) => void;
+  /** Buildings made in code that the player must not walk through. */
+  collisionRoots: () => THREE.Object3D[];
   dispose: () => void;
 }
 
@@ -293,6 +295,7 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
   return {
     group,
     plotAnchors,
+    collisionRoots: () => [houseHolder, ...townPlotMeshes.values()],
     updateHouseStyle: (style: HouseStyle, accent: HouseAccent) => {
       if (currentHouse) {
         houseHolder.remove(currentHouse);
