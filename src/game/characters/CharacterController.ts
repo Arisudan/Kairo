@@ -31,6 +31,7 @@ export class CharacterController {
   private rigs: Partial<Record<CharacterGender, RigBundle>> = {};
   private currentGender: CharacterGender = 'male';
   private loader = new GLTFLoader();
+  private rigLoads = new Map<CharacterGender, Promise<void>>();
   private baseUrl: string;
 
   private phys: PhysicsWorld | null = null;
@@ -123,28 +124,53 @@ export class CharacterController {
     };
   }
 
-  private async loadRig(gender: CharacterGender) {
+  private async loadRig(gender: CharacterGender): Promise<void> {
     if (this.rigs[gender]) return;
-    const gltf = await this.loader.loadAsync(`${this.baseUrl}/models/characters/${gender}.glb`);
-    const root = gltf.scene;
-    root.traverse((o) => {
-      if (o instanceof Mesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    });
+    const pending = this.rigLoads.get(gender);
+    if (pending) return pending;
 
-    const anim = new AnimationManager(root, gltf.animations);
-    const facial = new FacialAnimationManager();
-    facial.bind(root);
-    const footIK = new FootIKController();
-    footIK.bind(root);
-    const secondary = new SecondaryMotionManager();
-    secondary.bind(root);
+    const loading = (async () => {
+      const gltf = await this.loader.loadAsync(`${this.baseUrl}/models/characters/${gender}.glb`);
+      const root = gltf.scene;
+      root.traverse((o) => {
+        if (o instanceof Mesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
 
-    root.visible = false;
-    this.group.add(root);
-    this.rigs[gender] = { root, anim, facial, footIK, secondary };
+      const anim = new AnimationManager(root, gltf.animations);
+      const facial = new FacialAnimationManager();
+      facial.bind(root);
+      const footIK = new FootIKController();
+      footIK.bind(root);
+      const secondary = new SecondaryMotionManager();
+      secondary.bind(root);
+
+      // Keep a streamed inactive avatar hidden until the player switches to it.
+      root.visible = false;
+      this.group.add(root);
+      this.rigs[gender] = { root, anim, facial, footIK, secondary };
+    })();
+
+    this.rigLoads.set(gender, loading);
+    try {
+      await loading;
+    } finally {
+      if (this.rigLoads.get(gender) === loading) this.rigLoads.delete(gender);
+    }
+  }
+
+  /** Streams the inactive avatar during idle time without making it visible prematurely. */
+  async preloadInactiveGender(): Promise<void> {
+    const inactive: CharacterGender = this.currentGender === 'male' ? 'female' : 'male';
+    await this.loadRig(inactive);
+    const rig = this.rigs[inactive];
+    if (rig) {
+      rig.root.position.copy(this.partnerPos);
+      rig.root.rotation.set(0, this.partnerYaw, 0);
+      rig.root.visible = false;
+    }
   }
 
   getActiveClipNames(): string[] {
