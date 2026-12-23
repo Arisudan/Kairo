@@ -880,6 +880,14 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   guideEl.append(guideText, guideStop);
   $('world')?.appendChild(guideEl);
 
+  // Says why a click-to-move walk stopped short. Always in the page, so screen readers hear the change.
+  const blockedEl = document.createElement('p');
+  blockedEl.className = 'tile wblocked';
+  blockedEl.setAttribute('role', 'status');
+  $('world')?.appendChild(blockedEl);
+  let wasBlocked = false;
+  let blockedFor = 0;
+
   const routeTo = (place: MapPlace) =>
     planRoute(
       nav,
@@ -1188,6 +1196,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
 
     worldMap.tick();
+    if (charCtrl.pathBlocked !== wasBlocked) {
+      wasBlocked = charCtrl.pathBlocked;
+      blockedFor = wasBlocked ? 4 : 0;
+      blockedEl.textContent = wasBlocked ? 'Path blocked — choose another spot' : '';
+    } else if (blockedFor > 0 && (blockedFor -= dt) <= 0) {
+      blockedEl.textContent = '';
+    }
     if (guideTo) {
       const away = Math.hypot(guideTo.x - charCtrl.position.x, guideTo.z - charCtrl.position.z);
       // Compass words match the north-up map.
@@ -1342,6 +1357,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
             rafId = 0;
           }
         },
+        walkStraightTo: (x: number, z: number) => charCtrl.setPath([new Vector3(x, 0.16, z)]),
         stepSimulation: (steps: number, fixedDt = 0.05) => {
           manualStepping = true;
           for (let i = 0; i < steps; i++) {

@@ -73,6 +73,8 @@ export class CharacterController {
   /** Closest the walker has been to its next waypoint, and how long since that improved. */
   private bestDist = Infinity;
   private stalledFor = 0;
+  /** True once a walk was given up for lack of progress, until the next walk or cancel. */
+  pathBlocked = false;
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl.replace(/\/$/, '');
@@ -383,6 +385,7 @@ export class CharacterController {
   setPath(waypoints: Vector3[]) {
     this.sitting = false;
     this.path = waypoints;
+    this.pathBlocked = false;
     this.resetStall();
   }
 
@@ -393,6 +396,7 @@ export class CharacterController {
 
   clearPath() {
     this.path = [];
+    this.pathBlocked = false;
   }
 
   triggerInteract() {
@@ -485,6 +489,7 @@ export class CharacterController {
         this.resetStall();
       } else if (this.stalledFor > 1.5) {
         this.clearPath();
+        this.pathBlocked = true;
       } else {
         moveX = dx / dist;
         moveZ = dz / dist;
