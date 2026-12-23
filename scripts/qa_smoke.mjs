@@ -427,8 +427,10 @@ try {
   const stateAfter = await page.evaluate(() => window.__KAIRO__.township.getState());
   assert(stateAfter.currency === 310 && stateAfter.reputation === 50, `Unexpected currency/rep: ${JSON.stringify(stateAfter)}`);
 
-  // Step simulation so Coastal Harbour Pier produces wood, then build Timber Cottage on plot_town_02 & complete order_cottage_01
-  await page.evaluate(() => window.__KAIRO__.stepSimulation(220, 0.1));
+  // Drain the initial harbour queue, then advance exactly one production interval.
+  // This keeps the cottage scenario's currency expectation deterministic.
+  await page.click('[data-collect="bld_harbour"]');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(110, 0.1));
   await page.click('[data-collect="bld_harbour"]');
   await page.click('#w-sawmill-btn');
   await page.selectOption('#w-town-plot-select', 'plot_town_02');
