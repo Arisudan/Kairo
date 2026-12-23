@@ -284,6 +284,15 @@ import '../styles/world.css';
       returningFromOldSave = false;
       localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
       showWelcome();
+      if (gameStarted) {
+        const runtime = (window as Window & {
+          __KAIRO__?: { setPlayerGender?: (gender: 'male' | 'female') => Promise<void> };
+        }).__KAIRO__;
+        const change = runtime?.setPlayerGender?.(next.gender);
+        if (change) {
+          void change.catch((error) => console.error('Could not apply the updated explorer profile:', error));
+        }
+      }
     });
 
     document.getElementById('entry-edit')?.addEventListener('click', () => showForm(true));
