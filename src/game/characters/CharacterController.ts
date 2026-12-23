@@ -70,6 +70,9 @@ export class CharacterController {
     [-0.6, 0.4],
   ];
   private path: Vector3[] = [];
+  /** Closest the walker has been to its next waypoint, and how long since that improved. */
+  private bestDist = Infinity;
+  private stalledFor = 0;
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl.replace(/\/$/, '');
@@ -380,6 +383,12 @@ export class CharacterController {
   setPath(waypoints: Vector3[]) {
     this.sitting = false;
     this.path = waypoints;
+    this.resetStall();
+  }
+
+  private resetStall() {
+    this.bestDist = Infinity;
+    this.stalledFor = 0;
   }
 
   clearPath() {
@@ -463,8 +472,19 @@ export class CharacterController {
       const dx = next.x - this.position.x;
       const dz = next.z - this.position.z;
       const dist = Math.hypot(dx, dz);
+      // The grid does not know about vehicles or people, so a path can run into one that
+      // will not move (traffic waits for the player in front of it). Stop rather than push forever.
+      if (dist < this.bestDist - 0.1) {
+        this.bestDist = dist;
+        this.stalledFor = 0;
+      } else {
+        this.stalledFor += dt;
+      }
       if (dist < 0.22) {
         this.path.shift();
+        this.resetStall();
+      } else if (this.stalledFor > 1.5) {
+        this.clearPath();
       } else {
         moveX = dx / dist;
         moveZ = dz / dist;
