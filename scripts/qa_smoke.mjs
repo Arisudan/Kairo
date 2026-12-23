@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 const PORT = 4323;
 const URL = `http://127.0.0.1:${PORT}/Kairo/`;
 const OUT = path.resolve('evidence/smoke');
+fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 function assert(cond, msg) {
@@ -751,6 +752,12 @@ try {
   fs.writeFileSync(path.join(OUT, 'smoke_results.json'), JSON.stringify(results, null, 2));
   console.log('KAIRO smoke suite passed:', JSON.stringify(results.checks));
 } finally {
+  // Persist diagnostics even when an assertion fails; do not ship stale evidence from checkout.
+  try {
+    fs.writeFileSync(path.join(OUT, 'smoke_results.json'), JSON.stringify(results, null, 2));
+  } catch (error) {
+    console.error('Could not write smoke diagnostics:', error);
+  }
   try {
     process.kill(-preview.pid);
   } catch {
