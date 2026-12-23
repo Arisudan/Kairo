@@ -298,6 +298,8 @@ html.adventure-on #w-touch { display: none; }
 @media (pointer: coarse), (max-width: 760px) {
   html.adventure-on #w-touch { display: flex; }
   html.adventure-on .r-corner.r { display: none; }
+  /* Sit above the joystick instead of on top of it. */
+  html.adventure-on .r-corner.l { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 122px); }
   .island-tag { display: none; }
   .r-modes { top: 58px; left: 10px; transform: none; max-width: calc(100% - 20px); overflow-x: auto; }
   .r-modes button { padding: 6px 9px; font-size: 12px; white-space: nowrap; }

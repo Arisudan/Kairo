@@ -29,11 +29,15 @@ async function enterGame(page) {
   await page.waitForFunction(() => Boolean(window.__KAIRO_STARTUP__), { timeout: 120000 });
   const player = await page.evaluate(() => ({
     position: window.__KAIRO__.playerPos,
-    avatarReady: window.__KAIRO__.playerAvatarReady,
+    playable: window.__KAIRO__.playerPlayable,
+    standIn: window.__KAIRO__.standInReady,
+    authored: window.__KAIRO__.authoredAvatarReady,
   }));
   assert(Array.isArray(player.position) && player.position.every(Number.isFinite),
     'The first playable frame needs a finite, controllable player position');
-  assert(typeof player.avatarReady === 'boolean', 'The first-playable avatar readiness flag is missing');
+  assert(player.playable === true, 'The first playable frame must report playerPlayable');
+  assert(typeof player.authored === 'boolean' && player.standIn === !player.authored,
+    `Exactly one of stand-in or authored avatar should represent the player: ${JSON.stringify(player)}`);
 }
 
 function percentile(values, fraction) {
@@ -49,7 +53,7 @@ function startupSummary(metrics) {
     firstSceneRenderMs: metrics.firstSceneRenderMs,
     firstPlayableMs: metrics.firstPlayableMs,
     timeToFirstPlayableMs: metrics.timeToFirstPlayableMs,
-    avatarReadyAtFirstPlayable: metrics.avatarReadyAtFirstPlayable,
+    authoredAvatarReadyAtFirstPlayable: metrics.authoredAvatarReadyAtFirstPlayable,
     transferBytes: metrics.transferBytes,
     encodedBytes: metrics.encodedBytes,
     decodedBytes: metrics.decodedBytes,
@@ -775,6 +779,73 @@ try {
   assert(performanceReport.coldP75Ms <= 8000,
     `Cold first-playable p75 exceeded 8 s: ${performanceReport.coldP75Ms} ms`);
 
+  // Avatar readiness: hold the authored model back, then fail it outright.
+  const readState = (p) => p.evaluate(() => ({
+    playable: window.__KAIRO__.playerPlayable,
+    standIn: window.__KAIRO__.standInReady,
+    authored: window.__KAIRO__.authoredAvatarReady,
+    failed: window.__KAIRO__.authoredAvatarFailed,
+  }));
+  const walk = async (p) => {
+    await p.evaluate(() => window.__KAIRO__.setManualStepping(true));
+    await p.click('#w-mode-adv');
+    const from = await p.evaluate(() => window.__KAIRO__.playerPos);
+    let best = 0;
+    // Try both ways so a wall behind the spawn point cannot hide working input.
+    for (const key of ['KeyW', 'KeyS']) {
+      await p.keyboard.down(key);
+      await p.evaluate(() => window.__KAIRO__.stepSimulation(8, 0.05));
+      await p.keyboard.up(key);
+      const to = await p.evaluate(() => window.__KAIRO__.playerPos);
+      best = Math.max(best, Math.hypot(to[0] - from[0], to[2] - from[2]));
+    }
+    return Number(best.toFixed(3));
+  };
+  const avatarUrl = '**/models/characters/male.glb';
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await seedProfile(ctx);
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await ctx.route(avatarUrl, async (route) => { await held; await route.continue(); });
+    const p = await ctx.newPage();
+    await p.goto(URL, { waitUntil: 'domcontentloaded' });
+    await enterGame(p);
+    const before = await readState(p);
+    assert(before.playable && before.standIn && !before.authored && !before.failed,
+      `Stand-in state at first playable is wrong: ${JSON.stringify(before)}`);
+    const standInMoved = await walk(p);
+    assert(standInMoved > 0.05, `Stand-in did not move: ${standInMoved} m`);
+    release();
+    await p.waitForFunction(() => {
+      window.__KAIRO__.stepSimulation(1, 0.05);
+      return window.__KAIRO__.authoredAvatarReady;
+    }, null, { timeout: 120000, polling: 250 });
+    const after = await readState(p);
+    assert(after.authored && !after.standIn && !after.failed, `Authored state is wrong: ${JSON.stringify(after)}`);
+    assert(await p.evaluate(() => performance.getEntriesByName('kairo:authored-avatar-ready').length === 1),
+      'Authored avatar readiness was not recorded');
+    results.checks.avatarReadiness = { before, standInMoved, after };
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await seedProfile(ctx);
+    await ctx.route(avatarUrl, (route) => route.fulfill({ status: 404, body: '' }));
+    const p = await ctx.newPage(); // its expected 404 is kept out of the shared error lists
+    await p.goto(URL, { waitUntil: 'domcontentloaded' });
+    await enterGame(p);
+    await p.waitForFunction(() => window.__KAIRO__.authoredAvatarFailed, null, { timeout: 120000 });
+    const state = await readState(p);
+    assert(state.playable && state.standIn && !state.authored, `A failed model must not look ready: ${JSON.stringify(state)}`);
+    assert(await p.evaluate(() => performance.getEntriesByName('kairo:authored-avatar-ready').length === 0),
+      'A failed model was recorded as ready');
+    const moved = await walk(p);
+    assert(moved > 0.05, `Stand-in did not move after the model failed: ${moved} m`);
+    results.checks.avatarFailure = { state, moved };
+    await ctx.close();
+  }
+
   // Mobile 390x844
   const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await seedProfile(mCtx);
@@ -785,6 +856,9 @@ try {
   mPage.on('pageerror', (err) => results.pageErrors.push(`[mobile] ${err}`));
   mPage.on('response', (response) => {
     if (response.status() >= 400) results.httpErrors.push({ page: 'mobile', status: response.status(), url: response.url() });
+  });
+  mPage.on('requestfailed', (req) => {
+    results.failedRequests.push(`[mobile] ${req.url()} -> ${req.failure()?.errorText}`);
   });
   const ragdollRequests = [];
   mPage.on('request', (request) => {
@@ -797,6 +871,39 @@ try {
     'Entry profile panel overflowed the 390px mobile viewport');
   await mPage.screenshot({ path: path.join(OUT, 'entry-mobile.png'), fullPage: true });
   await enterGame(mPage);
+  // In-world mobile evidence: a settled scene, on screen, movable by touch joystick.
+  await mPage.waitForFunction(() => window.__KAIRO__.authoredAvatarReady, null, { timeout: 120000 });
+  await mPage.locator('#entry-screen').waitFor({ state: 'hidden' });
+  await mPage.click('#w-mode-adv');
+  await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  const canvas = await mPage.locator('#world-canvas').boundingBox();
+  assert(await mPage.locator('#world-canvas').isVisible() && canvas && canvas.width > 0 && canvas.height > 0 &&
+    canvas.x >= 0 && canvas.y >= 0 && canvas.x + canvas.width <= 390.5 && canvas.y + canvas.height <= 844.5,
+    `Mobile canvas is not inside the viewport: ${JSON.stringify(canvas)}`);
+  const joy = await mPage.locator('#w-touch .joy').boundingBox();
+  assert(joy, 'Touch joystick is not visible on mobile');
+  const guide = await mPage.locator('#w-plain').boundingBox();
+  assert(guide && (guide.y + guide.height <= joy.y || guide.x >= joy.x + joy.width),
+    `Guide button overlaps the joystick: ${JSON.stringify({ guide, joy })}`);
+  const start = await mPage.evaluate(() => window.__KAIRO__.playerPos);
+  let touchMoved = 0;
+  for (const dy of [-1, 1]) {
+    await mPage.mouse.move(joy.x + joy.width / 2, joy.y + joy.height / 2);
+    await mPage.mouse.down();
+    await mPage.mouse.move(joy.x + joy.width / 2, joy.y + joy.height / 2 + (dy * joy.height) / 2);
+    await mPage.evaluate(() => window.__KAIRO__.stepSimulation(8, 0.05));
+    await mPage.mouse.up();
+    const now = await mPage.evaluate(() => window.__KAIRO__.playerPos);
+    assert(now.every(Number.isFinite), 'Mobile player position is not finite');
+    touchMoved = Math.max(touchMoved, Math.hypot(now[0] - start[0], now[2] - start[2]));
+  }
+  assert(touchMoved > 0.05, `Joystick did not move the player: ${touchMoved.toFixed(3)} m`);
+  await mPage.evaluate(() => window.__KAIRO__.stepSimulation(20, 0.05));
+  const overflow = await mPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(overflow <= 0, `Mobile world overflows horizontally by ${overflow}px`);
+  await mPage.screenshot({ path: path.join(OUT, 'world-mobile-390x844.png') });
+  results.checks.mobileWorld = { canvas, touchMovedMeters: Number(touchMoved.toFixed(3)), overflowPx: overflow };
+  await mPage.evaluate(() => window.__KAIRO__.setManualStepping(false));
   const ragdollBeforeRequest = await mPage.evaluate(() =>
     performance.getEntriesByType('resource').some((item) => /RagdollController/i.test(item.name)));
   assert(!ragdollBeforeRequest && ragdollRequests.length === 0,

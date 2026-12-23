@@ -343,6 +343,11 @@ import '../styles/world.css';
       }
     });
 
+    // Recorded on its own: the authored model is never part of first playable.
+    document.addEventListener('kairo:avatar-ready', () => {
+      try { performance.mark('kairo:authored-avatar-ready'); } catch {}
+    }, { once: true });
+
     const finishEntry = () => {
       if (!entry.isConnected || entry.classList.contains('is-exiting')) return;
       gameStarted = true;
@@ -375,7 +380,7 @@ import '../styles/world.css';
         firstSceneRenderMs: performance.getEntriesByName('kairo:first-scene-render')[0]?.startTime ?? null,
         firstPlayableMs: performance.getEntriesByName('kairo:first-playable')[0]?.startTime ?? null,
         timeToFirstPlayableMs,
-        avatarReadyAtFirstPlayable: Boolean((window as Window & { __KAIRO__?: { playerAvatarReady?: boolean } }).__KAIRO__?.playerAvatarReady),
+        authoredAvatarReadyAtFirstPlayable: performance.getEntriesByName('kairo:authored-avatar-ready').length > 0,
         phaseTimeline: startupPhases.map((item) => ({
           phase: item.phase,
           atMs: item.atMs,

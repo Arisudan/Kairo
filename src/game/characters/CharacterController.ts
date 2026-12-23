@@ -32,6 +32,7 @@ export class CharacterController {
   private placeholders!: Record<CharacterGender, Group>;
   private currentGender: CharacterGender = 'male';
   private loader = new GLTFLoader();
+  private failedRigs = new Set<CharacterGender>();
   private rigLoads = new Map<CharacterGender, Promise<void>>();
   private baseUrl: string;
 
@@ -144,6 +145,7 @@ export class CharacterController {
     this.currentGender = initialGender;
     this.syncRigTransforms();
     if (this.charPhys) this.charPhys.teleport(this.position);
+    // A failed load leaves the stand-in in play; loadRig records it in failedRigs.
     void this.loadRig(initialGender).then(() => {
       this.syncRigTransforms();
       document.dispatchEvent(new CustomEvent('kairo:avatar-ready', { detail: { gender: initialGender } }));
@@ -228,8 +230,12 @@ export class CharacterController {
     })();
 
     this.rigLoads.set(gender, loading);
+    this.failedRigs.delete(gender);
     try {
       await loading;
+    } catch (error) {
+      this.failedRigs.add(gender);
+      throw error;
     } finally {
       if (this.rigLoads.get(gender) === loading) this.rigLoads.delete(gender);
     }
@@ -254,8 +260,18 @@ export class CharacterController {
     return this.rigs[this.currentGender]?.facial.getMorphNames() ?? [];
   }
 
-  get isAvatarReady(): boolean {
+  /** The authored GLB for the current explorer is in the scene. */
+  get isAuthoredAvatarReady(): boolean {
     return Boolean(this.rigs[this.currentGender]);
+  }
+
+  /** The controllable low-poly stand-in is what the player currently sees. */
+  get isStandInActive(): boolean {
+    return !this.rigs[this.currentGender] && this.placeholders[this.currentGender].visible;
+  }
+
+  get authoredAvatarFailed(): boolean {
+    return this.failedRigs.has(this.currentGender);
   }
 
   get ragdollState() {
