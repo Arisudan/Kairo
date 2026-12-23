@@ -105,7 +105,7 @@ for (let attempt = 0; ; attempt++) {
   await new Promise((r) => setTimeout(r, 500));
 }
 
-const results = { consoleErrors: [], pageErrors: [], failedRequests: [], checks: {} };
+const results = { consoleErrors: [], pageErrors: [], failedRequests: [], httpErrors: [], checks: {} };
 
 try {
   const browser = await chromium.launch({
@@ -122,6 +122,9 @@ try {
   page.on('pageerror', (err) => results.pageErrors.push(String(err)));
   page.on('requestfailed', (req) => {
     results.failedRequests.push(`${req.method()} ${req.url()} -> ${req.failure()?.errorText}`);
+  });
+  page.on('response', (response) => {
+    if (response.status() >= 400) results.httpErrors.push({ page: 'desktop', status: response.status(), url: response.url() });
   });
 
   const prePlayHeavy = [];
@@ -705,6 +708,9 @@ try {
     if (msg.type() === 'error') results.consoleErrors.push(`[mobile] ${msg.text()}`);
   });
   mPage.on('pageerror', (err) => results.pageErrors.push(`[mobile] ${err}`));
+  mPage.on('response', (response) => {
+    if (response.status() >= 400) results.httpErrors.push({ page: 'mobile', status: response.status(), url: response.url() });
+  });
   const ragdollRequests = [];
   mPage.on('request', (request) => {
     if (/RagdollController/i.test(request.url())) ragdollRequests.push(request.url());
@@ -732,7 +738,9 @@ try {
   await mCtx.close();
   await browser.close();
 
-  assert(results.consoleErrors.length === 0, `Console errors: ${results.consoleErrors.join('; ')}`);
+  console.log('KAIRO HTTP errors:', JSON.stringify(results.httpErrors));
+  assert(results.consoleErrors.length === 0,
+    `Console errors: ${results.consoleErrors.join('; ')}; HTTP errors: ${JSON.stringify(results.httpErrors)}`);
   assert(results.pageErrors.length === 0, `Page errors: ${results.pageErrors.join('; ')}`);
   assert(results.failedRequests.length === 0, `Failed requests: ${results.failedRequests.join('; ')}`);
 
