@@ -318,6 +318,8 @@ html.adventure-on #w-touch { display: none; }
 
 
 /* KAIRO game-entry shell: lightweight first paint, independent of the 3D runtime. */
+.entry-open, .entry-open body { overflow: hidden; }
+
 .entry-screen {
   position: fixed;
   inset: 0;
