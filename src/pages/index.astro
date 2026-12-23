@@ -343,18 +343,20 @@ import '../styles/world.css';
     const finishEntry = () => {
       if (!entry.isConnected || entry.classList.contains('is-exiting')) return;
       gameStarted = true;
-      try {
-        performance.mark('kairo:first-playable');
-        performance.measure('kairo:time-to-first-playable', 'kairo:play-click', 'kairo:first-playable');
-      } catch {}
-      const clickTime = performance.getEntriesByName('kairo:play-click')[0]?.startTime ?? 0;
+      try { performance.mark('kairo:first-playable'); } catch {}
+      const clickTime = performance.getEntriesByName('kairo:play-click')[0]?.startTime ?? null;
+      const firstPlayableTime = performance.getEntriesByName('kairo:first-playable').at(-1)?.startTime ?? null;
+      const timeToFirstPlayableMs = clickTime !== null && firstPlayableTime !== null
+        ? Math.max(0, firstPlayableTime - clickTime)
+        : null;
       const resources = performance.getEntriesByType('resource')
-        .filter((item) => item.startTime >= clickTime)
+        .filter((item) => clickTime !== null && item.startTime >= clickTime)
         .map((item) => {
           const resource = item as PerformanceResourceTiming;
           return {
             name: item.name,
             startMs: Number(item.startTime.toFixed(1)),
+            startAfterPlayMs: Number((item.startTime - (clickTime ?? item.startTime)).toFixed(1)),
             durationMs: Number(item.duration.toFixed(1)),
             transferBytes: resource.transferSize || 0,
             encodedBytes: resource.encodedBodySize || 0,
@@ -369,9 +371,13 @@ import '../styles/world.css';
         playClickMs: clickTime,
         firstSceneRenderMs: performance.getEntriesByName('kairo:first-scene-render')[0]?.startTime ?? null,
         firstPlayableMs: performance.getEntriesByName('kairo:first-playable')[0]?.startTime ?? null,
-        timeToFirstPlayableMs: performance.getEntriesByName('kairo:time-to-first-playable').at(-1)?.duration ?? null,
+        timeToFirstPlayableMs,
         avatarReadyAtFirstPlayable: Boolean((window as Window & { __KAIRO__?: { playerAvatarReady?: boolean } }).__KAIRO__?.playerAvatarReady),
-        phaseTimeline: startupPhases.slice(),
+        phaseTimeline: startupPhases.map((item) => ({
+          phase: item.phase,
+          atMs: item.atMs,
+          afterPlayMs: Number((item.atMs - (clickTime ?? item.atMs)).toFixed(1)),
+        })),
         resourceCount: resources.length,
         transferBytes: resources.reduce((sum, item) => sum + item.transferBytes, 0),
         encodedBytes: resources.reduce((sum, item) => sum + item.encodedBytes, 0),
