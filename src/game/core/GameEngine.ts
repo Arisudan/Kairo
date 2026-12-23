@@ -338,7 +338,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target instanceof Element ? e.target : null;
-    const active = document.activeElement instanceof Element ? document.activeElement : null;
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const textEntry = 'input, textarea, select, [contenteditable="true"]';
     if (target?.closest(textEntry) || active?.matches(textEntry) || active?.isContentEditable) return;
     const entryOverlay = document.getElementById('entry-screen');
