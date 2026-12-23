@@ -500,6 +500,9 @@ try {
       reputation: 42,
       inventory: { wood: 6, electronics: 2 },
     }));
+    const profile = JSON.parse(localStorage.getItem('kairo_profile_v1') || '{}');
+    profile.gender = 'female';
+    localStorage.setItem('kairo_profile_v1', JSON.stringify(profile));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
