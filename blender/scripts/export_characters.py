@@ -1,5 +1,6 @@
 """Export editable Male, Female, and NPC archetype .blend sources to runtime GLBs (DEF bones + Shape Keys)."""
 import os
+import shutil
 import sys
 import tempfile
 import traceback
@@ -55,16 +56,54 @@ def main():
     # Export everything to a staging folder first, so a failure leaves the published models alone.
     staging_parent = os.path.join(ROOT, "blender", "out")
     os.makedirs(staging_parent, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=staging_parent) as staging:
+    staging = tempfile.mkdtemp(dir=staging_parent)
+    keep_staging = False
+    try:
         staged = []
         for src, out in jobs:
             tmp = os.path.join(staging, os.path.basename(out))
             export_character_glb(src, tmp)
             staged.append((tmp, out))
+        keep_staging = not publish(staged, os.path.join(staging, "backup"))
+    finally:
+        if not keep_staging:
+            shutil.rmtree(staging)
+    if keep_staging:
+        sys.exit(1)
+
+
+def publish(staged, backup_dir):
+    """Move every staged file into place, or leave all the old ones. False if one could not be restored."""
+    os.makedirs(backup_dir)
+    backups = {}
+    for _, out in staged:
+        if os.path.exists(out):
+            backups[out] = shutil.copy2(out, os.path.join(backup_dir, os.path.basename(out)))
+
+    try:
         for tmp, out in staged:
             os.makedirs(os.path.dirname(out), exist_ok=True)
             os.replace(tmp, out)
             print(f"Published {out}")
+    except BaseException:
+        traceback.print_exc()
+        restored = True
+        for tmp, out in staged:
+            if os.path.exists(tmp):
+                continue  # never moved, so the old file is still there
+            try:
+                if out in backups:
+                    os.replace(backups[out], out)
+                else:
+                    os.remove(out)
+            except OSError as error:
+                restored = False
+                print(f"Could not restore {out} ({error}); previous file: {backups.get(out, 'none')}")
+        if restored:
+            print("Publishing failed; the previous models are unchanged.")
+            raise
+        return False
+    return True
 
 
 if __name__ == "__main__":
