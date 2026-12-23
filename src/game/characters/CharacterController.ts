@@ -211,6 +211,14 @@ export class CharacterController {
     this.path = [];
   }
 
+  /** Moves the character and its physics body together. */
+  teleport(pos: Vector3) {
+    this.position.copy(pos);
+    this.clearPath();
+    this.charPhys?.teleport(this.position);
+    this.syncRigTransforms();
+  }
+
   triggerInteract() {
     this.interactTimer = 0.55;
   }
