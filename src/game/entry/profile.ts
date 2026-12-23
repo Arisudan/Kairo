@@ -11,12 +11,12 @@ const MAX_NAME_LENGTH = 18;
 
 export function createProfile(name: string, gender: string): ExplorerProfile | null {
   const cleanName = String(name ?? '')
-    .replace(/[\\u0000-\\u001f\\u007f]/g, '')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, MAX_NAME_LENGTH);
 
-  if (cleanName.length < 2 || !/^[\\p{L}\\p{N} _.'-]+$/u.test(cleanName)) return null;
+  if (cleanName.length < 2 || !/^[\p{L}\p{N} _.'-]+$/u.test(cleanName)) return null;
   if (gender !== 'male' && gender !== 'female') return null;
 
   return { version: 1, name: cleanName, gender };
