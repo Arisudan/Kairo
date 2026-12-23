@@ -287,6 +287,7 @@ Open [http://127.0.0.1:4321/Kairo/](http://127.0.0.1:4321/Kairo/).
 Build and preview:
 
 ```bash
+npm test             # SaveManager unit tests (tests/save-manager.test.mjs)
 npm run build
 npm run preview
 npm run test:smoke   # Playwright smoke suite (scripts/qa_smoke.mjs) under headless SwiftShader

@@ -60,3 +60,44 @@ test('malformed legacy JSON falls back to the default save', () => {
   assert.equal(manager.migratedFrom, null);
   assert.equal(manager.data.currency, 250);
 });
+
+test('migrate clamps inventory and buildingLevels to authoritative bounds', () => {
+  localStorage.setItem('kairo_save_v1', JSON.stringify({
+    version: 2,
+    inventory: { wood: 1e9, planks: -5 },
+    buildingLevels: { bld_uav_hangar: 99, bld_harbour: 0 },
+  }));
+  const manager = new SaveManager();
+  assert.equal(manager.data.inventory.wood, 9999);
+  assert.equal(manager.data.inventory.planks, 0);
+  assert.equal(manager.data.buildingLevels.bld_uav_hangar, 10);
+  assert.equal(manager.data.buildingLevels.bld_harbour, 1);
+});
+
+test('reset clears both primary and legacy keys so legacy save cannot resurrect', () => {
+  localStorage.setItem('arisudan_world_save_v1', JSON.stringify({ currency: 999 }));
+  const manager = new SaveManager();
+  assert.equal(manager.data.currency, 999);
+  assert.equal(localStorage.getItem('arisudan_world_save_v1'), null);
+
+  localStorage.setItem('arisudan_world_save_v1', JSON.stringify({ currency: 888 }));
+  manager.reset();
+  const reloaded = new SaveManager();
+  assert.equal(reloaded.migratedFrom, null);
+  assert.equal(reloaded.data.currency, 250);
+});
+
+test('storage quota failure surfaces lastSaveError and clears on next successful write', () => {
+  const manager = new SaveManager();
+  assert.equal(manager.lastSaveError, null);
+  const origSetItem = globalThis.localStorage.setItem.bind(globalThis.localStorage);
+  globalThis.localStorage.setItem = () => {
+    throw new Error('QuotaExceededError');
+  };
+  manager.update({ currency: 300 });
+  assert.equal(manager.lastSaveError, 'QuotaExceededError');
+
+  globalThis.localStorage.setItem = origSetItem;
+  manager.update({ currency: 305 });
+  assert.equal(manager.lastSaveError, null);
+});
