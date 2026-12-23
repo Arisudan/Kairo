@@ -19,6 +19,7 @@ export type MapPlace = Point & {
 export type Walkable = {
   isPointBlocked(x: number, z: number, pad?: number): boolean;
   snapToWalkable(x: number, z: number, pad?: number): [number, number];
+  sharesCell(ax: number, az: number, bx: number, bz: number): boolean;
   findPath(from: never, to: never): Point[];
 };
 
@@ -31,6 +32,8 @@ export type Route =
 /** A route has to end this close to the place for the place to count as reached. */
 const ARRIVAL_RADIUS = 3.6;
 const HERE_RADIUS = 1.2;
+/** A walker stops within this distance of a route's last waypoint. */
+const ROUTE_DONE = 0.6;
 
 export function islandAt(x: number): IslandId {
   return x > (WATER_CHANNEL.minX + WATER_CHANNEL.maxX) / 2 ? 'contributor_island' : 'main_city';
@@ -82,7 +85,7 @@ export function pathLength(points: Point[]): number {
  * own vector type; the returned points are the waypoints only, as `setPath` expects.
  */
 export function planRoute(
-  nav: Pick<Walkable, 'snapToWalkable'>,
+  nav: Pick<Walkable, 'snapToWalkable' | 'sharesCell'>,
   findPath: (from: Point, to: Point) => Point[],
   from: Point,
   place: MapPlace,
@@ -95,13 +98,17 @@ export function planRoute(
   }
   const [gx, gz] = nav.snapToWalkable(place.x, place.z);
   const points = findPath(from, { x: gx, z: gz });
-  const end = points[points.length - 1];
+  // findPath returns nothing both when there is no way and when there is nowhere left to go.
+  const end = points[points.length - 1] ?? (nav.sharesCell(from.x, from.z, gx, gz) ? from : undefined);
   if (!end || Math.hypot(end.x - place.x, end.z - place.z) > ARRIVAL_RADIUS) return { status: 'unreachable' };
+  const distance = pathLength([from, ...points]);
+  if (distance <= ROUTE_DONE) return { status: 'here' };
+  const xs = [from.x, ...points.map((p) => p.x)];
   return {
     status: 'ok',
     points,
-    distance: pathLength([from, ...points]),
-    crossesBridge: fromIsland !== place.islandId,
+    distance,
+    crossesBridge: Math.min(...xs) < WATER_CHANNEL.maxX && Math.max(...xs) > WATER_CHANNEL.minX,
   };
 }
 

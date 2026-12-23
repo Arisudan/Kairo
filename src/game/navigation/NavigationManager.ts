@@ -187,6 +187,14 @@ export class NavigationManager {
     return null;
   }
 
+  /** True when both points resolve to one walkable cell, so findPath has nothing to add. */
+  sharesCell(ax: number, az: number, bx: number, bz: number): boolean {
+    if (!this.cols || !this.rows) return false;
+    const a = this.findNearestWalkable(...this.toCell(ax, az));
+    const b = this.findNearestWalkable(...this.toCell(bx, bz));
+    return !!a && !!b && a[0] === b[0] && a[1] === b[1];
+  }
+
   /** A* pathfinding for Town View point-and-click character navigation. */
   private isLineClear(a: Point, b: Point): boolean {
     const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1);

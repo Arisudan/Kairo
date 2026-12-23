@@ -344,6 +344,24 @@ try {
     await page.click('.wguide button');
     await page.click('#w-mode-town');
     results.checks.worldMapDesktop = { ...preview, walkedMeters: Number(moved.toFixed(2)), guide };
+
+    // Every city place, on the real scene: standing where its route ends, the map says you are there.
+    // Teleported rather than walked, so a vehicle in the way cannot make this flaky.
+    await page.click('#w-map-open');
+    await page.fill('#w-map .wmap-search', '');
+    for (const id of ['drone15', 'toolkit', 'sweepsar', 'walle']) {
+      const row = `#w-map .wmap-list button[data-id="${id}"]`;
+      await page.evaluate((p) => window.__KAIRO__.teleportPlayer(p[0], p[2]), start);
+      await page.click(row);
+      const route = await page.getAttribute('#w-map .wmap-route', 'points');
+      const [x, z] = route.split(' ').at(-1).split(',').map(Number);
+      await page.evaluate(([px, pz]) => window.__KAIRO__.teleportPlayer(px, pz), [x, z]);
+      await page.click(row);
+      const detail = await page.textContent('#w-map .wmap-detail');
+      assert(detail.startsWith('You are at'), `${id}: at the route's end the map says "${detail}"`);
+    }
+    await page.keyboard.press('Escape');
+    await page.evaluate((p) => window.__KAIRO__.teleportPlayer(p[0], p[2]), start);
   }
 
   const navTexts = await page.$$eval('nav.r-nav button', (els) => els.map((e) => e.textContent?.trim()));

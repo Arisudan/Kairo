@@ -108,3 +108,22 @@ test('zoom keeps the point under the cursor and stays within limits', () => {
   assert.equal(map.zoomView(fitted, fitted, 0.1, about).width, fitted.width);
   assert.equal(map.zoomView(fitted, fitted, 1000, about).width, fitted.width / 8);
 });
+
+test('replanning from the end of a route says you are there, even for a place inside a building', () => {
+  const nav = navWith([[8, 0, 3, 3]]);
+  const [place] = map.buildPlaces([{ id: 'toolkit', name: 'Flight Log Bench', x: 8, z: 0 }]);
+  const first = routeOn(nav, { x: 0, z: 0 }, place);
+  assert.equal(first.status, 'ok');
+  const end = first.points.at(-1);
+  // Precondition of the old bug: the route ends farther from the place than HERE_RADIUS.
+  assert.ok(Math.hypot(end.x - place.x, end.z - place.z) > 1.2);
+  assert.equal(routeOn(nav, { x: end.x, z: end.z }, place).status, 'here');
+  // The walker stops a little short of the last waypoint.
+  assert.equal(routeOn(nav, { x: end.x + 0.2, z: end.z }, place).status, 'here');
+});
+
+test('a route that starts on the footbridge still says it uses it', () => {
+  for (const x of [20, 23]) {
+    assert.equal(routeOn(navWith(), { x, z: 4.3 }, plot).crossesBridge, true, `from x=${x}`);
+  }
+});
