@@ -240,7 +240,7 @@ try {
 
   const navTexts = await page.$$eval('nav.r-nav button', (els) => els.map((e) => e.textContent?.trim()));
   assert(
-    JSON.stringify(navTexts) === JSON.stringify(['World', 'Build', 'Community']),
+    JSON.stringify(navTexts) === JSON.stringify(['World', 'Map', 'Build', 'Community']),
     `Unexpected nav: ${JSON.stringify(navTexts)}`,
   );
   results.checks.gameFirstNav = navTexts;
@@ -847,6 +847,78 @@ try {
   }
 
   // Mobile 390x844
+  // World map: M and Escape, search, selection, a real route and walking it, on desktop and phone.
+  results.checks.worldMap = {};
+  for (const [name, options] of [
+    ['desktop', { viewport: { width: 1920, height: 1080 } }],
+    ['mobile', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+  ]) {
+    const ctx = await browser.newContext(options);
+    await seedProfile(ctx);
+    const p = await ctx.newPage();
+    p.on('console', (msg) => { if (msg.type() === 'error') results.consoleErrors.push(`[map ${name}] ${msg.text()}`); });
+    p.on('pageerror', (err) => results.pageErrors.push(`[map ${name}] ${err}`));
+    p.on('requestfailed', (req) => results.failedRequests.push(`[map ${name}] ${req.url()} -> ${req.failure()?.errorText}`));
+    await p.goto(URL, { waitUntil: 'domcontentloaded' });
+    await enterGame(p);
+    await p.waitForFunction(() => window.__KAIRO__.authoredAvatarReady, null, { timeout: 120000 });
+    await p.click('#w-mode-town');
+    const map = p.locator('#world-map');
+    if (name === 'desktop') {
+      await p.keyboard.press('m');
+      await map.waitFor({ state: 'visible' });
+      await p.keyboard.press('Escape');
+      await map.waitFor({ state: 'hidden' });
+      await p.keyboard.press('m');
+      await map.waitFor({ state: 'visible' });
+      await p.keyboard.press('m');
+      await map.waitFor({ state: 'hidden' });
+    }
+    await p.click('#w-nav-map');
+    await map.waitFor({ state: 'visible' });
+    const sheet = await p.locator('.wm-sheet').boundingBox();
+    assert(sheet.x >= 0 && sheet.x + sheet.width <= options.viewport.width && sheet.y + sheet.height <= options.viewport.height,
+      `Map does not fit the ${name} viewport: ${JSON.stringify(sheet)}`);
+
+    await p.fill('.wm-search', 'research');
+    await p.locator('.wm-list button', { hasText: 'Research District' }).click();
+    assert(/Planned/.test(await p.locator('.wm-status').innerText()), 'A planned place must say so');
+    assert(await p.locator('.wm-go').isHidden() && await p.locator('.wm-route').count() === 0,
+      'A planned place must not be offered a route');
+
+    await p.fill('.wm-search', 'contributor island');
+    await p.locator('.wm-list button', { hasText: 'Contributor Island' }).first().click();
+    const status = await p.locator('.wm-status').innerText();
+    assert(/Walking route: \d+ m/.test(status), `Expected a walking route, got: ${status}`);
+    assert(await p.locator('.wm-route').count() === 1, 'Route preview line is missing');
+    await p.screenshot({ path: path.join(OUT, `world-map-${name}.png`) });
+
+    const before = await p.evaluate(() => window.__KAIRO__.playerPos);
+    await p.click('.wm-go');
+    await map.waitFor({ state: 'hidden' });
+    await p.locator('#world-guide').waitFor({ state: 'visible' });
+    await p.evaluate(() => { window.__KAIRO__.setManualStepping(true); window.__KAIRO__.stepSimulation(80, 0.05); });
+    const after = await p.evaluate(() => window.__KAIRO__.playerPos);
+    const walked = Math.hypot(after[0] - before[0], after[2] - before[2]);
+    assert(walked > 2, `The explorer did not walk toward the destination: ${walked.toFixed(2)} m`);
+    await p.screenshot({ path: path.join(OUT, `world-route-${name}.png`) });
+    await p.click('#world-guide button');
+    await p.locator('#world-guide').waitFor({ state: 'hidden' });
+    // Adventure Mode only guides: choosing a destination never takes the controls.
+    await p.click('#w-mode-adv');
+    await p.click('#w-nav-map');
+    await p.locator('.wm-list button', { hasText: 'Ground Control' }).click();
+    assert(await p.locator('.wm-go').innerText() === 'Guide me there', 'Adventure Mode must offer guidance only');
+    const standing = await p.evaluate(() => window.__KAIRO__.playerPos);
+    await p.click('.wm-go');
+    await p.locator('#world-guide').waitFor({ state: 'visible' });
+    await p.evaluate(() => window.__KAIRO__.stepSimulation(40, 0.05));
+    const still = await p.evaluate(() => window.__KAIRO__.playerPos);
+    assert(Math.hypot(still[0] - standing[0], still[2] - standing[2]) < 0.2, 'Adventure Mode auto-walked');
+    results.checks.worldMap[name] = { route: status, walkedMeters: Number(walked.toFixed(2)) };
+    await ctx.close();
+  }
+
   const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await seedProfile(mCtx);
   const mPage = await mCtx.newPage();

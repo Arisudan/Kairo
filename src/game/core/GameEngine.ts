@@ -45,8 +45,10 @@ import type { CharacterGender, DistrictDef, GameMode, MarkerAnchor, PinData, Wor
 import { EconomyManager } from '../economy/EconomyManager';
 import { TOWN_PLOTS, TownshipManager } from '../economy/TownshipManager';
 import { buildContributorIsland } from '../islands/ContributorIsland';
-import { getIslandConfig } from '../islands/IslandRegistry';
+import { ISLAND_REGISTRY, getIslandConfig } from '../islands/IslandRegistry';
 import { MissionManager } from '../missions/MissionManager';
+import { WorldMapPanel } from '../map/WorldMapPanel';
+import { buildPlaces, planRoute, type MapPlace } from '../map/mapModel';
 import { NavigationManager } from '../navigation/NavigationManager';
 import { NPCManager } from '../npcs/NPCManager';
 import type { NPCController } from '../npcs/NPCController';
@@ -329,6 +331,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   resize();
 
   // Keyboard & Virtual Joystick state
+  let worldMap: WorldMapPanel | null = null;
   const keys = new Set<string>();
   let joyX = 0;
   let joyY = 0;
@@ -343,8 +346,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (target?.closest(textEntry) || active?.closest(textEntry)) return;
     const entryOverlay = document.getElementById('entry-screen');
     if (entryOverlay && !entryOverlay.hidden && !entryOverlay.classList.contains('is-exiting')) return;
+    // The open map handles its own keys; this covers focus having left it.
+    if (worldMap?.isOpen) {
+      if (!e.repeat && (e.code === 'KeyM' || e.code === 'Escape')) worldMap.hide();
+      return;
+    }
     keys.add(e.code);
     if (e.repeat) return;
+    if (e.code === 'KeyM') {
+      worldMap?.show();
+      return;
+    }
     if (e.code === 'Escape') {
       closeCard();
       toggleWorkMenu(false);
@@ -937,6 +949,79 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     appendMenuBtn('Credits', 'Open-source licences & attributions', 'w-about');
     appendMenuBtn('About KAIRO', 'Game attribution & world overview', 'w-resume');
   }
+  // World map and destination guidance
+  const mapPlaces = () => buildPlaces(markerEls, ISLAND_REGISTRY);
+  const routeTo = (place: MapPlace) =>
+    planRoute(nav, charCtrl.position, place, (x, z) => new Vector3(x, 0.16, z));
+  const canAutoWalk = () =>
+    camMgr.currentMode === 'town' && !vehicleCtrl.isDriving && charCtrl.ragdollState === 'inactive';
+  let destination: MapPlace | null = null;
+  let guideClock = 0;
+  const guide = document.createElement('div');
+  guide.id = 'world-guide';
+  guide.className = 'world-guide';
+  guide.hidden = true;
+  const guideText = document.createElement('span');
+  guideText.setAttribute('role', 'status');
+  const guideStop = document.createElement('button');
+  guideStop.type = 'button';
+  guideStop.textContent = 'Clear';
+  guide.append(guideText, guideStop);
+  $('world')?.append(guide);
+  const clearDestination = () => {
+    destination = null;
+    guide.hidden = true;
+  };
+  guideStop.addEventListener('click', () => {
+    clearDestination();
+    charCtrl.clearPath();
+  });
+  const updateGuide = () => {
+    if (!destination) return;
+    const route = routeTo(destination);
+    if (route.state === 'here') {
+      bus.emit('toast', { message: `Arrived: ${destination.title}` });
+      clearDestination();
+      return;
+    }
+    const text = route.state === 'ok'
+      ? `${destination.title} · ${Math.round(route.distance)} m`
+      : `${destination.title} · no route from here`;
+    if (guideText.textContent !== text) guideText.textContent = text;
+    guide.hidden = false;
+  };
+  if ($('world')) {
+    worldMap = new WorldMapPanel({
+      bounds: () => nav.getBounds(),
+      obstacles: () => nav.getObstacles(),
+      places: mapPlaces,
+      player: () => charCtrl.position,
+      route: routeTo,
+      canAutoWalk,
+      choose: (place) => {
+        const route = routeTo(place);
+        if (route.state !== 'ok') return;
+        destination = place;
+        titleCard?.classList.add('gone');
+        if (canAutoWalk()) {
+          charCtrl.setPath(route.waypoints as Vector3[]);
+          const end = route.waypoints[route.waypoints.length - 1];
+          destRing.position.set(end.x, 0.19, end.z);
+          ringAlpha = 1.0;
+        }
+        updateGuide();
+      },
+      onOpen: () => {
+        releaseInput();
+        joyX = 0;
+        joyY = 0;
+        closeCard();
+        toggleWorkMenu(false);
+      },
+    }, $('world')!);
+  }
+  $('w-nav-map')?.addEventListener('click', () => worldMap?.show());
+
   workBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     toggleWorkMenu();
@@ -1111,6 +1196,14 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       ringAlpha = Math.max(0, ringAlpha - dt * 0.9);
       ringMat.opacity = ringAlpha;
       destRing.scale.setScalar(1.0 + (1.0 - ringAlpha) * 0.4);
+    }
+
+    if (destination) {
+      guideClock += dt;
+      if (guideClock >= 0.5) {
+        guideClock = 0;
+        updateGuide();
+      }
     }
 
     // Nearest NPC or marker proximity prompt

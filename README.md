@@ -230,6 +230,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 | Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the repository has no selected root project licence yet |
 | Exhibits / world destinations | **Prototype** | World menu destinations are badged with `[A]`/`[B]`/`[C]` exhibit tiers from `kairoRegistry.ts` and covered by `npm run test:smoke`; full physical exhibit interaction curation remains planned |
 | Town View and Adventure Mode | **Prototype** | Isometric navigation, footbridge traversal, third-person mode, and male/female switching are covered by `npm run test:smoke`; full edge-case and real-GPU QA remain |
+| World map and walking routes | **Prototype** | Schematic map (M or the Map button) built from the loaded scene, with place search, walking-route preview, walk-there in Town View and guidance only in Adventure Mode; planned districts are listed without routes. Covered by `npm run test:smoke` at desktop and 390×844. No transport between places yet |
 | Player characters and NPC behaviour | **Prototype** | Character switching and NPC movement/behaviour modules exist; facing, turning and head-on/crowd avoidance are covered by tests, while strafe/backpedal are unused and resident models have no turn clips; character quality, schedules, collision and performance require continued validation |
 | Vehicles and traffic | **Prototype** | Procedural traffic and arcade driving systems exist; robust road/junction behaviour and final vehicle assets remain |
 | Contributor Island | **Prototype — Hardened** | Coastal island, footbridge, seeded QA sample house, open plots, profile card, live catalogue customisation, and registry invariant checks (`validateContributorRegistry`) are verified; general contributor onboarding remains planned |
@@ -307,6 +308,7 @@ npm run test:smoke   # Playwright smoke suite (scripts/qa_smoke.mjs) under headl
 | Interact / talk | `E` |
 | Enter / exit vehicle | `F` |
 | Town View navigation | Drag to pan; scroll or pinch to zoom; click a ground point to navigate |
+| World map | M or the Map button opens it; Escape or M closes it; drag to pan, buttons or wheel to zoom |
 | Mobile | On-screen touch controls where available |
 
 Controls may change as the interface is redesigned. In-game prompts should always match the current implementation.

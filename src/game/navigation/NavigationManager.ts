@@ -11,6 +11,14 @@ const IGNORED_PREFIXES = [
 
 export type AABB2D = { minX: number; maxX: number; minZ: number; maxZ: number };
 
+/** Open water, in world x/z. The gap between the first two rectangles is the timber footbridge. */
+export const WATER_AREAS: readonly AABB2D[] = [
+  { minX: 18.6, maxX: 24.4, minZ: -Infinity, maxZ: 3.55 },
+  { minX: 18.6, maxX: 24.4, minZ: 5.05, maxZ: Infinity },
+  { minX: 24.0, maxX: Infinity, minZ: -Infinity, maxZ: -2.8 },
+  { minX: 24.0, maxX: Infinity, minZ: 7.0, maxZ: Infinity },
+];
+
 export class NavigationManager {
   private obstacles: AABB2D[] = [];
   private minX = -6.0;
@@ -83,6 +91,10 @@ export class NavigationManager {
     }
   }
 
+  getBounds(): AABB2D {
+    return { minX: this.minX, maxX: this.maxX, minZ: this.minZ, maxZ: this.maxZ };
+  }
+
   getObstacles(): AABB2D[] {
     return this.obstacles;
   }
@@ -106,13 +118,8 @@ export class NavigationManager {
 
   isPointBlocked(x: number, z: number, pad = 0.28): boolean {
     if (!this.isInsideBounds(x, z)) return true;
-    // Water channel between KAIRO Central (x=18.6) and Contributor Island (x=24.4)
-    // except across the timber footbridge at z=3.55..5.05
-    if (x > 18.6 - pad && x < 24.4 + pad && (z < 3.55 + pad || z > 5.05 - pad)) {
-      return true;
-    }
-    if (x > 24.0 && (z < -2.8 + pad || z > 7.0 - pad)) {
-      return true;
+    for (const w of WATER_AREAS) {
+      if (x > w.minX - pad && x < w.maxX + pad && z > w.minZ - pad && z < w.maxZ + pad) return true;
     }
     for (const o of this.obstacles) {
       if (x >= o.minX - pad && x <= o.maxX + pad && z >= o.minZ - pad && z <= o.maxZ + pad) {
