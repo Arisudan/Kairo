@@ -1358,13 +1358,30 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         const warmResidents = () => {
           if (residentsWarmupStarted) return;
           residentsWarmupStarted = true;
-          void npcMgr.init(baseUrl, requestedNpcs).then(() => {
-            document.dispatchEvent(new CustomEvent('kairo:residents-ready'));
-            bus.emit('toast', { message: 'Residents have joined the township' });
-          }).catch((error) => {
-            console.error('Resident background loading failed:', error);
-            document.dispatchEvent(new CustomEvent('kairo:residents-error'));
-          });
+          void (async () => {
+            // Stream the inactive player rig first, but keep it invisible until selected.
+            setBootPhase('Streaming your second explorer in the background…');
+            try {
+              await charCtrl.preloadInactiveGender();
+              document.dispatchEvent(new CustomEvent('kairo:companion-ready'));
+            } catch (error) {
+              console.error('Inactive explorer preload failed:', error);
+              document.dispatchEvent(new CustomEvent('kairo:companion-error'));
+            }
+
+            // Resident archetypes are batched after the companion to avoid competing GLB decodes.
+            setBootPhase('Bringing residents into the township…');
+            try {
+              await npcMgr.init(baseUrl, requestedNpcs, (loaded, total) => {
+                document.dispatchEvent(new CustomEvent('kairo:residents-progress', { detail: { loaded, total } }));
+              });
+              document.dispatchEvent(new CustomEvent('kairo:residents-ready'));
+              bus.emit('toast', { message: 'Residents have joined the township' });
+            } catch (error) {
+              console.error('Resident background loading failed:', error);
+              document.dispatchEvent(new CustomEvent('kairo:residents-error'));
+            }
+          })();
         };
         const idleWindow = window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number };
         if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(warmResidents, { timeout: 2200 });
