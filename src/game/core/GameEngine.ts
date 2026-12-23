@@ -259,18 +259,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   await Promise.all([physicsReady, characterReady]);
   physWorld.buildStaticFromRoots(loadedRoots, 0.16);
   rebuildCollision();
-  // City vehicle bodies were collected while the world was loading; attach them
-  // now that the background Rapier runtime is ready.
-  for (const root of loadedRoots) {
-    root.traverse((obj) => {
-      if (obj instanceof Group && (obj.name.includes('Car') || obj.name.includes('Van') || obj.name.includes('Rover'))) {
-        const wp = new Vector3();
-        obj.getWorldPosition(wp);
-        physWorld.syncKinematicVehicle(obj.name, wp.x, wp.y + 0.35, wp.z, obj.rotation.y);
-      }
-    });
-  }
-
   // Register static/parked vehicle colliders from city models
   const vehicleSamples: VehicleSample[] = [];
   for (const root of loadedRoots) {
@@ -286,7 +274,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
 
   charCtrl.attachPhysics(physWorld);
-  // Rapier is ready now; the character was already moving against the nav mesh during boot.\n  unstickPlayer(); // a saved position can now be inside a building
+  unstickPlayer(); // a saved position can now be inside a building
   envMgr.registerWorldObjects(loadedRoots);
   batchStaticCityMeshes(loadedRoots);
   trafficMgr.init(physWorld);
