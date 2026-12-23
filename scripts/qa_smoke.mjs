@@ -201,6 +201,12 @@ try {
   };
   await page.locator('#entry-screen').waitFor({ state: 'hidden' });
   await page.screenshot({ path: path.join(OUT, 'world-first-playable.png'), fullPage: false });
+  // Capture only the Three.js canvas (no DOM HUD) as an authentic KAIRO hero still.
+  const sceneOnlyStyle = await page.addStyleTag({
+    content: '#world > :not(#world-canvas) { visibility: hidden !important; } #world-canvas { visibility: visible !important; }',
+  });
+  await page.locator('#world-canvas').screenshot({ path: path.join(OUT, 'kairo-world-scene.png') });
+  await sceneOnlyStyle.evaluate((element) => element.remove());
 
   const beforeProfileTyping = await page.evaluate(() => window.__KAIRO__.playerPos);
   await page.click('#w-plain');
