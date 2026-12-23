@@ -19,7 +19,7 @@ export class NPCManager {
   private raycaster = new Raycaster();
 
   async init(baseUrl: string, maxNpcs = 8, onProgress?: (loaded: number, total: number) => void) {
-    const cleanBase = baseUrl.replace(/\\/$/, '');
+    const cleanBase = baseUrl.replace(/\/$/, '');
     const list = [];
     for (let i = 0; i < maxNpcs; i++) {
       const baseDef = NPC_REGISTRY[i % NPC_REGISTRY.length];
