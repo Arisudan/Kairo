@@ -172,6 +172,7 @@ import '../styles/world.css';
     import { createProfile, parseProfile, PROFILE_STORAGE_KEY } from '../game/entry/profile';
 
     const entry = document.getElementById('entry-screen') as HTMLElement;
+    document.documentElement.classList.add('entry-open');
     const welcome = document.getElementById('entry-welcome') as HTMLElement;
     const form = document.getElementById('entry-profile-form') as HTMLFormElement;
     const nameInput = document.getElementById('entry-name') as HTMLInputElement;
@@ -184,7 +185,13 @@ import '../styles/world.css';
     const startupPhases: Array<{ phase: string; atMs: number }> = [];
     const playButton = document.getElementById('entry-play') as HTMLButtonElement;
     let selectedGender: 'male' | 'female' = 'male';
-    let profile = parseProfile(localStorage.getItem(PROFILE_STORAGE_KEY));
+    const safeReadLocal = (key: string): string | null => {
+      try { return localStorage.getItem(key); } catch { return null; }
+    };
+    const safeWriteLocal = (key: string, value: string): boolean => {
+      try { localStorage.setItem(key, value); return true; } catch { return false; }
+    };
+    let profile = parseProfile(safeReadLocal(PROFILE_STORAGE_KEY));
     let returningFromOldSave = false;
     let gameStarted = false;
     let startPromise: Promise<void> | null = null;
@@ -193,7 +200,7 @@ import '../styles/world.css';
     const readLegacySave = () => {
       for (const key of ['kairo_save_v1', 'arisudan_world_save_v1']) {
         try {
-          const value = JSON.parse(localStorage.getItem(key) ?? 'null');
+          const value = JSON.parse(safeReadLocal(key) ?? 'null');
           if (value && typeof value === 'object' && !Array.isArray(value)) return value;
         } catch { /* Try the next known save key; malformed data is handled by SaveManager. */ }
       }
@@ -280,9 +287,14 @@ import '../styles/world.css';
         nameInput.focus();
         return;
       }
+      if (!safeWriteLocal(PROFILE_STORAGE_KEY, JSON.stringify(next))) {
+        profileError.textContent = 'KAIRO could not save this profile in your browser. Enable site storage and try again.';
+        profileError.hidden = false;
+        return;
+      }
       profile = next;
+      previousProfile = next;
       returningFromOldSave = false;
-      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
       showWelcome();
       if (gameStarted) {
         const runtime = (window as Window & {
@@ -322,6 +334,7 @@ import '../styles/world.css';
         return;
       }
       if (!welcome.hidden && gameStarted) {
+        document.documentElement.classList.remove('entry-open');
         document.documentElement.classList.add('world-on');
         entry.classList.add('is-exiting');
       }
@@ -369,6 +382,7 @@ import '../styles/world.css';
         resources,
       };
       entry.classList.add('is-exiting');
+      document.documentElement.classList.remove('entry-open');
     };
     document.addEventListener('kairo:first-render', finishEntry, { once: true });
     document.addEventListener('kairo:loading', (event) => {
@@ -393,6 +407,7 @@ import '../styles/world.css';
     document.addEventListener('kairo:open-menu', () => {
       entry.hidden = false;
       entry.classList.remove('is-exiting', 'is-loading');
+      document.documentElement.classList.add('entry-open');
       document.documentElement.classList.remove('world-on');
       if (gameStarted) {
         showWelcome();
@@ -403,7 +418,10 @@ import '../styles/world.css';
     const startGame = async () => {
       if (startPromise) return startPromise;
       if (!profile) return showForm(false);
-      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+      if (!safeWriteLocal(PROFILE_STORAGE_KEY, JSON.stringify(profile))) {
+        showFailure(new Error('KAIRO could not read or save your local explorer profile. Enable site storage and retry.'));
+        return;
+      }
       previousProfile = profile;
       try {
         const webgl2 = (() => {
@@ -433,6 +451,7 @@ import '../styles/world.css';
 
     playButton.addEventListener('click', () => {
       if (gameStarted) {
+        document.documentElement.classList.remove('entry-open');
         document.documentElement.classList.add('world-on');
         entry.classList.add('is-exiting');
         return;
