@@ -1202,6 +1202,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         timeOfDay: Number(clock.timeOfDay.toFixed(2)),
         weather: envMgr.weather,
         activeMission: missions.getActiveMission()?.def.id ?? null,
+        playerAvatarReady: charCtrl.isAvatarReady,
         ragdollState: charCtrl.ragdollState,
         clipCount: charCtrl.getActiveClipNames().length,
         morphTargets: charCtrl.getActiveMorphNames(),
