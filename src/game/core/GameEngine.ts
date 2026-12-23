@@ -169,7 +169,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   // Load current island GLBs in parallel while Rapier prepares its WASM runtime.
   const island = getIslandConfig(save.data.islandId);
   const loader = new GLTFLoader();
-  const cleanBase = baseUrl.replace(/\\/$/, '');
+  const cleanBase = baseUrl.replace(/\/$/, '');
   const bootSpan = document.querySelector('#world-boot span');
   const setBootPhase = (phase: string) => {
     if (bootSpan) bootSpan.textContent = phase;
