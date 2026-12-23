@@ -6,7 +6,7 @@ import { CharacterPhysics } from '../physics/CharacterPhysics';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { RagdollController } from '../physics/RagdollController';
 import { AnimationManager } from './AnimationManager';
-import { alignment, approachSpeed, headingTo, turnToward } from './locomotion';
+import { alignment, approachSpeed, gait, headingTo, turnToward } from './locomotion';
 import { FacialAnimationManager, type FacialEmotion } from './FacialAnimationManager';
 import { FootIKController } from './FootIKController';
 import { SecondaryMotionManager } from './SecondaryMotionManager';
@@ -337,10 +337,9 @@ export class CharacterController {
     this.yawDelta = turned - this.yaw;
     this.yaw = turned;
     const groundSpeed = this.speedNow * (moving ? alignment(this.yaw, desiredYaw) : 1);
-    if (!moving) {
-      moveX = Math.sin(this.yaw);
-      moveZ = Math.cos(this.yaw);
-    }
+    // Travel along the body, not the key: a partial turn is an arc, never a sideways skate.
+    moveX = Math.sin(this.yaw);
+    moveZ = Math.cos(this.yaw);
     if (this.prevSpeed <= 0.25 && this.speedNow > 0.25) {
       this.startTimer = 0.26;
     } else if (this.prevSpeed > 0.8 && targetSpeed < 0.1 && this.speedNow <= 0.8) {
@@ -429,8 +428,7 @@ export class CharacterController {
     } else if (this.sitting) {
       targetClip = 'Player_Sit';
     } else if (this.speedNow > 4.2) {
-      targetClip = 'Player_Run';
-      timeScale = Math.max(0.85, Math.min(1.35, this.speedNow / 5.4));
+      ({ clip: targetClip, timeScale } = gait(groundSpeed));
     } else if (this.startTimer > 0 && this.speedNow > 0.3) {
       targetClip = 'Player_Start';
     } else if (this.speedNow > 0.3) {
@@ -438,8 +436,7 @@ export class CharacterController {
       if (moving && groundSpeed < 0.8 && Math.abs(this.yawDelta) > 2 * dt) {
         targetClip = this.yawDelta > 0 ? 'Player_TurnLeft' : 'Player_TurnRight';
       } else {
-        targetClip = 'Player_Walk';
-        timeScale = Math.max(0.75, Math.min(1.35, this.speedNow / 3.1));
+        ({ clip: targetClip, timeScale } = gait(groundSpeed));
       }
     } else if (this.stopTimer > 0) {
       targetClip = 'Player_Stop';
@@ -480,17 +477,19 @@ export class CharacterController {
       } else {
         moving = true;
         const speed = 1.35;
+        const heading = headingTo(dx, dz);
+        this.partnerYaw = turnToward(this.partnerYaw, heading, dt, 9);
+        const step = speed * alignment(this.partnerYaw, heading) * dt;
         const [rx, rz] = nav.resolveMovement(
           this.partnerPos.x,
           this.partnerPos.z,
-          this.partnerPos.x + (dx / dist) * speed * dt,
-          this.partnerPos.z + (dz / dist) * speed * dt,
+          this.partnerPos.x + Math.sin(this.partnerYaw) * step,
+          this.partnerPos.z + Math.cos(this.partnerYaw) * step,
           0.25,
           true,
         );
         this.partnerPos.x = rx;
         this.partnerPos.z = rz;
-        this.partnerYaw = turnToward(this.partnerYaw, headingTo(dx, dz), dt, 9);
       }
     } else {
       this.partnerWaitTimer -= dt;
@@ -504,7 +503,7 @@ export class CharacterController {
 
     partner.root.position.copy(this.partnerPos);
     partner.root.rotation.set(0, this.partnerYaw, 0);
-    partner.anim.play(moving ? 'Player_Walk' : 'Player_Breathe', 0.2, 1.0);
+    partner.anim.play(moving ? 'Player_Walk' : 'Player_Breathe', 0.2, moving ? gait(1.35).timeScale : 1.0);
     partner.anim.update(dt);
     partner.facial.update(dt, this.partnerPos, this.partnerYaw, this.position);
     partner.secondary.update(dt, moving ? 1.35 : 0, 0, 0);

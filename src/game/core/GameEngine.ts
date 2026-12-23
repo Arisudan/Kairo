@@ -1121,6 +1121,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         migratedFrom: save.migratedFrom,
         travelToIsland,
       teleportPlayer: (x: number, z: number) => charCtrl.teleport(new Vector3(x, 0.16, z)),
+      setPlayerGender: (gender: 'male' | 'female') => charCtrl.setGender(gender),
+      walkPlayerTo: (x: number, z: number) => {
+        const path = nav.findPath(charCtrl.position, new Vector3(x, 0.16, z));
+        charCtrl.setPath(path);
+        return path.length;
+      },
         inspectContributorPlot,
         customizeContributorHouse,
         township: {
@@ -1171,6 +1177,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         },
         playerPos: [charCtrl.position.x, charCtrl.position.y, charCtrl.position.z],
         playerYaw: charCtrl.yaw,
+        playerClip: charCtrl.getCurrentClipName(),
         partnerPos: charCtrl.getPartnerTransform().position,
         cars: trafficMgr.cars.map((c) => ({ id: c.id, pos: [Number(c.position.x.toFixed(2)), Number(c.position.z.toFixed(2))] })),
         npcs: npcMgr.getAll().map((n) => ({

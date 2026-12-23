@@ -1,7 +1,7 @@
 import { AnimationClip, Group, Mesh, Vector3 } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { AnimationManager } from '../characters/AnimationManager';
-import { alignment, angleDiff, approachSpeed, headingTo, steerAround, turnToward, type Point } from '../characters/locomotion';
+import { alignment, angleDiff, approachSpeed, gait, headingTo, steerAround, turnToward, type Point } from '../characters/locomotion';
 import { CharacterAppearance } from '../characters/CharacterAppearance';
 import { FacialAnimationManager } from '../characters/FacialAnimationManager';
 import { SecondaryMotionManager } from '../characters/SecondaryMotionManager';
@@ -228,8 +228,11 @@ export class NPCController {
             this.pace = approachSpeed(this.pace, this.def.walkSpeed, dt, 4, 6);
             // Never step past the waypoint: distant residents update with a large dt.
             const speed = Math.min(this.pace * facing, dist / dt);
-            const nx = this.position.x + ux * speed * dt;
-            const nz = this.position.z + uz * speed * dt;
+            // Travel along the body, not the steering vector, so a turn never skates.
+            const hx = Math.sin(this.yaw);
+            const hz = Math.cos(this.yaw);
+            const nx = this.position.x + hx * speed * dt;
+            const nz = this.position.z + hz * speed * dt;
             let [rx, rz] = nav.resolveMovement(this.position.x, this.position.z, nx, nz, 0.24, true);
 
             // Tangential slide if blocked by an obstacle corner
@@ -292,7 +295,8 @@ export class NPCController {
     this.group.rotation.y = this.yaw;
 
     const clip = this.fsm.clipForState();
-    const timeScale = clip === 'Player_Walk' ? Math.max(0.8, this.def.walkSpeed / 1.45) : 1.0;
+    // Feet follow the real speed, so a resident turning or queueing does not treadmill.
+    const timeScale = clip === 'Player_Walk' ? gait(this.speedNow).timeScale : 1.0;
     this.anim.play(clip, 0.2, timeScale);
     this.facial.offsets.revert();
     this.anim.update(dt);

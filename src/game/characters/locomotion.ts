@@ -60,3 +60,14 @@ export function smoothPath<T extends Point>(start: Point, path: T[], isClear: (a
   }
   return out;
 }
+
+/**
+ * Picks the walking clip for a ground speed and plays it fast enough that planted feet stay put.
+ * Divisors are each clip's own ground speed, measured from the foot bones of the shipped models.
+ */
+export function gait(speed: number): { clip: 'Player_Walk' | 'Player_FastWalk' | 'Player_Run'; timeScale: number } {
+  const clamp = (v: number) => Math.max(0.5, Math.min(1.45, v));
+  if (speed > 4.2) return { clip: 'Player_Run', timeScale: clamp(speed / 4.35) };
+  if (speed > 2.3) return { clip: 'Player_FastWalk', timeScale: clamp(speed / 2.8) };
+  return { clip: 'Player_Walk', timeScale: clamp(speed / 1.73) };
+}
