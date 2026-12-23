@@ -114,7 +114,7 @@ export class FacialAnimationManager {
       const dy = lookTarget.y - (selfPos.y + 1.2);
       const dz = lookTarget.z - selfPos.z;
       const dist = Math.hypot(dx, dz) || 1;
-      const targetWorldYaw = Math.atan2(dx, dz) + Math.PI;
+      const targetWorldYaw = Math.atan2(dx, dz);
       const relYaw = Math.atan2(Math.sin(targetWorldYaw - selfYaw), Math.cos(targetWorldYaw - selfYaw));
       desiredYaw = MathUtils.clamp(relYaw, -0.55, 0.55);
       desiredPitch = MathUtils.clamp(Math.atan2(dy, dist), -0.25, 0.25);

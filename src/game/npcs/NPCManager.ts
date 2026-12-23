@@ -146,10 +146,12 @@ export class NPCManager {
     if (this.socialEnabled) {
       this.social.update(dt, this.npcs);
     }
-    for (const npc of this.npcs) {
+    // Everyone steers against where the others were at the start of the frame, whatever the order.
+    const before = this.npcs.map((n) => ({ x: n.position.x, z: n.position.z }));
+    this.npcs.forEach((npc, i) => {
       const dist = Math.hypot(playerPos.x - npc.position.x, playerPos.z - npc.position.z);
-      npc.update(dt, nav, this.npcs, dist, playerPos, vehicles);
-    }
+      npc.update(dt, nav, before.filter((_, j) => j !== i), dist, playerPos, vehicles);
+    });
   }
 
   dispose() {

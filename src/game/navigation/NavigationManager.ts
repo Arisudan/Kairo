@@ -1,3 +1,4 @@
+import { smoothPath, type Point } from '../characters/locomotion';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
 const IGNORED_PREFIXES = [
@@ -122,9 +123,20 @@ export class NavigationManager {
   }
 
   /** Smooth circle-vs-AABB collision sliding for Adventure Mode WASD movement. */
-  resolveMovement(curX: number, curZ: number, nextX: number, nextZ: number, radius = 0.28): [number, number] {
+  resolveMovement(curX: number, curZ: number, nextX: number, nextZ: number, radius = 0.28, walker = false): [number, number] {
     let x = Math.min(this.maxX - radius, Math.max(this.minX + radius, nextX));
     let z = Math.min(this.maxZ - radius, Math.max(this.minZ + radius, nextZ));
+
+    // People only, never vehicles. Inside an obstacle (pushed or spawned there): walk out to the nearest open spot.
+    if (walker && this.isPointBlocked(curX, curZ, 0.02)) {
+      const [ox, oz] = this.snapToWalkable(curX, curZ, radius);
+      const away = Math.hypot(ox - curX, oz - curZ);
+      const step = away > 0 ? Math.min(1, Math.hypot(nextX - curX, nextZ - curZ) / away) : 0;
+      return [curX + (ox - curX) * step, curZ + (oz - curZ) * step];
+    }
+
+    // Already inside the safety margin: every step would be refused, so only keep out of the obstacle itself.
+    if (walker && this.isPointBlocked(curX, curZ, radius)) radius = 0.02;
 
     // Try X then Z separately if combined target hits an obstacle
     if (this.isPointBlocked(x, z, radius)) {
@@ -168,6 +180,15 @@ export class NavigationManager {
   }
 
   /** A* pathfinding for Town View point-and-click character navigation. */
+  private isLineClear(a: Point, b: Point): boolean {
+    const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1);
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (this.isPointBlocked(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, 0.28)) return false;
+    }
+    return true;
+  }
+
   findPath(from: Vector3, to: Vector3): Vector3[] {
     if (!this.cols || !this.rows) return [];
     const startRaw = this.toCell(from.x, from.z);
@@ -211,7 +232,7 @@ export class NavigationManager {
           k = cameFrom[k];
         }
         path.reverse();
-        return path;
+        return smoothPath(from, path, (a, b) => this.isLineClear(a, b));
       }
 
       closed[cur] = 1;

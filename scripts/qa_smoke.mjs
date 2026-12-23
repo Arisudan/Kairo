@@ -76,6 +76,116 @@ try {
     await other.close();
   }
 
+  // The player faces the way they travel (rigs look along +Z). Own page: walking advances the economy.
+  const walker = await (await browser.newContext()).newPage();
+  await walker.goto(URL);
+  await walker.waitForFunction(() => window.__KAIRO__, null, { timeout: 120000 });
+  await walker.click('#w-start');
+  await walker.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  await walker.click('#w-mode-adv');
+  // A spot with nothing to bump into, so travel must match the pressed direction exactly
+  const open = await walker.evaluate(() => {
+    const clear = (x, z) => {
+      for (let dx = -1.7; dx <= 1.7; dx += 0.17)
+        for (let dz = -1.7; dz <= 1.7; dz += 0.17)
+          if (Math.hypot(dx, dz) <= 1.7 && !window.__KAIRO__.isWalkable(x + dx, z + dz)) return false;
+      return true;
+    };
+    for (let x = -16; x <= 24; x += 0.4) for (let z = -14; z <= 14; z += 0.4) if (clear(x, z)) return [x, z];
+    return null;
+  });
+  assert(open, 'No open ground for the heading check');
+  // Both rigs: eight directions, travel along the body while turning, reversals, stop/restart, a corner
+  const headings = [];
+  const turns = [];
+  const read = () => walker.evaluate(() => {
+    const k = window.__KAIRO__;
+    return { pos: k.playerPos, yaw: k.playerYaw, clip: k.playerClip };
+  });
+  const step = (n) => walker.evaluate((count) => window.__KAIRO__.stepSimulation(count, 0.05), n);
+  const wrap = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+  const travel = (a, b) => Math.atan2(b.pos[0] - a.pos[0], b.pos[2] - a.pos[2]);
+  const moved = (a, b) => Math.hypot(b.pos[0] - a.pos[0], b.pos[2] - a.pos[2]);
+  const reset = async () => {
+    await walker.evaluate(([x, z]) => window.__KAIRO__.teleportPlayer(x, z), open);
+    await step(20);
+  };
+  const eight = [['KeyW'], ['KeyW', 'KeyD'], ['KeyD'], ['KeyS', 'KeyD'], ['KeyS'], ['KeyS', 'KeyA'], ['KeyA'], ['KeyW', 'KeyA']];
+  for (const rig of ['male', 'female']) {
+    await walker.evaluate((g) => window.__KAIRO__.setPlayerGender(g), rig);
+    for (const keys of eight) {
+      await reset();
+      for (const key of keys) await walker.keyboard.down(key);
+      await step(5);
+      const a = await read();
+      await step(4);
+      const b = await read();
+      for (const key of keys) await walker.keyboard.up(key);
+      const off = wrap(travel(a, b) - b.yaw);
+      const name = `${rig} ${keys.join('+')}`;
+      headings.push({ name, moved: Number(moved(a, b).toFixed(2)), off: Number(off.toFixed(3)), clip: b.clip });
+      assert(moved(a, b) > 0.4 && off < 0.1, `${name}: ${JSON.stringify(headings.at(-1))}`);
+    }
+    for (const [name, first, second] of [['turn90', 'KeyW', 'KeyD'], ['turn180', 'KeyW', 'KeyS']]) {
+      await reset();
+      await walker.keyboard.down(first);
+      await step(6);
+      await walker.keyboard.up(first);
+      await walker.keyboard.down(second);
+      let prev = await read();
+      let worst = 0;
+      const clips = new Set();
+      for (let i = 0; i < 8; i++) {
+        await step(1);
+        const now = await read();
+        // Skating check: each frame's travel against the body's facing on that frame
+        if (moved(prev, now) > 0.02) worst = Math.max(worst, wrap(travel(prev, now) - now.yaw));
+        clips.add(now.clip);
+        prev = now;
+      }
+      await walker.keyboard.up(second);
+      turns.push({ name: `${rig} ${name}`, worstSkate: Number(worst.toFixed(3)), clips: [...clips] });
+      assert(worst < 0.15, `${rig} ${name}: ${JSON.stringify(turns.at(-1))}`);
+    }
+    // Stop, then start again
+    await reset();
+    await walker.keyboard.down('KeyW');
+    await step(6);
+    await walker.keyboard.up('KeyW');
+    await step(14);
+    const stopped = await read();
+    await step(6);
+    const still = await read();
+    assert(moved(stopped, still) < 0.02, `${rig}: still moving after release`);
+    await walker.keyboard.down('KeyW');
+    await step(6);
+    await walker.keyboard.up('KeyW');
+    assert(moved(still, await read()) > 0.4, `${rig}: did not restart`);
+    // Click-to-move round an obstacle: the nearest spot whose straight line from here is blocked
+    await reset();
+    const goal = await walker.evaluate(([x, z]) => {
+      const w = window.__KAIRO__.isWalkable;
+      for (let r = 2.5; r <= 7; r += 0.5)
+        for (let i = 0; i < 32; i++) {
+          const gx = x + Math.cos((i * Math.PI) / 16) * r;
+          const gz = z + Math.sin((i * Math.PI) / 16) * r;
+          let blocked = false;
+          for (let t = 0.05; t < 1; t += 0.05) if (!w(x + (gx - x) * t, z + (gz - z) * t)) blocked = true;
+          if (blocked && w(gx, gz) && window.__KAIRO__.walkPlayerTo(gx, gz) > 1) return [gx, gz];
+        }
+      return null;
+    }, open);
+    assert(goal, `${rig}: no corner route found`);
+    await step(160);
+    const end = await read();
+    const miss = Math.hypot(end.pos[0] - goal[0], end.pos[2] - goal[1]);
+    turns.push({ name: `${rig} corner`, miss: Number(miss.toFixed(2)) });
+    assert(miss < 0.6, `${rig}: stopped ${miss.toFixed(2)} short of the corner goal`);
+  }
+  results.checks.headings = headings;
+  results.checks.turns = turns;
+  await walker.context().close();
+
   // World menu curation + Credits & About KAIRO
   await page.click('#w-work');
   const menuText = await page.textContent('#w-work-menu');
