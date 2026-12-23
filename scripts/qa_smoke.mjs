@@ -62,7 +62,7 @@ try {
 
   const prePlayHeavy = [];
   page.on('request', (request) => {
-    if (/\\.(?:glb|wasm)(?:$|\\?)/i.test(request.url())) prePlayHeavy.push(request.url());
+    if (/\.(?:glb|wasm)(?:$|\?)/i.test(request.url())) prePlayHeavy.push(request.url());
   });
   await page.goto(URL, { waitUntil: 'domcontentloaded' });
   await page.locator('#entry-screen').waitFor({ state: 'visible' });
@@ -91,7 +91,7 @@ try {
     await other.goto(URL + '?3d=0');
     assert(await other.locator('#entry-screen').isVisible(), '3D-off entry shell not visible');
     const beforePlay = await other.evaluate(() => performance.getEntriesByType('resource')
-      .filter((r) => /\\.(?:glb|wasm)(?:$|\\?)/i.test(r.name)).map((r) => r.name));
+      .filter((r) => /\.(?:glb|wasm)(?:$|\?)/i.test(r.name)).map((r) => r.name));
     assert(beforePlay.length === 0, '3D-off entry requested heavy assets');
     await other.close();
   }
@@ -104,7 +104,7 @@ try {
     await other.click('#entry-play');
     assert(await other.locator('#entry-fatal-error').isVisible(), 'No-WebGL Play should show an explicit error');
     const heavy = await other.evaluate(() => performance.getEntriesByType('resource')
-      .filter((r) => /\\.(?:glb|wasm)(?:$|\\?)/i.test(r.name)).map((r) => r.name));
+      .filter((r) => /\.(?:glb|wasm)(?:$|\?)/i.test(r.name)).map((r) => r.name));
     assert(heavy.length === 0, `No-WebGL browser downloaded game assets: ${heavy.join(', ')}`);
     await other.close();
   }
@@ -115,7 +115,7 @@ try {
     const profilePage = await profileCtx.newPage();
     const heavyBeforePlay = [];
     profilePage.on('request', (request) => {
-      if (/\\.(?:glb|wasm)(?:$|\\?)/i.test(request.url())) heavyBeforePlay.push(request.url());
+      if (/\.(?:glb|wasm)(?:$|\?)/i.test(request.url())) heavyBeforePlay.push(request.url());
     });
     await profilePage.goto(URL, { waitUntil: 'domcontentloaded' });
     assert(await profilePage.locator('#entry-profile-form').isVisible(), 'New visitor should see profile creation');
