@@ -226,7 +226,10 @@ try {
     await profilePage.locator('[data-gender="female"]').click();
     await profilePage.locator('#entry-profile-form button[type="submit"]').click();
     assert(await profilePage.locator('#entry-welcome').isVisible(), 'Valid profile should open the welcome card');
-    assert((await profilePage.locator('#entry-profile-name').textContent()) === 'Mira Coast', 'Profile name not displayed');
+    const displayedProfileName = await profilePage.locator('#entry-profile-name').textContent();
+    const storedProfileForDebug = await profilePage.evaluate(() => localStorage.getItem('kairo_profile_v1'));
+    assert(displayedProfileName === 'Mira Coast',
+      `Profile name not displayed; visible=${JSON.stringify(displayedProfileName)}, stored=${JSON.stringify(storedProfileForDebug)}`);
     assert((await profilePage.locator('#entry-profile-role').textContent()).includes('Female'), 'Selected avatar identity not displayed');
     await profilePage.click('#entry-edit');
     await profilePage.locator('#entry-name').fill('Uncommitted');
