@@ -206,6 +206,14 @@ try {
   await page.click('#w-plain');
   await page.click('#entry-edit');
   await page.locator('#entry-name').fill('WASD');
+  await page.locator('#entry-name').focus();
+  const profileFocus = await page.evaluate(() => ({
+    activeId: (document.activeElement as HTMLElement | null)?.id ?? null,
+    entryHidden: (document.getElementById('entry-screen') as HTMLElement).hidden,
+    entryExiting: document.getElementById('entry-screen')?.classList.contains('is-exiting') ?? false,
+  }));
+  assert(profileFocus.activeId === 'entry-name' && !profileFocus.entryHidden && !profileFocus.entryExiting,
+    `Profile editor did not retain focus while typing: ${JSON.stringify(profileFocus)}`);
   await page.keyboard.press('W');
   await page.keyboard.press('A');
   await page.keyboard.press('S');
