@@ -697,6 +697,10 @@ try {
     if (msg.type() === 'error') results.consoleErrors.push(`[mobile] ${msg.text()}`);
   });
   mPage.on('pageerror', (err) => results.pageErrors.push(`[mobile] ${err}`));
+  const ragdollRequests = [];
+  mPage.on('request', (request) => {
+    if (/RagdollController/i.test(request.url())) ragdollRequests.push(request.url());
+  });
   await mPage.goto(URL, { waitUntil: 'domcontentloaded' });
   await mPage.locator('#entry-screen').waitFor({ state: 'visible' });
   const mobilePanel = await mPage.locator('.entry-panel').boundingBox();
@@ -704,6 +708,17 @@ try {
     'Entry profile panel overflowed the 390px mobile viewport');
   await mPage.screenshot({ path: path.join(OUT, 'entry-mobile.png'), fullPage: true });
   await enterGame(mPage);
+  const ragdollBeforeRequest = await mPage.evaluate(() =>
+    performance.getEntriesByType('resource').some((item) => /RagdollController/i.test(item.name)));
+  assert(!ragdollBeforeRequest && ragdollRequests.length === 0,
+    'Optional ragdoll module was downloaded before the player requested it');
+  const ragdollStateAfterRequest = await mPage.evaluate(async () => {
+    await window.__KAIRO__.triggerRagdoll();
+    return window.__KAIRO__.ragdollState;
+  });
+  assert(ragdollStateAfterRequest === 'active', 'Deferred ragdoll should activate when explicitly requested');
+  assert(ragdollRequests.length > 0, 'Ragdoll chunk should load on demand after the request');
+  results.checks.ragdollOnDemand = { initialRequests: ragdollBeforeRequest ? 1 : 0, requestsAfterInput: ragdollRequests.length };
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
   await mPage.click('#w-nav-community');
   await mCtx.close();
