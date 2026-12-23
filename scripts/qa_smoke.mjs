@@ -109,6 +109,62 @@ try {
     await other.close();
   }
 
+  // New profile creation, validation, avatar choice and browser-local persistence.
+  {
+    const profileCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const profilePage = await profileCtx.newPage();
+    const heavyBeforePlay = [];
+    profilePage.on('request', (request) => {
+      if (/\\.(?:glb|wasm)(?:$|\\?)/i.test(request.url())) heavyBeforePlay.push(request.url());
+    });
+    await profilePage.goto(URL, { waitUntil: 'domcontentloaded' });
+    assert(await profilePage.locator('#entry-profile-form').isVisible(), 'New visitor should see profile creation');
+    await profilePage.locator('#entry-name').fill('Bad<script>');
+    await profilePage.locator('#entry-profile-form button[type="submit"]').click();
+    assert(await profilePage.locator('#entry-profile-error').isVisible(), 'Invalid profile name should be rejected');
+    await profilePage.locator('#entry-name').fill('Mira Coast');
+    await profilePage.locator('[data-gender="female"]').click();
+    await profilePage.locator('#entry-profile-form button[type="submit"]').click();
+    assert(await profilePage.locator('#entry-welcome').isVisible(), 'Valid profile should open the welcome card');
+    assert((await profilePage.locator('#entry-profile-name').textContent()) === 'Mira Coast', 'Profile name not displayed');
+    assert((await profilePage.locator('#entry-profile-role').textContent()).includes('Female'), 'Selected avatar identity not displayed');
+    const storedProfile = await profilePage.evaluate(() => JSON.parse(localStorage.getItem('kairo_profile_v1') || 'null'));
+    assert(storedProfile?.name === 'Mira Coast' && storedProfile.gender === 'female', 'Explorer profile was not persisted locally');
+    await profilePage.reload({ waitUntil: 'domcontentloaded' });
+    assert(await profilePage.locator('#entry-welcome').isVisible(), 'Saved profile should be shown after reload');
+    assert((await profilePage.locator('#entry-profile-name').textContent()) === 'Mira Coast', 'Saved profile name was not restored');
+    assert(heavyBeforePlay.length === 0, `Profile flow requested game assets before Play: ${heavyBeforePlay.join(', ')}`);
+    results.checks.profilePersistence = { name: storedProfile.name, gender: storedProfile.gender, heavyRequestsBeforePlay: heavyBeforePlay.length };
+    await profileCtx.close();
+  }
+
+  // Legacy saves from the old key are recognised as returning players without overwriting progress.
+  {
+    const legacyCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await legacyCtx.addInitScript(() => {
+      localStorage.setItem('arisudan_world_save_v1', JSON.stringify({
+        version: 1, character: 'female', currency: 987, reputation: 55,
+        inventory: { wood: 11, components: 2 },
+      }));
+    });
+    const legacyPage = await legacyCtx.newPage();
+    await legacyPage.goto(URL, { waitUntil: 'domcontentloaded' });
+    assert(await legacyPage.locator('#entry-welcome').isVisible(), 'Legacy save should show Welcome Back');
+    assert((await legacyPage.locator('#entry-profile-name').textContent()) === 'Explorer', 'Legacy save fallback profile should use Explorer');
+    assert((await legacyPage.locator('#entry-profile-role').textContent()).includes('Female'), 'Legacy avatar identity was not restored');
+    await enterGame(legacyPage);
+    await legacyPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
+    const restored = await legacyPage.evaluate(() => ({
+      currency: window.__KAIRO__.currency,
+      character: window.__KAIRO__.character,
+      save: JSON.parse(localStorage.getItem('kairo_save_v1') || '{}'),
+    }));
+    assert(restored.currency === 987 && restored.character === 'female', `Legacy game progress or avatar was lost: ${JSON.stringify(restored)}`);
+    assert(restored.save.inventory?.wood === 11, 'Legacy inventory was not preserved');
+    results.checks.legacySaveEntry = { currency: restored.currency, character: restored.character, wood: restored.save.inventory.wood };
+    await legacyCtx.close();
+  }
+
   // The player faces the way they travel (rigs look along +Z). Own page: walking advances the economy.
   const walkerContext = await browser.newContext();
   await seedProfile(walkerContext);
