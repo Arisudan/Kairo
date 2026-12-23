@@ -239,7 +239,7 @@ The table below is deliberately conservative. A code module or an old roadmap en
 
 ### Important current-code cleanup
 
-The in-game Credits, Creator/About panels, and `#world-data` payload (`src/pages/index.astro` now serializes only `{ name, github }` for `about`) have been decoupled from personal résumé fields, and `openPinCard` / contributor pins use text-safe DOM APIs (`textContent` + `isSafeHttpUrl`). `src/data/world.ts` still imports `src/data/site.ts` for the plain-HTML fallback view and legacy `places`/`pins`; Exhibits need a further curation pass so the player discovers curated physical places instead of a marker list.
+The in-game Credits, Creator/About panels, and `#world-data` payload (`src/pages/index.astro` now serializes only `{ name, github }` for `about`) have been decoupled from personal résumé fields, and `openPinCard` / contributor pins use text-safe DOM APIs (`textContent` + `isSafeHttpUrl`). The legacy portfolio page and `src/data/site.ts` are removed. When the 3D world is off or unavailable, `/` shows a KAIRO-only fallback (the in-game **Guide** button opens it). `/showcase` is a developer rig viewer: unlinked and marked `noindex`. Exhibits still need a curation pass so the player discovers physical places instead of a marker list.
 
 ---
 
@@ -256,8 +256,7 @@ The in-game Credits, Creator/About panels, and `#world-data` payload (`src/pages
 | Path | Responsibility |
 |---|---|
 | `src/pages/index.astro` | Browser entry, game shell and UI overlay |
-| `src/data/world.ts` | Existing world places and pins; legacy portfolio content is being separated from game content |
-| `src/data/site.ts` | Existing static content data; should not become the contributor-profile database |
+| `src/data/world.ts` | KAIRO map pins, intro and attribution |
 | `src/data/kairoRegistry.ts` | Current district/exhibit data registry |
 | `src/game/core/GameEngine.ts` | Main game orchestration and interaction wiring |
 | `src/game/core/GameState.ts` | Runtime state |

@@ -1,4 +1,4 @@
-import { featured, perception, more, contributions } from './site';
+import { pins } from './world';
 
 export type ExhibitTier = 'A' | 'B' | 'C';
 
@@ -18,7 +18,6 @@ export type KairoExhibitDef = {
   tierLabel: string;
   summary: string;
   stack: string[];
-  href: string;
 };
 
 export const KAIRO_DISTRICTS: KairoDistrictDef[] = [
@@ -36,84 +35,19 @@ export const TIER_LABELS: Record<ExhibitTier, string> = {
   C: 'Inspectable Exhibit',
 };
 
+const exhibit = (id: string, pinId: string, districtId: string): KairoExhibitDef => {
+  const pin = pins.find((p) => p.id === pinId)!;
+  return { id, pinId, districtId, title: pin.title, tier: 'C', tierLabel: TIER_LABELS.C, summary: pin.text, stack: pin.tags };
+};
+
 export const KAIRO_EXHIBITS: KairoExhibitDef[] = [
-  {
-    id: 'ex_sweepsar',
-    pinId: 'sweepsar',
-    districtId: 'kairo_central',
-    title: featured[0].name,
-    tier: 'C',
-    tierLabel: TIER_LABELS.C,
-    summary: featured[0].text,
-    stack: featured[0].stack,
-    href: featured[0].href,
-  },
-  {
-    id: 'ex_drone15',
-    pinId: 'drone15',
-    districtId: 'aviation',
-    title: featured[1].name,
-    tier: 'A',
-    tierLabel: TIER_LABELS.A,
-    summary: featured[1].text,
-    stack: featured[1].stack,
-    href: featured[1].href,
-  },
-  {
-    id: 'ex_walle',
-    pinId: 'walle',
-    districtId: 'kairo_central',
-    title: featured[2].name,
-    tier: 'B',
-    tierLabel: TIER_LABELS.B,
-    summary: featured[2].text,
-    stack: featured[2].stack,
-    href: featured[2].href,
-  },
-  {
-    id: 'ex_toolkit',
-    pinId: 'toolkit',
-    districtId: 'aviation',
-    title: featured[3].name,
-    tier: 'C',
-    tierLabel: TIER_LABELS.C,
-    summary: featured[3].text,
-    stack: featured[3].stack,
-    href: featured[3].href,
-  },
-  {
-    id: 'ex_slam',
-    pinId: 'slam',
-    districtId: 'research',
-    title: perception[0].name,
-    tier: 'C',
-    tierLabel: TIER_LABELS.C,
-    summary: perception[0].text,
-    stack: perception[0].stack,
-    href: perception[0].href,
-  },
-  {
-    id: 'ex_aster',
-    pinId: 'embedded',
-    districtId: 'innovation',
-    title: more[0].name,
-    tier: 'B',
-    tierLabel: TIER_LABELS.B,
-    summary: more[0].text,
-    stack: [],
-    href: more[0].href,
-  },
-  {
-    id: 'ex_oss',
-    pinId: 'oss',
-    districtId: 'innovation',
-    title: `${contributions[0].repo} & OSS`,
-    tier: 'C',
-    tierLabel: TIER_LABELS.C,
-    summary: 'Upstream flight-control fixes and open-source engineering contributions.',
-    stack: ['PX4', 'ArduPilot', 'KOMPAS-GCS'],
-    href: contributions[0].href,
-  },
+  exhibit('ex_sweepsar', 'sweepsar', 'kairo_central'),
+  exhibit('ex_drone15', 'drone15', 'aviation'),
+  exhibit('ex_walle', 'walle', 'kairo_central'),
+  exhibit('ex_toolkit', 'toolkit', 'aviation'),
+  exhibit('ex_slam', 'slam', 'research'),
+  exhibit('ex_aster', 'embedded', 'innovation'),
+  exhibit('ex_oss', 'oss', 'innovation'),
 ];
 
 export function getExhibitByPinId(pinId: string): KairoExhibitDef | undefined {
