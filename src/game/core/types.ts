@@ -1,3 +1,4 @@
+import type { HouseAccent, HouseStyle } from '../../data/contributorRegistry';
 import type { Vector3 } from 'three';
 
 export type GameMode = 'town' | 'adventure';
@@ -11,7 +12,7 @@ export type PinData = {
   title: string;
   text: string;
   tags: string[];
-  links: { label: string; href: string }[];
+  links?: { label: string; href: string }[];
   facts?: [string, string][];
 };
 
@@ -77,7 +78,8 @@ export type SaveData = {
   buildingLevels: Record<string, number>;
   plots: Record<string, { buildingId: string | null; stage: 'empty' | 'built' }>;
   completedOrders: string[];
-  contributorHouseCustom: Record<string, { style: string; accent: string }>;
+  contributorHouseCustom: { style: HouseStyle; accent: HouseAccent };
+  readyQueue?: Record<string, number>;
   missionProgress: Record<string, number>;
   completedMissions: string[];
   timeOfDay: number;

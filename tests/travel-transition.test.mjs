@@ -8,7 +8,10 @@ function world(driving) {
   return {
     log,
     state,
-    character: { teleport: (p) => { log.push('teleport'); state.position = p; } },
+    character: {
+      teleport: (p) => { log.push('teleport'); state.position = p; },
+      setDriving: (d) => { log.push(`setDriving:${d}`); },
+    },
     vehicle: { exit: () => { log.push('exit'); state.driving = false; } },
     // mirrors the frame loop: a driven car drags the character back
     frame: () => { if (state.driving) state.position = 'road'; },
@@ -21,6 +24,6 @@ for (const driving of [true, false]) {
     moveToSpawn(w.character, w.vehicle, 'spawn');
     w.frame();
     assert.equal(w.state.position, 'spawn');
-    assert.deepEqual(w.log, ['exit', 'teleport']);
+    assert.deepEqual(w.log, ['exit', 'setDriving:false', 'teleport']);
   });
 }

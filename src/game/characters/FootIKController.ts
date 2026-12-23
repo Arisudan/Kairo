@@ -1,3 +1,4 @@
+import { ProceduralOffsets } from './ProceduralOffsets';
 import { Bone, Group, MathUtils, Vector3 } from 'three';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 
@@ -6,6 +7,7 @@ import type { PhysicsWorld } from '../physics/PhysicsWorld';
  * Prevents floating feet and ground penetration during locomotion.
  */
 export class FootIKController {
+  readonly offsets = new ProceduralOffsets();
   private leftFoot: Bone | null = null;
   private rightFoot: Bone | null = null;
   private pelvisOffsetY = 0;
@@ -20,7 +22,8 @@ export class FootIKController {
     });
   }
 
-  update(dt: number, phys: PhysicsWorld | null, rootGroup: Group, grounded: boolean, speed: number) {
+  update(dt: number, phys: PhysicsWorld | null, rootGroup: Group, grounded: boolean, speed: number, excludeCollider?: number) {
+    this.offsets.revert();
     if (!phys || !phys.isReady || !grounded || !this.leftFoot || !this.rightFoot) {
       this.pelvisOffsetY += (0 - this.pelvisOffsetY) * (1 - Math.exp(-10 * dt));
       return;
@@ -30,8 +33,8 @@ export class FootIKController {
     const rPos = this.rightFoot.getWorldPosition(new Vector3());
     const baseY = rootGroup.position.y;
 
-    const lHit = phys.castRay(new Vector3(lPos.x, baseY + 0.45, lPos.z), new Vector3(0, -1, 0), 0.85);
-    const rHit = phys.castRay(new Vector3(rPos.x, baseY + 0.45, rPos.z), new Vector3(0, -1, 0), 0.85);
+    const lHit = phys.castRay(new Vector3(lPos.x, baseY + 0.45, lPos.z), new Vector3(0, -1, 0), 0.85, excludeCollider);
+    const rHit = phys.castRay(new Vector3(rPos.x, baseY + 0.45, rPos.z), new Vector3(0, -1, 0), 0.85, excludeCollider);
 
     if (lHit && rHit) {
       const minFootGround = Math.min(lHit.point.y, rHit.point.y);
@@ -42,8 +45,8 @@ export class FootIKController {
       // Subtle ankle pitch adaptation on slopes when standing/walking slowly
       if (speed < 2.5) {
         const slopePitch = MathUtils.clamp((lHit.point.y - rHit.point.y) * 0.45, -0.18, 0.18);
-        this.leftFoot.rotation.x += slopePitch * 0.35;
-        this.rightFoot.rotation.x -= slopePitch * 0.35;
+        this.offsets.add(this.leftFoot, 'x', slopePitch * 0.35);
+        this.offsets.add(this.rightFoot, 'x', -slopePitch * 0.35);
       }
     }
   }

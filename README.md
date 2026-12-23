@@ -273,12 +273,12 @@ The in-game Credits, Creator/About panels, and `#world-data` payload (`src/pages
 
 ### Local development
 
-**Requirements:** Node.js 20+ and npm. Blender is only needed when authoring or exporting 3D assets.
+**Requirements:** Node.js 22.23.4+ (CI uses 24) and npm. Blender is only needed when authoring or exporting 3D assets.
 
 ```bash
 git clone https://github.com/Arisudan/Kairo.git
-cd kairo
-npm install
+cd Kairo
+npm ci
 npm run dev
 ```
 
@@ -287,13 +287,15 @@ Open [http://127.0.0.1:4321/Kairo/](http://127.0.0.1:4321/Kairo/).
 Build and preview:
 
 ```bash
-npm test             # SaveManager unit tests (tests/save-manager.test.mjs)
+npm test             # unit tests (tests/*.test.mjs)
+npm run typecheck
 npm run build
 npm run preview
+npx playwright install chromium   # once, for the smoke suite
 npm run test:smoke   # Playwright smoke suite (scripts/qa_smoke.mjs) under headless SwiftShader
 ```
 
-`npm run test:smoke` exercises the core navigation, Contributor Island, and Township vertical slice under headless SwiftShader; real-GPU performance and broader NPC/vehicle regression remain separate.
+`npm run test:smoke` exercises the core navigation, Contributor Island, and Township vertical slice under headless SwiftShader (build first). Pull request CI runs the unit tests, type check, build and smoke suite; real-GPU performance and broader NPC/vehicle regression remain separate.
 
 ### Current controls
 
@@ -329,7 +331,7 @@ KAIRO welcomes developers, 3D artists, animators, game designers, simulation ent
 
 **Keep this existing `README.md` as the single living project-context document.**
 
-When Antigravity, OpenCode or another contributor needs to update KAIRO's product direction, world structure, feature status, architecture overview, roadmap, contributor workflow or implementation context, update the relevant section of this README rather than creating another overview/roadmap/architecture Markdown file.
+When Claude, ChatGPT or another contributor needs to update KAIRO's product direction, world structure, feature status, architecture overview, roadmap, contributor workflow or implementation context, update the relevant section of this README rather than creating another overview/roadmap/architecture Markdown file.
 
 - Do not create new project-context Markdown files.
 - Do not edit `KAIRO_WORLD_DESIGN.md`, `MASTER_ARCHITECTURE.md`, `MASTER_ROADMAP.md` or other existing context/audit notes for routine progress updates.
@@ -349,10 +351,11 @@ When Antigravity, OpenCode or another contributor needs to update KAIRO's produc
 
 | Collaborator | Primary responsibility |
 |---|---|
-| **Antigravity** | Main implementation: gameplay, UI, assets, browser integration and feature PRs |
-| **OpenCode** | Independent read-only review/audit unless explicitly assigned a separate implementation task; validate claims, data contracts, risks and tests |
-| **ChatGPT** | Product context, README stewardship, acceptance criteria, task coordination and review support |
-| **Human maintainer** | Final product decisions, asset/licence approvals, public claims, merge and deployment authority |
+| **Claude** | Primary implementation: gameplay, UI, assets, browser integration, tests and feature PRs |
+| **ChatGPT** | Triage and task assignment, acceptance criteria, review and README stewardship |
+| **Arisudan (maintainer)** | Final product decisions; approval of anything involving security, privacy, licensing, permissions, secrets, destructive actions, public claims or other high-impact changes |
+
+Claude and ChatGPT may open and update PRs and merge eligible ones: CI passing on the current head, diff and tests reviewed, and no unresolved important issue. The agent that did not write a change reviews it when available. Nobody pushes directly to `main`, force-pushes or rewrites history. Merging to `main` deploys to GitHub Pages.
 
 For parallel work, each task must have one clear owner, a defined subsystem/file scope, acceptance criteria and evidence. Avoid two agents changing the same source files at the same time. Agents should report implementation status and test results in PRs and update this README when a meaningful project-level fact changes.
 

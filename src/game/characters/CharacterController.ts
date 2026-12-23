@@ -165,7 +165,36 @@ export class CharacterController {
     return this.currentGender;
   }
 
+  /** Moves the player and the physics capsule together. */
+  teleport(pos: Vector3) {
+    this.position.copy(pos);
+    this.vy = 0;
+    this.grounded = true;
+    this.clearPath();
+    this.charPhys?.teleport(pos);
+    this.syncRigTransforms();
+  }
+
+  private driving = false;
+
+  /** While driving, the avatar is hidden and its capsule stops blocking the road. */
+  setDriving(driving: boolean) {
+    this.driving = driving;
+    this.charPhys?.setEnabled(!driving);
+    const rig = this.rigs[this.currentGender];
+    if (rig) rig.root.visible = !driving;
+  }
+
+  private undoProceduralOffsets() {
+    for (const rig of Object.values(this.rigs)) {
+      rig.facial.offsets.revert();
+      rig.secondary.offsets.revert();
+      rig.footIK.offsets.revert();
+    }
+  }
+
   setGender(gender: CharacterGender) {
+    if (this.ragdollState !== 'inactive' || this.driving) return;
     if (this.currentGender !== gender) {
       const prevPos = this.position.clone();
       const prevYaw = this.yaw;
@@ -211,14 +240,6 @@ export class CharacterController {
     this.path = [];
   }
 
-  /** Moves the character and its physics body together. */
-  teleport(pos: Vector3) {
-    this.position.copy(pos);
-    this.clearPath();
-    this.charPhys?.teleport(this.position);
-    this.syncRigTransforms();
-  }
-
   triggerInteract() {
     this.interactTimer = 0.55;
   }
@@ -249,6 +270,7 @@ export class CharacterController {
     cameraYaw: number,
     gazeTarget?: Vector3 | null,
   ) {
+    this.undoProceduralOffsets();
     const rig = this.rigs[this.currentGender];
 
     // 1. Real-time Rapier Ragdoll active / recovering branch
@@ -427,14 +449,16 @@ export class CharacterController {
       rig.root.position.copy(this.position);
       rig.root.rotation.set(0, this.yaw, 0);
       rig.anim.update(dt);
-      rig.footIK.update(dt, this.phys, rig.root, this.grounded, this.speedNow);
+      rig.footIK.update(dt, this.phys, rig.root, this.grounded, this.speedNow, this.charPhys?.colliderHandle);
       rig.secondary.update(dt, this.speedNow, this.vy, this.yawDelta);
       rig.facial.update(dt, this.position, this.yaw, gazeTarget);
     }
     this.updateInactivePartner(dt, nav);
   }
 
-  private updateInactivePartner(dt: number, nav: NavigationManager) {
+  updateInactivePartner(dt: number, nav: NavigationManager) {
+    this.rigs[this.currentGender === 'male' ? 'female' : 'male']?.facial.offsets.revert();
+    this.rigs[this.currentGender === 'male' ? 'female' : 'male']?.secondary.offsets.revert();
     const partnerGender: CharacterGender = this.currentGender === 'male' ? 'female' : 'male';
     const partner = this.rigs[partnerGender];
     if (!partner) return;

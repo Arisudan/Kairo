@@ -1,13 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { chromium } from 'playwright';
 
-let chromium;
-try {
-  ({ chromium } = await import('playwright'));
-} catch {
-  ({ chromium } = await import('/home/htic/.local/lib/node_modules/playwright/index.mjs'));
-}
 
 const PORT = 4323;
 const URL = `http://127.0.0.1:${PORT}/Kairo/`;
@@ -23,7 +18,14 @@ const preview = spawn('npx', ['astro', 'preview', '--port', String(PORT), '--hos
   detached: true,
 });
 
-await new Promise((r) => setTimeout(r, 2000));
+for (let attempt = 0; ; attempt++) {
+  if (await fetch(URL).then((r) => r.ok, () => false)) break;
+  if (attempt > 60) {
+    process.kill(-preview.pid);
+    throw new Error('Preview server did not start within 30 s');
+  }
+  await new Promise((r) => setTimeout(r, 500));
+}
 
 const results = { consoleErrors: [], pageErrors: [], failedRequests: [], checks: {} };
 
@@ -122,6 +124,13 @@ try {
     `Unexpected cottage state: ${JSON.stringify(stateAfterCottage)}`,
   );
   results.checks.township = stateAfterCottage;
+
+  // Ready counts update while Town Ops stays open (issue #52)
+  const harbourCount = () => page.textContent('[data-ready="bld_harbour"]');
+  await page.click('[data-collect="bld_harbour"]');
+  assert((await harbourCount()) === '0', 'Expected harbour count 0 after collecting');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(120, 0.1));
+  assert(Number(await harbourCount()) >= 1, 'Expected harbour count to refresh with the panel open');
 
   // Collect UAV Hangar components + deliver electronics + upgrade facility check
   await page.click('[data-collect="bld_uav_hangar"]');

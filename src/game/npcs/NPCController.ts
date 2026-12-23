@@ -18,6 +18,7 @@ export class NPCController {
 
   private anim: AnimationManager;
   private facial = new FacialAnimationManager();
+  private waitingForTraffic = false;
   private secondary = new SecondaryMotionManager();
   private behaviour = new NPCBehaviourManager();
 
@@ -173,6 +174,7 @@ export class NPCController {
       } else if (waitForTraffic && this.fsm.state === 'walking') {
         this.fsm.transition('waiting');
         this.stepTimer = 1.2;
+        this.waitingForTraffic = true;
       }
     }
 
@@ -282,7 +284,10 @@ export class NPCController {
       } else {
         this.stepTimer -= dt;
         if (this.stepTimer <= 0) {
-          this.advanceSchedule(nav);
+          // A walk interrupted by traffic resumes; only a finished step moves the schedule on.
+          if (this.waitingForTraffic && this.fsm.state === 'waiting') this.fsm.transition('walking');
+          else this.advanceSchedule(nav);
+          this.waitingForTraffic = false;
         }
       }
     }
@@ -293,6 +298,7 @@ export class NPCController {
     const clip = this.fsm.clipForState();
     const timeScale = clip === 'Player_Walk' ? Math.max(0.8, this.def.walkSpeed / 1.45) : 1.0;
     this.anim.play(clip, 0.2, timeScale);
+    this.facial.offsets.revert();
     this.anim.update(dt);
 
     // Facial animation + procedural gaze (near LOD only)

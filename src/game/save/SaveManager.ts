@@ -44,6 +44,7 @@ const DEFAULT_SAVE: SaveData = {
 const MAX_INVENTORY = 9999;
 const MAX_BUILDING_LEVEL = 10;
 const MAX_ARRAY_ITEMS = 64;
+const MAX_READY = 99;
 
 export class SaveManager {
   private state: SaveData;
@@ -130,6 +131,18 @@ export class SaveManager {
     const allowedOrders = new Set(['order_sawmill_01', 'order_cottage_01']);
     const completedOrders = sanitizeStringArray(rawParsed.completedOrders).filter((id) => allowedOrders.has(id));
 
+    // Saves from before the queue was stored have none; leaving it out lets the economy seed its defaults.
+    let readyQueue: Record<string, number> | undefined;
+    if (rawParsed.readyQueue && typeof rawParsed.readyQueue === 'object' && !Array.isArray(rawParsed.readyQueue)) {
+      readyQueue = {};
+      for (const bId of allowedBuildingIds) {
+        const val = (rawParsed.readyQueue as Record<string, unknown>)[bId];
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          readyQueue[bId] = Math.min(MAX_READY, Math.max(0, Math.floor(val)));
+        }
+      }
+    }
+
     const allowedMissions = new Set(['m1_talk_npc', 'm2_drive_car', 'm3_deliver_goods', 'm4_upgrade_facility']);
     const allowedStamps = new Set(['HANGAR', 'BENCH', 'SJCE', 'JAYEM', 'PSG', 'HTIC']);
 
@@ -190,6 +203,7 @@ export class SaveManager {
           : DEFAULT_SAVE.reputation,
       inventory,
       buildingLevels,
+      ...(readyQueue && { readyQueue }),
       plots,
       completedOrders,
       contributorHouseCustom: {
@@ -244,6 +258,20 @@ export class SaveManager {
     } catch (err) {
       this.lastSaveError = err instanceof Error ? err.message : 'Save failed';
     }
+  }
+
+  /** All or nothing: the change is adopted only if it reaches storage. */
+  commit(patch: Partial<SaveData>): boolean {
+    const next = { ...this.state, ...patch };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch (err) {
+      this.lastSaveError = err instanceof Error ? err.message : 'Save failed';
+      return false;
+    }
+    this.state = next;
+    this.lastSaveError = null;
+    return true;
   }
 
   reset(): SaveData {

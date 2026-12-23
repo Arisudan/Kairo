@@ -86,6 +86,8 @@ html:not(.playing) #w-passport, html:not(.playing) #w-help-btn { display: none; 
 }
 #w-card { bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(24px); max-height: 62svh; overflow: auto; z-index: 8; -webkit-overflow-scrolling: touch; }
 #w-card.on { opacity: 1; visibility: visible; transform: translateX(-50%); }
+/* Visible at once on open: a transitioning visibility makes focus() on the close button fail. */
+#w-card.on, .sheet.center.on { transition: opacity .25s, transform .3s; }
 .sheet.center { top: 50%; transform: translate(-50%, -46%); }
 .sheet.center.on { opacity: 1; visibility: visible; transform: translate(-50%, -50%); }
 .c-kicker { margin: 0 0 4px; font: 600 .7rem var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--red); }
@@ -197,7 +199,8 @@ button.tile:active { box-shadow: 0 1px 0 #dccfbb, 0 8px 16px rgba(74, 61, 51, .1
   .r-nav { right: 10px; padding: 4px 5px; }
   .r-name { left: 10px; padding: 10px 13px; font-size: 13px; }
   .r-corner.l { left: 10px; } .r-corner.r { right: 10px; }
-  .tile.txt { display: none; }
+  /* The only way back to the plain page on a phone, so keep it, just smaller. */
+  .tile.txt { padding: 8px 10px; font-size: 12px; }
 }
 #w-title .name, #w-title .role, #w-title .line { text-align: left; }
 
@@ -308,3 +311,6 @@ html.adventure-on #w-touch { display: none; }
   background: var(--ink); border-radius: 999px; padding: 9px 16px;
 }
 .c-links .c-action-btn:hover { background: #2d231b; }
+
+/* The default gold outline is nearly invisible on the cream tiles. */
+.world-on :focus-visible { outline-color: var(--red); }

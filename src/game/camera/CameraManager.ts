@@ -127,7 +127,8 @@ export class CameraManager {
   }
 
   focusPoint(x: number, z: number, zoom: number, saveCurrent = false) {
-    if (saveCurrent && !this.savedView) {
+    if (!saveCurrent) this.savedView = null;
+    else if (!this.savedView) {
       this.savedView = { target: this.isoGoalTarget.clone(), zoom: this.isoGoalZoom };
     }
     this.isoGoalTarget.set(x, 1.0, z);

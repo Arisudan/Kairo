@@ -5,11 +5,13 @@ export type WorldEventMap = {
   'vehicle:exited': { vehicleId: string };
   'economy:changed': { currency: number; reputation: number };
   'inventory:changed': { inventory: Record<string, number> };
+  'production:changed': { buildingId: string; ready: number };
   'building:upgraded': { buildingId: string; level: number };
   'delivery:completed': { missionId?: string; resource: string; amount: number; reward: number };
   'mission:updated': { missionId: string; progress: number; completed: boolean };
   'weather:changed': { weather: string; timeOfDay: number };
   'toast': { message: string };
+  'township:changed': { plotId?: string; buildingId?: string; orderId?: string };
 };
 
 type Handler<T> = (payload: T) => void;
