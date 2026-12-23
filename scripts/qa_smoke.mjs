@@ -28,6 +28,56 @@ async function enterGame(page) {
   await page.waitForFunction(() => Boolean(window.__KAIRO_STARTUP__), { timeout: 120000 });
 }
 
+function percentile(values, fraction) {
+  const sorted = [...values].sort((a, b) => a - b);
+  if (sorted.length === 0) return null;
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
+}
+
+function startupSummary(metrics) {
+  return {
+    timeToFirstPlayableMs: metrics.timeToFirstPlayableMs,
+    heavyTransferBytes: metrics.heavyTransferBytes,
+    heavyEncodedBytes: metrics.heavyEncodedBytes,
+    heavyResourceCount: metrics.heavyResourceCount,
+    phases: metrics.phaseTimeline,
+  };
+}
+
+async function runThrottledBootPair(browser, iteration) {
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  await seedProfile(context);
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 100,
+    downloadThroughput: 20 * 1024 * 1024 / 8,
+    uploadThroughput: 2 * 1024 * 1024 / 8,
+    connectionType: 'cellular4g',
+  });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+  const run = async (cacheLabel) => {
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await page.locator('#entry-screen').waitFor({ state: 'visible' });
+    await enterGame(page);
+    const metrics = await page.evaluate(() => window.__KAIRO_STARTUP__);
+    const summary = startupSummary(metrics);
+    assert(Number.isFinite(summary.timeToFirstPlayableMs) && summary.timeToFirstPlayableMs > 0,
+      `Missing ${cacheLabel} time-to-first-playable for run ${iteration}`);
+    return summary;
+  };
+
+  const cold = await run('cold');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const warm = await run('warm');
+  await cdp.detach();
+  await context.close();
+  return { iteration, cold, warm };
+}
+
 const preview = spawn('npx', ['astro', 'preview', '--port', String(PORT), '--host', '127.0.0.1'], {
   stdio: 'ignore',
   detached: true,
@@ -593,6 +643,30 @@ try {
   await page.click('#w-mode-town');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
   assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'town', 'Expected town mode');
+
+  // Mid-tier startup profile: Chromium, 4x CPU slowdown, 20 Mbps down, 2 Mbps up, 100 ms RTT.
+  // Each isolated context gives one cold-cache boot followed by one warm-cache reload.
+  const startupPairs = [];
+  for (let i = 1; i <= 3; i++) startupPairs.push(await runThrottledBootPair(browser, i));
+  const coldTimes = startupPairs.map((pair) => pair.cold.timeToFirstPlayableMs);
+  const warmTimes = startupPairs.map((pair) => pair.warm.timeToFirstPlayableMs);
+  const criticalBytes = startupPairs.flatMap((pair) => [pair.cold, pair.warm])
+    .map((run) => Math.max(run.heavyTransferBytes || 0, run.heavyEncodedBytes || 0));
+  const performanceReport = {
+    profile: { browser: 'Chromium', viewport: '1920x1080', cpuSlowdown: '4x', downloadMbps: 20, uploadMbps: 2, latencyMs: 100 },
+    coldP50Ms: percentile(coldTimes, 0.50),
+    coldP75Ms: percentile(coldTimes, 0.75),
+    warmP50Ms: percentile(warmTimes, 0.50),
+    warmP75Ms: percentile(warmTimes, 0.75),
+    maxCriticalPathBytes: Math.max(...criticalBytes),
+    runs: startupPairs,
+  };
+  results.checks.startupBenchmark = performanceReport;
+  console.log('KAIRO startup benchmark:', JSON.stringify(performanceReport));
+  assert(performanceReport.maxCriticalPathBytes <= 18 * 1024 * 1024,
+    `Critical startup path exceeded 18 MiB: ${performanceReport.maxCriticalPathBytes} bytes`);
+  assert(performanceReport.coldP75Ms <= 8000,
+    `Cold first-playable p75 exceeded 8 s: ${performanceReport.coldP75Ms} ms`);
 
   // Mobile 390x844
   const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
