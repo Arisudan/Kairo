@@ -76,8 +76,14 @@ try {
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const startupMetrics = await page.evaluate(() => window.__KAIRO_STARTUP__);
   assert(startupMetrics.heavyResourceCount > 0, 'Expected first-play critical resources to be measured');
-  assert(!startupMetrics.heavyResources.some((item) => /\\/models\\/npcs\\//i.test(item.name)), 'NPC archetypes should stream after first playable');
-  assert(!startupMetrics.heavyResources.some((item) => /\\/models\\/characters\\/female\\.glb/i.test(item.name)), 'Inactive female avatar should not block male first play');
+  assert(
+    !startupMetrics.heavyResources.some((item) => item.name.includes('/models/npcs/')),
+    'NPC archetypes should stream after first playable',
+  );
+  assert(
+    !startupMetrics.heavyResources.some((item) => item.name.includes('/models/characters/female.glb')),
+    'Inactive female avatar should not block male first play',
+  );
   results.checks.startupMetrics = startupMetrics;
   await page.screenshot({ path: path.join(OUT, 'world-first-playable.png'), fullPage: false });
 
