@@ -1,0 +1,50 @@
+/* World Map panel */
+.wmap { position: absolute; inset: 0; z-index: 20; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(36, 29, 24, .45); }
+.wmap[hidden], .wmap-go[hidden], .wguide[hidden] { display: none; }
+.wmap-panel { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto minmax(0, 1fr); gap: 12px; width: min(1100px, 100%); height: min(720px, 100%); padding: 16px; background: var(--paper); border-radius: 24px; box-shadow: 0 24px 60px rgba(36, 29, 24, .35); }
+.wmap-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.wmap-head h2 { margin: 0; font: 800 1.25rem var(--font-body); }
+.wmap-context { margin: 2px 0 0; color: var(--ink-soft); font-size: .86rem; }
+.wmap button { font-family: var(--font-body); color: var(--ink); cursor: pointer; }
+.wmap button:focus-visible, .wmap input:focus-visible { outline: 3px solid var(--red); outline-offset: 1px; }
+.wmap-close { flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: #f1eadd; font-size: 1.4rem; line-height: 1; }
+.wmap-stage { position: relative; min-height: 0; border-radius: 16px; overflow: hidden; background: #79abb1; }
+.wmap-svg { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; }
+.wmap-land { fill: #e9dcc0; }
+.wmap-bridge { fill: #b88b5a; }
+.wmap-solid { fill: #a8957c; }
+.wmap-island { font: 700 .7px var(--font-body); fill: #2a2521; text-anchor: middle; }
+.wmap-route { fill: none; stroke: #c4452f; stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; pointer-events: none; }
+.wmap-marker { cursor: pointer; }
+.wmap-marker circle { fill: #2a2521; stroke: #fff6e3; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.wmap-marker.planned circle { fill: #fff6e3; stroke: #6f665e; stroke-dasharray: 3 2; }
+.wmap-marker.on circle { fill: #c4452f; }
+.wmap-marker text { font-family: var(--font-body); font-weight: 700; text-anchor: middle; fill: #2a2521; stroke: #fff6e3; paint-order: stroke; }
+.wmap-player { fill: #1f6feb; stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.wmap-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+.wmap-tools button { min-width: 40px; height: 40px; border: 0; border-radius: 12px; background: #fbf7f0; font-weight: 800; box-shadow: 0 2px 0 #dccfbb; }
+.wmap-side { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.wmap-search { flex: none; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid rgba(74, 61, 51, .25); border-radius: 12px; background: #fffaf0; color: var(--ink); font: 500 16px var(--font-body); }
+.wmap-list { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 2px; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.wmap-list button { display: grid; width: 100%; text-align: left; gap: 1px; padding: 8px 10px; border: 0; border-radius: 10px; background: #f6ead2; }
+.wmap-list button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--red); background: #fffaf0; }
+.wmap-list b { font-size: .88rem; }
+.wmap-list span { font-size: .74rem; color: var(--ink-soft); }
+.wmap-planned { display: grid; gap: 1px; padding: 8px 10px; border: 1px dashed rgba(74, 61, 51, .35); border-radius: 10px; }
+.wmap-empty { padding: 8px 10px; color: var(--ink-soft); font-size: .86rem; }
+.wmap-detail { flex: none; margin: 0; font-size: .88rem; line-height: 1.4; }
+.wmap .wmap-go { flex: none; padding: 12px; border: 0; border-radius: 14px; background: #2a2521; color: #fff6e3; font-weight: 700; }
+.wmap .wmap-go:disabled { opacity: .5; cursor: default; }
+.wguide { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px); padding: 4px 6px 4px 14px; white-space: nowrap; font-size: 13px; }
+.wguide span { overflow: hidden; text-overflow: ellipsis; }
+.wguide button { border: 0; background: none; color: var(--ink); cursor: pointer; font-size: 1.2rem; width: 32px; height: 32px; }
+
+@media (max-width: 760px) {
+  .wmap { padding: 8px; }
+  .wmap-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 4fr) minmax(0, 5fr); height: 100%; padding: 10px; gap: 8px; }
+  .wguide { top: 140px; }
+}
+@media (max-width: 420px) {
+  .r-corner.l { left: 10px; gap: 6px; }
+  .r-corner.l .tile.txt { padding: 0 10px; }
+}

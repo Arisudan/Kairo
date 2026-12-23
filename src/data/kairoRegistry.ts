@@ -35,19 +35,35 @@ export const TIER_LABELS: Record<ExhibitTier, string> = {
   C: 'Inspectable Exhibit',
 };
 
-const exhibit = (id: string, pinId: string, districtId: string): KairoExhibitDef => {
+/** The district each city pin stands in. Its status decides whether the map offers a route. */
+export const PIN_DISTRICTS: Record<string, string> = Object.fromEntries([
+  ['sweepsar', 'kairo_central'],
+  ['walle', 'kairo_central'],
+  ['ieee', 'kairo_central'],
+  ['drone15', 'aviation'],
+  ['toolkit', 'aviation'],
+  ['slam', 'research'],
+  ['stack', 'industrial'],
+  ['embedded', 'innovation'],
+  ['more', 'innovation'],
+  ['oss', 'innovation'],
+  ['hello', 'harbour'],
+]);
+
+const exhibit = (id: string, pinId: string): KairoExhibitDef => {
+  const districtId = PIN_DISTRICTS[pinId];
   const pin = pins.find((p) => p.id === pinId)!;
   return { id, pinId, districtId, title: pin.title, tier: 'C', tierLabel: TIER_LABELS.C, summary: pin.text, stack: pin.tags };
 };
 
 export const KAIRO_EXHIBITS: KairoExhibitDef[] = [
-  exhibit('ex_sweepsar', 'sweepsar', 'kairo_central'),
-  exhibit('ex_drone15', 'drone15', 'aviation'),
-  exhibit('ex_walle', 'walle', 'kairo_central'),
-  exhibit('ex_toolkit', 'toolkit', 'aviation'),
-  exhibit('ex_slam', 'slam', 'research'),
-  exhibit('ex_aster', 'embedded', 'innovation'),
-  exhibit('ex_oss', 'oss', 'innovation'),
+  exhibit('ex_sweepsar', 'sweepsar'),
+  exhibit('ex_drone15', 'drone15'),
+  exhibit('ex_walle', 'walle'),
+  exhibit('ex_toolkit', 'toolkit'),
+  exhibit('ex_slam', 'slam'),
+  exhibit('ex_aster', 'embedded'),
+  exhibit('ex_oss', 'oss'),
 ];
 
 export function getExhibitByPinId(pinId: string): KairoExhibitDef | undefined {

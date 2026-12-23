@@ -9,74 +9,74 @@
       "heavyRequestsBeforePlay": 0
     },
     "firstPlayableControls": {
-      "movementMeters": 0.826,
+      "movementMeters": 0.79,
       "standInAllowed": true
     },
     "startupMetrics": {
-      "landingVisibleMs": 213.6999999997206,
-      "playClickMs": 2192.5,
-      "firstSceneRenderMs": 3283.6999999997206,
-      "firstPlayableMs": 3283.899999999907,
-      "timeToFirstPlayableMs": 1091.3999999999069,
+      "landingVisibleMs": 71,
+      "playClickMs": 924.7999999999302,
+      "firstSceneRenderMs": 1819.0999999999767,
+      "firstPlayableMs": 1819.1999999999534,
+      "timeToFirstPlayableMs": 894.4000000000233,
       "authoredAvatarReadyAtFirstPlayable": false,
       "phaseTimeline": [
         {
           "phase": "Preparing your explorer…",
-          "atMs": 2269.1,
-          "afterPlayMs": 76.6
+          "atMs": 988.1,
+          "afterPlayMs": 63.3
         },
         {
           "phase": "Loading the coastal township…",
-          "atMs": 2271.5,
-          "afterPlayMs": 79
+          "atMs": 989.1,
+          "afterPlayMs": 64.3
         },
         {
           "phase": "Loading engineering (1/2)…",
-          "atMs": 2271.5,
-          "afterPlayMs": 79
+          "atMs": 989.2,
+          "afterPlayMs": 64.4
         },
         {
           "phase": "Loading robotics (2/2)…",
-          "atMs": 2271.9,
-          "afterPlayMs": 79.4
+          "atMs": 989.4,
+          "afterPlayMs": 64.6
         },
         {
           "phase": "Preparing collision and physics…",
-          "atMs": 2891.2,
-          "afterPlayMs": 698.7
+          "atMs": 1525.1,
+          "afterPlayMs": 600.3
         }
       ],
       "resourceCount": 7,
-      "transferBytes": 17434408,
-      "encodedBytes": 17432308,
-      "decodedBytes": 20686450,
+      "transferBytes": 17439234,
+      "encodedBytes": 17437134,
+      "decodedBytes": 20699989,
       "heavyResourceCount": 3,
       "heavyEncodedBytes": 15575004,
       "heavyTransferBytes": 15575904,
       "heavyResources": [
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/characters/male.glb",
-          "startMs": 2271.2,
-          "startAfterPlayMs": 78.7,
-          "durationMs": 201.4,
+          "name": "http://127.0.0.1:4323/Kairo/models/characters/male.glb",
+          "startMs": 988.9,
+          "startAfterPlayMs": 64.1,
+          "durationMs": 188.4,
           "transferBytes": 11221904,
           "encodedBytes": 11221604,
           "decodedBytes": 11221604
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-          "startMs": 2271.8,
-          "startAfterPlayMs": 79.3,
-          "durationMs": 81.3,
+          "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+          "startMs": 989.4,
+          "startAfterPlayMs": 64.6,
+          "durationMs": 47.1,
           "transferBytes": 2923272,
           "encodedBytes": 2922972,
           "decodedBytes": 2922972
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
-          "startMs": 2272,
-          "startAfterPlayMs": 79.5,
-          "durationMs": 49.9,
+          "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
+          "startMs": 989.5,
+          "startAfterPlayMs": 64.7,
+          "durationMs": 32.7,
           "transferBytes": 1430728,
           "encodedBytes": 1430428,
           "decodedBytes": 1430428
@@ -84,64 +84,64 @@
       ],
       "resources": [
         {
-          "name": "http://127.0.0.1:4517/Kairo/_astro/viewer.CCK0p7r9.js",
-          "startMs": 2193.5,
-          "startAfterPlayMs": 1,
-          "durationMs": 7.1,
-          "transferBytes": 39720,
-          "encodedBytes": 39420,
-          "decodedBytes": 120036
+          "name": "http://127.0.0.1:4323/Kairo/_astro/viewer.-FDNBsMV.js",
+          "startMs": 925.7,
+          "startAfterPlayMs": 0.9,
+          "durationMs": 9.3,
+          "transferBytes": 44546,
+          "encodedBytes": 44246,
+          "decodedBytes": 133575
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
-          "startMs": 2193.6,
-          "startAfterPlayMs": 1.1,
-          "durationMs": 17.9,
+          "name": "http://127.0.0.1:4323/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
+          "startMs": 925.8,
+          "startAfterPlayMs": 1,
+          "durationMs": 22.9,
           "transferBytes": 161005,
           "encodedBytes": 160705,
           "decodedBytes": 645419
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
-          "startMs": 2196.1,
-          "startAfterPlayMs": 3.6,
+          "name": "http://127.0.0.1:4323/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
+          "startMs": 927.8,
+          "startAfterPlayMs": 3,
           "durationMs": 15.2,
           "transferBytes": 13612,
           "encodedBytes": 13312,
           "decodedBytes": 13312
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/characters/male.glb",
-          "startMs": 2271.2,
-          "startAfterPlayMs": 78.7,
-          "durationMs": 201.4,
+          "name": "http://127.0.0.1:4323/Kairo/models/characters/male.glb",
+          "startMs": 988.9,
+          "startAfterPlayMs": 64.1,
+          "durationMs": 188.4,
           "transferBytes": 11221904,
           "encodedBytes": 11221604,
           "decodedBytes": 11221604
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-          "startMs": 2271.8,
-          "startAfterPlayMs": 79.3,
-          "durationMs": 81.3,
+          "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+          "startMs": 989.4,
+          "startAfterPlayMs": 64.6,
+          "durationMs": 47.1,
           "transferBytes": 2923272,
           "encodedBytes": 2922972,
           "decodedBytes": 2922972
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
-          "startMs": 2272,
-          "startAfterPlayMs": 79.5,
-          "durationMs": 49.9,
+          "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
+          "startMs": 989.5,
+          "startAfterPlayMs": 64.7,
+          "durationMs": 32.7,
           "transferBytes": 1430728,
           "encodedBytes": 1430428,
           "decodedBytes": 1430428
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/_astro/rapier.mj9_m3MC.js",
-          "startMs": 2272.2,
-          "startAfterPlayMs": 79.7,
-          "durationMs": 243.1,
+          "name": "http://127.0.0.1:4323/Kairo/_astro/rapier.mj9_m3MC.js",
+          "startMs": 989.6,
+          "startAfterPlayMs": 64.8,
+          "durationMs": 199.5,
           "transferBytes": 1644167,
           "encodedBytes": 1643867,
           "decodedBytes": 4332679
@@ -149,80 +149,86 @@
       ],
       "postPlayCoreAssets": [
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
           "bytes": 1430428
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
           "bytes": 2922972
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/characters/male.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/characters/male.glb",
           "bytes": 11221604
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
           "bytes": 1430428
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-          "bytes": 2922972
-        },
-        {
-          "name": "http://127.0.0.1:4517/Kairo/models/characters/male.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/characters/male.glb",
           "bytes": 11221604
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+          "bytes": 2922972
+        },
+        {
+          "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
           "bytes": 1430428
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/characters/male.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+          "bytes": 2922972
+        },
+        {
+          "name": "http://127.0.0.1:4323/Kairo/models/characters/male.glb",
           "bytes": 11221604
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-          "bytes": 2922972
-        },
-        {
-          "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
           "bytes": 1430428
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
           "bytes": 2922972
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/characters/male.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/characters/male.glb",
           "bytes": 11221604
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
           "bytes": 1430428
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
           "bytes": 2922972
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/characters/male.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/characters/male.glb",
           "bytes": 11221604
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-          "bytes": 2922972
-        },
-        {
-          "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
           "bytes": 1430428
         },
         {
-          "name": "http://127.0.0.1:4517/Kairo/models/characters/male.glb",
+          "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+          "bytes": 2922972
+        },
+        {
+          "name": "http://127.0.0.1:4323/Kairo/models/characters/male.glb",
           "bytes": 11221604
         }
       ],
       "postPlayCoreAssetBytes": 15575004,
       "postPlayCoreAssetMiB": 14.85
+    },
+    "worldMapDesktop": {
+      "detail": "Flight Log Bench: 21 m on foot, 10 waypoints.",
+      "waypoints": 10,
+      "walkedMeters": 4.07,
+      "guide": "Quadrotor Pad: 12 m east"
     },
     "gameFirstNav": [
       "World",
@@ -234,7 +240,7 @@
       "errors": []
     },
     "entryHero": {
-      "url": "http://127.0.0.1:4517/Kairo/entry/kairo-central.webp",
+      "url": "http://127.0.0.1:4323/Kairo/entry/kairo-central.webp",
       "bytes": 76632
     },
     "profilePersistence": {
@@ -251,13 +257,13 @@
       {
         "name": "male KeyW",
         "moved": 0.62,
-        "off": 0.056,
+        "off": 0.055,
         "clip": "Player_FastWalk"
       },
       {
         "name": "male KeyW+KeyD",
-        "moved": 0.62,
-        "off": 0.004,
+        "moved": 0.46,
+        "off": 0.005,
         "clip": "Player_FastWalk"
       },
       {
@@ -299,7 +305,7 @@
       {
         "name": "female KeyW",
         "moved": 0.62,
-        "off": 0.015,
+        "off": 0.016,
         "clip": "Player_FastWalk"
       },
       {
@@ -429,9 +435,9 @@
       "islandId": "main_city",
       "weather": "sunny",
       "playerPos": [
-        -1.1675233850925915,
+        -1.085587383265028,
         0.16,
-        2.2445426005213873
+        2.271794322335001
       ],
       "township": {
         "inventory": {
@@ -564,25 +570,25 @@
         "uploadMbps": 2,
         "latencyMs": 100
       },
-      "coldP50Ms": 4468,
-      "coldP75Ms": 4516.399999999907,
-      "warmP50Ms": 2224.5,
-      "warmP75Ms": 2378.100000000093,
-      "maxCriticalPathBytes": 6212504,
+      "coldP50Ms": 4466,
+      "coldP75Ms": 4494,
+      "warmP50Ms": 1083.4000000000233,
+      "warmP75Ms": 1095.5,
+      "maxCriticalPathBytes": 6217330,
       "maxHeavyAssetTransferBytes": 4354000,
       "runs": [
         {
           "iteration": 1,
           "cold": {
-            "landingVisibleMs": 437.79999999981374,
-            "playClickMs": 671.0999999996275,
-            "firstSceneRenderMs": 5138.5,
-            "firstPlayableMs": 5139.0999999996275,
-            "timeToFirstPlayableMs": 4468,
+            "landingVisibleMs": 377.5999999999767,
+            "playClickMs": 570.0999999999767,
+            "firstSceneRenderMs": 5035.599999999977,
+            "firstPlayableMs": 5036.099999999977,
+            "timeToFirstPlayableMs": 4466,
             "authoredAvatarReadyAtFirstPlayable": false,
-            "transferBytes": 6212504,
-            "encodedBytes": 6210704,
-            "decodedBytes": 9464846,
+            "transferBytes": 6217330,
+            "encodedBytes": 6215530,
+            "decodedBytes": 9478385,
             "resourceCount": 6,
             "heavyTransferBytes": 4354000,
             "heavyEncodedBytes": 4353400,
@@ -590,81 +596,81 @@
             "phases": [
               {
                 "phase": "Preparing your explorer…",
-                "atMs": 1072.5,
-                "afterPlayMs": 401.4
+                "atMs": 876.1,
+                "afterPlayMs": 306
               },
               {
                 "phase": "Loading the coastal township…",
-                "atMs": 1091.9,
-                "afterPlayMs": 420.8
+                "atMs": 881,
+                "afterPlayMs": 310.9
               },
               {
                 "phase": "Loading engineering (1/2)…",
-                "atMs": 1093.1,
-                "afterPlayMs": 422
+                "atMs": 882,
+                "afterPlayMs": 311.9
               },
               {
                 "phase": "Loading robotics (2/2)…",
-                "atMs": 1095.2,
-                "afterPlayMs": 424.1
+                "atMs": 883.3,
+                "afterPlayMs": 313.2
               },
               {
                 "phase": "Preparing collision and physics…",
-                "atMs": 4832.5,
-                "afterPlayMs": 4161.4
+                "atMs": 4674.5,
+                "afterPlayMs": 4104.4
               }
             ],
             "resources": [
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/viewer.CCK0p7r9.js",
-                "startMs": 677.7,
-                "startAfterPlayMs": 6.6,
-                "durationMs": 137.6,
-                "transferBytes": 39720,
-                "encodedBytes": 39420,
-                "decodedBytes": 120036
+                "name": "http://127.0.0.1:4323/Kairo/_astro/viewer.-FDNBsMV.js",
+                "startMs": 574,
+                "startAfterPlayMs": 3.9,
+                "durationMs": 140.1,
+                "transferBytes": 44546,
+                "encodedBytes": 44246,
+                "decodedBytes": 133575
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
-                "startMs": 678,
-                "startAfterPlayMs": 6.9,
-                "durationMs": 194.2,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
+                "startMs": 574.2,
+                "startAfterPlayMs": 4.1,
+                "durationMs": 192.8,
                 "transferBytes": 161005,
                 "encodedBytes": 160705,
                 "decodedBytes": 645419
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
-                "startMs": 689.4,
-                "startAfterPlayMs": 18.3,
-                "durationMs": 163.7,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
+                "startMs": 584,
+                "startAfterPlayMs": 13.9,
+                "durationMs": 136.5,
                 "transferBytes": 13612,
                 "encodedBytes": 13312,
                 "decodedBytes": 13312
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-                "startMs": 1095.1,
-                "startAfterPlayMs": 424,
-                "durationMs": 3508.2,
+                "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+                "startMs": 882.9,
+                "startAfterPlayMs": 312.8,
+                "durationMs": 3514.8,
                 "transferBytes": 2923272,
                 "encodedBytes": 2922972,
                 "decodedBytes": 2922972
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
-                "startMs": 1096.7,
-                "startAfterPlayMs": 425.6,
-                "durationMs": 2276.8,
+                "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
+                "startMs": 883.8,
+                "startAfterPlayMs": 313.7,
+                "durationMs": 2286.3,
                 "transferBytes": 1430728,
                 "encodedBytes": 1430428,
                 "decodedBytes": 1430428
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/rapier.mj9_m3MC.js",
-                "startMs": 1097.8,
-                "startAfterPlayMs": 426.7,
-                "durationMs": 2532.3,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/rapier.mj9_m3MC.js",
+                "startMs": 884.9,
+                "startAfterPlayMs": 314.8,
+                "durationMs": 2531.1,
                 "transferBytes": 1644167,
                 "encodedBytes": 1643867,
                 "decodedBytes": 4332679
@@ -672,15 +678,15 @@
             ]
           },
           "warm": {
-            "landingVisibleMs": 404.6999999997206,
-            "playClickMs": 620.3999999999069,
-            "firstSceneRenderMs": 2998.5,
-            "firstPlayableMs": 2998.5,
-            "timeToFirstPlayableMs": 2378.100000000093,
+            "landingVisibleMs": 362.29999999993015,
+            "playClickMs": 512.7999999999302,
+            "firstSceneRenderMs": 1595.5,
+            "firstPlayableMs": 1596.1999999999534,
+            "timeToFirstPlayableMs": 1083.4000000000233,
             "authoredAvatarReadyAtFirstPlayable": false,
             "transferBytes": 1800,
-            "encodedBytes": 6197392,
-            "decodedBytes": 9451534,
+            "encodedBytes": 6202218,
+            "decodedBytes": 9465073,
             "resourceCount": 6,
             "heavyTransferBytes": 600,
             "heavyEncodedBytes": 4353400,
@@ -688,81 +694,81 @@
             "phases": [
               {
                 "phase": "Preparing your explorer…",
-                "atMs": 2157.9,
-                "afterPlayMs": 1537.5
+                "atMs": 703.2,
+                "afterPlayMs": 190.4
               },
               {
                 "phase": "Loading the coastal township…",
-                "atMs": 2161.1,
-                "afterPlayMs": 1540.7
+                "atMs": 706.1,
+                "afterPlayMs": 193.3
               },
               {
                 "phase": "Loading engineering (1/2)…",
-                "atMs": 2161.2,
-                "afterPlayMs": 1540.8
+                "atMs": 706.1,
+                "afterPlayMs": 193.3
               },
               {
                 "phase": "Loading robotics (2/2)…",
-                "atMs": 2162.7,
-                "afterPlayMs": 1542.3
+                "atMs": 707.7,
+                "afterPlayMs": 194.9
               },
               {
                 "phase": "Preparing collision and physics…",
-                "atMs": 2735.9,
-                "afterPlayMs": 2115.5
+                "atMs": 1300.7,
+                "afterPlayMs": 787.9
               }
             ],
             "resources": [
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/viewer.CCK0p7r9.js",
-                "startMs": 624.7,
-                "startAfterPlayMs": 4.3,
-                "durationMs": 104.9,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/viewer.-FDNBsMV.js",
+                "startMs": 515.6,
+                "startAfterPlayMs": 2.8,
+                "durationMs": 104.4,
                 "transferBytes": 300,
-                "encodedBytes": 39420,
-                "decodedBytes": 120036
+                "encodedBytes": 44246,
+                "decodedBytes": 133575
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
-                "startMs": 629.8,
-                "startAfterPlayMs": 9.4,
-                "durationMs": 105.6,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
+                "startMs": 515.7,
+                "startAfterPlayMs": 2.9,
+                "durationMs": 105.5,
                 "transferBytes": 300,
                 "encodedBytes": 160705,
                 "decodedBytes": 645419
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
-                "startMs": 647.3,
-                "startAfterPlayMs": 26.9,
-                "durationMs": 104.2,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
+                "startMs": 525.3,
+                "startAfterPlayMs": 12.5,
+                "durationMs": 104.8,
                 "transferBytes": 300,
                 "encodedBytes": 0,
                 "decodedBytes": 0
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-                "startMs": 2162.1,
-                "startAfterPlayMs": 1541.7,
-                "durationMs": 118.9,
+                "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+                "startMs": 707.6,
+                "startAfterPlayMs": 194.8,
+                "durationMs": 117.2,
                 "transferBytes": 300,
                 "encodedBytes": 2922972,
                 "decodedBytes": 2922972
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
-                "startMs": 2164.4,
-                "startAfterPlayMs": 1544,
-                "durationMs": 106.8,
+                "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
+                "startMs": 710.5,
+                "startAfterPlayMs": 197.7,
+                "durationMs": 106.4,
                 "transferBytes": 300,
                 "encodedBytes": 1430428,
                 "decodedBytes": 1430428
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/rapier.mj9_m3MC.js",
-                "startMs": 2164.9,
-                "startAfterPlayMs": 1544.5,
-                "durationMs": 126.5,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/rapier.mj9_m3MC.js",
+                "startMs": 710.6,
+                "startAfterPlayMs": 197.8,
+                "durationMs": 125.7,
                 "transferBytes": 300,
                 "encodedBytes": 1643867,
                 "decodedBytes": 4332679
@@ -773,15 +779,15 @@
         {
           "iteration": 2,
           "cold": {
-            "landingVisibleMs": 442.90000000037253,
-            "playClickMs": 744.9000000003725,
-            "firstSceneRenderMs": 5260.9000000003725,
-            "firstPlayableMs": 5261.300000000279,
-            "timeToFirstPlayableMs": 4516.399999999907,
+            "landingVisibleMs": 472.5999999999767,
+            "playClickMs": 644,
+            "firstSceneRenderMs": 5077.5,
+            "firstPlayableMs": 5077.70000000007,
+            "timeToFirstPlayableMs": 4433.70000000007,
             "authoredAvatarReadyAtFirstPlayable": false,
-            "transferBytes": 6212504,
-            "encodedBytes": 6210704,
-            "decodedBytes": 9464846,
+            "transferBytes": 6217330,
+            "encodedBytes": 6215530,
+            "decodedBytes": 9478385,
             "resourceCount": 6,
             "heavyTransferBytes": 4354000,
             "heavyEncodedBytes": 4353400,
@@ -789,81 +795,81 @@
             "phases": [
               {
                 "phase": "Preparing your explorer…",
-                "atMs": 1196.7,
-                "afterPlayMs": 451.8
+                "atMs": 954.5,
+                "afterPlayMs": 310.5
               },
               {
                 "phase": "Loading the coastal township…",
-                "atMs": 1224.7,
-                "afterPlayMs": 479.8
+                "atMs": 959.1,
+                "afterPlayMs": 315.1
               },
               {
                 "phase": "Loading engineering (1/2)…",
-                "atMs": 1225.9,
-                "afterPlayMs": 481
+                "atMs": 959.9,
+                "afterPlayMs": 315.9
               },
               {
                 "phase": "Loading robotics (2/2)…",
-                "atMs": 1227.5,
-                "afterPlayMs": 482.6
+                "atMs": 961.1,
+                "afterPlayMs": 317.1
               },
               {
                 "phase": "Preparing collision and physics…",
-                "atMs": 4941.9,
-                "afterPlayMs": 4197
+                "atMs": 4725.8,
+                "afterPlayMs": 4081.8
               }
             ],
             "resources": [
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/viewer.CCK0p7r9.js",
-                "startMs": 753.7,
-                "startAfterPlayMs": 8.8,
-                "durationMs": 137.2,
-                "transferBytes": 39720,
-                "encodedBytes": 39420,
-                "decodedBytes": 120036
+                "name": "http://127.0.0.1:4323/Kairo/_astro/viewer.-FDNBsMV.js",
+                "startMs": 649.2,
+                "startAfterPlayMs": 5.2,
+                "durationMs": 138.1,
+                "transferBytes": 44546,
+                "encodedBytes": 44246,
+                "decodedBytes": 133575
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
-                "startMs": 754.9,
-                "startAfterPlayMs": 10,
-                "durationMs": 196,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
+                "startMs": 650,
+                "startAfterPlayMs": 6,
+                "durationMs": 192.4,
                 "transferBytes": 161005,
                 "encodedBytes": 160705,
                 "decodedBytes": 645419
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
-                "startMs": 776.4,
-                "startAfterPlayMs": 31.5,
-                "durationMs": 168.5,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
+                "startMs": 662.2,
+                "startAfterPlayMs": 18.2,
+                "durationMs": 147,
                 "transferBytes": 13612,
                 "encodedBytes": 13312,
                 "decodedBytes": 13312
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-                "startMs": 1227.4,
-                "startAfterPlayMs": 482.5,
-                "durationMs": 3507.8,
+                "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+                "startMs": 960.8,
+                "startAfterPlayMs": 316.8,
+                "durationMs": 3521.5,
                 "transferBytes": 2923272,
                 "encodedBytes": 2922972,
                 "decodedBytes": 2922972
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
-                "startMs": 1229.3,
-                "startAfterPlayMs": 484.4,
-                "durationMs": 2294.6,
+                "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
+                "startMs": 961.5,
+                "startAfterPlayMs": 317.5,
+                "durationMs": 2286.1,
                 "transferBytes": 1430728,
                 "encodedBytes": 1430428,
                 "decodedBytes": 1430428
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/rapier.mj9_m3MC.js",
-                "startMs": 1230.6,
-                "startAfterPlayMs": 485.7,
-                "durationMs": 2540.8,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/rapier.mj9_m3MC.js",
+                "startMs": 961.7,
+                "startAfterPlayMs": 317.7,
+                "durationMs": 2531.8,
                 "transferBytes": 1644167,
                 "encodedBytes": 1643867,
                 "decodedBytes": 4332679
@@ -871,15 +877,15 @@
             ]
           },
           "warm": {
-            "landingVisibleMs": 409.10000000009313,
-            "playClickMs": 620.6000000000931,
-            "firstSceneRenderMs": 2845,
-            "firstPlayableMs": 2845.100000000093,
-            "timeToFirstPlayableMs": 2224.5,
+            "landingVisibleMs": 361.5999999999767,
+            "playClickMs": 533.6999999999534,
+            "firstSceneRenderMs": 1629.1999999999534,
+            "firstPlayableMs": 1629.1999999999534,
+            "timeToFirstPlayableMs": 1095.5,
             "authoredAvatarReadyAtFirstPlayable": false,
             "transferBytes": 1800,
-            "encodedBytes": 6197392,
-            "decodedBytes": 9451534,
+            "encodedBytes": 6202218,
+            "decodedBytes": 9465073,
             "resourceCount": 6,
             "heavyTransferBytes": 600,
             "heavyEncodedBytes": 4353400,
@@ -887,81 +893,81 @@
             "phases": [
               {
                 "phase": "Preparing your explorer…",
-                "atMs": 2031.5,
-                "afterPlayMs": 1410.9
+                "atMs": 708.2,
+                "afterPlayMs": 174.5
               },
               {
                 "phase": "Loading the coastal township…",
-                "atMs": 2033.9,
-                "afterPlayMs": 1413.3
+                "atMs": 710.9,
+                "afterPlayMs": 177.2
               },
               {
                 "phase": "Loading engineering (1/2)…",
-                "atMs": 2034.1,
-                "afterPlayMs": 1413.5
+                "atMs": 711,
+                "afterPlayMs": 177.3
               },
               {
                 "phase": "Loading robotics (2/2)…",
-                "atMs": 2035.2,
-                "afterPlayMs": 1414.6
+                "atMs": 711.8,
+                "afterPlayMs": 178.1
               },
               {
                 "phase": "Preparing collision and physics…",
-                "atMs": 2555.7,
-                "afterPlayMs": 1935.1
+                "atMs": 1306.8,
+                "afterPlayMs": 773.1
               }
             ],
             "resources": [
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/viewer.CCK0p7r9.js",
-                "startMs": 623.1,
-                "startAfterPlayMs": 2.5,
-                "durationMs": 111.6,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/viewer.-FDNBsMV.js",
+                "startMs": 535.8,
+                "startAfterPlayMs": 2.1,
+                "durationMs": 104.3,
                 "transferBytes": 300,
-                "encodedBytes": 39420,
-                "decodedBytes": 120036
+                "encodedBytes": 44246,
+                "decodedBytes": 133575
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
-                "startMs": 625.1,
-                "startAfterPlayMs": 4.5,
-                "durationMs": 122.2,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
+                "startMs": 535.9,
+                "startAfterPlayMs": 2.2,
+                "durationMs": 105.2,
                 "transferBytes": 300,
                 "encodedBytes": 160705,
                 "decodedBytes": 645419
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
-                "startMs": 637.6,
-                "startAfterPlayMs": 17,
-                "durationMs": 106.3,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
+                "startMs": 552.8,
+                "startAfterPlayMs": 19.1,
+                "durationMs": 103.6,
                 "transferBytes": 300,
                 "encodedBytes": 0,
                 "decodedBytes": 0
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-                "startMs": 2034.7,
-                "startAfterPlayMs": 1414.1,
-                "durationMs": 119.1,
+                "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+                "startMs": 711.8,
+                "startAfterPlayMs": 178.1,
+                "durationMs": 120.2,
                 "transferBytes": 300,
                 "encodedBytes": 2922972,
                 "decodedBytes": 2922972
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
-                "startMs": 2035.7,
-                "startAfterPlayMs": 1415.1,
-                "durationMs": 106.3,
+                "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
+                "startMs": 712.8,
+                "startAfterPlayMs": 179.1,
+                "durationMs": 109.3,
                 "transferBytes": 300,
                 "encodedBytes": 1430428,
                 "decodedBytes": 1430428
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/rapier.mj9_m3MC.js",
-                "startMs": 2036.7,
-                "startAfterPlayMs": 1416.1,
-                "durationMs": 127.9,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/rapier.mj9_m3MC.js",
+                "startMs": 712.9,
+                "startAfterPlayMs": 179.2,
+                "durationMs": 128.1,
                 "transferBytes": 300,
                 "encodedBytes": 1643867,
                 "decodedBytes": 4332679
@@ -972,15 +978,15 @@
         {
           "iteration": 3,
           "cold": {
-            "landingVisibleMs": 534,
-            "playClickMs": 780.6000000000931,
-            "firstSceneRenderMs": 5219.600000000093,
-            "firstPlayableMs": 5220.200000000186,
-            "timeToFirstPlayableMs": 4439.600000000093,
+            "landingVisibleMs": 462.39999999990687,
+            "playClickMs": 645.0999999999767,
+            "firstSceneRenderMs": 5138,
+            "firstPlayableMs": 5139.099999999977,
+            "timeToFirstPlayableMs": 4494,
             "authoredAvatarReadyAtFirstPlayable": false,
-            "transferBytes": 6212504,
-            "encodedBytes": 6210704,
-            "decodedBytes": 9464846,
+            "transferBytes": 6217330,
+            "encodedBytes": 6215530,
+            "decodedBytes": 9478385,
             "resourceCount": 6,
             "heavyTransferBytes": 4354000,
             "heavyEncodedBytes": 4353400,
@@ -988,81 +994,81 @@
             "phases": [
               {
                 "phase": "Preparing your explorer…",
-                "atMs": 1177.9,
-                "afterPlayMs": 397.3
+                "atMs": 938.6,
+                "afterPlayMs": 293.5
               },
               {
                 "phase": "Loading the coastal township…",
-                "atMs": 1194.2,
-                "afterPlayMs": 413.6
+                "atMs": 942.7,
+                "afterPlayMs": 297.6
               },
               {
                 "phase": "Loading engineering (1/2)…",
-                "atMs": 1195.3,
-                "afterPlayMs": 414.7
+                "atMs": 942.8,
+                "afterPlayMs": 297.7
               },
               {
                 "phase": "Loading robotics (2/2)…",
-                "atMs": 1197.6,
-                "afterPlayMs": 417
+                "atMs": 944.6,
+                "afterPlayMs": 299.5
               },
               {
                 "phase": "Preparing collision and physics…",
-                "atMs": 4921.1,
-                "afterPlayMs": 4140.5
+                "atMs": 4737.7,
+                "afterPlayMs": 4092.6
               }
             ],
             "resources": [
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/viewer.CCK0p7r9.js",
-                "startMs": 788.5,
-                "startAfterPlayMs": 7.9,
-                "durationMs": 135.8,
-                "transferBytes": 39720,
-                "encodedBytes": 39420,
-                "decodedBytes": 120036
+                "name": "http://127.0.0.1:4323/Kairo/_astro/viewer.-FDNBsMV.js",
+                "startMs": 649.1,
+                "startAfterPlayMs": 4,
+                "durationMs": 137.2,
+                "transferBytes": 44546,
+                "encodedBytes": 44246,
+                "decodedBytes": 133575
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
-                "startMs": 789.1,
-                "startAfterPlayMs": 8.5,
-                "durationMs": 194.9,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
+                "startMs": 650.1,
+                "startAfterPlayMs": 5,
+                "durationMs": 189.5,
                 "transferBytes": 161005,
                 "encodedBytes": 160705,
                 "decodedBytes": 645419
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
-                "startMs": 813.2,
-                "startAfterPlayMs": 32.6,
-                "durationMs": 144.9,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
+                "startMs": 652.4,
+                "startAfterPlayMs": 7.3,
+                "durationMs": 144.2,
                 "transferBytes": 13612,
                 "encodedBytes": 13312,
                 "decodedBytes": 13312
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-                "startMs": 1197.5,
-                "startAfterPlayMs": 416.9,
-                "durationMs": 3510.5,
+                "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+                "startMs": 944,
+                "startAfterPlayMs": 298.9,
+                "durationMs": 3517.3,
                 "transferBytes": 2923272,
                 "encodedBytes": 2922972,
                 "decodedBytes": 2922972
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
-                "startMs": 1199.2,
-                "startAfterPlayMs": 418.6,
-                "durationMs": 2283.2,
+                "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
+                "startMs": 944.7,
+                "startAfterPlayMs": 299.6,
+                "durationMs": 2283.5,
                 "transferBytes": 1430728,
                 "encodedBytes": 1430428,
                 "decodedBytes": 1430428
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/rapier.mj9_m3MC.js",
-                "startMs": 1200.4,
-                "startAfterPlayMs": 419.8,
-                "durationMs": 2535.2,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/rapier.mj9_m3MC.js",
+                "startMs": 945.6,
+                "startAfterPlayMs": 300.5,
+                "durationMs": 2527.8,
                 "transferBytes": 1644167,
                 "encodedBytes": 1643867,
                 "decodedBytes": 4332679
@@ -1070,15 +1076,15 @@
             ]
           },
           "warm": {
-            "landingVisibleMs": 405.90000000037253,
-            "playClickMs": 620.9000000003725,
-            "firstSceneRenderMs": 2761,
-            "firstPlayableMs": 2761.3000000002794,
-            "timeToFirstPlayableMs": 2140.399999999907,
+            "landingVisibleMs": 375,
+            "playClickMs": 501.79999999993015,
+            "firstSceneRenderMs": 1495.1999999999534,
+            "firstPlayableMs": 1495.1999999999534,
+            "timeToFirstPlayableMs": 993.4000000000233,
             "authoredAvatarReadyAtFirstPlayable": false,
             "transferBytes": 1800,
-            "encodedBytes": 6197392,
-            "decodedBytes": 9451534,
+            "encodedBytes": 6202218,
+            "decodedBytes": 9465073,
             "resourceCount": 6,
             "heavyTransferBytes": 600,
             "heavyEncodedBytes": 4353400,
@@ -1086,81 +1092,81 @@
             "phases": [
               {
                 "phase": "Preparing your explorer…",
-                "atMs": 1984.4,
-                "afterPlayMs": 1363.5
+                "atMs": 677.5,
+                "afterPlayMs": 175.7
               },
               {
                 "phase": "Loading the coastal township…",
-                "atMs": 1986.3,
-                "afterPlayMs": 1365.4
+                "atMs": 680.1,
+                "afterPlayMs": 178.3
               },
               {
                 "phase": "Loading engineering (1/2)…",
-                "atMs": 1986.4,
-                "afterPlayMs": 1365.5
+                "atMs": 681.1,
+                "afterPlayMs": 179.3
               },
               {
                 "phase": "Loading robotics (2/2)…",
-                "atMs": 1986.7,
-                "afterPlayMs": 1365.8
+                "atMs": 682.4,
+                "afterPlayMs": 180.6
               },
               {
                 "phase": "Preparing collision and physics…",
-                "atMs": 2516,
-                "afterPlayMs": 1895.1
+                "atMs": 1223.1,
+                "afterPlayMs": 721.3
               }
             ],
             "resources": [
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/viewer.CCK0p7r9.js",
-                "startMs": 624.4,
-                "startAfterPlayMs": 3.5,
-                "durationMs": 120,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/viewer.-FDNBsMV.js",
+                "startMs": 504.3,
+                "startAfterPlayMs": 2.5,
+                "durationMs": 103.5,
                 "transferBytes": 300,
-                "encodedBytes": 39420,
-                "decodedBytes": 120036
+                "encodedBytes": 44246,
+                "decodedBytes": 133575
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
-                "startMs": 625.5,
-                "startAfterPlayMs": 4.6,
-                "durationMs": 121.3,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/PhysicsWorld.CZD585bQ.js",
+                "startMs": 504.5,
+                "startAfterPlayMs": 2.7,
+                "durationMs": 104.6,
                 "transferBytes": 300,
                 "encodedBytes": 160705,
                 "decodedBytes": 645419
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
-                "startMs": 637.6,
-                "startAfterPlayMs": 16.7,
-                "durationMs": 106.6,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/space-grotesk-latin-500-normal.lFbtlQH6.woff2",
+                "startMs": 511.5,
+                "startAfterPlayMs": 9.7,
+                "durationMs": 103.3,
                 "transferBytes": 300,
                 "encodedBytes": 0,
                 "decodedBytes": 0
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/engineering.glb",
-                "startMs": 1986.5,
-                "startAfterPlayMs": 1365.6,
-                "durationMs": 117.1,
+                "name": "http://127.0.0.1:4323/Kairo/models/engineering.glb",
+                "startMs": 682.3,
+                "startAfterPlayMs": 180.5,
+                "durationMs": 120.9,
                 "transferBytes": 300,
                 "encodedBytes": 2922972,
                 "decodedBytes": 2922972
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/models/robotics.glb",
-                "startMs": 1990.3,
-                "startAfterPlayMs": 1369.4,
-                "durationMs": 106.2,
+                "name": "http://127.0.0.1:4323/Kairo/models/robotics.glb",
+                "startMs": 683.6,
+                "startAfterPlayMs": 181.8,
+                "durationMs": 106.9,
                 "transferBytes": 300,
                 "encodedBytes": 1430428,
                 "decodedBytes": 1430428
               },
               {
-                "name": "http://127.0.0.1:4517/Kairo/_astro/rapier.mj9_m3MC.js",
-                "startMs": 1990.6,
-                "startAfterPlayMs": 1369.7,
-                "durationMs": 123.2,
+                "name": "http://127.0.0.1:4323/Kairo/_astro/rapier.mj9_m3MC.js",
+                "startMs": 684.7,
+                "startAfterPlayMs": 182.9,
+                "durationMs": 123.4,
                 "transferBytes": 300,
                 "encodedBytes": 1643867,
                 "decodedBytes": 4332679
@@ -1177,7 +1183,7 @@
         "authored": false,
         "failed": false
       },
-      "standInMoved": 0.776,
+      "standInMoved": 0.747,
       "after": {
         "playable": true,
         "standIn": false,
@@ -1192,7 +1198,7 @@
         "authored": false,
         "failed": true
       },
-      "moved": 0.841
+      "moved": 0.759
     },
     "mobileWorld": {
       "canvas": {
@@ -1201,8 +1207,12 @@
         "width": 390,
         "height": 844
       },
-      "touchMovedMeters": 0.735,
+      "touchMovedMeters": 0.747,
       "overflowPx": 0
+    },
+    "worldMapMobile": {
+      "detail": "Flight Log Bench: 21 m on foot, 10 waypoints.",
+      "waypoints": 10
     },
     "ragdollOnDemand": {
       "initialRequests": 0,
