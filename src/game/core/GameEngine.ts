@@ -338,9 +338,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target instanceof Element ? e.target : null;
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const textEntry = 'input, textarea, select, [contenteditable="true"]';
-    if (target?.closest(textEntry) || active?.matches(textEntry) || active?.isContentEditable) return;
+    const active = document.activeElement;
+    const textEntry = 'input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]';
+    if (target?.closest(textEntry) || active?.closest(textEntry)) return;
     const entryOverlay = document.getElementById('entry-screen');
     if (entryOverlay && !entryOverlay.hidden && !entryOverlay.classList.contains('is-exiting')) return;
     keys.add(e.code);
