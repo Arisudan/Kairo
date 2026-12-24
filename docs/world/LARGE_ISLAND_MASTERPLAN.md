@@ -2,7 +2,7 @@
 
 Status: standalone construction blockout; not connected to the live runtime.
 Authoring scale: 1 Blender unit = 1 metre.
-Prototype footprint: approximately 320 m × 260 m of irregular land, surrounded by a 440 m × 380 m ocean field.
+Prototype footprint: approximately 340 m × 280 m including headlands of irregular land, surrounded by a 440 m × 380 m ocean field.
 Target experience: a large walkable island with a civic core, distinct neighbourhoods, working waterfront and room for future transport.
 
 ## District plan
