@@ -10,11 +10,12 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -22,7 +23,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
+      # Same checks as the PR workflow: a push that skipped review must still pass before it is published.
+      - run: npm test
+      - run: npm run typecheck
       - run: npm run build
+      # The browser version follows the playwright version pinned in package-lock.json.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:smoke
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
@@ -30,6 +37,7 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
