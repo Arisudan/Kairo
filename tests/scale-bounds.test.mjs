@@ -44,14 +44,32 @@ function measure(path, only = /./) {
   return box.getSize(new Vector3());
 }
 
-// Known failures until Phase 1 resizes the world: reported, but they do not fail the run.
-const todo = { todo: 'Phase 1: real-world scale' };
+// Checks measured out of range today, deferred to Phase 1: reported, but they do not fail the run.
+// Every other check is a normal assertion. Remove an entry when its model is resized.
+const KNOWN_MISSES = new Set([
+  'characters/male.glb height',
+  'characters/female.glb height',
+  'npc_base height',
+  'npc_female_casual height',
+  'npc_female_res height',
+  'npc_male_eng height',
+  'npc_male_senior height',
+  'vehicles/sedan.glb length',
+  'vehicles/taxi.glb length',
+  'vehicles/van.glb length',
+  'door height',
+  'railing height',
+  'streetlight height',
+  'mature tree height',
+  'lane width',
+]);
 
 function check(label, target, read) {
   const [min, max] = Array.isArray(target)
     ? target
     : [target * (1 - SCALE_TOLERANCE), target * (1 + SCALE_TOLERANCE)];
-  test(`${label} is ${[target].flat().join('-')} m`, todo, () => {
+  const todo = KNOWN_MISSES.has(label) && 'Phase 1: real-world scale';
+  test(`${label} is ${[target].flat().join('-')} m`, { todo }, () => {
     const actual = read();
     assert.ok(actual >= min && actual <= max, `measured ${actual.toFixed(3)} m`);
   });
