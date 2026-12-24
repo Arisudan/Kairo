@@ -77,8 +77,8 @@ def height_at(x, z):
 
 def build_terrain(col):
     step = 4.0
-    xs = [-164+i*step for i in range(83)]
-    zs = [-136+i*step for i in range(69)]
+    xs = [-176+i*step for i in range(89)]
+    zs = [-148+i*step for i in range(75)]
     verts, faces, shore, lookup = [], [], [], {}
     for iz,z in enumerate(zs):
         for ix,x in enumerate(xs):
@@ -104,10 +104,25 @@ def build_terrain(col):
     for poly,is_shore in zip(mesh.polygons,shore):
         poly.use_smooth = True
         if is_shore: poly.material_index = 1
-    obj["design_dimensions_m"] = "approximately 320 x 260"
+    obj["design_dimensions_m"] = "approximately 340 x 280 including headlands"
     obj["grid_spacing_m"] = step
-    # Subtle coastal shelf and distinct accessible beaches.
-    add_cube("ENV_Rock_Shelf", (0,-.62,0), (300,1.55,246), "rock", col, 1.0)
+    # A sampled perimeter wall creates a natural cliff edge instead of a rectangular plinth.
+    rim_verts, rim_faces = [], []
+    samples = 160
+    for i in range(samples):
+        a = 2*pi*i/samples
+        r = coast_radius(a)
+        x, z = 154*r*math.cos(a), 126*r*math.sin(a)
+        rim_verts.extend([(x,height_at(x,z),z),(x,-1.15,z)])
+    for i in range(samples):
+        j = (i+1) % samples
+        rim_faces.append((2*i,2*j,2*j+1,2*i+1))
+    rim_mesh = bpy.data.meshes.new("IslandCoastCliff_Mesh")
+    rim_mesh.from_pydata(rim_verts, [], rim_faces)
+    rim_mesh.materials.append(material("rock"))
+    rim_mesh.update()
+    rim_obj = bpy.data.objects.new("ENV_Island_Coastal_Cliff_Rim", rim_mesh)
+    col.objects.link(rim_obj)
     for i,(x,z,w,d,rot) in enumerate([
         (-133,-8,22,48,.12),(112,-72,30,20,-.30),(24,-119,54,12,.05),(-74,105,38,12,-.12)
     ]):
