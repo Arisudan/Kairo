@@ -99,7 +99,7 @@ def build_terrain(col):
     mesh.materials.append(material("grass"))
     mesh.materials.append(material("sand"))
     mesh.update()
-    obj = bpy.data.objects.new("ENV_MainIsland_Terrain_320x260m", mesh)
+    obj = bpy.data.objects.new("ENV_MainIsland_Terrain_340x280m", mesh)
     col.objects.link(obj)
     for poly,is_shore in zip(mesh.polygons,shore):
         poly.use_smooth = True
@@ -155,7 +155,7 @@ def build_roads(col):
       ("ROAD_West_Local_7m",[(-106,28),(-82,40),(-52,36),(-36,18)],7),
       ("ROAD_East_Local_7m",[(42,42),(72,52),(104,42),(120,20)],7),
       ("ROAD_Industrial_Local_7m",[(-110,-45),(-78,-50),(-48,-48),(-22,-52)],7),
-      ("ROAD_Harbour_Local_7m",[(34,-42),(66,-42),(102,-46),(122,-60)],7),
+      ("ROAD_Harbour_Local_7m",[(34,-42),(58,-42),(82,-46),(96,-60)],7),
       ("ROAD_South_Local_7m",[(-36,-82),(-10,-88),(18,-84),(42,-76)],7),
     ]
     for name,pts,width in roads: add_road(name,pts,width,col)
@@ -168,11 +168,11 @@ def build_zones(col):
             add_cube(f"ZONE_{i:02d}_Corner_{j}",(x+dx,height_at(x+dx,z+dz)+.9,z+dz),(.45,1.8,.45),"white",col,.08)
 
 def build_waterfront(col):
-    add_cube("HARB_Basin_Water",(66,.36,-78),(42,.12,20),"water",col,.4)
+    add_cube("HARB_Basin_Water",(66,height_at(66,-78)+.40,-78),(42,.12,20),"water",col,.4)
     for i,x in enumerate((50,66,82),1):
-        add_cube(f"HARB_Pier_{i}",(x,.95,-72),(4,.55,22),"harbour",col,.12)
+        add_cube(f"HARB_Pier_{i}",(x,height_at(x,-72)+.70,-72),(4,.55,22),"harbour",col,.12)
     add_road("HARB_Breakwater_Walk",[(48,-94),(64,-104),(86,-104),(108,-92)],4,col,"rock")
-    add_cube("PARK_Lake_Indicative",(-8,.42,94),(28,.08,12),"water",col,.5)
+    add_cube("PARK_Lake_Indicative",(-8,height_at(-8,94)+.40,94),(28,.08,12),"water",col,.5)
     add_road("PROMENADE_Civic_Waterfront",[(-28,-18),(-8,-23),(14,-22),(38,-16)],5,col,"sand")
 
 def review_setup(scene):
