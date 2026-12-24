@@ -13,10 +13,10 @@ Target experience: a large walkable island with a civic core, distinct neighbour
 | North Residential | (-28, 53) | 68 × 46 m | Low-rise homes, school, clinic, pocket parks and local shops |
 | East Residential | (70, 22) | 64 × 48 m | Mixed homes, apartments, sports ground and neighbourhood retail |
 | Research & Robotics | (-78, 20) | 58 × 48 m | Robotics, mapping, computer vision and sensor laboratories |
-| Harbour & Marina | (78, -61) | 68 × 48 m | Passenger terminal, fishing quay, freight yard and marina |
+| Harbour & Marina | (66, -58) | 64 × 44 m | Passenger terminal, fishing quay, freight yard and marina |
 | Industrial & Logistics | (-76, -61) | 64 × 48 m | Warehouse, sawmill, workshop, materials yard and freight access |
 | Innovation Campus | (0, -62) | 52 × 40 m | Maker spaces, electronics studios and learning campus |
-| Coastal Airport (future) | (100, 76) | 58 × 34 m | Future regional airfield, hangars and perimeter access |
+| Coastal Airport (future) | (84, 66) | 54 × 30 m | Future regional airfield, hangars and perimeter access |
 | Central Green & Lake | (-8, 94) | 74 × 30 m | Hill park, freshwater pond, trails and lookout |
 
 ## Movement hierarchy
