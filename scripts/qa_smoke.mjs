@@ -296,6 +296,27 @@ try {
   const beforeProfileTyping = await page.evaluate(() => window.__KAIRO__.playerPos);
   // Clear any earlier click-to-move route so this checks only typed key leakage.
   await page.evaluate((position) => window.__KAIRO__.teleportPlayer(position[0], position[2]), beforeProfileTyping);
+  // Keyboard focus over the 3D scene: a dark ring edged in cream, so one of the two always contrasts (issue #41).
+  await page.evaluate(() => document.activeElement?.blur());
+  const rings = {};
+  for (let i = 0; i < 40 && Object.keys(rings).length < 9; i++) {
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(250); // tile shadows fade in
+    const ring = await page.evaluate(() => {
+      const el = document.activeElement;
+      const s = getComputedStyle(el);
+      return { id: el.id, ring: `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`, halo: s.boxShadow };
+    });
+    if (['w-work', 'w-nav-build', 'w-nav-community', 'w-plain', 'w-map-open', 'w-zin', 'w-zout', 'w-fit', 'w-home'].includes(ring.id)) rings[ring.id] = ring;
+  }
+  assert(Object.keys(rings).length === 9, `Tab did not reach every HUD control: ${Object.keys(rings)}`);
+  for (const r of Object.values(rings)) {
+    assert(r.ring === 'solid 3px rgb(42, 37, 33)' && r.halo === 'rgb(255, 246, 227) 0px 0px 0px 6px',
+      `Weak keyboard focus ring: ${JSON.stringify(r)}`);
+  }
+  results.checks.focusRings = Object.keys(rings);
+  await page.evaluate(() => document.activeElement?.blur());
+
   await page.click('#w-plain');
   await page.click('#entry-edit');
   await page.locator('#entry-name').fill('WASD');
