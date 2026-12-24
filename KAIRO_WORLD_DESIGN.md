@@ -70,7 +70,7 @@ Credits should remain available from a pause/about/legal area, not occupy a prim
 
 Do not delete useful project information without an owner-approved content migration. First remove it from inappropriate panels, then decide whether each item is worth retaining as an optional in-world engineering experience.
 
-Where retained, place it in a relevant location such as the Aviation District, Robotics Lab, Research District or Innovation Workshop. It should be represented as one of:
+Where retained, place it in a relevant location such as the Robotics Lab, Research District or Innovation Workshop. It should be represented as one of:
 
 - **[A] Playable Simulation** — the visitor can actually operate a meaningful simulation.
 - **[B] Interactive Demo** — the visitor can manipulate or inspect a real interactive demonstration.

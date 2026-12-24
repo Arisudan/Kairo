@@ -13,7 +13,7 @@
 - **Modifiers & Geometry**: Bevel modifiers (`Bevel` / `Solidify` / `Array`) applied cleanly on export; shared materials and linked duplicates (`Alt+D` / `data.copy()`) for repeated windows, streetlights, benches, trees, and vehicles.
 
 ## 3. District 01 — Engineering District (Gate 1 Target)
-- **Role**: Identity & embedded/flight-software headquarters (`SweepSAR`, `Walle GCS`).
+- **Role**: Identity & embedded-software headquarters (`SweepSAR`, `Walle GCS`).
 - **Layout**: Stepped urban city block with continuous perimeter asphalt avenue, raised granite sidewalks, zebra crosswalks, central paved stone plaza, landscaped pocket park with stepping stones, and waterfront promenade edge.
 - **Hero Architecture**:
   - `ENG_HQ_Building`: 4-story stepped modern engineering campus with recessed ground-floor glass lobby, entry stairs, cantilevered gold-trimmed entrance canopy, vertical sun-shading fins, 3rd-floor balcony terrace with glass railing, rooftop atrium skylight, solar panel array, and HVAC units.
