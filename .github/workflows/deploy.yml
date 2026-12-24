@@ -14,8 +14,6 @@ concurrency:
 
 jobs:
   build:
-    # A manual run can pick any branch; only main may be published.
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,8 +36,6 @@ jobs:
 
   deploy:
     needs: build
-    # A manual run can pick any branch; only main may be published.
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
