@@ -41,7 +41,7 @@ export const NPC_REGISTRY: NPCDef[] = [
   {
     id: 'npc_eng_lead',
     name: 'Karthik',
-    role: 'Flight Systems Engineer',
+    role: 'Systems Engineer',
     category: 'engineer',
     archetype: 'npc_male_eng',
     skinColor: 0xb58362,
@@ -60,9 +60,9 @@ export const NPC_REGISTRY: NPCDef[] = [
     dialogueId: 'eng_lead',
   },
   {
-    id: 'npc_uav_tech',
+    id: 'npc_hangar_tech',
     name: 'Meera',
-    role: 'UAV & Telemetry Researcher',
+    role: 'Flight Operations Researcher',
     category: 'researcher',
     archetype: 'npc_female_res',
     skinColor: 0xc29070,
@@ -78,7 +78,7 @@ export const NPC_REGISTRY: NPCDef[] = [
       { action: 'walk', target: [10.8, -0.4], duration: 1.0 },
       { action: 'look', target: [10.8, -0.4], duration: 3.5, faceYaw: 0.0 },
     ],
-    dialogueId: 'uav_tech',
+    dialogueId: 'hangar_tech',
   },
   {
     id: 'npc_resident_park',

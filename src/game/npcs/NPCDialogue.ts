@@ -12,11 +12,11 @@ export const NPC_DIALOGUES: Record<string, DialogueEntry> = {
     hint: 'Inspect the Survey Planning Deck',
     pinId: 'sweepsar',
   },
-  uav_tech: {
-    greeting: 'Watch the rotor wash near the helipad!',
-    body: 'That’s the town quadrotor on the pad. It tests its wings inside the netted cage.',
-    hint: 'Inspect the Quadrotor Pad',
-    pinId: 'drone15',
+  hangar_tech: {
+    greeting: 'Mind your step around the helipad!',
+    body: 'The hangar keeps the airfield running. Most repairs start at the field workbench.',
+    hint: 'Inspect the Field Workbench',
+    pinId: 'toolkit',
   },
   resident_park: {
     greeting: 'Lovely afternoon by the park hill, isn’t it?',
@@ -33,9 +33,9 @@ export const NPC_DIALOGUES: Record<string, DialogueEntry> = {
     body: 'Soon, inter-island passenger ships will connect this waterfront to the Research, Open Source, Aviation, and Innovation islands.',
   },
   student: {
-    greeting: 'Hey! Heading over to the Robotics & UAV yard?',
-    body: 'Check out the electronics workstation by the hangar—that’s the Flight Log Bench, where flights get picked apart.',
-    hint: 'Inspect the Flight Log Bench',
+    greeting: 'Hey! Heading over to the Robotics yard?',
+    body: 'Check out the electronics workstation by the hangar—that’s the Field Workbench, where repairs get sorted.',
+    hint: 'Inspect the Field Workbench',
     pinId: 'toolkit',
   },
   commuter: {
@@ -43,7 +43,7 @@ export const NPC_DIALOGUES: Record<string, DialogueEntry> = {
     body: 'You can switch between Town View and Adventure Mode anytime from the top bar without losing your spot.',
   },
   maintenance: {
-    greeting: 'All streetlights and safety cages are calibrated.',
-    body: 'Notice the netted UAV test cage? That’s where indoor-style flight tests run safely.',
+    greeting: 'All streetlights are calibrated.',
+    body: 'If a lamp is out near the hangar, that one is on my list.',
   },
 };

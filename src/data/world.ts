@@ -18,9 +18,8 @@ const pin = (id: string, place: number, kicker: string, title: string, text: str
 export const pins: Pin[] = [
   pin('sweepsar', 0, 'KAIRO Central', 'Survey Planning Deck', 'A rooftop table where the town plans search patterns over the coast.', ['Coast map', 'Planning only']),
   pin('walle', 0, 'KAIRO Central', 'Ground Control Studio', 'The corner studio that watches over the flights above the township.', ['Radio desk', 'Screens']),
-  pin('drone15', 1, 'Aviation District', 'Quadrotor Pad', 'The town quadrotor rests here, beside the netted test cage.', ['Helipad', 'Test cage']),
   pin('slam', 1, 'Research District', 'Mapping Lab', 'Where explorers will learn how a robot maps the streets around it.', ['Planned district']),
-  pin('toolkit', 1, 'Aviation District', 'Flight Log Bench', 'A workbench by the hangar for reading what happened on a flight.', ['Hangar', 'Workbench']),
+  pin('toolkit', 1, 'Aviation District', 'Field Workbench', 'A workbench by the hangar for repairs and fitting work.', ['Hangar', 'Workbench']),
   pin('ieee', 2, 'Community', 'Town Hall', 'Where residents meet and new townships are announced.', ['Community']),
   pin('embedded', 3, 'Innovation District', 'Electronics Bench', 'Boards and wires for the gadgets that keep the town running.', ['Electronics']),
   pin('stack', 4, 'Industrial District', 'Production Yard', 'Sawmill output turns into planks, orders and new buildings.', ['Sawmill', 'Orders']),

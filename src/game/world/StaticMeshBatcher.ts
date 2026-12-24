@@ -1,7 +1,7 @@
 import { BufferAttribute, Box3, BufferGeometry, Group, Mesh, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const DYNAMIC_OR_INTERACTIVE = ['MARKER_', 'ENG_Quadrotor', 'ROB_CageQuadrotor', 'Car', 'Van', 'Rover', 'Tree'];
+const DYNAMIC_OR_INTERACTIVE = ['MARKER_', 'Car', 'Van', 'Rover', 'Tree'];
 
 function isDynamicAncestor(obj: Mesh): boolean {
   let cur = obj.parent;

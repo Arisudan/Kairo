@@ -163,9 +163,9 @@ Treat this as a target data contract, not a claim that the implementation alread
 
 ### 3.3 Aviation District / Island
 
-**Purpose:** Airport, hangars, drone workshops, flight-test facilities and transport.
+**Purpose:** Airport, hangars, maintenance workshops and transport.
 
-Possible experiences: aircraft and drone displays, a safe flight-test arena, delivery dispatch and airport transport. Drone controls must remain a contained game simulation; never imply a virtual panel controls a real aircraft.
+Possible experiences: aircraft displays, delivery dispatch and airport transport. Drones were removed from KAIRO; do not reintroduce them.
 
 ### 3.4 Research District / Island
 

@@ -8,7 +8,7 @@
 
 ## 1. Completed & Verified Systems
 - **Rendering & Dual Camera (`src/game/camera/CameraManager.ts`)**: Orthographic isometric Town View + third-person Adventure Mode follow camera with raycast obstacle avoidance and `KeyC` camera presets.
-- **City Environment (`public/models/engineering.glb`, `robotics.glb`)**: Blender-built Engineering HQ, park, tower, waterfront piers, roads, crosswalks, UAV hangar, drone cage, helipad, and animated quadrotors.
+- **City Environment (`public/models/engineering.glb`, `robotics.glb`)**: Blender-built Engineering HQ, park, tower, waterfront piers, roads, crosswalks, hangar, helipad, and animated quadrotors.
 - **Human Characters & Rigging (`male.glb`, `female.glb`, 4 `npc_*.glb`)**: MPFB2 + Rigify `DEF-*` skeletons, 38 `Player_*` clips (13 NPC clips), 10 facial Shape Keys, and watertight multi-material clothing.
 - **Real-Time Physics (`src/game/physics/`)**: Rapier3D WASM `PhysicsWorld` (`1/60s` fixed step), `CharacterPhysics` capsule controller, 11-body `RagdollController`, and `PhysicsLOD`.
 - **Living NPCs (`src/game/npcs/`)**: 8 distinct NPCs with schedules, A* pathfinding, social conversation pairing (`NPCSocialManager`), crosswalk waiting (`NPCBehaviourManager`), and dialogue UI.

@@ -35,7 +35,7 @@ const routeOn = (nav, from, place) =>
   map.planRoute(nav, (a, b) => nav.findPath(new Vector3(a.x, 0.16, a.z), new Vector3(b.x, 0.16, b.z)), from, place);
 
 const places = map.buildPlaces([
-  { id: 'toolkit', name: 'Flight Log Bench', x: 8, z: 0 },
+  { id: 'toolkit', name: 'Field Workbench', x: 8, z: 0 },
   { id: 'slam', name: 'Mapping Lab', x: 10, z: 2 },
   { id: 'plot_x', name: 'Plot X', x: 28, z: 4.3 },
 ]);
@@ -111,7 +111,7 @@ test('zoom keeps the point under the cursor and stays within limits', () => {
 
 test('replanning from the end of a route says you are there, even for a place inside a building', () => {
   const nav = navWith([[8, 0, 3, 3]]);
-  const [place] = map.buildPlaces([{ id: 'toolkit', name: 'Flight Log Bench', x: 8, z: 0 }]);
+  const [place] = map.buildPlaces([{ id: 'toolkit', name: 'Field Workbench', x: 8, z: 0 }]);
   const first = routeOn(nav, { x: 0, z: 0 }, place);
   assert.equal(first.status, 'ok');
   const end = first.points.at(-1);

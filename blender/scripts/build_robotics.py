@@ -1,4 +1,4 @@
-"""Build Gate 2: Robotics & UAV District into blender/robotics_district.blend."""
+"""Build Gate 2: Robotics District into blender/robotics_district.blend."""
 import math
 import os
 import bpy
@@ -117,8 +117,8 @@ def build_road_strip(col, name, length, width, loc, rot_z=0.0, crosswalk_start=T
             add_box(sub, f"{name}_CW_{side}_{s}", (0.54, 0.18, 0.012), xform(cx, cy, 0.174), "MAT_RoadWhite", rot=(0, 0, rot_z))
 
 
-def build_uav_hangar(col, lib_path: str, ox: float, oy: float, oz: float):
-    sub = ensure_collection("ROB_UAV_Hangar", col)
+def build_hangar(col, lib_path: str, ox: float, oy: float, oz: float):
+    sub = ensure_collection("ROB_Hangar", col)
     w, d = 4.6, 3.2
 
     add_box(sub, "Hangar_Plinth", (w + 0.28, d + 0.28, 0.16), (ox, oy, oz + 0.08), "MAT_ConcreteMid", bevel=0.02)
@@ -238,23 +238,18 @@ def build_robotics_district():
     # Front boulevard connecting seamlessly to Engineering District (no left-end crosswalk)
     build_road_strip(root, "ROB_Road_Front", 12.88, 1.9, (cx - 0.06, -4.65, 0.01), rot_z=0.0, crosswalk_start=False, crosswalk_end=True)
 
-    # Main UAV Hangar (north-east)
-    build_uav_hangar(root, lib_path, cx + 1.8, 3.2, 0.15)
+    # Main Hangar (north-east)
+    build_hangar(root, lib_path, cx + 1.8, 3.2, 0.15)
 
-    # Helipad + large recognizable Drone 1.5
+    # Helipad
     build_helipad(root, cx - 2.6, -1.2, 0.15)
-    place_asset(lib_path, "ASSET_Quadrotor", root, "ROB_Drone15", (cx - 2.6, -1.2, 0.22), rot_z=0.45, scale=1.55)
 
-    # Safety-netted Drone Test Cage + hovering test quadrotor
-    place_asset(lib_path, "ASSET_DroneTestCage", root, "ROB_TestCage", (cx + 2.8, -1.3, 0.15))
-    place_asset(lib_path, "ASSET_Quadrotor", root, "ROB_CageQuadrotor", (cx + 2.8, -1.3, 1.05), rot_z=-0.3, scale=1.25)
-
-    # Outdoor robotics engineering workstation + rack + storage (droneforge-toolkit)
+    # Outdoor robotics engineering workstation + rack + storage (field workbench)
     place_asset(lib_path, "ASSET_Workstation", root, "ROB_Toolkit_Bench", (cx - 3.0, 2.8, 0.15), rot_z=-0.35)
     place_asset(lib_path, "ASSET_EquipmentRack", root, "ROB_Toolkit_Rack", (cx - 4.4, 3.2, 0.15), rot_z=-0.35)
     place_asset(lib_path, "ASSET_StorageCabinet", root, "ROB_Toolkit_Storage", (cx - 2.2, 4.2, 0.15), rot_z=0.0)
 
-    # Ground robotics testing yard (UGV rover + calibration target + contoured lawn + micro-detail)
+    # Ground robotics testing yard (ground rover + calibration target + contoured lawn + micro-detail)
     add_box(root, "ROB_TestLawn", (3.6, 2.8, 0.08), (cx - 0.1, 1.2, 0.16), "MAT_Grass", bevel=0.02)
     place_asset(lib_path, "ASSET_Rover_UGV", root, "ROB_Rover_1", (cx + 0.2, -1.8, 0.16), rot_z=0.4)
     place_asset(lib_path, "ASSET_CalibrationTarget", root, "ROB_CalTarget_1", (cx - 0.2, 0.8, 0.18), rot_z=-0.3)
@@ -288,14 +283,13 @@ def build_robotics_district():
         place_asset(lib_path, asset, root, f"ROB_Foliage_{idx}", (cx + tx, ty, 0.15), scale=sc)
 
     # Interactive Marker Anchors
-    add_marker_anchor(root, "MARKER_drone15", (cx - 2.6, -1.2, 1.35))
     add_marker_anchor(root, "MARKER_toolkit", (cx - 3.0, 2.8, 1.45))
 
     setup_camera_and_lighting(root, cx)
 
     out_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "robotics_district.blend"))
     bpy.ops.wm.save_as_mainfile(filepath=out_path)
-    print(f"Saved Robotics & UAV District to {out_path}")
+    print(f"Saved Robotics District to {out_path}")
 
 
 if __name__ == "__main__":

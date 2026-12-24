@@ -3,9 +3,9 @@ import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
 const IGNORED_PREFIXES = [
   'ENG_EarthBase', 'ENG_WaterStep', 'ENG_Curb', 'ENG_Plaza', 'ENG_ParkRetain', 'ENG_ParkLawn',
-  'ENG_ParkHill', 'ENG_Stepping', 'ENG_Tuft', 'ENG_Pebble', 'ENG_Road_', 'ENG_Quadrotor',
+  'ENG_ParkHill', 'ENG_Stepping', 'ENG_Tuft', 'ENG_Pebble', 'ENG_Road_',
   'ROB_EarthBase', 'ROB_WaterStep', 'ROB_Curb', 'ROB_Plaza', 'ROB_Road_', 'ROB_TestLawn',
-  'ROB_Tuft', 'ROB_Pebble', 'ROB_CageQuadrotor', 'Pad_', 'Cage_Floor', 'Cage_Pad',
+  'ROB_Tuft', 'ROB_Pebble', 'Pad_',
   'MARKER_', 'Hangar_Floor', 'Pier_',
 ];
 

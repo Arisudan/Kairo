@@ -180,7 +180,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   };
   const loadedRoots: Group[] = [];
   const markerAnchors: MarkerAnchor[] = [];
-  const hoverDrones: { obj: Group; baseY: number; phase: number }[] = [];
   // Start all first-playable downloads together. CharacterController can move with
   // NavigationManager until Rapier becomes available and is attached below.
   const urlParams = new URLSearchParams(location.search);
@@ -222,9 +221,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         const pos = new Vector3();
         obj.getWorldPosition(pos);
         markerAnchors.push({ pinId, position: pos });
-      }
-      if ((obj.name === 'ENG_Quadrotor' || obj.name === 'ROB_CageQuadrotor') && obj instanceof Group) {
-        hoverDrones.push({ obj, baseY: obj.position.y, phase: obj.name === 'ENG_Quadrotor' ? 0.3 : 1.9 });
       }
     });
     return root;
@@ -320,7 +316,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   const districts: DistrictDef[] = [
     { id: 'engineering', name: 'Engineering', center: new Vector3(0, 1.0, 0), pillPos: new Vector3(0, 0.2, 6.2), zoom: 1.05 },
-    { id: 'robotics', name: 'Robotics & UAV', center: new Vector3(13.0, 1.0, 0), pillPos: new Vector3(13.0, 0.2, 6.2), zoom: 1.08 },
+    { id: 'robotics', name: 'Robotics', center: new Vector3(13.0, 1.0, 0), pillPos: new Vector3(13.0, 0.2, 6.2), zoom: 1.08 },
     { id: 'contributor', name: 'Contributor Island', center: new Vector3(30.5, 1.0, 2.1), pillPos: new Vector3(30.5, 0.2, 6.2), zoom: 1.05 },
   ];
 
@@ -1104,7 +1100,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   $('w-start')?.addEventListener('click', () => titleCard?.classList.add('gone'));
   $('w-seework')?.addEventListener('click', () => {
     titleCard?.classList.add('gone');
-    const targetPin = markerEls.find((m) => m.pin.id === 'drone15') ?? markerEls[0];
+    const targetPin = markerEls.find((m) => m.pin.id === 'toolkit') ?? markerEls[0];
     if (targetPin) selectProjectMarker(targetPin);
   });
 
@@ -1188,10 +1184,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (!reduce) {
       waterTex.offset.x = (t * 0.012) % 1;
       waterTex.offset.y = (t * 0.008) % 1;
-      for (const d of hoverDrones) {
-        d.obj.position.y = d.baseY + Math.sin(t * 2.1 + d.phase) * 0.08;
-        d.obj.rotation.y = t * 0.45;
-      }
     }
 
     if (ringAlpha > 0) {

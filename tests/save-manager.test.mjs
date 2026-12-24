@@ -65,12 +65,12 @@ test('migrate clamps inventory and buildingLevels to authoritative bounds', () =
   localStorage.setItem('kairo_save_v1', JSON.stringify({
     version: 2,
     inventory: { wood: 1e9, planks: -5 },
-    buildingLevels: { bld_uav_hangar: 99, bld_harbour: 0 },
+    buildingLevels: { bld_hangar: 99, bld_harbour: 0 },
   }));
   const manager = new SaveManager();
   assert.equal(manager.data.inventory.wood, 9999);
   assert.equal(manager.data.inventory.planks, 0);
-  assert.equal(manager.data.buildingLevels.bld_uav_hangar, 10);
+  assert.equal(manager.data.buildingLevels.bld_hangar, 10);
   assert.equal(manager.data.buildingLevels.bld_harbour, 1);
 });
 
@@ -100,4 +100,20 @@ test('storage quota failure surfaces lastSaveError and clears on next successful
   globalThis.localStorage.setItem = origSetItem;
   manager.update({ currency: 305 });
   assert.equal(manager.lastSaveError, null);
+});
+
+test('a save from before the drone removal keeps its hangar level and waiting goods', () => {
+  localStorage.setItem('kairo_save_v1', JSON.stringify({
+    version: 3,
+    currency: 900,
+    buildingLevels: { bld_uav_hangar: 4, bld_harbour: 2 },
+    readyQueue: { bld_uav_hangar: 3 },
+  }));
+  const manager = new SaveManager();
+  assert.equal(manager.data.currency, 900);
+  assert.equal(manager.data.buildingLevels.bld_hangar, 4);
+  assert.equal(manager.data.buildingLevels.bld_harbour, 2);
+  assert.equal(manager.data.readyQueue.bld_hangar, 3);
+  assert.ok(!('bld_uav_hangar' in manager.data.buildingLevels));
+  assert.ok(!('bld_uav_hangar' in manager.data.readyQueue));
 });

@@ -22,7 +22,7 @@ export type KairoExhibitDef = {
 
 export const KAIRO_DISTRICTS: KairoDistrictDef[] = [
   { id: 'kairo_central', name: 'KAIRO Central', theme: 'Civic plaza, town ops, residential & road network', status: 'implemented' },
-  { id: 'aviation', name: 'Aviation District', theme: 'UAV hangar, helipad, flight-test cage & drone R&D', status: 'implemented' },
+  { id: 'aviation', name: 'Aviation District', theme: 'Hangar, helipad & flight operations', status: 'implemented' },
   { id: 'research', name: 'Research District', theme: 'Visual SLAM, ROS 2, edge-AI & computer-vision labs', status: 'planned' },
   { id: 'industrial', name: 'Industrial District', theme: 'Factories, resource production chains & deliveries', status: 'planned' },
   { id: 'innovation', name: 'Innovation District', theme: 'Open-source studios, infotainment & hardware demos', status: 'planned' },
@@ -40,7 +40,6 @@ export const PIN_DISTRICTS: Record<string, string> = Object.fromEntries([
   ['sweepsar', 'kairo_central'],
   ['walle', 'kairo_central'],
   ['ieee', 'kairo_central'],
-  ['drone15', 'aviation'],
   ['toolkit', 'aviation'],
   ['slam', 'research'],
   ['stack', 'industrial'],
@@ -58,7 +57,6 @@ const exhibit = (id: string, pinId: string): KairoExhibitDef => {
 
 export const KAIRO_EXHIBITS: KairoExhibitDef[] = [
   exhibit('ex_sweepsar', 'sweepsar'),
-  exhibit('ex_drone15', 'drone15'),
   exhibit('ex_walle', 'walle'),
   exhibit('ex_toolkit', 'toolkit'),
   exhibit('ex_slam', 'slam'),

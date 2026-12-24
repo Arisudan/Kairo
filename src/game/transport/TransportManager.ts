@@ -11,7 +11,7 @@ export type TransportTerminal = {
 
 export const TRANSPORT_TERMINALS: TransportTerminal[] = [
   { id: 'term_harbour', kind: 'harbour', name: 'Coastal Harbour Pier', position: new Vector3(11.6, 0.2, 4.6) },
-  { id: 'term_helipad', kind: 'airport', name: 'UAV Helipad Terminal', position: new Vector3(10.0, 0.2, 0.6) },
+  { id: 'term_helipad', kind: 'airport', name: 'Helipad Terminal', position: new Vector3(10.0, 0.2, 0.6) },
   { id: 'term_transit', kind: 'railway', name: 'Township Transit Stop', position: new Vector3(12.2, 0.2, 2.5) },
 ];
 
