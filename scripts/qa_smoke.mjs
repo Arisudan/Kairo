@@ -204,6 +204,15 @@ try {
   });
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   await seedProfile(context);
+  // Each build of the debug API makes exactly one lookup of this GL extension.
+  await context.addInitScript(() => {
+    window.__debugBuilds = 0;
+    const original = WebGL2RenderingContext.prototype.getExtension;
+    WebGL2RenderingContext.prototype.getExtension = function (name) {
+      if (name === 'WEBGL_debug_renderer_info') window.__debugBuilds++;
+      return original.call(this, name);
+    };
+  });
   const page = await context.newPage();
 
   page.on('console', (msg) => {
@@ -246,6 +255,19 @@ try {
   assert(prePlayHeavy.length === 0, `Heavy game assets requested before Play: ${prePlayHeavy.join(', ')}`);
   results.checks.entryShell = { visibleBeforePlay: true, heavyRequestsBeforePlay: prePlayHeavy.length };
   await enterGame(page);
+  const debugBuilds = await page.evaluate(async () => {
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const before = window.__debugBuilds;
+    await frames();
+    const idle = window.__debugBuilds - before;
+    const first = window.__KAIRO__;
+    await frames();
+    return { idle, total: window.__debugBuilds - before, same: window.__KAIRO__ === first };
+  });
+  assert(debugBuilds.idle === 0, `Debug API was built during ordinary frames: ${debugBuilds.idle}`);
+  assert(debugBuilds.total <= 1 && debugBuilds.same, `Debug API was rebuilt on a later read: ${JSON.stringify(debugBuilds)}`);
+  // The three placeholder cars are 18 meshes; the authored models replace them with more.
+  await page.waitForFunction(() => window.__KAIRO__.meshCounts.traffic > 18, null, { timeout: 30000 });
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
 
   // A first render is only "first playable" if player input already moves the explorer.
