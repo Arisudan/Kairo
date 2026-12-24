@@ -2,12 +2,12 @@
 
 Status: standalone construction blockout; not connected to the live runtime.
 Authoring scale: 1 Blender unit = 1 metre.
-Prototype footprint: approximately 340 m × 280 m including headlands of irregular land, surrounded by a 440 m × 380 m ocean field.
+Prototype footprint: approximately 314 m × 260 m of irregular land including headlands, surrounded by a 440 m × 380 m ocean field.
 Target experience: a large walkable island with a civic core, distinct neighbourhoods, working waterfront and room for future transport.
 
 ## District plan
 
-| District | Approximate centre (m) | Blockout footprint | Intended role |
+| District | Approximate centre (east, north; m) | Blockout footprint | Intended role |
 |---|---:|---:|---|
 | Civic Core | (0, 0) | 46 × 38 m | Town Hall, market square, civic services and central transit |
 | North Residential | (-28, 53) | 68 × 46 m | Low-rise homes, school, clinic, pocket parks and local shops |
@@ -18,6 +18,10 @@ Target experience: a large walkable island with a civic core, distinct neighbour
 | Innovation Campus | (0, -62) | 52 × 40 m | Maker spaces, electronics studios and learning campus |
 | Coastal Airport (future) | (84, 66) | 54 × 30 m | Future regional airfield, hangars and perimeter access |
 | Central Green & Lake | (-8, 94) | 74 × 30 m | Hill park, freshwater pond, trails and lookout |
+
+## Coordinates
+
+Table centres are (east, north) in metres from the middle of the Civic Core. In Blender that is (X, Y) with Z up. In the exported GLB and in the game it is `x = east`, `z = -north`, matching the north-up map, so North Residential is at `x = -28, z = -53`.
 
 ## Movement hierarchy
 
@@ -47,9 +51,12 @@ Target experience: a large walkable island with a civic core, distinct neighbour
 
 ## Integration constraints
 
+- The current city models span x −7 to 20 m and z −6 to 8 m. At the Phase 1 factor of 3 (`CITY_MODEL_SCALE` in the Phase 0 pull request) that is x −21 to 60 m and z −19 to 23 m, which overlaps the Civic Core and part of East Residential. Decide whether this island replaces, surrounds or sits apart from the city before integration.
+
 - This prototype does not move or replace engineering.glb, robotics.glb, ContributorIsland.ts, IslandRegistry.ts or GameEngine.ts.
 - Existing island coordinates and world bounds must be reconciled against the approved Phase 1 scale contract before integration.
-- Roads are not collision-ready; district pads are not buildable plots.
+- Roads are not collision-ready; district pads are not buildable plots. Pads, water and roads are flat-coloured sheets just above the terrain, and crossing roads overlap with no junction geometry.
+- Known layout conflicts for the road pass: roads cross the indicative lake, the airfield pad and the harbour basin, and the harbour piers stand on land.
 - Airport, ferry, rail, harbour boarding, NPC schedules and economy systems are not implemented merely because their zones are represented.
 - No third-party geometry, textures or paid generation tools are used.
 - Run the headless Blender 4.2.9 command, inspect the exported GLB in Three.js, and perform collision / navigation / mobile performance checks before promotion from prototype.
