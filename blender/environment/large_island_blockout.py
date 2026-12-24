@@ -27,10 +27,10 @@ DISTRICTS = [
     ("North_Residential", "residential", -28, 53, 68, 46, "Homes, school, clinic, pocket parks and local shops"),
     ("East_Residential", "residential", 70, 22, 64, 48, "Mixed homes, apartments, sports ground and retail"),
     ("Research_Robotics", "research", -78, 20, 58, 48, "Robotics, mapping, computer vision and sensor labs"),
-    ("Harbour_Marina", "harbour", 78, -61, 68, 48, "Passenger terminal, fishing quay, freight and marina"),
+    ("Harbour_Marina", "harbour", 66, -58, 64, 44, "Passenger terminal, fishing quay, freight and marina"),
     ("Industrial_Logistics", "industrial", -76, -61, 64, 48, "Warehouse, sawmill, workshops and materials yard"),
     ("Innovation_Campus", "innovation", 0, -62, 52, 40, "Maker spaces, electronics studios and learning campus"),
-    ("Coastal_Airport_Future", "airport", 100, 76, 58, 34, "Future regional airfield, hangars and perimeter access"),
+    ("Coastal_Airport_Future", "airport", 84, 66, 54, 30, "Future regional airfield, hangars and perimeter access"),
     ("Central_Green_Lake", "park", -8, 94, 74, 30, "Hill park, freshwater pond, trails and lookout"),
 ]
 
@@ -124,7 +124,7 @@ def build_terrain(col):
     rim_obj = bpy.data.objects.new("ENV_Island_Coastal_Cliff_Rim", rim_mesh)
     col.objects.link(rim_obj)
     for i,(x,z,w,d,rot) in enumerate([
-        (-133,-8,22,48,.12),(112,-72,30,20,-.30),(24,-119,54,12,.05),(-74,105,38,12,-.12)
+        (-122,-8,14,32,.12),(95,-65,18,12,-.30),(20,-108,38,8,.05),(-70,92,30,8,-.12)
     ]):
         beach = add_cube(f"ENV_Beach_Sand_{i+1}",(x,.72,z),(w,.12,d),"sand",col,.18)
         beach.rotation_euler.y = rot
@@ -146,10 +146,10 @@ def add_road(name, points, width, col, key="road"):
 
 def build_roads(col):
     roads = [
-      ("ROAD_Coastal_Ring_12m",[(-112,-60),(-105,-95),(-62,-112),(0,-116),(64,-105),(112,-75),(132,-28),(132,25),(106,75),(58,102),(0,110),(-58,94),(-112,58),(-132,8),(-112,-60)],12),
+      ("ROAD_Coastal_Ring_12m",[(-112,-60),(-92,-82),(-62,-108),(0,-112),(64,-100),(100,-65),(125,-20),(125,20),(100,70),(55,95),(0,104),(-55,90),(-100,50),(-125,5),(-112,-55)],12),
       ("ROAD_Civic_EastWest_10m",[(-118,0),(-80,0),(-44,0),(0,0),(42,2),(82,18),(118,44)],10),
       ("ROAD_West_NorthSouth_8m",[(-76,94),(-72,58),(-70,20),(-50,-20),(-48,-62),(-38,-100)],8),
-      ("ROAD_East_NorthSouth_8m",[(96,88),(88,55),(82,20),(78,-20),(80,-62),(92,-98)],8),
+      ("ROAD_East_NorthSouth_8m",[(96,88),(88,55),(82,20),(78,-20),(80,-62),(78,-90)],8),
       ("ROAD_Innovation_Spine_8m",[(0,102),(0,66),(0,32),(0,0),(0,-30),(0,-62),(12,-102)],8),
       ("ROAD_North_Local_7m",[(-58,48),(-20,46),(12,44),(40,48)],7),
       ("ROAD_West_Local_7m",[(-106,28),(-82,40),(-52,36),(-36,18)],7),
@@ -168,9 +168,9 @@ def build_zones(col):
             add_cube(f"ZONE_{i:02d}_Corner_{j}",(x+dx,height_at(x+dx,z+dz)+.9,z+dz),(.45,1.8,.45),"white",col,.08)
 
 def build_waterfront(col):
-    add_cube("HARB_Basin_Water",(80,.36,-80),(52,.12,26),"water",col,.4)
-    for i,x in enumerate((62,78,94),1):
-        add_cube(f"HARB_Pier_{i}",(x,.95,-74),(4,.55,26),"harbour",col,.12)
+    add_cube("HARB_Basin_Water",(66,.36,-78),(42,.12,20),"water",col,.4)
+    for i,x in enumerate((50,66,82),1):
+        add_cube(f"HARB_Pier_{i}",(x,.95,-72),(4,.55,22),"harbour",col,.12)
     add_road("HARB_Breakwater_Walk",[(48,-94),(64,-104),(86,-104),(108,-92)],4,col,"rock")
     add_cube("PARK_Lake_Indicative",(-8,.42,94),(28,.08,12),"water",col,.5)
     add_road("PROMENADE_Civic_Waterfront",[(-28,-18),(-8,-23),(14,-22),(38,-16)],5,col,"sand")
