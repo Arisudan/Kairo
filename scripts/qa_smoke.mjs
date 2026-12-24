@@ -725,6 +725,32 @@ try {
   );
   results.checks.raycast3DClick = selectedAfter3DClick;
 
+  // Keyboard focus moves into a card, and closing gives it back (menu item and NPC dialogue).
+  const focused = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.className || 'BODY');
+  const inCard = () => page.waitForFunction(() => document.activeElement?.matches('#w-card .c-close'), null, { timeout: 5000 });
+  await page.focus('#w-work');
+  await page.keyboard.press('Enter');
+  await page.focus('#w-about');
+  await page.keyboard.press('Enter');
+  await inCard();
+  await page.keyboard.press('Escape');
+  assert((await focused()) === 'w-work', `Focus after closing a menu card went to ${await focused()}`);
+
+  await page.evaluate(() => {
+    document.activeElement?.blur();
+    const npc = window.__KAIRO__.npcs[0];
+    window.__KAIRO__.teleportPlayer(npc.pos[0] + 0.6, npc.pos[1]);
+    window.__KAIRO__.stepSimulation(1, 0.02);
+  });
+  await page.focus('#w-nav-community');
+  await page.keyboard.press('KeyE');
+  await inCard();
+  const spoken = await page.getAttribute('#w-card', 'aria-label');
+  assert(spoken === (await page.textContent('#w-card .c-title')), `NPC card is named ${spoken}`);
+  await page.keyboard.press('Escape');
+  assert((await focused()) === 'w-nav-community', `Focus after closing a dialogue went to ${await focused()}`);
+  results.checks.cardFocus = 'ok';
+
   // Adversarial save sanitization & legacy v1 preservation checks
   await page.evaluate(() => {
     localStorage.setItem('kairo_save_v1', JSON.stringify({

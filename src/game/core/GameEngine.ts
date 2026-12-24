@@ -51,6 +51,7 @@ import { WorldMap } from '../map/WorldMap';
 import { MissionManager } from '../missions/MissionManager';
 import { NavigationManager } from '../navigation/NavigationManager';
 import { NPCManager } from '../npcs/NPCManager';
+import { createCardFocus } from './cardFocus';
 import type { NPCController } from '../npcs/NPCController';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
@@ -606,13 +607,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   // Project Detail Sheet
   const card = $('w-card');
-  let focusBeforeCard: HTMLElement | null = null;
+  const cardFocus = card ? createCardFocus(card) : null;
   const openPinCard = (pin: PinData) => {
     if (!card) return;
-    if (!card.classList.contains('on')) focusBeforeCard = document.activeElement as HTMLElement | null;
-    card.setAttribute('aria-label', pin.title);
-    // After the card is shown, so keyboard and screen reader users land in it.
-    requestAnimationFrame(() => card.querySelector<HTMLElement>('.c-close')?.focus({ preventScroll: true }));
     const ex = getExhibitByPinId(pin.id);
     card.querySelector('.c-kicker')!.textContent = ex ? `${pin.kicker} · [${ex.tier}] ${ex.tierLabel}` : pin.kicker;
     card.querySelector('.c-title')!.textContent = pin.title;
@@ -653,15 +650,14 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       linksEl.appendChild(a);
     }
 
-    card.classList.add('on');
+    cardFocus?.open(pin.title);
   };
 
   const closeCard = () => {
     markerEls.forEach((m) => m.el.classList.remove('active'));
     npcMgr.endDialogue();
     if (!card?.classList.contains('on')) return;
-    if (card.contains(document.activeElement)) focusBeforeCard?.focus({ preventScroll: true });
-    card.classList.remove('on');
+    cardFocus?.close();
     camMgr.restoreSavedView();
   };
   card?.querySelector('[data-close]')?.addEventListener('click', closeCard);
@@ -696,7 +692,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         linksEl.appendChild(btn);
       }
     }
-    card.classList.add('on');
+    cardFocus?.open(npc.def.name);
   };
 
   // Project markers
@@ -973,6 +969,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const toggleWorkMenu = (open?: boolean) => {
     if (!workMenu || !workBtn) return;
     const next = open ?? workMenu.hidden;
+    // A hidden item cannot keep focus, or be returned to when its card closes.
+    if (!next && workMenu.contains(document.activeElement)) workBtn.focus({ preventScroll: true });
     workMenu.hidden = !next;
     workBtn.setAttribute('aria-expanded', String(next));
   };
