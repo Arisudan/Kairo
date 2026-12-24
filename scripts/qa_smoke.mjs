@@ -1245,7 +1245,9 @@ try {
         `Plain page unusable after exit at ${width}x${height} ${mode}: ${JSON.stringify(plain)}`);
       await pPage.keyboard.press('m');
       assert(await pPage.locator('#w-map').isHidden(), 'The map key still reaches the game from the plain page');
-      await pPage.screenshot({ path: path.join(OUT, `plain-${width}x${height}-${mode}.png`) });
+      // Diagnostic image only; the assertions above are the check. Slow CI renderers can time out here.
+      await pPage.screenshot({ path: path.join(OUT, `plain-${width}x${height}-${mode}.png`) })
+        .catch((error) => console.warn(`Plain page screenshot skipped: ${error.message.split('\n')[0]}`));
     }
   }
   await pPage.keyboard.press('Enter');
