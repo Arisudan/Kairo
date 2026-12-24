@@ -776,6 +776,44 @@ try {
   await inCard();
   await page.click('#w-card .c-close');
   assert((await focused()) === 'BODY', `Focus after closing a card with the mouse stayed on ${await focused()}`);
+
+  // Nothing behind an open card or the welcome screen can be reached with Tab.
+  const tabbed = async (count) => {
+    const seen = [];
+    for (let i = 0; i < count; i++) {
+      await page.keyboard.press('Tab');
+      seen.push(await page.evaluate(() => {
+        const el = document.activeElement;
+        if (el.closest('#world-pills, #world-pins') || el.id === 'w-ops-open') return `covered ${el.textContent.trim()}`;
+        if (el.closest('.skip, header.bar, #main, footer:not(.entry-footer)')) return `page ${el.textContent.trim()}`;
+        if (el.closest('#entry-screen')) return 'welcome';
+        return el.closest('#w-card') ? 'card' : el.id || el.tagName;
+      }));
+    }
+    return seen;
+  };
+  const behindCard = () => page.evaluate(() =>
+    document.querySelectorAll('#world-pills button[tabindex], #world-pins button[tabindex]').length);
+  await page.focus('#w-work');
+  await page.keyboard.press('Enter');
+  await page.focus('#w-about');
+  await page.keyboard.press('Enter');
+  await inCard();
+  const overCard = await tabbed(40);
+  assert(overCard.includes('card') && !overCard.some((s) => s.startsWith('covered')),
+    `Tab reached controls behind the card: ${overCard}`);
+  assert((await behindCard()) > 0, 'Pins and pills were not taken out of the tab order');
+  await page.focus('#w-card .c-close');
+  await page.keyboard.press('Escape');
+  assert((await focused()) === 'w-work', `Focus after closing the card went to ${await focused()}`);
+  assert((await behindCard()) === 0, 'Pins and pills stayed out of the tab order after the card closed');
+
+  await page.click('#w-plain');
+  const overWelcome = await tabbed(12);
+  assert(overWelcome.includes('welcome') && !overWelcome.some((s) => s.startsWith('page') || s.startsWith('covered') || s.startsWith('w-')),
+    `Tab reached the page behind the welcome screen: ${overWelcome}`);
+  await page.click('#entry-play');
+  await page.waitForFunction(() => !document.getElementById('world').inert);
   results.checks.cardFocus = 'ok';
 
   // Adversarial save sanitization & legacy v1 preservation checks
@@ -1190,6 +1228,41 @@ try {
   assert(await pPage.locator('#entry-edit').isVisible(), 'Profile choices are not reachable from the plain page');
   await pPage.click('#entry-play');
   assert(await pPage.evaluate(() => document.documentElement.classList.contains('world-on')), 'Resume did not return to the 3D world');
+
+  // Phone: the same for a card and for the welcome screen, and the ring survives forced colours.
+  await pPage.setViewportSize({ width: 390, height: 844 });
+  const escaped = async () => {
+    const seen = [];
+    for (let i = 0; i < 25; i++) {
+      await pPage.keyboard.press('Tab');
+      seen.push(await pPage.evaluate(() => {
+        const el = document.activeElement;
+        const behind = el.closest('#world-pills, #world-pins') ||
+          (document.documentElement.classList.contains('entry-open') && el.closest('.skip, header.bar, #world, #main, footer:not(.entry-footer)'));
+        return behind ? el.textContent.trim() || el.tagName : '';
+      }));
+    }
+    return seen.filter(Boolean);
+  };
+  await pPage.click('#w-work');
+  await pPage.click('#w-about');
+  await pPage.waitForFunction(() => document.activeElement?.matches('#w-card .c-close'));
+  let leaked = await escaped();
+  assert(leaked.length === 0, `Phone: Tab reached controls behind the card: ${leaked}`);
+  await pPage.screenshot({ path: path.join(OUT, 'focus-card-mobile.png') });
+  await pPage.click('#w-card .c-close');
+  await pPage.tap('#w-plain');
+  await pPage.click('#mode-toggle');
+  leaked = await escaped();
+  assert(leaked.length === 0, `Phone: Tab reached the page behind the welcome screen: ${leaked}`);
+  await pPage.click('#entry-play');
+  await pPage.emulateMedia({ forcedColors: 'active' });
+  await pPage.focus('#w-work');
+  await pPage.keyboard.press('Shift+Tab');
+  await pPage.keyboard.press('Tab');
+  const forced = await pPage.evaluate(() => `${document.activeElement.id} ${getComputedStyle(document.activeElement).outlineStyle}`);
+  assert(forced === 'w-work solid', `No focus ring in forced colours: ${forced}`);
+  await pPage.screenshot({ path: path.join(OUT, 'focus-forced-colors-mobile.png') });
   await pCtx.close();
   results.checks.mobileExit = exits;
   await browser.close();
