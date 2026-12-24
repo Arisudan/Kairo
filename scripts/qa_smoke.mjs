@@ -811,6 +811,8 @@ try {
   assert((await behindCard()) === 0, 'Pins and pills stayed out of the tab order after the card closed');
 
   await page.click('#w-plain');
+  // The welcome screen stays unfocusable until a frame advances its visibility transition, which can be late on CI.
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('entry-screen')).visibility === 'visible');
   const overWelcome = await tabbed(12);
   assert(overWelcome.includes('welcome') && !overWelcome.some((s) => s.startsWith('page') || s.startsWith('covered') || s.startsWith('w-')),
     `Tab reached the page behind the welcome screen: ${overWelcome}`);
