@@ -3,14 +3,13 @@ import math
 import os
 import bpy
 import bmesh
+from bl_ext.user_default import mpfb
 from bl_ext.user_default.mpfb.services.humanservice import HumanService
 from bl_ext.user_default.mpfb.services.rigservice import RigService
 from bl_ext.user_default.mpfb.entities.objectproperties import HumanObjectProperties
 
-MPFB_TEX_DIR = os.environ.get(
-    "MPFB_TEX_DIR",
-    os.path.expanduser("~/.config/blender/4.2/extensions/user_default/mpfb/data/textures"),
-)
+# Textures ship with the MPFB2 extension, so look where it is installed; MPFB_TEX_DIR overrides.
+MPFB_TEX_DIR = os.environ.get("MPFB_TEX_DIR") or os.path.join(os.path.dirname(mpfb.__file__), "data", "textures")
 
 DEFAULT_PROFILES = {
     "male": {
@@ -133,6 +132,8 @@ def make_skin_mat(name: str, rgb: tuple):
         ramp.inputs["To Max"].default_value = 0.66
         nt.links.new(tex.outputs["Color"], ramp.inputs["Value"])
         nt.links.new(ramp.outputs["Result"], bsdf.inputs["Roughness"])
+    else:
+        print(f"Warning: {sss_tex_path} not found; skin uses a flat roughness. Set MPFB_TEX_DIR to the folder with sss.png.")
     return mat
 
 
