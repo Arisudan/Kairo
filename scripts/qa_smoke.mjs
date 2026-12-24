@@ -1097,6 +1097,35 @@ try {
   results.checks.ragdollOnDemand = { initialRequests: ragdollBeforeRequest ? 1 : 0, requestsAfterInput: ragdollRequests.length };
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
   await mPage.click('#w-nav-community');
+
+  // The way out of the 3D world stays visible, uncovered and finger-sized on phones, both ways up (issue #40).
+  await mPage.evaluate(() => window.__KAIRO__.setManualStepping(false));
+  const exits = [];
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
+    await mPage.setViewportSize({ width, height });
+    for (const mode of ['town', 'adv']) {
+      await mPage.click(`#w-mode-${mode}`);
+      await mPage.waitForTimeout(400);
+      const exit = await mPage.evaluate(() => {
+        const button = document.getElementById('w-plain');
+        const { x, y, width: w, height: h } = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(x + w / 2, y + h / 2);
+        const inside = x >= 0 && y >= 0 && x + w <= window.innerWidth && y + h <= window.innerHeight;
+        return { w, h, inside, uncovered: hit === button, name: button.textContent.trim() };
+      });
+      assert(exit.inside && exit.uncovered && exit.w >= 44 && exit.h >= 44 && exit.name,
+        `Exit button unusable at ${width}x${height} ${mode}: ${JSON.stringify(exit)}`);
+      exits.push(`${width}x${height}-${mode}`);
+    }
+  }
+  await mPage.focus('#w-plain');
+  await mPage.keyboard.press('Shift+Tab');
+  await mPage.keyboard.press('Tab');
+  const ring = await mPage.evaluate(() => `${document.activeElement.id} ${getComputedStyle(document.activeElement).outlineStyle}`);
+  assert(ring === 'w-plain solid', `Exit button has no visible keyboard focus: ${ring}`);
+  await mPage.keyboard.press('Enter');
+  assert(await mPage.evaluate(() => !document.documentElement.classList.contains('world-on')), 'Exit button did not leave the 3D world');
+  results.checks.mobileExit = exits;
   await mCtx.close();
   await browser.close();
 
