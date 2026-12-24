@@ -103,14 +103,15 @@ def sphere(name, location, scale, mat_name, collection):
 
 
 def make_road_module(collection):
-    # 12 m long x 8 m wide: 5 m carriageway + 1.5 m footpath each side.
+    # 12 m long x 9.8 m wide: 5 m carriageway + 2.4 m sidewalks each side.
+    # Keep a 1.5 m pedestrian clear path beside a 0.9 m furniture zone.
     cube("ENV_Road_Asphalt_12x5", (0, 0, 0.02), (12, 5.0, 0.12), "asphalt", collection, 0.035)
     for side in (-1, 1):
         y = side * 3.25
-        cube(f"ENV_Sidewalk_{side}_12x1p5", (0, y, 0.12), (12, 1.5, 0.24), "concrete", collection, 0.04)
+        cube(f"ENV_Sidewalk_{side}_12x1p5", (0, y, 0.12), (12, 2.4, 0.24), "concrete", collection, 0.04)
         cube(f"ENV_Kerb_{side}_12m", (0, side * 2.52, 0.18), (12, 0.16, 0.30), "kerb", collection, 0.025)
         # Simple tactile/edge strip at the building side of the clear path.
-        cube(f"ENV_Sidewalk_Edge_{side}", (0, side * 3.93, 0.245), (12, 0.08, 0.025), "cream", collection, 0.008)
+        cube(f"ENV_Sidewalk_Edge_{side}", (0, side * 4.82, 0.245), (12, 0.08, 0.025), "cream", collection, 0.008)
     # A centred zebra crossing, aligned across the carriageway.
     for index in range(7):
         x = -1.8 + index * 0.6
@@ -156,8 +157,8 @@ def make_planter_and_palm(collection, x, y, suffix):
 
 def make_shopfront(collection):
     # Compact 4.8 m wide x 4.2 m high facade module, intended to sit behind the footpath.
-    x, y = 0.0, 5.25
-    cube("BLD_MarketShop_Plith", (x, y, 0.24), (4.8, 0.32, 0.48), "kerb", collection, 0.04)
+    x, y = 0.0, 6.15
+    cube("BLD_MarketShop_Plinth", (x, y, 0.24), (4.8, 0.32, 0.48), "kerb", collection, 0.04)
     cube("BLD_MarketShop_Wall", (x, y + 0.02, 2.45), (4.8, 0.32, 4.0), "cream", collection, 0.04)
     cube("BLD_MarketShop_Storefront_Glass", (x, y - 0.17, 1.65), (3.0, 0.035, 2.25), "glass", collection, 0.015)
     for dx in (-1.58, 1.58):
@@ -183,10 +184,10 @@ def create_scene(output_path: str):
     scene.collection.children.link(collection)
 
     make_road_module(collection)
-    make_streetlight(collection, -4.6, 3.25, "A")
-    make_streetlight(collection, 4.6, -3.25, "B")
-    make_bench(collection, -2.5, 3.25, "A")
-    make_planter_and_palm(collection, 2.7, 3.25, "A")
+    make_streetlight(collection, -4.6, 4.45, "A")
+    make_streetlight(collection, 4.6, -4.45, "B")
+    make_bench(collection, -2.5, 4.42, "A")
+    make_planter_and_palm(collection, 2.7, 4.48, "A")
     make_shopfront(collection)
 
     # A camera and area light are kept in a separate collection for review renders;
