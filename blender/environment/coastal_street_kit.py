@@ -107,7 +107,7 @@ def make_road_module(collection):
     # Keep a 1.5 m pedestrian clear path beside a 0.9 m furniture zone.
     cube("ENV_Road_Asphalt_12x5", (0, 0, 0.02), (12, 5.0, 0.12), "asphalt", collection, 0.035)
     for side in (-1, 1):
-        y = side * 3.25
+        y = side * 3.70
         cube(f"ENV_Sidewalk_{side}_12x1p5", (0, y, 0.12), (12, 2.4, 0.24), "concrete", collection, 0.04)
         cube(f"ENV_Kerb_{side}_12m", (0, side * 2.52, 0.18), (12, 0.16, 0.30), "kerb", collection, 0.025)
         # Simple tactile/edge strip at the building side of the clear path.
