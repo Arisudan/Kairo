@@ -1,5 +1,5 @@
-# Save as .github/workflows/claude.yml on the main branch.
-# Needs: the Claude GitHub App installed on this repo, and ONE of the two secrets below.
+# Needs: the Claude GitHub App installed on this repo, and the CLAUDE_CODE_OAUTH_TOKEN secret.
+# Start a run by commenting: /claude-run <what to do>
 name: Claude Code
 
 on:
@@ -14,10 +14,10 @@ concurrency:
 
 jobs:
   claude:
-    # Only the repository owner can start a run, so strangers cannot spend your usage.
-    if: contains(github.event.comment.body, '@claude') && github.event.comment.author_association == 'OWNER'
+    # Only the repository owner can start a run. Automations posting as the owner must not write the trigger.
+    if: contains(github.event.comment.body, '/claude-run') && github.event.comment.author_association == 'OWNER'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 30
     permissions:
       contents: write
       pull-requests: write
@@ -25,6 +25,16 @@ jobs:
       id-token: write
       actions: read
     steps:
+      # Fork code must never run next to the token and write access.
+      - name: Refuse fork pull requests
+        if: github.event.issue.pull_request || github.event.pull_request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          fork=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json isCrossRepository -q .isCrossRepository)
+          [ "$fork" = "false" ] || { echo "Fork pull request: not running."; exit 1; }
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
@@ -49,10 +59,8 @@ jobs:
 
       - uses: anthropics/claude-code-action@v1
         with:
-          # Claude subscription token:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Or an API key: delete the line above and remove the # below.
-          # anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          trigger_phrase: '/claude-run'
           claude_args: |
-            --max-turns 250
+            --max-turns 50
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(python:*),Bash(git:*),Bash(ls:*),Bash(mkdir:*),Bash(du:*)"
