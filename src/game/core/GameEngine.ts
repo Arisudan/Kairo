@@ -1369,6 +1369,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
             simClockSec += fixedDt;
             stepFrame(fixedDt, simClockSec, fixedDt * 1000, i < steps - 1);
           }
+          renderer.getContext().getError(); // wait for the GPU, so automation cannot queue frames without limit
           return (window as unknown as Record<string, unknown>).__ARISUDAN_WORLD__;
         },
         setupGateACorridorFixture: () => {
