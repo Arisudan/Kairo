@@ -4,6 +4,7 @@ import { SaveManager } from '../src/game/save/SaveManager.ts';
 import { GameState } from '../src/game/core/GameState.ts';
 import { EventBus } from '../src/game/core/EventBus.ts';
 import { TOWN_ORDERS, TOWN_PLOTS, TOWN_RECIPES, TownshipManager } from '../src/game/economy/TownshipManager.ts';
+import { EconomyManager } from '../src/game/economy/EconomyManager.ts';
 
 class MemoryStorage {
   map = new Map();
@@ -54,4 +55,28 @@ test('a failed save while completing an order pays nothing and can be retried on
   assert.equal(town.completeOrder(order.id).ok, false);
   assert.equal(save.data.currency, coins + order.coinReward);
   assert.ok(TOWN_RECIPES[order.requiredBuildingId]);
+});
+
+
+test('production ready queue survives reload and collection is persisted atomically', () => {
+  const save = new SaveManager();
+  const bus = new EventBus();
+  const state = new GameState(save, bus);
+  const economy = new EconomyManager(state, bus);
+
+  economy.update(12);
+  const queued = economy.getReadyCount('bld_eng_hq');
+  assert.equal(queued, 2);
+
+  const reloadedSave = new SaveManager();
+  const reloadedState = new GameState(reloadedSave, new EventBus());
+  const reloadedEconomy = new EconomyManager(reloadedState, new EventBus());
+  assert.equal(reloadedEconomy.getReadyCount('bld_eng_hq'), queued);
+
+  assert.equal(reloadedEconomy.collect('bld_eng_hq'), queued);
+  const afterCollect = new SaveManager();
+  const afterCollectEconomy = new EconomyManager(new GameState(afterCollect, new EventBus()), new EventBus());
+  assert.equal(afterCollectEconomy.getReadyCount('bld_eng_hq'), 0);
+  assert.equal(afterCollect.data.inventory.electronics, save.data.inventory.electronics + queued);
+  assert.equal(afterCollect.data.currency, save.data.currency + queued * 15);
 });
