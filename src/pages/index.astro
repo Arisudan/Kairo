@@ -421,6 +421,13 @@ import '../styles/map.css';
       progressTrack.style.setProperty('--entry-progress', percent + '%');
       loadingStage.textContent = 'Downloading ' + detail.file + ' · ' + percent + '%';
     });
+    // While the welcome screen covers the page, nothing behind it can be tabbed to or read out.
+    const syncBackground = () => {
+      const covered = document.documentElement.classList.contains('entry-open');
+      document.querySelectorAll<HTMLElement>('.skip, header.bar, #world, #main, footer').forEach((el) => { el.inert = covered; });
+    };
+    new MutationObserver(syncBackground).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    syncBackground();
     const modeToggle = document.getElementById('mode-toggle') as HTMLButtonElement;
     const phone = matchMedia('(max-width: 640px), (pointer: coarse) and (max-height: 500px)');
     const openMenu = () => {
@@ -440,6 +447,7 @@ import '../styles/map.css';
       entry.hidden = true;
       document.documentElement.classList.remove('entry-open', 'world-on');
       modeToggle.hidden = false;
+      syncBackground(); // before focus: the header is still inert until the observer runs
       window.scrollTo(0, 0);
       modeToggle.focus({ preventScroll: true });
     });

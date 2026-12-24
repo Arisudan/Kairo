@@ -315,7 +315,8 @@ html.adventure-on #w-touch { display: none; }
 .c-links .c-action-btn:hover { background: #2d231b; }
 
 /* The default gold outline is nearly invisible on the cream tiles. */
-.world-on :focus-visible { outline-color: var(--red); }
+/* A dark ring with cream on both sides shows up over the sea, the night sky and the cream tiles alike. */
+.world-on :focus-visible:not(.wmap *) { outline: 3px solid #2a2521 !important; outline-offset: 1px !important; box-shadow: 0 0 0 6px #fff6e3 !important; }
 
 
 

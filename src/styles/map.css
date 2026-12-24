@@ -6,7 +6,8 @@
 .wmap-head h2 { margin: 0; font: 800 1.25rem var(--font-body); }
 .wmap-context { margin: 2px 0 0; color: var(--ink-soft); font-size: .86rem; }
 .wmap button { font-family: var(--font-body); color: var(--ink); cursor: pointer; }
-.wmap button:focus-visible, .wmap input:focus-visible { outline: 3px solid var(--red); outline-offset: 1px; }
+/* Drawn inside the button: the scrolling place list cuts off anything outside it. */
+.wmap button:focus-visible, .wmap input:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
 .wmap-close { flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: #f1eadd; font-size: 1.4rem; line-height: 1; }
 .wmap-stage { position: relative; min-height: 0; border-radius: 16px; overflow: hidden; background: #79abb1; }
 .wmap-svg { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; }
