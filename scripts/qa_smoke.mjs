@@ -1276,7 +1276,9 @@ try {
   await pPage.waitForFunction(() => document.activeElement?.matches('#w-card .c-close'));
   let leaked = await escaped();
   assert(leaked.length === 0, `Phone: Tab reached controls behind the card: ${leaked}`);
-  await pPage.screenshot({ path: path.join(OUT, 'focus-card-mobile.png') });
+  // Diagnostic image only, as above.
+  await pPage.screenshot({ path: path.join(OUT, 'focus-card-mobile.png') })
+    .catch((error) => console.warn(`Focus-card screenshot skipped: ${error.message.split('\n')[0]}`));
   await pPage.click('#w-card .c-close');
   await pPage.tap('#w-plain');
   await pPage.click('#mode-toggle');
@@ -1289,7 +1291,9 @@ try {
   await pPage.keyboard.press('Tab');
   const forced = await pPage.evaluate(() => `${document.activeElement.id} ${getComputedStyle(document.activeElement).outlineStyle}`);
   assert(forced === 'w-work solid', `No focus ring in forced colours: ${forced}`);
-  await pPage.screenshot({ path: path.join(OUT, 'focus-forced-colors-mobile.png') });
+  // Diagnostic image only, as above.
+  await pPage.screenshot({ path: path.join(OUT, 'focus-forced-colors-mobile.png') })
+    .catch((error) => console.warn(`Forced-colours screenshot skipped: ${error.message.split('\n')[0]}`));
   await pCtx.close();
   results.checks.mobileExit = exits;
   await browser.close();
