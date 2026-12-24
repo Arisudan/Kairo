@@ -749,6 +749,12 @@ try {
   assert(spoken === (await page.textContent('#w-card .c-title')), `NPC card is named ${spoken}`);
   await page.keyboard.press('Escape');
   assert((await focused()) === 'w-nav-community', `Focus after closing a dialogue went to ${await focused()}`);
+  // With a mouse, nothing keeps focus afterwards, so Space still jumps.
+  await page.click('#w-work');
+  await page.click('#w-about');
+  await inCard();
+  await page.click('#w-card .c-close');
+  assert((await focused()) === 'BODY', `Focus after closing a card with the mouse stayed on ${await focused()}`);
   results.checks.cardFocus = 'ok';
 
   // Adversarial save sanitization & legacy v1 preservation checks
