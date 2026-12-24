@@ -396,7 +396,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   // Drop focus after a mouse or touch click, so Space jumps instead of pressing the button again.
   addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest?.('button');
-    if (e.detail > 0 && btn && document.activeElement === btn) btn.blur();
+    if (e.detail === 0 || !btn) return;
+    // Closing a card or choosing from the World menu also hands focus to another button.
+    const active = document.activeElement as HTMLElement | null;
+    const handedBack = btn.matches('#w-card .c-close') || (active?.id === 'w-work' && !!btn.closest('#w-work-menu'));
+    if (active === btn || (handedBack && active?.tagName === 'BUTTON')) active?.blur();
   });
 
   // Touch Virtual Joystick (Adventure Mode)
