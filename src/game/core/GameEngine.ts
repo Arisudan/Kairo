@@ -1133,6 +1133,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   let firstRenderSent = false;
   let residentsWarmupStarted = false;
+  let debugApi: object | undefined;
+  let debugApiPublished = false;
+  let frame = { rawDtMs: 0, dt: 0, npcUpdateMs: 0 };
   const stepFrame = (dt: number, t: number, rawDtMs: number, skipRender = false) => {
     // Input aggregation
     const forward =
@@ -1249,7 +1252,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       }
     }
 
-    // Built only when something reads it: the GL queries and scene traversals are too costly per frame.
+    // Built once, on first read: the GL queries are too costly to repeat. Values that change are getters.
     const buildDebugApi = () => {
       const gl = renderer.getContext();
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
@@ -1264,12 +1267,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         brand: 'KAIRO',
         tagline: 'Explore. Build. Live.',
         saveKey: 'kairo_save_v1',
-        saveVersion: save.data.version,
-        saveError: save.lastSaveError,
+        get saveVersion() { return save.data.version; },
+        get saveError() { return save.lastSaveError; },
         resetSave: () => save.reset(),
-        islandId: save.data.islandId,
-        hasExistingSave: save.hasExistingSave,
-        migratedFrom: save.migratedFrom,
+        get islandId() { return save.data.islandId; },
+        get hasExistingSave() { return save.hasExistingSave; },
+        get migratedFrom() { return save.migratedFrom; },
         travelToIsland,
       teleportPlayer: (x: number, z: number) => charCtrl.teleport(new Vector3(x, 0.16, z)),
       setPlayerGender: (gender: 'male' | 'female') => setCharacter(gender),
@@ -1299,44 +1302,44 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           const p = projectToScreen(new Vector3(x, y, z));
           return { x: p.x, y: p.y, visible: p.visible };
         },
-        mode: camMgr.currentMode,
-        character: charCtrl.gender,
-        isDriving: vehicleCtrl.isDriving,
-        currency: gameState.currency,
-        reputation: gameState.reputation,
-        timeOfDay: Number(clock.timeOfDay.toFixed(2)),
-        weather: envMgr.weather,
-        activeMission: missions.getActiveMission()?.def.id ?? null,
+        get mode() { return camMgr.currentMode; },
+        get character() { return charCtrl.gender; },
+        get isDriving() { return vehicleCtrl.isDriving; },
+        get currency() { return gameState.currency; },
+        get reputation() { return gameState.reputation; },
+        get timeOfDay() { return Number(clock.timeOfDay.toFixed(2)); },
+        get weather() { return envMgr.weather; },
+        get activeMission() { return missions.getActiveMission()?.def.id ?? null; },
         // Published once per rendered frame, so movement and input are live by now.
         playerPlayable: true,
-        standInReady: charCtrl.isStandInActive,
-        authoredAvatarReady: charCtrl.isAuthoredAvatarReady,
-        authoredAvatarFailed: charCtrl.authoredAvatarFailed,
-        ragdollState: charCtrl.ragdollState,
-        clipCount: charCtrl.getActiveClipNames().length,
-        morphTargets: charCtrl.getActiveMorphNames(),
+        get standInReady() { return charCtrl.isStandInActive; },
+        get authoredAvatarReady() { return charCtrl.isAuthoredAvatarReady; },
+        get authoredAvatarFailed() { return charCtrl.authoredAvatarFailed; },
+        get ragdollState() { return charCtrl.ragdollState; },
+        get clipCount() { return charCtrl.getActiveClipNames().length; },
+        get morphTargets() { return charCtrl.getActiveMorphNames(); },
         triggerRagdoll: () => charCtrl.triggerRagdoll(),
-        rawFrameMs: Number(rawDtMs.toFixed(1)),
-        simDtMs: Number((dt * 1000).toFixed(1)),
-        frameMs: Number((dt * 1000).toFixed(1)),
-        npcUpdateMs,
-        drawCalls: renderer.info.render.calls,
-        triangles: renderer.info.render.triangles,
-        geometries: renderer.info.memory.geometries,
-        textures: renderer.info.memory.textures,
+        get rawFrameMs() { return Number(frame.rawDtMs.toFixed(1)); },
+        get simDtMs() { return Number((frame.dt * 1000).toFixed(1)); },
+        get frameMs() { return Number((frame.dt * 1000).toFixed(1)); },
+        get npcUpdateMs() { return frame.npcUpdateMs; },
+        get drawCalls() { return renderer.info.render.calls; },
+        get triangles() { return renderer.info.render.triangles; },
+        get geometries() { return renderer.info.memory.geometries; },
+        get textures() { return renderer.info.memory.textures; },
         glRenderer,
-        meshCounts: {
+        get meshCounts() { return {
           cityRoots: loadedRoots.reduce((s, r) => s + countMeshes(r), 0),
           npcs: countMeshes(npcMgr.group),
           characters: countMeshes(charCtrl.group),
           traffic: countMeshes(trafficMgr.group),
-        },
-        playerPos: [charCtrl.position.x, charCtrl.position.y, charCtrl.position.z],
-        playerYaw: charCtrl.yaw,
-        playerClip: charCtrl.getCurrentClipName(),
-        partnerPos: charCtrl.getPartnerTransform().position,
-        cars: trafficMgr.cars.map((c) => ({ id: c.id, pos: [Number(c.position.x.toFixed(2)), Number(c.position.z.toFixed(2))] })),
-        npcs: npcMgr.getAll().map((n) => ({
+        }; },
+        get playerPos() { return [charCtrl.position.x, charCtrl.position.y, charCtrl.position.z]; },
+        get playerYaw() { return charCtrl.yaw; },
+        get playerClip() { return charCtrl.getCurrentClipName(); },
+        get partnerPos() { return charCtrl.getPartnerTransform().position; },
+        get cars() { return trafficMgr.cars.map((c) => ({ id: c.id, pos: [Number(c.position.x.toFixed(2)), Number(c.position.z.toFixed(2))] })); },
+        get npcs() { return npcMgr.getAll().map((n) => ({
           id: n.def.id,
           name: n.def.name,
           archetype: n.def.archetype,
@@ -1347,7 +1350,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           stuckCount: n.stuckCount,
           repathCount: n.repathCount,
           destinationsReached: n.destinationsReached,
-        })),
+        })); },
         setManualStepping: (enabled: boolean) => {
           manualStepping = enabled;
           if (!enabled && rafId === 0) {
@@ -1441,8 +1444,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       };
       return apiObj;
     };
-    for (const name of ['__KAIRO__', '__ARISUDAN_WORLD__']) {
-      Object.defineProperty(window, name, { configurable: true, get: buildDebugApi });
+    frame = { rawDtMs, dt, npcUpdateMs };
+    if (!debugApiPublished) {
+      debugApiPublished = true;
+      for (const name of ['__KAIRO__', '__ARISUDAN_WORLD__']) {
+        Object.defineProperty(window, name, { configurable: true, get: () => (debugApi ??= buildDebugApi()) });
+      }
     }
 
     // Periodic save
