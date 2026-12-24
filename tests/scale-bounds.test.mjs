@@ -44,8 +44,8 @@ function measure(path, only = /./) {
   return box.getSize(new Vector3());
 }
 
-// Checks measured out of range today, deferred to Phase 1: reported, but they do not fail the run.
-// Every other check is a normal assertion. Remove an entry when its model is resized.
+// Misses deferred to Phase 1. A listed check is a todo only while its measurement is out of
+// range; in range, or when the model cannot be measured, it passes or fails like any other.
 const KNOWN_MISSES = new Set([
   'characters/male.glb height',
   'characters/female.glb height',
@@ -68,10 +68,13 @@ function check(label, target, read) {
   const [min, max] = Array.isArray(target)
     ? target
     : [target * (1 - SCALE_TOLERANCE), target * (1 + SCALE_TOLERANCE)];
-  const todo = KNOWN_MISSES.has(label) && 'Phase 1: real-world scale';
-  test(`${label} is ${[target].flat().join('-')} m`, { todo }, () => {
+  test(`${label} is ${[target].flat().join('-')} m`, (t) => {
     const actual = read();
-    assert.ok(actual >= min && actual <= max, `measured ${actual.toFixed(3)} m`);
+    const inRange = actual >= min && actual <= max;
+    const report = `measured ${actual.toFixed(3)} m, want ${min.toFixed(3)}-${max.toFixed(3)} m`;
+    t.diagnostic(report);
+    if (!inRange && KNOWN_MISSES.has(label)) t.todo(`Phase 1: ${report}`);
+    assert.ok(inRange, report);
   });
 }
 
