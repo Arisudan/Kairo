@@ -163,6 +163,8 @@ Treat this as a target data contract, not a claim that the implementation alread
 
 ### 3.3 Aviation District / Island
 
+Planned for Phase 5 of the world upgrade; the current game has no aviation district.
+
 **Purpose:** Airport, hangars, maintenance workshops and transport.
 
 Possible experiences: aircraft displays, delivery dispatch and airport transport. Drones were removed from KAIRO; do not reintroduce them.

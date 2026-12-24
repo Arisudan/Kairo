@@ -60,9 +60,9 @@ export const NPC_REGISTRY: NPCDef[] = [
     dialogueId: 'eng_lead',
   },
   {
-    id: 'npc_hangar_tech',
+    id: 'npc_depot_tech',
     name: 'Meera',
-    role: 'Flight Operations Researcher',
+    role: 'Logistics Researcher',
     category: 'researcher',
     archetype: 'npc_female_res',
     skinColor: 0xc29070,
@@ -78,7 +78,7 @@ export const NPC_REGISTRY: NPCDef[] = [
       { action: 'walk', target: [10.8, -0.4], duration: 1.0 },
       { action: 'look', target: [10.8, -0.4], duration: 3.5, faceYaw: 0.0 },
     ],
-    dialogueId: 'hangar_tech',
+    dialogueId: 'depot_tech',
   },
   {
     id: 'npc_resident_park',

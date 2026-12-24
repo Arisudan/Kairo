@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
-import { CHARACTER_HEIGHT_M, SCALE_TOLERANCE, VEHICLE_LENGTH_M } from '../src/game/world/scale.ts';
+import {
+  BUILDING_M,
+  CHARACTER_HEIGHT_M,
+  RESIDENT_HEIGHT_M,
+  SCALE_TOLERANCE,
+  STREET_M,
+  VEHICLE_LENGTH_M,
+} from '../src/game/world/scale.ts';
 
 // Reads the glTF JSON only, so textured and skinned models measure without a browser.
 function readGltf(path) {
@@ -10,7 +17,8 @@ function readGltf(path) {
   return JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
 }
 
-function measure(path) {
+// The size of everything in the model, or of the nodes whose names match.
+function measure(path, only = /./) {
   const gltf = readGltf(path);
   const box = new Box3();
   const visit = (index, parent) => {
@@ -23,7 +31,7 @@ function measure(path) {
           new Vector3(...(node.scale ?? [1, 1, 1])),
         );
     const world = parent.clone().multiply(local);
-    if (node.mesh !== undefined) {
+    if (node.mesh !== undefined && only.test(node.name ?? '')) {
       for (const primitive of gltf.meshes[node.mesh].primitives) {
         const { min, max } = gltf.accessors[primitive.attributes.POSITION];
         box.union(new Box3(new Vector3(...min), new Vector3(...max)).applyMatrix4(world));
@@ -32,19 +40,46 @@ function measure(path) {
     for (const child of node.children ?? []) visit(child, world);
   };
   for (const root of gltf.scenes[gltf.scene ?? 0].nodes) visit(root, new Matrix4());
-  assert.ok(!box.isEmpty(), `${path} has no geometry`);
+  assert.ok(!box.isEmpty(), `${path} has no geometry matching ${only}`);
   return box.getSize(new Vector3());
 }
 
-const check = (path, axis, target) =>
-  // Known failures until Phase 1 resizes the world: reported, but they do not fail the run.
-  test(`${path} is ${target} m along ${axis}`, { todo: 'Phase 1: real-world scale' }, () => {
-    const actual = measure(path)[axis];
-    assert.ok(Math.abs(actual - target) <= target * SCALE_TOLERANCE, `measured ${actual.toFixed(3)} m`);
-  });
+// Known failures until Phase 1 resizes the world: reported, but they do not fail the run.
+const todo = { todo: 'Phase 1: real-world scale' };
 
-for (const [path, height] of Object.entries(CHARACTER_HEIGHT_M)) check(path, 'y', height);
-for (const [path, length] of Object.entries(VEHICLE_LENGTH_M)) check(path, 'z', length);
+function check(label, target, read) {
+  const [min, max] = Array.isArray(target)
+    ? target
+    : [target * (1 - SCALE_TOLERANCE), target * (1 + SCALE_TOLERANCE)];
+  test(`${label} is ${[target].flat().join('-')} m`, todo, () => {
+    const actual = read();
+    assert.ok(actual >= min && actual <= max, `measured ${actual.toFixed(3)} m`);
+  });
+}
+
+for (const [path, height] of Object.entries(CHARACTER_HEIGHT_M)) check(`${path} height`, height, () => measure(path).y);
+for (const path of ['npc_base', 'npc_female_casual', 'npc_female_res', 'npc_male_eng', 'npc_male_senior']) {
+  check(`${path} height`, RESIDENT_HEIGHT_M, () => measure(`npcs/${path}.glb`).y);
+}
+for (const [path, length] of Object.entries(VEHICLE_LENGTH_M)) check(`${path} length`, length, () => measure(path).z);
+
+const city = (part) => measure('engineering.glb', part);
+const roadWidth = () => {
+  const size = city(/^ENG_Road_Front_Asphalt/);
+  return Math.min(size.x, size.z);
+};
+check('door height', BUILDING_M.doorHeight, () => city(/^CS_Door/).y);
+check('kerb height', STREET_M.kerbHeight, () => city(/^ENG_Curb/).y);
+check('entrance riser height', STREET_M.stairRiserHeight, () => city(/^HQ_Step/).y);
+check('railing height', STREET_M.railingHeight, () => city(/^Bal_/).y);
+check('streetlight height', STREET_M.streetlightHeight, () => city(/^SL_/).y);
+check('mature tree height', STREET_M.matureTreeHeight, () => city(/^ASSET_Tree_Oak_/).y);
+check('lane width', STREET_M.laneWidth, () => roadWidth() / 2);
+
+// Targets with no separate part in any model to measure yet.
+test(`storey height is ${BUILDING_M.storeyHeight.join('-')} m, or ${BUILDING_M.tallStoreyHeight} m`, { todo: 'no storey part to measure' });
+test(`a two-storey house is ${BUILDING_M.twoStoreyHouseHeight.join('-')} m`, { todo: 'houses are built in code' });
+test(`pavement width is ${STREET_M.pavementWidth.join('-')} m`, { todo: 'no pavement part to measure' });
 
 test('the city models load and carry no drone parts', () => {
   for (const path of ['engineering.glb', 'robotics.glb']) {
@@ -52,4 +87,24 @@ test('the city models load and carry no drone parts', () => {
     const names = readGltf(path).nodes.map((node) => node.name ?? '');
     assert.deepEqual(names.filter((name) => /UAV|Quadrotor|Drone|Cage_|TestCage/i.test(name)), [], path);
   }
+});
+
+test('no drone or helipad remnant in the sources or models, apart from the save migration key', () => {
+  const root = new URL('../', import.meta.url);
+  const hits = [];
+  for (const dir of ['src', 'scripts', 'public']) {
+    for (const file of readdirSync(new URL(dir, root), { recursive: true })) {
+      const path = `${dir}/${String(file).replaceAll('\\', '/')}`;
+      if (!/\.(ts|mjs|js|astro|json|css|glb|svg|md|html)$/.test(path)) continue;
+      let text = readFileSync(new URL(path, root)).toString('latin1');
+      // Skip binary model data: only the glTF JSON names things.
+      if (path.endsWith('.glb')) text = JSON.stringify(readGltf(path.replace('public/models/', '')));
+      text = text.replaceAll('bld_uav_hangar', '');
+      // The smoke test names the removed pin to check that it stays gone.
+      if (path === 'scripts/qa_smoke.mjs') text = text.replaceAll('data-id="drone15"', '');
+      const found = text.match(/drone|uav|quadrotor|helipad/i);
+      if (found) hits.push(`${path}: ${found[0]}`);
+    }
+  }
+  assert.deepEqual(hits, []);
 });

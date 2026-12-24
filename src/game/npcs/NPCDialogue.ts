@@ -12,9 +12,9 @@ export const NPC_DIALOGUES: Record<string, DialogueEntry> = {
     hint: 'Inspect the Survey Planning Deck',
     pinId: 'sweepsar',
   },
-  hangar_tech: {
-    greeting: 'Mind your step around the helipad!',
-    body: 'The hangar keeps the airfield running. Most repairs start at the field workbench.',
+  depot_tech: {
+    greeting: 'Mind your step around the yard!',
+    body: 'The depot keeps the township’s vehicles running. Most repairs start at the field workbench.',
     hint: 'Inspect the Field Workbench',
     pinId: 'toolkit',
   },
@@ -24,17 +24,17 @@ export const NPC_DIALOGUES: Record<string, DialogueEntry> = {
   },
   gardener: {
     greeting: 'Keeping the pocket park green and tidy!',
-    body: 'The corner studio across the plaza is Ground Control. They watch every flight from there.',
+    body: 'The corner studio across the plaza is Ground Control. They keep an eye on the whole township from there.',
     hint: 'Inspect the Ground Control Studio',
     pinId: 'walle',
   },
   harbour_worker: {
     greeting: 'Dock checks are looking clear today.',
-    body: 'Soon, inter-island passenger ships will connect this waterfront to the Research, Open Source, Aviation, and Innovation islands.',
+    body: 'Soon, inter-island passenger ships will connect this waterfront to the Research, Open Source, and Innovation islands.',
   },
   student: {
     greeting: 'Hey! Heading over to the Robotics yard?',
-    body: 'Check out the electronics workstation by the hangar—that’s the Field Workbench, where repairs get sorted.',
+    body: 'Check out the electronics workstation by the depot—that’s the Field Workbench, where repairs get sorted.',
     hint: 'Inspect the Field Workbench',
     pinId: 'toolkit',
   },
@@ -44,6 +44,6 @@ export const NPC_DIALOGUES: Record<string, DialogueEntry> = {
   },
   maintenance: {
     greeting: 'All streetlights are calibrated.',
-    body: 'If a lamp is out near the hangar, that one is on my list.',
+    body: 'If a lamp is out near the depot, that one is on my list.',
   },
 };

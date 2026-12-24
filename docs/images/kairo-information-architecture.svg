@@ -50,8 +50,8 @@
  <text x="82" y="68" fill="#fff" font-family="Arial,sans-serif" font-size="28" font-weight="700">Exhibits</text>
  <text x="28" y="112" fill="#93b2c8" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="2">DISCOVER PLACES IN THE WORLD</text>
  <rect x="25" y="137" width="405" height="66" rx="12" fill="#1d3b53"/>
- <text x="45" y="164" fill="#fff" font-family="Arial,sans-serif" font-size="17" font-weight="700">Aviation hangar</text>
- <text x="45" y="186" fill="#a9c0d0" font-family="Arial,sans-serif" font-size="13">Aircraft bays · maintenance workshop</text>
+ <text x="45" y="164" fill="#fff" font-family="Arial,sans-serif" font-size="17" font-weight="700">Transport depot</text>
+ <text x="45" y="186" fill="#a9c0d0" font-family="Arial,sans-serif" font-size="13">Vehicle bays · maintenance workshop</text>
  <rect x="25" y="215" width="405" height="66" rx="12" fill="#1d3b53"/>
  <text x="45" y="242" fill="#fff" font-family="Arial,sans-serif" font-size="17" font-weight="700">Research laboratory</text>
  <text x="45" y="264" fill="#a9c0d0" font-family="Arial,sans-serif" font-size="13">Robotics · vision · SLAM demonstrations</text>

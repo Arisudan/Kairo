@@ -1,35 +1,50 @@
 # Performance baseline
 
 Measured 2026-12-24 on the production build (`npm run build`, `astro preview`) in headless
-Chromium with SwiftShader, 12 s after the authored avatar was ready, default Town View,
-from `window.__KAIRO__` (`drawCalls`, `triangles`, `geometries`, `textures`) and the sum of
-response body sizes. Each figure is a single run, so animated objects move it slightly.
-Frame rate is not recorded: a software renderer says nothing about real hardware.
+Chromium with SwiftShader, from `window.__KAIRO__` (`drawCalls`, `triangles`, `textures`).
+"Before" is `main` at bd450ed. "After" is Phase 0: drones and helipad removed. Each figure
+is a single run. Frame rate is not recorded: a software renderer says nothing about real
+hardware.
 
-"Before" is `main` at bd450ed. "After" is that commit with the drones removed.
+## At the first playable frame
+
+Sampled when `window.__KAIRO_STARTUP__` appears, with a seeded save in each mode. Bytes are
+its `transferBytes` (everything fetched before first play). The scene is still filling in at
+this point, so draw calls and triangles swing with load timing (see 390x844 Town View);
+use the settled figures below to compare geometry.
+
+| Viewport, mode | Draw calls | Triangles | Textures | Bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 1440x900 Town, before | 512 | 100,870 | 8 | 17,440,242 |
+| 1440x900 Town, after | 561 | 103,310 | 8 | 17,077,378 |
+| 1440x900 Adventure, before | 371 | 83,626 | 7 | 17,440,242 |
+| 1440x900 Adventure, after | 345 | 79,066 | 6 | 17,077,378 |
+| 390x844 Town, before | 432 | 65,398 | 7 | 17,440,242 |
+| 390x844 Town, after | 492 | 92,038 | 7 | 17,077,378 |
+| 390x844 Adventure, before | 321 | 78,370 | 6 | 17,440,242 |
+| 390x844 Adventure, after | 311 | 76,158 | 6 | 17,077,378 |
+
+## Settled Town View
+
+12 s after the authored avatar was ready. Bytes are the sum of response bodies. The desktop
+and phone runs do not finish loading the same models in that window, so compare each
+viewport only with itself.
 
 | 1440x900 | Before | After |
 | --- | ---: | ---: |
-| Draw calls | 813 | 757 |
-| Triangles | 428,426 | 370,634 |
-| Geometries | 408 | 376 |
-| Textures | 111 | 85 |
-| Requests | 31 | 31 |
-| Downloaded bytes | 43,356,837 | 43,012,194 |
-| of which GLB | 41,319,812 | 40,975,492 |
+| Draw calls | 813 | 799 |
+| Triangles | 428,426 | 421,794 |
+| Textures | 111 | 111 |
+| Downloaded bytes | 43,356,837 | 42,993,898 |
+| of which GLB | 41,319,812 | 40,957,236 |
 
 | 390x844 | Before | After |
 | --- | ---: | ---: |
-| Draw calls | 781 | 768 |
-| Triangles | 470,526 | 464,098 |
-| Geometries | 443 | 432 |
+| Draw calls | 781 | 765 |
+| Triangles | 470,526 | 463,726 |
 | Textures | 132 | 132 |
-| Requests | 35 | 35 |
-| Downloaded bytes | 57,346,557 | 57,001,914 |
-| of which GLB | 55,345,996 | 55,001,676 |
-
-The desktop and phone runs do not finish loading the same set of models within the window,
-so compare each viewport only with itself.
+| Downloaded bytes | 57,346,557 | 56,983,618 |
+| of which GLB | 55,345,996 | 54,983,420 |
 
 Smoke-test startup profile after the change (1920x1080, 4x CPU slowdown, 20 Mbps, 100 ms):
-time to first playable 4.9 s cold and 1.5 s warm (median).
+time to first playable 4.9 s cold and 1.6 s warm (median).

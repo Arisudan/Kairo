@@ -21,8 +21,8 @@ export const TOWN_BUILDINGS: BuildingDef[] = [
     maxQueue: 4,
   },
   {
-    id: 'bld_hangar',
-    name: 'Airfield Hangar',
+    id: 'bld_depot',
+    name: 'Transport Depot',
     produces: 'components',
     intervalSec: 14,
     position: new Vector3(13.5, 0.2, -1.8),
@@ -55,7 +55,7 @@ export class EconomyManager {
     private readonly bus: EventBus,
   ) {
     // Saved, so that reloading neither refills nor drops what is waiting to be collected.
-    this.readyQueue = { ...(state.readyQueue ?? { bld_eng_hq: 1, bld_hangar: 1, bld_workshop: 1, bld_harbour: 1 }) };
+    this.readyQueue = { ...(state.readyQueue ?? { bld_eng_hq: 1, bld_depot: 1, bld_workshop: 1, bld_harbour: 1 }) };
   }
 
   getReadyCount(buildingId: string): number {

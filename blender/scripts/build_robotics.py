@@ -167,18 +167,6 @@ def build_hangar(col, lib_path: str, ox: float, oy: float, oz: float):
     place_asset(lib_path, "ASSET_HVAC", sub, "Hangar_HVAC", (ox + 1.1, oy + 0.3, oz + 2.52), scale=0.75)
 
 
-def build_helipad(col, ox: float, oy: float, oz: float):
-    sub = ensure_collection("ROB_Helipad", col)
-    add_box(sub, "Pad_Base", (3.4, 3.4, 0.06), (ox, oy, oz + 0.03), "MAT_ConcreteDark", bevel=0.015)
-    add_box(sub, "Pad_RimN", (3.0, 0.12, 0.02), (ox, oy + 1.46, oz + 0.065), "MAT_AccentGold")
-    add_box(sub, "Pad_RimS", (3.0, 0.12, 0.02), (ox, oy - 1.46, oz + 0.065), "MAT_AccentGold")
-    add_box(sub, "Pad_RimE", (0.12, 3.0, 0.02), (ox + 1.46, oy, oz + 0.065), "MAT_AccentGold")
-    add_box(sub, "Pad_RimW", (0.12, 3.0, 0.02), (ox - 1.46, oy, oz + 0.065), "MAT_AccentGold")
-    add_box(sub, "Pad_HL", (0.20, 1.3, 0.02), (ox - 0.45, oy, oz + 0.068), "MAT_RoadWhite")
-    add_box(sub, "Pad_HR", (0.20, 1.3, 0.02), (ox + 0.45, oy, oz + 0.068), "MAT_RoadWhite")
-    add_box(sub, "Pad_HBar", (1.10, 0.20, 0.02), (ox, oy, oz + 0.068), "MAT_RoadWhite")
-
-
 def add_marker_anchor(col, name: str, loc):
     empty = bpy.data.objects.new(name, None)
     empty.empty_display_type = "PLAIN_AXES"
@@ -240,9 +228,6 @@ def build_robotics_district():
 
     # Main Hangar (north-east)
     build_hangar(root, lib_path, cx + 1.8, 3.2, 0.15)
-
-    # Helipad
-    build_helipad(root, cx - 2.6, -1.2, 0.15)
 
     # Outdoor robotics engineering workstation + rack + storage (field workbench)
     place_asset(lib_path, "ASSET_Workstation", root, "ROB_Toolkit_Bench", (cx - 3.0, 2.8, 0.15), rot_z=-0.35)

@@ -22,7 +22,7 @@ const DEFAULT_SAVE: SaveData = {
   inventory: { wood: 4, planks: 0, metal: 2, electronics: 1 },
   buildingLevels: {
     bld_eng_hq: 1,
-    bld_hangar: 1,
+    bld_depot: 1,
     bld_workshop: 1,
     bld_harbour: 1,
   },
@@ -46,7 +46,7 @@ const MAX_BUILDING_LEVEL = 10;
 const MAX_ARRAY_ITEMS = 64;
 const MAX_READY = 99;
 // Building ids that were renamed; older saves keep their level and waiting goods under the new id.
-const RENAMED_BUILDINGS: Record<string, string> = { bld_uav_hangar: 'bld_hangar' };
+const RENAMED_BUILDINGS: Record<string, string> = { bld_uav_hangar: 'bld_depot' };
 
 function renameBuildings(v: unknown): Record<string, unknown> | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
@@ -107,7 +107,7 @@ export class SaveManager {
       }
     }
 
-    const allowedBuildingIds = ['bld_eng_hq', 'bld_hangar', 'bld_workshop', 'bld_harbour'] as const;
+    const allowedBuildingIds = ['bld_eng_hq', 'bld_depot', 'bld_workshop', 'bld_harbour'] as const;
     const buildingLevels: Record<string, number> = { ...DEFAULT_SAVE.buildingLevels };
     const savedLevels = renameBuildings(rawParsed.buildingLevels);
     if (savedLevels) {

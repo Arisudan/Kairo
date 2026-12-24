@@ -7,7 +7,7 @@ export const ISLAND_REGISTRY: IslandConfig[] = [
   {
     id: 'main_city',
     name: 'KAIRO Central',
-    description: 'Civic plaza, Aviation District, Sawmill, and town construction plots',
+    description: 'Civic plaza, Robotics Yard, Sawmill, and town construction plots',
     models: WORLD_MODELS,
     spawn: [-1.2, 0.16, 2.2],
     requiredStamps: 0,

@@ -5,7 +5,7 @@ const IGNORED_STATIC_PREFIXES = [
   'ENG_EarthBase', 'ENG_WaterStep', 'ENG_Curb', 'ENG_Plaza', 'ENG_ParkRetain', 'ENG_ParkLawn',
   'ENG_ParkHill', 'ENG_Stepping', 'ENG_Tuft', 'ENG_Pebble', 'ENG_Road_',
   'ROB_EarthBase', 'ROB_WaterStep', 'ROB_Curb', 'ROB_Plaza', 'ROB_Road_', 'ROB_TestLawn',
-  'ROB_Tuft', 'ROB_Pebble', 'Pad_',
+  'ROB_Tuft', 'ROB_Pebble',
   'MARKER_', 'Hangar_Floor', 'Pier_',
 ];
 

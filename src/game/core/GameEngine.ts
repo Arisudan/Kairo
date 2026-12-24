@@ -316,7 +316,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   const districts: DistrictDef[] = [
     { id: 'engineering', name: 'Engineering', center: new Vector3(0, 1.0, 0), pillPos: new Vector3(0, 0.2, 6.2), zoom: 1.05 },
-    { id: 'robotics', name: 'Robotics', center: new Vector3(13.0, 1.0, 0), pillPos: new Vector3(13.0, 0.2, 6.2), zoom: 1.08 },
+    { id: 'robotics', name: 'Robotics Yard', center: new Vector3(13.0, 1.0, 0), pillPos: new Vector3(13.0, 0.2, 6.2), zoom: 1.08 },
     { id: 'contributor', name: 'Contributor Island', center: new Vector3(30.5, 1.0, 2.1), pillPos: new Vector3(30.5, 0.2, 6.2), zoom: 1.05 },
   ];
 

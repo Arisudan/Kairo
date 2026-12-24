@@ -48,14 +48,14 @@ test('every city pin names a district that exists', () => {
 });
 
 test('places take district, island and status from the registries', () => {
-  assert.equal(bench.district, 'Aviation District');
+  assert.equal(bench.district, 'Robotics Yard');
   assert.equal(bench.status, 'implemented');
   assert.equal(lab.status, 'planned');
   assert.deepEqual([plot.district, plot.islandId, plot.status], ['Contributor Island', 'contributor_island', 'implemented']);
 });
 
 test('search matches place and district names, ignoring case', () => {
-  assert.deepEqual(map.filterPlaces(places, ' aviation ').map((p) => p.id), ['toolkit']);
+  assert.deepEqual(map.filterPlaces(places, ' robotics yard ').map((p) => p.id), ['toolkit']);
   assert.deepEqual(map.filterPlaces(places, 'PLOT').map((p) => p.id), ['plot_x']);
   assert.equal(map.filterPlaces(places, '').length, 3);
   assert.equal(map.filterPlaces(places, 'harbourside').length, 0);

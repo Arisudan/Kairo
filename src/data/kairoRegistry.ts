@@ -22,7 +22,7 @@ export type KairoExhibitDef = {
 
 export const KAIRO_DISTRICTS: KairoDistrictDef[] = [
   { id: 'kairo_central', name: 'KAIRO Central', theme: 'Civic plaza, town ops, residential & road network', status: 'implemented' },
-  { id: 'aviation', name: 'Aviation District', theme: 'Hangar, helipad & flight operations', status: 'implemented' },
+  { id: 'robotics_yard', name: 'Robotics Yard', theme: 'Transport depot, field workbench & ground robots', status: 'implemented' },
   { id: 'research', name: 'Research District', theme: 'Visual SLAM, ROS 2, edge-AI & computer-vision labs', status: 'planned' },
   { id: 'industrial', name: 'Industrial District', theme: 'Factories, resource production chains & deliveries', status: 'planned' },
   { id: 'innovation', name: 'Innovation District', theme: 'Open-source studios, infotainment & hardware demos', status: 'planned' },
@@ -40,7 +40,7 @@ export const PIN_DISTRICTS: Record<string, string> = Object.fromEntries([
   ['sweepsar', 'kairo_central'],
   ['walle', 'kairo_central'],
   ['ieee', 'kairo_central'],
-  ['toolkit', 'aviation'],
+  ['toolkit', 'robotics_yard'],
   ['slam', 'research'],
   ['stack', 'industrial'],
   ['embedded', 'innovation'],

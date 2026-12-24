@@ -377,6 +377,7 @@ try {
     await page.evaluate((p) => window.__KAIRO__.teleportPlayer(p[0], p[2]), start);
     await page.click('#w-mode-adv');
     await page.click('#w-map-open');
+    assert((await page.locator('#w-map .wmap-list button[data-id="drone15"]').count()) === 0, 'The removed pin is still listed');
     await page.click('#w-map .wmap-list button[data-id="toolkit"]');
     await page.click('#w-map .wmap-go');
     await page.evaluate(() => window.__KAIRO__.stepSimulation(20, 0.05));
@@ -737,8 +738,8 @@ try {
   await page.evaluate(() => window.__KAIRO__.stepSimulation(120, 0.1));
   assert(Number(await harbourCount()) >= 1, 'Expected harbour count to refresh with the panel open');
 
-  // Collect Airfield Hangar components + deliver electronics + upgrade facility check
-  await page.click('[data-collect="bld_hangar"]');
+  // Collect Transport Depot components + deliver electronics + upgrade facility check
+  await page.click('[data-collect="bld_depot"]');
   await page.click('#w-deliver-btn');
   await page.click('[data-upgrade="bld_eng_hq"]');
   const afterEco = await page.evaluate(() => window.__KAIRO__.township.getState());
@@ -855,7 +856,7 @@ try {
       currency: -50,
       reputation: 'NaN',
       inventory: { wood: 'hack', planks: -3, components: 1e12, hacked_item: 99 },
-      buildingLevels: { bld_hangar: 999999, bld_hacked: 99 },
+      buildingLevels: { bld_depot: 999999, bld_hacked: 99 },
       plots: {
         plot_town_01: { buildingId: 'bogus_bld', stage: 'built' },
         plot_town_02: { buildingId: 'town_cottage', stage: 'built' },
@@ -892,7 +893,7 @@ try {
   assert(sanitized.playerPos.every((n) => typeof n === 'number' && Number.isFinite(n)), 'Expected finite position vector');
   assert(sanitized.township.currency === 0 && sanitized.township.reputation === 10, 'Expected currency clamped to 0 and NaN rep fallback to default 10');
   assert(sanitized.township.inventory.wood === 4 && sanitized.township.inventory.planks === 0 && sanitized.township.inventory.components === 9999 && !('hacked_item' in sanitized.township.inventory), 'Expected polluted inventory sanitized and components clamped to 9999');
-  assert(sanitized.rawSave.buildingLevels?.bld_hangar === 10 && !('bld_hacked' in (sanitized.rawSave.buildingLevels || {})), 'Expected buildingLevels clamped to 10 and invalid stripped');
+  assert(sanitized.rawSave.buildingLevels?.bld_depot === 10 && !('bld_hacked' in (sanitized.rawSave.buildingLevels || {})), 'Expected buildingLevels clamped to 10 and invalid stripped');
   assert(sanitized.township.plots.plot_town_01.stage === 'empty' && sanitized.township.plots.plot_town_02.stage === 'built' && !('plot_hacked' in sanitized.township.plots), 'Expected invalid plot sanitized while valid built plot preserved');
   assert(Math.abs(sanitized.rawSave.yaw) <= Math.PI && Math.abs(sanitized.rawSave.partnerYaw) <= Math.PI, 'Expected yaw wrapped to [-PI, PI]');
   assert(
