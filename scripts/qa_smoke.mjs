@@ -246,6 +246,8 @@ try {
   assert(prePlayHeavy.length === 0, `Heavy game assets requested before Play: ${prePlayHeavy.join(', ')}`);
   results.checks.entryShell = { visibleBeforePlay: true, heavyRequestsBeforePlay: prePlayHeavy.length };
   await enterGame(page);
+  // The three placeholder cars are 18 meshes; the authored models replace them with more.
+  await page.waitForFunction(() => window.__KAIRO__.meshCounts.traffic > 18, null, { timeout: 30000 });
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
 
   // A first render is only "first playable" if player input already moves the explorer.

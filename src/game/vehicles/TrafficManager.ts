@@ -1,4 +1,5 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three';
+import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { CITY_ROAD_LANES, type RoadLane } from './RoadNetwork';
@@ -7,7 +8,7 @@ export type TrafficCar = {
   id: string;
   kind: 'sedan' | 'hatchback' | 'van' | 'taxi';
   group: Group;
-  wheels: Mesh[];
+  wheels: Object3D[];
   lane: RoadLane;
   wpIdx: number;
   position: Vector3;
@@ -52,6 +53,23 @@ export function createStylizedCarMesh(colorHex: number, kind: TrafficCar['kind']
   return { group: g, wheels };
 }
 
+/** Replace a car's placeholder boxes with its authored model; `wheels` keeps the FL, FR, RL, RR order. */
+export function applyCarModel(car: Pick<TrafficCar, 'group' | 'wheels'>, model: Object3D) {
+  const wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'].map((name) => model.getObjectByName(name));
+  if (wheels.some((w) => !w)) throw new Error('vehicle model is missing a wheel');
+  model.traverse((o) => {
+    if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+  });
+  car.group.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    o.geometry.dispose();
+    (o.material as MeshStandardMaterial).dispose();
+  });
+  car.group.clear();
+  car.group.add(model);
+  car.wheels = wheels as Object3D[];
+}
+
 export class TrafficManager {
   readonly group = new Group();
   readonly cars: TrafficCar[] = [];
@@ -85,6 +103,17 @@ export class TrafficManager {
       });
       phys.syncKinematicVehicle(s.id, start.x, start.y + 0.32, start.z, 0);
     }
+  }
+
+  /** Load the authored models; a car whose model fails keeps its placeholder. */
+  async loadModels(loader: Pick<GLTFLoader, 'loadAsync'>, base: string) {
+    await Promise.all(this.cars.map(async (car) => {
+      try {
+        applyCarModel(car, (await loader.loadAsync(`${base}/models/vehicles/${car.kind}.glb`)).scene);
+      } catch (error) {
+        console.warn(`KAIRO: keeping the placeholder ${car.kind}`, error);
+      }
+    }));
   }
 
   getNearestAvailable(pos: Vector3, maxDist = 2.6): TrafficCar | null {

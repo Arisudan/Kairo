@@ -281,6 +281,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   envMgr.registerWorldObjects(loadedRoots);
   batchStaticCityMeshes(loadedRoots);
   trafficMgr.init(physWorld);
+  void trafficMgr.loadModels(loader, cleanBase); // not awaited: the placeholders drive until the models arrive
   scene.add(trafficMgr.group);
   scene.add(charCtrl.group);
   scene.add(npcMgr.group);
