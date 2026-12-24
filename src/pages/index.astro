@@ -421,7 +421,10 @@ import '../styles/map.css';
       progressTrack.style.setProperty('--entry-progress', percent + '%');
       loadingStage.textContent = 'Downloading ' + detail.file + ' · ' + percent + '%';
     });
-    document.addEventListener('kairo:open-menu', () => {
+    const modeToggle = document.getElementById('mode-toggle') as HTMLButtonElement;
+    const phone = matchMedia('(max-width: 640px), (pointer: coarse) and (max-height: 500px)');
+    const openMenu = () => {
+      modeToggle.hidden = true;
       entry.hidden = false;
       entry.classList.remove('is-exiting', 'is-loading');
       document.documentElement.classList.add('entry-open');
@@ -430,6 +433,19 @@ import '../styles/map.css';
         showWelcome();
         playButton.textContent = 'Resume KAIRO →';
       }
+    };
+    // On phones the welcome screen would cover the whole page, so leaving the world shows the page itself.
+    document.addEventListener('kairo:open-menu', () => {
+      if (!phone.matches) return openMenu();
+      entry.hidden = true;
+      document.documentElement.classList.remove('entry-open', 'world-on');
+      modeToggle.hidden = false;
+      window.scrollTo(0, 0);
+      modeToggle.focus({ preventScroll: true });
+    });
+    modeToggle.addEventListener('click', () => {
+      openMenu();
+      playButton.focus({ preventScroll: true });
     });
 
     const startGame = async () => {
