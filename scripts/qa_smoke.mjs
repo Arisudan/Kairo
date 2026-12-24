@@ -1124,9 +1124,53 @@ try {
   const ring = await mPage.evaluate(() => `${document.activeElement.id} ${getComputedStyle(document.activeElement).outlineStyle}`);
   assert(ring === 'w-plain solid', `Exit button has no visible keyboard focus: ${ring}`);
   await mPage.keyboard.press('Enter');
-  assert(await mPage.evaluate(() => !document.documentElement.classList.contains('world-on')), 'Exit button did not leave the 3D world');
-  results.checks.mobileExit = exits;
+
   await mCtx.close();
+  // A fresh phone context: the map gesture checks above leave touch emulation off.
+  const pCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await seedProfile(pCtx);
+  const pPage = await pCtx.newPage();
+  pPage.on('pageerror', (error) => results.pageErrors.push(error.message));
+  await pPage.goto(URL);
+  await enterGame(pPage);
+  // Leaving on a phone must show the plain page itself, readable and uncovered, and offer the way back.
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
+    await pPage.setViewportSize({ width, height });
+    for (const mode of ['town', 'adv']) {
+      if (!(await pPage.evaluate(() => document.documentElement.classList.contains('world-on')))) {
+        await pPage.click('#mode-toggle');
+        await pPage.click('#entry-play');
+      }
+      await pPage.click(`#w-mode-${mode}`);
+      await pPage.tap('#w-plain');
+      await pPage.waitForTimeout(300);
+      const plain = await pPage.evaluate(() => {
+        const heading = document.querySelector('#main h1, #main h2');
+        const { x, y, width: w, height: h } = heading.getBoundingClientRect();
+        const hit = document.elementFromPoint(x + Math.min(w / 2, 20), y + h / 2);
+        const back = document.getElementById('mode-toggle').getBoundingClientRect();
+        return {
+          readable: h > 0 && y >= 0 && y < window.innerHeight && heading.contains(hit),
+          welcomeGone: document.getElementById('entry-screen').hidden,
+          back: [back.width, back.height],
+          focus: document.activeElement.id,
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      assert(plain.readable && plain.welcomeGone && plain.back[0] >= 44 && plain.back[1] >= 44 &&
+        plain.focus === 'mode-toggle' && plain.overflow <= 0,
+        `Plain page unusable after exit at ${width}x${height} ${mode}: ${JSON.stringify(plain)}`);
+      await pPage.keyboard.press('m');
+      assert(await pPage.locator('#w-map').isHidden(), 'The map key still reaches the game from the plain page');
+      await pPage.screenshot({ path: path.join(OUT, `plain-${width}x${height}-${mode}.png`) });
+    }
+  }
+  await pPage.keyboard.press('Enter');
+  assert(await pPage.locator('#entry-edit').isVisible(), 'Profile choices are not reachable from the plain page');
+  await pPage.click('#entry-play');
+  assert(await pPage.evaluate(() => document.documentElement.classList.contains('world-on')), 'Resume did not return to the 3D world');
+  await pCtx.close();
+  results.checks.mobileExit = exits;
   await browser.close();
 
   console.log('KAIRO HTTP errors:', JSON.stringify(results.httpErrors));
