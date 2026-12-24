@@ -346,6 +346,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (target?.closest(textEntry) || active?.closest(textEntry)) return;
     const entryOverlay = document.getElementById('entry-screen');
     if (entryOverlay && !entryOverlay.hidden && !entryOverlay.classList.contains('is-exiting')) return;
+    if (!document.documentElement.classList.contains('world-on')) return; // reading the plain page
     if (worldMap.isOpen) return; // the map has the keyboard
     keys.add(e.code);
     if (e.repeat) return;
@@ -927,6 +928,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       guideEl.hidden = false;
     },
     canOpen: () => {
+      if (!document.documentElement.classList.contains('world-on')) return false;
       const entryOverlay = document.getElementById('entry-screen');
       return !entryOverlay || Boolean(entryOverlay.hidden) || entryOverlay.classList.contains('is-exiting');
     },
@@ -1107,9 +1109,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   $('w-plain')?.addEventListener('click', () => {
     document.dispatchEvent(new CustomEvent('kairo:open-menu'));
-  });
-  $('mode-toggle')?.addEventListener('click', () => {
-    document.documentElement.classList.add('world-on');
   });
 
   const proj = new Vector3();

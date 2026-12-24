@@ -45,6 +45,7 @@ p { margin: 0 0 1em; }
   border-bottom: 1px solid var(--line);
 }
 .bar .wrap { display: flex; align-items: center; gap: 24px; height: 56px; }
+.mode-toggle { min-height: 44px; padding: 0 16px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .brand { font: 700 1.25rem var(--font-pixel); color: var(--gold); text-decoration: none; letter-spacing: 0.04em; }
 .bar nav { display: flex; gap: 4px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
 .bar nav::-webkit-scrollbar { display: none; }
