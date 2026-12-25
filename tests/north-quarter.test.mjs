@@ -16,7 +16,7 @@ registerHooks({
 const quarter = await import('../src/game/world/NorthQuarter.ts');
 const { NavigationManager } = await import('../src/game/navigation/NavigationManager.ts');
 const { CameraManager } = await import('../src/game/camera/CameraManager.ts');
-const { BoxGeometry, Group, Mesh, Vector3 } = await import('three');
+const { Box3, BoxGeometry, Group, Matrix4, Mesh, Quaternion, Vector3 } = await import('three');
 
 const bytes = readFileSync(new URL('../public/models/district_architecture.glb', import.meta.url));
 const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
@@ -94,16 +94,83 @@ test('street furniture leaves the streets, the walking strip and the buildings c
   }
   // A 1.5 m lane along the building side of every sidewalk touches no collider at all:
   // no building, tree or furniture, anywhere along its length.
-  const lanes = quarter.NORTH_QUARTER_SIDEWALKS.map((s) => {
-    if (s.maxX - s.minX > s.maxZ - s.minZ) {
-      return s.minZ < -43 ? { ...s, maxZ: s.minZ + 1.5 } : { ...s, minZ: s.maxZ - 1.5 };
-    }
-    return s.minX < 15 ? { ...s, maxX: s.minX + 1.5 } : { ...s, minX: s.maxX - 1.5 };
-  });
+  const lanes = walkingLanes();
   const EPS = 1e-6;
   for (const lane of lanes) {
     const hit = nav.getObstacles().find((o) =>
       o.minX < lane.maxX - EPS && o.maxX > lane.minX + EPS && o.minZ < lane.maxZ - EPS && o.maxZ > lane.minZ + EPS);
     assert.equal(hit, undefined, `lane ${JSON.stringify(lane)} is narrowed by ${JSON.stringify(hit)}`);
   }
+});
+
+/** The 1.5 m lane along the building side of each sidewalk. */
+const walkingLanes = () => quarter.NORTH_QUARTER_SIDEWALKS.map((s) => {
+  if (s.maxX - s.minX > s.maxZ - s.minZ) {
+    return s.minZ < -43 ? { ...s, maxZ: s.minZ + 1.5 } : { ...s, minZ: s.maxZ - 1.5 };
+  }
+  return s.minX < 15 ? { ...s, maxX: s.minX + 1.5 } : { ...s, minX: s.maxX - 1.5 };
+});
+
+test('no model detail (plinth, steps, bollards) reaches onto a sidewalk', () => {
+  // The extents of each shipped root, which can reach further than its collision box.
+  const extents = (index, parent, out) => {
+    const node = gltf.nodes[index];
+    const world = parent.clone().multiply(
+      new Matrix4().compose(
+        new Vector3(...(node.translation ?? [0, 0, 0])),
+        new Quaternion(...(node.rotation ?? [0, 0, 0, 1])),
+        new Vector3(...(node.scale ?? [1, 1, 1])),
+      ),
+    );
+    for (const primitive of gltf.meshes[node.mesh]?.primitives ?? []) {
+      const { min, max } = gltf.accessors[primitive.attributes.POSITION];
+      out.union(new Box3(new Vector3(...min), new Vector3(...max)).applyMatrix4(world));
+    }
+    for (const child of node.children ?? []) extents(child, world, out);
+    return out;
+  };
+  for (const index of gltf.scenes[0].nodes) {
+    const p = quarter.NORTH_QUARTER_BUILDINGS.find((b) => b.root === gltf.nodes[index].name);
+    const own = extents(index, new Matrix4(), new Box3());
+    // The kit lays its roots out in a row; the placement replaces that position.
+    const [x, , z] = gltf.nodes[index].translation ?? [0, 0, 0];
+    own.translate(new Vector3(-x, 0, -z));
+    if (p.turned) own.applyMatrix4(new Matrix4().makeRotationY(Math.PI));
+    own.translate(new Vector3(p.x, 0, p.z));
+    for (const s of quarter.NORTH_QUARTER_SIDEWALKS) {
+      const hit = own.min.x < s.maxX - 1e-3 && own.max.x > s.minX + 1e-3 && own.min.z < s.maxZ - 1e-3 && own.max.z > s.minZ + 1e-3;
+      assert.ok(!hit, `${p.root} reaches z ${own.min.z}..${own.max.z}, onto the sidewalk ${JSON.stringify(s)}`);
+    }
+  }
+});
+
+test('nothing drawn on the street (benches, planters, lamp posts, trees) enters a walking lane', () => {
+  const { group } = build();
+  group.updateMatrixWorld(true);
+  const kitNames = new Set(quarter.NORTH_QUARTER_BUILDINGS.map((p) => p.root));
+  const lanes = walkingLanes();
+  const tri = new Box3();
+  const corner = new Vector3();
+  let checked = 0;
+  for (const child of group.children) {
+    if (kitNames.has(child.name) || child.name === 'NorthQuarterCollision') continue;
+    child.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      const { position } = mesh.geometry.attributes;
+      const index = mesh.geometry.index;
+      for (let i = 0; i < (index ?? position).count; i += 3) {
+        tri.makeEmpty();
+        for (let k = 0; k < 3; k++) {
+          corner.fromBufferAttribute(position, index ? index.getX(i + k) : i + k);
+          tri.expandByPoint(corner.applyMatrix4(mesh.matrixWorld));
+        }
+        // Between the pavement surface and head height.
+        if (tri.max.y < 0.25 || tri.min.y > 2.2) continue;
+        checked++;
+        const lane = lanes.find((l) => tri.min.x < l.maxX && tri.max.x > l.minX && tri.min.z < l.maxZ && tri.max.z > l.minZ);
+        assert.equal(lane, undefined, `${mesh.parent.name || mesh.name} at ${JSON.stringify(tri)} enters ${JSON.stringify(lane)}`);
+      }
+    });
+  }
+  assert.ok(checked > 0);
 });
