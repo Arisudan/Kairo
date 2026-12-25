@@ -27,7 +27,16 @@ KAIRO is not a personal portfolio with a 3D background. The game itself is the p
 5. **Belong to a community.** Each participating contributor can be represented on a dedicated Contributor Island with a home/house and an opt-in profile.
 6. **Discover engineering through the world.** Optional research and innovation locations can host real interactive demonstrations. They must not turn the game into a personal résumé page.
 
-### 1.2 Product boundaries
+### 1.2 Owner direction (25 December 2026)
+
+- KAIRO is an open-world action-adventure: on-foot exploration, vehicle driving and mission-based combat, in third person with an optional first-person view.
+- **Exploration is the main theme.** Driving and missions serve it.
+- Buildings and people should look real. The present flat-colour, low-poly art is a placeholder for that.
+- Where this differs from older text below, this section wins.
+
+Status: third person, first person, walking and driving exist. Combat and realistic art do not.
+
+### 1.3 Product boundaries
 
 - KAIRO is the game; it is not a showcase site for one person's career.
 - Do not put a contributor's full project catalogue, résumé, education history, employment history or technology list inside generic Credits, Creator or pause menus.
