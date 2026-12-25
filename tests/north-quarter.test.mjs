@@ -82,3 +82,19 @@ test('the follow camera stays outside the quarter buildings, above head height t
   const hall = quarter.NORTH_QUARTER_BUILDINGS.find((p) => p.root === 'BLD_CivicTownHall');
   assert.ok(camera.persp.position.z > hall.z + hall.front - 0.5, `camera is inside the town hall at z=${camera.persp.position.z}`);
 });
+
+test('street furniture leaves the streets, the walking strip and the buildings clear', () => {
+  const nav = new NavigationManager();
+  nav.buildFromRoots(build().collisionRoots);
+  const inside = (p, a) => p.x > a.minX && p.x < a.maxX && p.z > a.minZ && p.z < a.maxZ;
+  for (const item of quarter.NORTH_QUARTER_FURNITURE) {
+    assert.ok(quarter.NORTH_QUARTER_SIDEWALKS.some((s) => inside(item, s)), `${item.kind} at ${item.x} is off the sidewalk`);
+    assert.ok(!quarter.NORTH_QUARTER_STREETS.some((s) => inside(item, s)), `${item.kind} at ${item.x} is in the road`);
+    assert.ok(nav.isPointBlocked(item.x, item.z), `${item.kind} at ${item.x} can be walked through`);
+  }
+  // 1.5 m beside the furniture stays open along the whole of both sidewalks.
+  for (let x = -15; x <= 71; x += 0.3) {
+    assert.ok(!nav.isPointBlocked(x, -47.6, 0.28), `north walkway blocked at ${x}`);
+    if (x < 9 || x > 21) assert.ok(!nav.isPointBlocked(x, -38.7, 0.28), `south walkway blocked at ${x}`);
+  }
+});

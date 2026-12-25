@@ -1,12 +1,15 @@
 import {
   BoxGeometry,
+  ConeGeometry,
   CylinderGeometry,
   Group,
   IcosahedronGeometry,
   Mesh,
   MeshStandardMaterial,
+  type BufferGeometry,
   type Object3D,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * The quarter north of KAIRO Central: new land, two streets and the six buildings of the
@@ -40,6 +43,108 @@ export const NORTH_QUARTER_STREETS = [
   { minX: -16, maxX: 72, minZ: -46, maxZ: -40.3 },
   { minX: 12.3, maxX: 18, minZ: -40.3, maxZ: -17.3 },
 ];
+
+/** Sidewalks beside the two streets; 2.4 m is the width of the coastal street kit. */
+export const NORTH_QUARTER_SIDEWALKS = [
+  { minX: -16, maxX: 72, minZ: -48.4, maxZ: -46 },
+  { minX: -16, maxX: 12.3, minZ: -40.3, maxZ: -37.9 },
+  { minX: 18, maxX: 72, minZ: -40.3, maxZ: -37.9 },
+  { minX: 9.9, maxX: 12.3, minZ: -37.9, maxZ: -17.3 },
+  { minX: 18, maxX: 20.4, minZ: -37.9, maxZ: -17.3 },
+];
+
+/**
+ * Benches and palm planters, in the 0.9 m strip next to the kerb, so 1.5 m stays clear
+ * for walking. `back` is the direction from a bench's seat to its backrest.
+ */
+export const NORTH_QUARTER_FURNITURE: { kind: 'bench' | 'planter'; x: number; z: number; back?: -1 | 1 }[] = [
+  ...[-10, 26, 44, 62].map((x) => ({ kind: 'planter' as const, x, z: -46.45 })),
+  ...[-2, 36, 55].map((x) => ({ kind: 'bench' as const, x, z: -46.5, back: -1 as const })),
+  ...[-9, 27, 47, 65].map((x) => ({ kind: 'planter' as const, x, z: -39.85 })),
+  ...[1, 33, 53].map((x) => ({ kind: 'bench' as const, x, z: -39.8, back: 1 as const })),
+];
+
+const FURNITURE_SIZE = { bench: { width: 1.65, depth: 0.6, height: 1.05 }, planter: { width: 1.3, depth: 0.8, height: 0.8 } };
+
+/** Zebra crossings, as the striped areas of road they cover. */
+export const NORTH_QUARTER_CROSSINGS = [
+  { minX: 6, maxX: 8.4, minZ: -46, maxZ: -40.3, alongX: true },
+  { minX: 12.3, maxX: 18, minZ: -37.4, maxZ: -35, alongX: false },
+];
+
+/** One mesh per material, so the street dressing costs a handful of draw calls. */
+function buildStreetDressing(): Group {
+  const parts = new Map<MeshStandardMaterial, BufferGeometry[]>();
+  const add = (material: MeshStandardMaterial, geometry: BufferGeometry) => {
+    const list = parts.get(material) ?? [];
+    list.push(geometry.index ? geometry.toNonIndexed() : geometry);
+    parts.set(material, list);
+  };
+  const block = (m: MeshStandardMaterial, x: number, y: number, z: number, w: number, h: number, d: number) =>
+    add(m, new BoxGeometry(w, h, d).translate(x, y, z));
+
+  const concrete = paint(0xc4beb2);
+  const kerb = paint(0xe6e0d2);
+  const stripe = paint(0xf0e9d6, 0.7);
+  const wood = paint(0x8a5a34);
+  const metal = paint(0x2b2f33, 0.6);
+  const cream = paint(0xd9c9a6);
+  const soil = paint(0x4a3020);
+  const trunk = paint(0x7a5533);
+  const leaf = paint(0x3f7d3a);
+
+  for (const s of NORTH_QUARTER_SIDEWALKS) {
+    block(concrete, (s.minX + s.maxX) / 2, 0.18, (s.minZ + s.maxZ) / 2, s.maxX - s.minX, 0.05, s.maxZ - s.minZ);
+  }
+  // Kerbs along the street edges, open where the side street joins.
+  for (const [minX, maxX, z] of [[-16, 72, -46], [-16, 12.3, -40.3], [18, 72, -40.3]]) {
+    block(kerb, (minX + maxX) / 2, 0.19, z, maxX - minX, 0.08, 0.16);
+  }
+  for (const x of [12.3, 18]) block(kerb, x, 0.19, -28.8, 0.16, 0.08, 23);
+
+  for (const c of NORTH_QUARTER_CROSSINGS) {
+    const span = c.alongX ? c.maxZ - c.minZ : c.maxX - c.minX;
+    for (let at = 0.3; at + 0.4 <= span; at += 0.75) {
+      if (c.alongX) block(stripe, (c.minX + c.maxX) / 2, 0.196, c.minZ + at + 0.2, c.maxX - c.minX, 0.012, 0.4);
+      else block(stripe, c.minX + at + 0.2, 0.196, (c.minZ + c.maxZ) / 2, 0.4, 0.012, c.maxZ - c.minZ);
+    }
+  }
+
+  for (const { kind, x, z, back = 1 } of NORTH_QUARTER_FURNITURE) {
+    if (kind === 'bench') {
+      for (let i = 0; i < 4; i++) block(wood, x, 0.66, z - 0.2 + i * 0.13, 1.65, 0.06, 0.1);
+      block(wood, x, 1.0, z + back * 0.25, 1.65, 0.4, 0.07);
+      for (const dx of [-0.62, 0.62]) {
+        block(metal, x + dx, 0.42, z, 0.09, 0.45, 0.48);
+        block(metal, x + dx, 0.85, z + back * 0.25, 0.07, 0.6, 0.07);
+      }
+      continue;
+    }
+    block(cream, x, 0.51, z, 1.3, 0.62, 0.8);
+    block(soil, x, 0.83, z, 1.12, 0.04, 0.62);
+    add(trunk, new CylinderGeometry(0.09, 0.13, 2.5, 8).translate(x, 2.05, z));
+    for (let i = 0; i < 8; i++) {
+      // Fronds point outward and droop a little.
+      const frond = new ConeGeometry(0.16, i % 2 ? 1.05 : 1.3, 4)
+        .scale(1, 1, 0.3)
+        .rotateZ(-Math.PI / 2 - 0.25)
+        .translate(i % 2 ? 0.5 : 0.62, -0.13, 0)
+        .rotateY((i * Math.PI) / 4);
+      add(leaf, frond.translate(x, 3.35, z));
+    }
+  }
+
+  const dressing = new Group();
+  dressing.name = 'NorthQuarterStreetDressing';
+  for (const [material, geometries] of parts) {
+    const mesh = new Mesh(mergeGeometries(geometries), material);
+    mesh.castShadow = material !== concrete && material !== kerb && material !== stripe;
+    mesh.receiveShadow = true;
+    geometries.forEach((g) => g.dispose());
+    dressing.add(mesh);
+  }
+  return dressing;
+}
 
 function box(material: MeshStandardMaterial, minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number): Mesh {
   const mesh = new Mesh(new BoxGeometry(maxX - minX, maxY - minY, maxZ - minZ), material);
@@ -109,6 +214,8 @@ export function buildNorthQuarter(scene: Object3D, kit: Object3D): {
     }
   }
 
+  group.add(buildStreetDressing());
+
   // Buildings, each with one simple box for collision and navigation.
   const collision = new Group();
   collision.name = 'NorthQuarterCollision';
@@ -132,6 +239,13 @@ export function buildNorthQuarter(scene: Object3D, kit: Object3D): {
   }
   for (const [x, z] of trees) {
     const hull = box(solid, x - 0.35, x + 0.35, 0.16, 3.2, z - 0.35, z + 0.35);
+    hull.visible = false;
+    collision.add(hull);
+  }
+  for (const { kind, x, z } of NORTH_QUARTER_FURNITURE) {
+    const { width, depth, height } = FURNITURE_SIZE[kind];
+    const hull = box(solid, x - width / 2, x + width / 2, 0.16, 0.16 + height, z - depth / 2, z + depth / 2);
+    hull.name = `PROP_Collision_${kind}`;
     hull.visible = false;
     collision.add(hull);
   }
