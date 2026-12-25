@@ -2,10 +2,11 @@ import {
   BoxGeometry,
   ConeGeometry,
   CylinderGeometry,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshStandardMaterial,
-  type BufferGeometry,
+  BufferGeometry,
   type Object3D,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -16,6 +17,8 @@ import {
   HOSPITAL_LAND,
   PORT_LAND,
   RAILWAY_LAND,
+  SHORES,
+  shorePoint,
   type Land,
 } from './land.ts';
 import { FERRY_DOOR, FERRY_SEAT } from '../transport/TransportManager.ts';
@@ -294,10 +297,8 @@ function beach(kit: Kit) {
   ground(kit, BEACH_LAND, 0xead9a8);
   // Sand under the town's south edge, where the city models stop short of the beach.
   kit.box(0xead9a8, -18, 55.8, -0.8, 0.12, 14, BEACH_LAND.minZ);
-  // Boardwalk along the town edge, then wet sand and shallows at the waterline.
+  // Boardwalk along the town edge; the coastline carries the sand down to the water.
   kit.flat(0xb88b5a, { minX: -112, maxX: 55.8, minZ: 22.4, maxZ: 26.4 }, 0.18);
-  kit.flat(0xd5bf8a, { minX: BEACH_LAND.minX, maxX: BEACH_LAND.maxX, minZ: 58, maxZ: BEACH_LAND.maxZ }, 0.165);
-  kit.box(0x78c3c6, BEACH_LAND.minX, BEACH_LAND.maxX, -0.32, -0.24, 62, 72);
   const colors = [0xc4452f, 0x2c6e7a, 0xd99b26, 0x6b8f4e];
   let n = 0;
   for (let x = -100; x <= 44; x += 16) {
@@ -381,7 +382,47 @@ function harbour(kit: Kit) {
   kit.boat(123, 9, 0x6b8f4e, 5, true);
 }
 
+/** Width of the pale shallows off the coast. */
+const SHALLOWS = 6;
+const SEA_BED = -0.8;
+
+type Corner = [number, number, number];
+
+/** A four-cornered face, wound so that it is seen from the side `facing` points to. */
+function face(a: Corner, b: Corner, c: Corner, d: Corner, facing: Corner): BufferGeometry {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const dot = (uy * vz - uz * vy) * facing[0] + (uz * vx - ux * vz) * facing[1] + (ux * vy - uy * vx) * facing[2];
+  const [q, s] = dot >= 0 ? [b, d] : [d, b];
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute([a, q, c, a, c, s].flat(), 3));
+  geometry.computeVertexNormals();
+  geometry.setAttribute('uv', new Float32BufferAttribute(new Array(12).fill(0), 2));
+  return geometry;
+}
+
+/** The irregular coast around both islands: sand, the bank down to the sea bed and shallows. */
+function coastline(kit: Kit) {
+  for (const shore of SHORES) {
+    const [ox, oz] = shorePoint(shore, 0, 1);
+    const [bx, bz] = shorePoint(shore, 0, 0);
+    const seaward: Corner = [ox - bx, 0, oz - bz];
+    const at = (along: number, out: number, y: number): Corner => {
+      const [x, z] = shorePoint(shore, along, out);
+      return [x, y, z];
+    };
+    for (let i = 1; i < shore.points.length; i++) {
+      const [a, ra] = shore.points[i - 1];
+      const [b, rb] = shore.points[i];
+      kit.add(0xead9a8, face(at(a, 0, GROUND), at(b, 0, GROUND), at(b, rb, GROUND), at(a, ra, GROUND), [0, 1, 0]));
+      kit.add(0x8a8378, face(at(a, ra, SEA_BED), at(b, rb, SEA_BED), at(b, rb, GROUND), at(a, ra, GROUND), seaward));
+      kit.add(0x78c3c6, face(at(a, ra, -0.27), at(b, rb, -0.27), at(b, rb + SHALLOWS, -0.27), at(a, ra + SHALLOWS, -0.27), [0, 1, 0]));
+    }
+  }
+}
+
 const DISTRICTS: District[] = [
+  { name: 'Coastline', build: coastline },
   { name: 'HospitalDistrict', build: hospital },
   { name: 'RailwayDistrict', build: railway },
   { name: 'AirportDistrict', build: airport },
