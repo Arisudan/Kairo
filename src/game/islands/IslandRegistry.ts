@@ -18,7 +18,7 @@ export const ISLAND_REGISTRY: IslandConfig[] = [
     name: 'Contributor Island',
     description: 'Opt-in community homes celebrating KAIRO contributors',
     models: WORLD_MODELS,
-    spawn: [78.6, 0.16, 12.9],
+    spawn: [378.6, 0.16, 102.9],
     requiredStamps: 0,
     connections: ['main_city'],
   },

@@ -1,0 +1,447 @@
+import {
+  BoxGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  type BufferGeometry,
+  type Object3D,
+} from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {
+  AIRPORT_LAND,
+  BEACH_LAND,
+  HARBOUR_PIERS,
+  HOSPITAL_LAND,
+  PORT_LAND,
+  RAILWAY_LAND,
+  type Land,
+} from './land.ts';
+
+/**
+ * The outer districts: hospital, railway station, airport, beach, port and harbour.
+ * Everything is built in code, directly in metres. Placeholder art: flat colours.
+ */
+
+/** Where each place is on the map; the point is open ground beside it. */
+export const LANDMARKS = [
+  { id: 'hospital', x: -72, z: -37 },
+  { id: 'station', x: 14, z: -101 },
+  { id: 'airport', x: 22, z: -146 },
+  { id: 'beach', x: 10, z: 40 },
+  { id: 'harbourfront', x: 87, z: 8 },
+  { id: 'port', x: 122, z: -37 },
+];
+
+/** Roads, as the areas they cover. */
+export const DISTRICT_ROADS: Land[] = [
+  { minX: -105, maxX: -16, minZ: -46, maxZ: -40.3 }, // west, past the hospital
+  { minX: 72, maxX: 160, minZ: -46, maxZ: -40.3 }, // east, into the port
+  { minX: -40, maxX: -34.3, minZ: -172, maxZ: -46 }, // north, over the level crossing
+  { minX: -34.3, maxX: 44, minZ: -146, maxZ: -140.3 }, // airport forecourt
+];
+
+/** Solid things, as footprints with a height. The walker, cars and camera stay outside them. */
+export type Solid = { name: string; minX: number; maxX: number; minZ: number; maxZ: number; height: number };
+
+/** Largest side of one collision box; navigation and physics skip anything bigger. */
+const HULL = 28;
+const GROUND = 0.155;
+
+type District = {
+  name: string;
+  build: (kit: Kit) => void;
+};
+
+/** Collects coloured parts and merges them into one mesh per colour. */
+class Kit {
+  private parts = new Map<number, BufferGeometry[]>();
+  readonly solids: Solid[] = [];
+
+  add(color: number, geometry: BufferGeometry) {
+    const list = this.parts.get(color) ?? [];
+    if (geometry.index) {
+      list.push(geometry.toNonIndexed());
+      geometry.dispose();
+    } else list.push(geometry);
+    this.parts.set(color, list);
+  }
+
+  /** A box from its footprint and the heights of its underside and top. */
+  box(color: number, minX: number, maxX: number, y0: number, y1: number, minZ: number, maxZ: number) {
+    this.add(color, new BoxGeometry(maxX - minX, y1 - y0, maxZ - minZ).translate((minX + maxX) / 2, (y0 + y1) / 2, (minZ + maxZ) / 2));
+  }
+
+  flat(color: number, a: Land, top: number) {
+    this.box(color, a.minX, a.maxX, top - 0.02, top, a.minZ, a.maxZ);
+  }
+
+  post(color: number, x: number, z: number, y0: number, y1: number, radius: number, sides = 8) {
+    this.add(color, new CylinderGeometry(radius, radius, y1 - y0, sides).translate(x, (y0 + y1) / 2, z));
+  }
+
+  solid(name: string, minX: number, maxX: number, minZ: number, maxZ: number, height: number) {
+    this.solids.push({ name, minX, maxX, minZ, maxZ, height });
+  }
+
+  /** A walled building: body, roof edge and rows of windows on all four sides. */
+  building(name: string, color: number, roof: number, minX: number, maxX: number, minZ: number, maxZ: number, storeys: number) {
+    const top = GROUND + storeys * 3.3;
+    this.box(color, minX, maxX, GROUND, top, minZ, maxZ);
+    this.box(roof, minX - 0.3, maxX + 0.3, top, top + 0.4, minZ - 0.3, maxZ + 0.3);
+    for (let s = 0; s < storeys; s++) {
+      const y = GROUND + 1 + s * 3.3;
+      for (let x = minX + 1.4; x + 1.4 <= maxX - 1; x += 3) {
+        this.box(0x35586b, x, x + 1.4, y, y + 1.5, minZ - 0.06, minZ);
+        this.box(0x35586b, x, x + 1.4, y, y + 1.5, maxZ, maxZ + 0.06);
+      }
+      for (let z = minZ + 1.4; z + 1.4 <= maxZ - 1; z += 3) {
+        this.box(0x35586b, minX - 0.06, minX, y, y + 1.5, z, z + 1.4);
+        this.box(0x35586b, maxX, maxX + 0.06, y, y + 1.5, z, z + 1.4);
+      }
+    }
+    this.solid(name, minX, maxX, minZ, maxZ, top);
+  }
+
+  door(x: number, z: number, facing: 1 | -1, width = 2.4) {
+    this.box(0x2b2f33, x - width / 2, x + width / 2, GROUND, GROUND + 2.4, z + (facing < 0 ? -0.12 : 0), z + (facing < 0 ? 0 : 0.12));
+  }
+
+  palm(x: number, z: number) {
+    this.post(0x7a5533, x, z, GROUND, 4.2, 0.16);
+    for (let i = 0; i < 7; i++) {
+      this.add(0x3f7d3a, new ConeGeometry(0.22, 2.1, 4).scale(1, 1, 0.3).rotateZ(-Math.PI / 2 - 0.3)
+        .translate(1, -0.2, 0).rotateY((i * Math.PI * 2) / 7).translate(x, 4.3, z));
+    }
+    this.solid('PROP_Palm', x - 0.3, x + 0.3, z - 0.3, z + 0.3, 3);
+  }
+
+  car(x: number, z: number, body: number, stripe?: number) {
+    this.box(body, x - 2.2, x + 2.2, 0.6, 1.5, z - 1, z + 1);
+    this.box(0x35586b, x - 1.1, x + 1.3, 1.5, 2.1, z - 0.95, z + 0.95);
+    this.box(body, x - 1.1, x + 1.3, 2.1, 2.2, z - 0.98, z + 0.98);
+    if (stripe !== undefined) this.box(stripe, x - 2.22, x + 2.22, 0.95, 1.2, z - 1.02, z + 1.02);
+    for (const dx of [-1.4, 1.4]) for (const dz of [-1, 1]) {
+      this.add(0x1f2124, new CylinderGeometry(0.4, 0.4, 0.25, 10).rotateX(Math.PI / 2).translate(x + dx, 0.56, z + dz));
+    }
+    this.solid('PROP_Car', x - 2.3, x + 2.3, z - 1.1, z + 1.1, 2.2);
+  }
+
+  boat(x: number, z: number, hull: number, length: number, sail: boolean) {
+    this.box(hull, x - 1.2, x + 1.2, -0.45, 0.45, z - length / 2, z + length / 2);
+    this.add(hull, new ConeGeometry(1.7, 2.4, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2).scale(1, 0.4, 1).translate(x, 0, z + length / 2 + 1.1));
+    this.box(0xf0e9d6, x - 0.8, x + 0.8, 0.45, 1.2, z - length / 4, z);
+    if (sail) {
+      this.post(0x7a5533, x, z + 0.8, 0.45, 7, 0.08);
+      this.add(0xf5f1e6, new ConeGeometry(1.5, 4.8, 3).scale(0.08, 1, 1).translate(x, 4, z + 0.8));
+    } else {
+      this.box(0x35586b, x - 0.82, x + 0.82, 0.8, 1.05, z - length / 4 - 0.02, z + 0.02);
+    }
+  }
+
+  meshes(): Mesh[] {
+    const materials: Mesh[] = [];
+    for (const [color, geometries] of this.parts) {
+      const mesh = new Mesh(mergeGeometries(geometries), new MeshStandardMaterial({ color, roughness: 0.85 }));
+      mesh.receiveShadow = true;
+      mesh.castShadow = true;
+      geometries.forEach((g) => g.dispose());
+      materials.push(mesh);
+    }
+    return materials;
+  }
+}
+
+/** The raised ground of a district: a stone base with its surface colour on top. */
+function ground(kit: Kit, land: Land, surface: number) {
+  kit.box(0x8a8378, land.minX, land.maxX, -0.8, 0.1, land.minZ, land.maxZ);
+  kit.box(surface, land.minX, land.maxX, 0.1, GROUND, land.minZ, land.maxZ);
+}
+
+function road(kit: Kit, a: Land) {
+  kit.flat(0x4a4d52, a, 0.185);
+  const along = a.maxX - a.minX > a.maxZ - a.minZ;
+  const from = along ? a.minX : a.minZ;
+  const to = along ? a.maxX : a.maxZ;
+  const mid = along ? (a.minZ + a.maxZ) / 2 : (a.minX + a.maxX) / 2;
+  for (let at = from + 2; at + 2.4 < to; at += 6) {
+    if (along) kit.box(0xe6b832, at, at + 2.4, 0.185, 0.195, mid - 0.15, mid + 0.15);
+    else kit.box(0xe6b832, mid - 0.15, mid + 0.15, 0.185, 0.195, at, at + 2.4);
+  }
+}
+
+function hospital(kit: Kit) {
+  ground(kit, HOSPITAL_LAND, 0xd8cfc0);
+  kit.flat(0x739c58, { minX: -112, maxX: -22, minZ: -8, maxZ: 19 }, 0.165);
+  kit.building('BLD_Hospital', 0xf2f1ec, 0xb9c3c8, -92, -52, -30, -12, 4);
+  kit.building('BLD_HospitalWing', 0xe4ecee, 0xb9c3c8, -104, -92, -28, -16, 2);
+  kit.door(-72, -30, -1, 4);
+  // Entrance canopy and the red cross over it.
+  kit.box(0xc4452f, -76, -68, 3.2, 3.5, -33, -30);
+  for (const x of [-75.6, -68.4]) kit.post(0xb9c3c8, x, -32.6, GROUND, 3.2, 0.12);
+  kit.box(0xc4452f, -73, -71, 7.6, 12.8, -30.2, -30);
+  kit.box(0xc4452f, -74.6, -69.4, 9.2, 11.2, -30.22, -30);
+  // A second cross on the roof, seen from the town view.
+  kit.box(0xc4452f, -74, -70, 13.75, 13.8, -27, -15);
+  kit.box(0xc4452f, -78, -66, 13.75, 13.81, -23, -19);
+  // Ambulances and visitors' cars.
+  kit.car(-60, -35, 0xf5f5f0, 0xc4452f);
+  kit.car(-48, -35, 0xf5f5f0, 0xc4452f);
+  kit.flat(0x6b6f74, { minX: -45, maxX: -22, minZ: -32, maxZ: -12 }, 0.175);
+  [0x2c6e7a, 0xd99b26, 0x7a8699].forEach((c, i) => kit.car(-38, -28 + i * 6, c));
+  // Recovery garden with a fountain.
+  kit.flat(0x739c58, { minX: -110, maxX: -90, minZ: -66, maxZ: -50 }, 0.175);
+  kit.post(0xb9c3c8, -100, -58, GROUND, 0.7, 2.6, 20);
+  kit.post(0x78c3c6, -100, -58, 0.7, 0.75, 2.3, 20);
+  kit.post(0xf2f1ec, -100, -58, 0.7, 2, 0.25);
+  kit.solid('PROP_Fountain', -102.6, -97.4, -60.6, -55.4, 1);
+  for (const [x, z] of [[-107, -63], [-93, -63], [-107, -53], [-93, -53]]) kit.palm(x, z);
+  kit.building('BLD_Pharmacy', 0xcfe3d4, 0x3f7d3a, -70, -56, -62, -52, 1);
+  kit.door(-63, -52, 1);
+  for (const x of [-100, -86, -56, -44, -30]) kit.palm(x, -38);
+}
+
+function railway(kit: Kit) {
+  ground(kit, RAILWAY_LAND, 0xbfb8a8);
+  // Track bed, sleepers and rails run the width of the mainland.
+  kit.flat(0x6f6a61, { minX: -113, maxX: 168, minZ: -115, maxZ: -109 }, 0.17);
+  for (let x = -112; x < 168; x += 1.2) {
+    if (x > -41 && x < -34) continue; // the level crossing is flush
+    kit.box(0x5a4330, x, x + 0.35, 0.17, 0.21, -113.6, -110.4);
+  }
+  for (const z of [-112.9, -111.1]) kit.box(0x55595e, -113, 168, 0.19, 0.27, z - 0.06, z + 0.06);
+  // Platform with its safety line and canopy.
+  kit.flat(0xd8cfc0, { minX: -16, maxX: 56, minZ: -108.4, maxZ: -101 }, 0.19);
+  kit.box(0xe6b832, -16, 56, 0.19, 0.2, -108.2, -107.8);
+  for (let x = -6; x <= 40; x += 9.2) {
+    kit.post(0x33373d, x, -103.5, GROUND, 3.8, 0.12);
+    kit.solid('PROP_CanopyPost', x - 0.2, x + 0.2, -103.7, -103.3, 3);
+  }
+  kit.box(0x2c6e7a, -8, 42, 3.8, 4.05, -107, -101);
+  kit.building('BLD_RailwayStation', 0xd9a066, 0x8a3b2a, -4, 32, -96, -84, 2);
+  kit.door(14, -96, -1, 4);
+  kit.door(14, -84, 1, 4);
+  // Clock tower.
+  kit.building('BLD_StationClock', 0xc98d54, 0x8a3b2a, 32, 37, -92, -87, 4);
+  kit.add(0xf5f1e6, new CylinderGeometry(1.4, 1.4, 0.15, 20).rotateX(Math.PI / 2).translate(34.5, 11.6, -87));
+  // Train: a locomotive and three carriages standing at the platform.
+  for (let i = 0; i < 4; i++) {
+    const x = -6 + i * 13;
+    const body = i === 3 ? 0xc4452f : 0x2c6e7a;
+    kit.box(0x2b2f33, x, x + 12, 0.35, 0.8, -113.3, -110.7);
+    kit.box(body, x, x + 12, 0.8, 3.4, -113.4, -110.6);
+    kit.box(0xf0e9d6, x + 0.2, x + 11.8, 3.4, 3.65, -113.2, -110.8);
+    for (let w = 1; w < 11; w += 2.4) kit.box(0x35586b, x + w, x + w + 1.4, 1.9, 2.8, -113.46, -110.54);
+    kit.solid('PROP_Train', x, x + 12, -113.4, -110.6, 3.6);
+  }
+  // Level crossing barriers, raised.
+  for (const x of [-41.2, -33.1]) {
+    for (const z of [-116.5, -107.5]) {
+      kit.post(0x33373d, x, z, GROUND, 1.3, 0.14);
+      kit.box(0xc4452f, x - 0.08, x + 0.08, 1.3, 4.6, z - 0.08, z + 0.08);
+    }
+  }
+}
+
+function plane(kit: Kit, x: number, z: number, accent: number) {
+  kit.add(0xf5f5f0, new CylinderGeometry(1.7, 1.7, 18, 12).rotateX(Math.PI / 2).translate(x, 3, z));
+  kit.add(0xf5f5f0, new ConeGeometry(1.7, 3.6, 12).rotateX(Math.PI / 2).translate(x, 3, z + 10.8));
+  kit.add(0xf5f5f0, new ConeGeometry(1.7, 5, 12).rotateX(-Math.PI / 2).translate(x, 3, z - 11.5));
+  kit.box(0xd5d9dc, x - 11, x + 11, 2.4, 2.75, z - 1.5, z + 2);
+  kit.box(accent, x - 4.5, x + 4.5, 3.4, 3.65, z - 12.5, z - 10.5);
+  kit.box(accent, x - 0.2, x + 0.2, 3.5, 8, z - 12.8, z - 10.2);
+  for (let w = -6; w < 8; w += 1.6) kit.box(0x35586b, x - 1.73, x + 1.73, 3.3, 3.9, z + w, z + w + 0.7);
+  for (const [dx, dz] of [[-2, 0], [2, 0], [0, 8]]) kit.post(0x33373d, x + dx, z + dz, GROUND, 1.6, 0.25);
+  for (const dx of [-5.5, 5.5]) kit.add(0x7a8699, new CylinderGeometry(0.8, 0.8, 3, 10).rotateX(Math.PI / 2).translate(x + dx, 1.7, z + 0.5));
+  kit.solid('PROP_Plane', x - 2, x + 2, z - 13, z + 12, 3.5);
+}
+
+function airport(kit: Kit) {
+  ground(kit, AIRPORT_LAND, 0x8fa872);
+  // Forecourt, apron, taxiway and runway.
+  kit.flat(0xc4beb2, { minX: -45, maxX: 70, minZ: -172, maxZ: -135 }, 0.165);
+  kit.flat(0x9a9ca0, { minX: -100, maxX: 110, minZ: -204, maxZ: -172 }, 0.17);
+  kit.flat(0x9a9ca0, { minX: 80, maxX: 96, minZ: -214, maxZ: -204 }, 0.17);
+  kit.flat(0x3c3f44, { minX: -108, maxX: 163, minZ: -234, maxZ: -214 }, 0.18);
+  for (let x = -90; x < 150; x += 12) kit.box(0xf0e9d6, x, x + 6, 0.18, 0.19, -224.3, -223.7);
+  for (let z = -232; z <= -217; z += 3) {
+    kit.box(0xf0e9d6, -105, -97, 0.18, 0.19, z, z + 1.4);
+    kit.box(0xf0e9d6, 152, 160, 0.18, 0.19, z, z + 1.4);
+  }
+  kit.building('BLD_AirportTerminal', 0xe9e4da, 0x2c6e7a, -10, 46, -168, -152, 2);
+  kit.door(18, -152, 1, 6);
+  kit.door(18, -168, -1, 6);
+  // Control tower.
+  kit.post(0xd9d4c8, 62, -160, GROUND, 18, 2.2, 14);
+  kit.add(0x35586b, new CylinderGeometry(4, 3, 3.4, 14).translate(62, 19.7, -160));
+  kit.add(0xc4452f, new ConeGeometry(4.4, 1.6, 14).translate(62, 22.2, -160));
+  kit.solid('BLD_ControlTower', 59.8, 64.2, -162.2, -157.8, 18);
+  kit.building('BLD_Hangar', 0x8e9aa3, 0x55606a, -92, -64, -168, -146, 3);
+  kit.box(0x55606a, -88, -68, GROUND, 7.5, -168.15, -168);
+  plane(kit, -36, -188, 0xc4452f);
+  plane(kit, 8, -188, 0x2c6e7a);
+  plane(kit, 52, -188, 0xd99b26);
+  // Windsock and fuel tank.
+  kit.post(0x33373d, 110, -208, GROUND, 6, 0.1);
+  kit.add(0xe07b2a, new ConeGeometry(0.5, 2.6, 8).rotateZ(-Math.PI / 2).translate(111.4, 5.8, -208));
+  kit.add(0xd9d4c8, new CylinderGeometry(3, 3, 9, 14).rotateZ(Math.PI / 2).translate(100, 3.2, -156));
+  kit.solid('PROP_FuelTank', 95.5, 104.5, -159, -153, 6);
+}
+
+function beach(kit: Kit) {
+  ground(kit, BEACH_LAND, 0xead9a8);
+  // Sand under the town's south edge, where the city models stop short of the beach.
+  kit.box(0xead9a8, -18, 55.8, -0.8, 0.12, 14, BEACH_LAND.minZ);
+  // Boardwalk along the town edge, then wet sand and shallows at the waterline.
+  kit.flat(0xb88b5a, { minX: -112, maxX: 55.8, minZ: 22.4, maxZ: 26.4 }, 0.18);
+  kit.flat(0xd5bf8a, { minX: BEACH_LAND.minX, maxX: BEACH_LAND.maxX, minZ: 58, maxZ: BEACH_LAND.maxZ }, 0.165);
+  kit.box(0x78c3c6, BEACH_LAND.minX, BEACH_LAND.maxX, -0.32, -0.24, 62, 72);
+  const colors = [0xc4452f, 0x2c6e7a, 0xd99b26, 0x6b8f4e];
+  let n = 0;
+  for (let x = -100; x <= 44; x += 16) {
+    const z = 44 + (n % 3) * 4;
+    const color = colors[n % colors.length];
+    kit.post(0xf0e9d6, x, z, GROUND, 2.6, 0.07);
+    kit.add(color, new ConeGeometry(2, 0.8, 10).translate(x, 2.9, z));
+    for (const dx of [-1.5, 0.6]) {
+      kit.box(0xf0e9d6, x + dx, x + dx + 0.9, 0.35, 0.5, z - 0.3, z + 1.8);
+      kit.box(color, x + dx, x + dx + 0.9, 0.5, 0.56, z - 0.25, z + 1.75);
+    }
+    n++;
+  }
+  // Huts, lifeguard tower and volleyball net.
+  for (let i = 0; i < 5; i++) {
+    const x = -104 + i * 6;
+    kit.building('BLD_BeachHut', colors[i % colors.length], 0xf0e9d6, x, x + 4, 29, 33, 1);
+    kit.door(x + 2, 33, 1, 1.2);
+  }
+  for (const [dx, dz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) kit.post(0x7a5533, 26 + dx, 54 + dz, GROUND, 2.8, 0.14);
+  kit.box(0xf0e9d6, 24, 28, 2.8, 3.1, 52, 56);
+  kit.box(0xc4452f, 24.5, 27.5, 3.1, 4.9, 52.5, 54.5);
+  kit.box(0xf0e9d6, 23.6, 28.4, 4.9, 5.15, 52, 56);
+  kit.solid('PROP_LifeguardTower', 24.3, 27.7, 52.3, 55.7, 3);
+  for (const x of [-52, -40]) kit.post(0x33373d, x, 50, GROUND, 2.5, 0.08);
+  kit.box(0xf5f5f0, -52, -40, 1.6, 2.4, 49.98, 50.02);
+  for (let x = -108; x <= 48; x += 13) kit.palm(x, 27.8);
+}
+
+function port(kit: Kit) {
+  ground(kit, PORT_LAND, 0xa9a59c);
+  kit.building('BLD_PortWarehouse', 0xb9745a, 0x55606a, 136, 164, -68, -52, 2);
+  kit.door(150, -52, 1, 6);
+  kit.building('BLD_HarbourOffice', 0xe9e4da, 0x2c6e7a, 82, 96, -34, -24, 2);
+  kit.door(89, -24, 1);
+  // Container stacks.
+  const colors = [0xc4452f, 0x2c6e7a, 0xd99b26, 0x6b8f4e, 0x7a8699];
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 5; i++) {
+      const x = 98 + i * 7.4;
+      const z = -66 + row * 8;
+      const tall = 1 + ((i + row) % 3);
+      for (let h = 0; h < tall; h++) kit.box(colors[(i + h + row * 2) % colors.length], x, x + 6, GROUND + h * 2.6, GROUND + h * 2.6 + 2.55, z, z + 2.5);
+      kit.solid('PROP_Containers', x, x + 6, z, z + 2.5, tall * 2.6);
+    }
+  }
+  // Two gantry cranes on the quay.
+  for (const x of [128, 148]) {
+    for (const dx of [-4, 4]) for (const z of [-22, -14]) {
+      kit.box(0xe6b832, x + dx - 0.35, x + dx + 0.35, GROUND, 13, z - 0.35, z + 0.35);
+      kit.solid('PROP_CraneLeg', x + dx - 0.4, x + dx + 0.4, z - 0.4, z + 0.4, 3);
+    }
+    kit.box(0xe6b832, x - 4.5, x + 4.5, 13, 14, -23, -13);
+    kit.box(0xe6b832, x - 0.6, x + 0.6, 14, 15, -28, 4);
+    kit.box(0x33373d, x - 0.05, x + 0.05, 7, 14, -0.05, 0.05);
+    kit.box(0x2c6e7a, x - 2.5, x + 2.5, 5, 7, -1.2, 1.2);
+  }
+  // Cargo ship alongside.
+  kit.box(0x33373d, 126, 166, -0.6, 2.4, -7, 5);
+  kit.box(0xc4452f, 126, 166, -0.6, 0.4, -7.05, 5.05);
+  kit.box(0xf0e9d6, 157, 164, 2.4, 8, -5, 3);
+  for (let i = 0; i < 4; i++) kit.box(colors[i], 128 + i * 7, 134 + i * 7, 2.4, 5, -5.5, 3.5);
+  // Lighthouse.
+  for (let i = 0; i < 5; i++) kit.post(i % 2 ? 0xc4452f : 0xf5f5f0, 166, -34, GROUND + i * 3, GROUND + (i + 1) * 3, 2.4 - i * 0.25, 16);
+  kit.post(0xffe6a8, 166, -34, 15.2, 16.8, 1, 12);
+  kit.add(0x33373d, new ConeGeometry(1.5, 1.4, 12).translate(166, 17.5, -34));
+  kit.solid('BLD_Lighthouse', 163.6, 168.4, -36.4, -31.6, 15);
+}
+
+/** The piers of the harbour, the ferry and the boats moored between them. */
+function harbour(kit: Kit) {
+  for (const pier of HARBOUR_PIERS) {
+    kit.box(0xb88b5a, pier.minX, pier.maxX, -0.05, GROUND, pier.minZ, pier.maxZ);
+    for (let z = pier.minZ + 2; z < pier.maxZ; z += 5) {
+      for (const x of [pier.minX + 0.3, pier.maxX - 0.3]) kit.post(0x6d4b2f, x, z, -1, 0.75, 0.2);
+    }
+  }
+  // The ferry, beside the first pier.
+  kit.box(0xf5f5f0, 91, 98, -0.4, 1.4, 2, 20);
+  kit.box(0x2c6e7a, 90.95, 98.05, 0.4, 0.8, 1.95, 20.05);
+  kit.box(0xf5f5f0, 92, 97, 1.4, 3.4, 6, 16);
+  for (let z = 7; z < 15; z += 2) kit.box(0x35586b, 91.95, 97.05, 2.1, 2.9, z, z + 1.2);
+  kit.post(0xc4452f, 94.5, 8, 3.4, 5.4, 0.6, 10);
+  kit.boat(99.5, 4, 0xc4452f, 6, true);
+  kit.boat(109, 8, 0x2c6e7a, 6, true);
+  kit.boat(113, 2, 0xd99b26, 5, false);
+  kit.boat(123, 9, 0x6b8f4e, 5, true);
+}
+
+const DISTRICTS: District[] = [
+  { name: 'HospitalDistrict', build: hospital },
+  { name: 'RailwayDistrict', build: railway },
+  { name: 'AirportDistrict', build: airport },
+  { name: 'BeachDistrict', build: beach },
+  { name: 'PortDistrict', build: port },
+  { name: 'Harbour', build: harbour },
+];
+
+/** Builds the outer districts. Returns what blocks movement and what the camera stays out of. */
+export function buildDistricts(scene: Object3D): {
+  group: Group;
+  solids: Solid[];
+  collisionRoots: Object3D[];
+  cameraRoots: Object3D[];
+} {
+  const group = new Group();
+  group.name = 'OuterDistricts';
+  const collision = new Group();
+  collision.name = 'DistrictCollision';
+  const solids: Solid[] = [];
+  const hidden = new MeshStandardMaterial();
+  for (const district of DISTRICTS) {
+    const kit = new Kit();
+    district.build(kit);
+    for (const r of DISTRICT_ROADS) {
+      // Each road is drawn by the district its middle lies in.
+      const x = (r.minX + r.maxX) / 2;
+      const z = (r.minZ + r.maxZ) / 2;
+      const owner = z < RAILWAY_LAND.minZ ? 'AirportDistrict' : z < -70 ? 'RailwayDistrict' : x > 0 ? 'PortDistrict' : 'HospitalDistrict';
+      if (owner === district.name) road(kit, r);
+    }
+    const part = new Group();
+    part.name = district.name;
+    part.add(...kit.meshes());
+    group.add(part);
+    solids.push(...kit.solids);
+  }
+  for (const s of solids) {
+    // Split large footprints into boxes that navigation and physics will take.
+    const nx = Math.ceil((s.maxX - s.minX) / HULL);
+    const nz = Math.ceil((s.maxZ - s.minZ) / HULL);
+    const w = (s.maxX - s.minX) / nx;
+    const d = (s.maxZ - s.minZ) / nz;
+    for (let i = 0; i < nx; i++) {
+      for (let j = 0; j < nz; j++) {
+        const hull = new Mesh(new BoxGeometry(w, s.height - GROUND, d), hidden);
+        hull.position.set(s.minX + w * (i + 0.5), (s.height + GROUND) / 2, s.minZ + d * (j + 0.5));
+        hull.name = s.name;
+        hull.visible = false;
+        collision.add(hull);
+      }
+    }
+  }
+  group.add(collision);
+  scene.add(group);
+  const cameraRoots = collision.children.filter((h) => h.name.startsWith('BLD_'));
+  return { group, solids, collisionRoots: [collision], cameraRoots };
+}

@@ -7,6 +7,7 @@ import {
   type HouseStyle,
 } from '../../data/contributorRegistry';
 import { TOWN_PLOTS } from '../economy/TownshipManager';
+import { ISLAND_OFFSET } from '../world/land.ts';
 
 export interface ContributorIslandHandle {
   group: THREE.Group;
@@ -165,43 +166,46 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
   /** Plot coordinates are in metres; inside the group they are diorama units. */
   const local = (metres: number) => metres / CITY_MODEL_SCALE;
 
-  // 1. Coastal timber footbridge connecting KAIRO Central (x=18.6) -> Contributor Island (x=24.4) at z=4.3
-  const bridgeDeck = makeBox(6.0, 0.18, 1.85, 0xb88b5a, 0.8);
-  bridgeDeck.position.set(21.5, 0.11, 4.3);
-  bridgeDeck.name = 'Contributor_Footbridge_Deck';
-  group.add(bridgeDeck);
+  // The island's own parts, laid out where it first stood and moved out to sea together.
+  // The town plots further down belong to KAIRO Central and stay where they are.
+  const isle = new THREE.Group();
+  isle.name = 'ContributorIsle';
+  isle.position.set(local(ISLAND_OFFSET.x), 0, local(ISLAND_OFFSET.z));
+  group.add(isle);
 
-  for (const bx of [19.4, 21.5, 23.6]) {
-    const pier = makeBox(0.32, 0.9, 1.5, 0x6f6a61, 0.88);
-    pier.position.set(bx, -0.32, 4.3);
-    group.add(pier);
-  }
-  for (const rz of [3.46, 5.14]) {
-    const rail = makeBox(5.9, 0.08, 0.08, 0x6d4b2f, 0.78);
-    rail.position.set(21.5, 0.52, rz);
-    group.add(rail);
+  // 1. Jetty on the west shore, where the ferry from the harbour ties up
+  const jetty = makeBox(4.2, 0.18, 1.5, 0xb88b5a, 0.8);
+  jetty.position.set(22.5, 0.09, 4.3);
+  jetty.name = 'ContributorIsland_Jetty';
+  isle.add(jetty);
+  for (const bx of [20.8, 22.5, 24.0]) {
+    for (const bz of [3.7, 4.9]) {
+      const pile = makeBox(0.18, 0.9, 0.18, 0x6d4b2f, 0.85);
+      pile.position.set(bx, -0.32, bz);
+      isle.add(pile);
+    }
   }
 
   // 2. Contributor Island landmass (x: 24.4..37.2, z: -3.0..7.2)
   const stoneBase = makeBox(13.0, 0.64, 10.4, 0x8a8378, 0.9);
   stoneBase.position.set(30.8, -0.24, 2.1);
   stoneBase.name = 'ContributorIsland_Base';
-  group.add(stoneBase);
+  isle.add(stoneBase);
 
   const turf = makeBox(12.4, 0.14, 9.8, 0x739c58, 0.88);
   turf.position.set(30.8, 0.11, 2.1);
   turf.name = 'ContributorIsland_Turf';
-  group.add(turf);
+  isle.add(turf);
 
   // Promenade walkway from bridge across Contributor Island
   const promenade = makeBox(10.6, 0.04, 1.7, 0xd8cfc0, 0.85);
   promenade.position.set(29.8, 0.18, 4.3);
   promenade.name = 'ContributorIsland_Promenade';
-  group.add(promenade);
+  isle.add(promenade);
 
   const northPath = makeBox(1.5, 0.04, 4.4, 0xd8cfc0, 0.85);
   northPath.position.set(30.0, 0.18, 2.1);
-  group.add(northPath);
+  isle.add(northPath);
 
   // Plaza sign / welcome arch
   const signPostL = makeBox(0.12, 1.35, 0.12, 0x4b3b2c, 0.8);
@@ -210,7 +214,7 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
   signPostR.position.set(25.1, 0.75, 5.15);
   const signBoard = makeBox(0.16, 0.42, 1.9, 0x2c6e7a, 0.55);
   signBoard.position.set(25.1, 1.45, 4.3);
-  group.add(signPostL, signPostR, signBoard);
+  isle.add(signPostL, signPostR, signBoard);
 
   // Trees & benches
   for (const [tx, tz] of [
@@ -223,23 +227,25 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
     trunk.position.set(tx, 0.55, tz);
     const crown = makeBox(1.15, 1.15, 1.15, 0x4e7c44, 0.85);
     crown.position.set(tx, 1.4, tz);
-    group.add(trunk, crown);
+    isle.add(trunk, crown);
   }
 
   // 3. Contributor Plots + Sample House
   const plotAnchors: { houseId: string; label: string; position: THREE.Vector3 }[] = [];
   const houseHolder = new THREE.Group();
   houseHolder.position.set(28.0, 0.16, 1.0);
-  group.add(houseHolder);
+  isle.add(houseHolder);
 
   let currentHouse: THREE.Group | null = buildContributorHouseMesh('cottage', 'terracotta');
   houseHolder.add(currentHouse);
 
   for (const p of CONTRIBUTOR_PLOTS) {
+    const px = local(p.position[0] - ISLAND_OFFSET.x);
+    const pz = local(p.position[2] - ISLAND_OFFSET.z);
     const pad = makeBox(2.8, 0.05, 2.3, p.houseId === 'plot_contrib_01' ? 0xc7bea9 : 0xb5ad9a, 0.85);
-    pad.position.set(local(p.position[0]), 0.18, local(p.position[2]));
+    pad.position.set(px, 0.18, pz);
     pad.name = `PlotPad_${p.houseId}`;
-    group.add(pad);
+    isle.add(pad);
 
     if (p.houseId !== 'plot_contrib_01') {
       // Open plot corner stakes
@@ -250,8 +256,8 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
         [1.2, 0.95],
       ]) {
         const stake = makeBox(0.1, 0.36, 0.1, 0xc84b31, 0.7);
-        stake.position.set(local(p.position[0]) + ox, 0.34, local(p.position[2]) + oz);
-        group.add(stake);
+        stake.position.set(px + ox, 0.34, pz + oz);
+        isle.add(stake);
       }
     }
 

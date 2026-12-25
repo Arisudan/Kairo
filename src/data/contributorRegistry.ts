@@ -56,9 +56,9 @@ export const HOUSE_ACCENT_HEX: Record<HouseAccent, { label: string; hex: number 
 };
 
 export const CONTRIBUTOR_PLOTS: ContributorPlotDef[] = [
-  { houseId: 'plot_contrib_01', label: 'Plot C1', position: [84, 0.16, 3] },
-  { houseId: 'plot_contrib_02', label: 'Plot C2 (Open)', position: [96, 0.16, 3] },
-  { houseId: 'plot_contrib_03', label: 'Plot C3 (Open)', position: [96, 0.16, 15.6] },
+  { houseId: 'plot_contrib_01', label: 'Plot C1', position: [384, 0.16, 93] },
+  { houseId: 'plot_contrib_02', label: 'Plot C2 (Open)', position: [396, 0.16, 93] },
+  { houseId: 'plot_contrib_03', label: 'Plot C3 (Open)', position: [396, 0.16, 105.6] },
 ];
 
 export const CONTRIBUTOR_REGISTRY: Contributor[] = [

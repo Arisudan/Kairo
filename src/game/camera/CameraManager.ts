@@ -7,6 +7,7 @@ import {
   type Object3D,
 } from 'three';
 import type { GameMode } from '../core/types';
+import { WORLD_BOUNDS } from '../world/land.ts';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const EYE_HEIGHT = 1.62;
@@ -131,8 +132,8 @@ export class CameraManager {
     const scale = (this.coarse ? 18 : 15) / (innerHeight * this.isoZoom);
     const panX = (-dx - dy) * scale * 0.707;
     const panZ = (dx - dy) * scale * 0.707;
-    this.isoGoalTarget.x = clamp(this.isoGoalTarget.x + panX, -36, 100);
-    this.isoGoalTarget.z = clamp(this.isoGoalTarget.z + panZ, -72, 40);
+    this.isoGoalTarget.x = clamp(this.isoGoalTarget.x + panX, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX);
+    this.isoGoalTarget.z = clamp(this.isoGoalTarget.z + panZ, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ);
   }
 
   orbitThirdPerson(dx: number, dy: number) {

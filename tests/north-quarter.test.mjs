@@ -55,7 +55,7 @@ test('the quarter can be walked to from the city, and its buildings cannot be wa
   assert.ok(path.length > 0);
   assert.ok(path.at(-1).distanceTo(new Vector3(15, 0.16, -44)) < 1);
   assert.ok(nav.isPointBlocked(15, -58), 'the town hall is solid');
-  assert.ok(nav.isPointBlocked(90, -44), 'open water east of the quarter');
+  assert.ok(nav.isPointBlocked(200, -44), 'open water east of the port');
 });
 
 test('the follow camera stays outside the quarter buildings, above head height too', () => {

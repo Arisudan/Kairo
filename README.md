@@ -161,7 +161,7 @@ This is a target contract; it is not yet implemented as a full contributor onboa
 
 ### Contributor Island — integration preview
 
-The current merged PR #11 implementation includes a sample QA house, a coastal footbridge, open house plots and catalogue-based style/accent customisation. The sample profile is explicitly marked as test data, not a real contributor.
+The current merged PR #11 implementation includes a sample QA house, open house plots (its original footbridge was later replaced by a ferry to an island far out to sea) and catalogue-based style/accent customisation. The sample profile is explicitly marked as test data, not a real contributor.
 
 ![Contributor Island sample house and opt-in profile card from the PR #11 implementation now merged into `main`](docs/images/kairo-contributor-island-preview.png)
 
@@ -227,13 +227,13 @@ The table below is deliberately conservative. A code module or an old roadmap en
 | Browser application shell and 3D scene | **Prototype** | Astro + Three.js world entry and a coastal-town scene are present; desktop/mobile and longer-session QA remain |
 | Game entry screen and staged startup | **Prototype** | Entry screen with a browser-local explorer profile; the 3D runtime and models are requested only after Play; the selected avatar, second avatar and residents stream in after the first playable frame (a simple stand-in is shown until then). Covered by `npm run test:smoke` including a throttled Chromium startup profile; real-device and real-GPU timing remain |
 | World / Build / Community navigation | **Prototype** | Game-first top navigation is merged in `main`; desktop and mobile layouts verified |
-| World Map and walking routes | **Prototype** | `M` or the Map button: schematic drawn from the loaded scene, player position, search, pan/zoom, route preview from the walking grid; Town View walks the route, Adventure Mode shows distance and direction only. Planned districts are named but have no location or route. No transport beyond the footbridge. Covered by unit tests and `npm run test:smoke` (desktop and `390×844`); real-device QA remains |
+| World Map and walking routes | **Prototype** | `M` or the Map button: schematic drawn from the loaded scene, player position, search, pan/zoom, route preview from the walking grid; Town View walks the route, Adventure Mode shows distance and direction only. Planned districts are named but have no location or route. The only transport is the ferry to Contributor Island. Covered by unit tests and `npm run test:smoke` (desktop and `390×844`); real-device QA remains |
 | Credits and About KAIRO | **Prototype — PR #11** | In-game Credits is reduced to tool/licence attributions and About KAIRO is concise; the repository has no selected root project licence yet |
 | Exhibits / world destinations | **Prototype** | World menu destinations are badged with `[A]`/`[B]`/`[C]` exhibit tiers from `kairoRegistry.ts` and covered by `npm run test:smoke`; full physical exhibit interaction curation remains planned |
-| Town View and Adventure Mode | **Prototype** | Isometric navigation, footbridge traversal, third-person mode, and male/female switching are covered by `npm run test:smoke`; full edge-case and real-GPU QA remain |
+| Town View and Adventure Mode | **Prototype** | Isometric navigation, ferry travel, third-person mode, and male/female switching are covered by `npm run test:smoke`; full edge-case and real-GPU QA remain |
 | Player characters and NPC behaviour | **Prototype** | Character switching and NPC movement/behaviour modules exist; facing, turning and head-on/crowd avoidance are covered by tests, while strafe/backpedal are unused and resident models have no turn clips; character quality, schedules, collision and performance require continued validation |
 | Vehicles and traffic | **Prototype** | Procedural traffic and arcade driving systems exist; robust road/junction behaviour and final vehicle assets remain |
-| Contributor Island | **Prototype — Hardened** | Coastal island, footbridge, seeded QA sample house, open plots, profile card, live catalogue customisation, and registry invariant checks (`validateContributorRegistry`) are verified; general contributor onboarding remains planned |
+| Contributor Island | **Prototype — Hardened** | Offshore island reached by ferry, seeded QA sample house, open plots, profile card, live catalogue customisation, and registry invariant checks (`validateContributorRegistry`) are verified; general contributor onboarding remains planned |
 | Island travel | **Prototype — PR #11** | KAIRO Central ↔ Contributor Island transition is demonstrated; other island scenes/routes remain incomplete |
 | Township construction and economy | **Prototype — Hardened** | `wood → sawmill → planks → plot validation → Plank Workshop / Timber Cottage → Harbour & Cottage Supply Orders` with atomic transactions and double-reward guard are verified; full multi-tier logistics remain planned |
 | Save migration | **Prototype — Hardened** | `v1`/`v2` → `v3` migration, reload persistence, and malformed save sanitization (`style`/`accent`/numeric bounds) are verified |
