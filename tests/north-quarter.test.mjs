@@ -15,7 +15,8 @@ registerHooks({
 });
 const quarter = await import('../src/game/world/NorthQuarter.ts');
 const { NavigationManager } = await import('../src/game/navigation/NavigationManager.ts');
-const { Group, Vector3 } = await import('three');
+const { CameraManager } = await import('../src/game/camera/CameraManager.ts');
+const { BoxGeometry, Group, Mesh, Vector3 } = await import('three');
 
 const bytes = readFileSync(new URL('../public/models/district_architecture.glb', import.meta.url));
 const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
@@ -55,4 +56,29 @@ test('the quarter can be walked to from the city, and its buildings cannot be wa
   assert.ok(path.at(-1).distanceTo(new Vector3(15, 0.16, -44)) < 1);
   assert.ok(nav.isPointBlocked(15, -58), 'the town hall is solid');
   assert.ok(nav.isPointBlocked(90, -44), 'open water east of the quarter');
+});
+
+test('the follow camera stays outside the quarter buildings, above head height too', () => {
+  const kit = new Group();
+  for (const p of quarter.NORTH_QUARTER_BUILDINGS) {
+    const root = new Group();
+    root.name = p.root;
+    const wall = new Mesh(new BoxGeometry(p.width, 10, p.front + p.back));
+    wall.name = `${p.root}_cream`;
+    wall.position.set(0, 5, (p.front - p.back) / 2);
+    root.add(wall);
+    kit.add(root);
+  }
+  const scene = new Group();
+  const { cameraRoots } = quarter.buildNorthQuarter(scene, kit);
+  scene.updateMatrixWorld(true);
+  Object.assign(globalThis, { innerWidth: 1280, innerHeight: 720, matchMedia: () => ({ matches: false }) });
+  const camera = new CameraManager();
+  camera.setMode('adventure');
+  camera.tpYaw = Math.PI; // the camera sits north of the player, where the town hall is
+  camera.tpPitch = 0.5;
+  const player = new Vector3(15, 0.16, -46);
+  for (let i = 0; i < 120; i++) camera.update(0.05, player, cameraRoots);
+  const hall = quarter.NORTH_QUARTER_BUILDINGS.find((p) => p.root === 'BLD_CivicTownHall');
+  assert.ok(camera.persp.position.z > hall.z + hall.front - 0.5, `camera is inside the town hall at z=${camera.persp.position.z}`);
 });
