@@ -1,0 +1,97 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+registerHooks({
+  resolve: (spec, context, next) => {
+    try {
+      return next(spec, context);
+    } catch (error) {
+      if (spec.startsWith('.')) return next(`${spec}.ts`, context);
+      throw error;
+    }
+  },
+});
+globalThis.document = { dispatchEvent: () => true };
+const { CharacterController } = await import('../src/game/characters/CharacterController.ts');
+const { NavigationManager } = await import('../src/game/navigation/NavigationManager.ts');
+const { BEACH_DUNES, terrainHeight, isOnDune } = await import('../src/game/world/terrain.ts');
+const { BEACH_LAND, isOnLand } = await import('../src/game/world/land.ts');
+const { Vector3 } = await import('three');
+
+const nav = new NavigationManager();
+nav.buildFromRoots([]);
+const still = { forward: 0, right: 0, run: false, jump: false };
+// Physics that moves the capsule freely, as the oversized ground slabs let it at the coast.
+const freePhysics = (c) => ({
+  teleports: [],
+  move(delta) { return { position: c.position.clone().add(delta), grounded: c.position.y <= 0.161, hitWall: false }; },
+  teleport(p) { this.teleports.push(p.clone()); },
+  setEnabled() {},
+});
+
+function walker(x, z, physics) {
+  const c = new CharacterController('');
+  c.position.set(x, 0.16, z);
+  if (physics) {
+    c.phys = { isReady: true };
+    c.charPhys = freePhysics(c);
+  }
+  return c;
+}
+
+test('keyboard walking with physics stops at the water', () => {
+  for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2, Math.PI / 4]) {
+    const c = walker(20, 58, true);
+    for (let t = 0; t < 40; t += 0.05) c.update(0.05, nav, { ...still, forward: 1, run: true }, yaw);
+    assert.ok(isOnLand(c.position.x, c.position.z, 0.19), `${yaw}: ended at sea, ${c.position.x}, ${c.position.z}`);
+  }
+});
+
+test('the dunes are on the beach and gentle enough to walk', () => {
+  for (const m of BEACH_DUNES) {
+    assert.ok(m.x - m.rx >= BEACH_LAND.minX && m.x + m.rx <= BEACH_LAND.maxX);
+    assert.ok(m.z - m.rz >= BEACH_LAND.minZ && m.z + m.rz <= BEACH_LAND.maxZ);
+    for (let z = m.z - m.rz; z < m.z + m.rz; z += 0.1) {
+      assert.ok(Math.abs(terrainHeight(m.x, z + 0.1) - terrainHeight(m.x, z)) < 0.05);
+    }
+  }
+});
+
+for (const physics of [false, true]) {
+  test(`walking over a dune follows its height, physics ${physics}`, () => {
+    const dune = BEACH_DUNES[0];
+    const c = walker(dune.x - dune.rx - 1, dune.z, physics);
+    let highest = 0;
+    for (let t = 0; t < 8; t += 0.02) {
+      c.update(0.02, nav, { ...still, forward: 1 }, -Math.PI / 2);
+      assert.ok(Math.abs(c.position.y - 0.16 - terrainHeight(c.position.x, c.position.z)) < 1e-6);
+      highest = Math.max(highest, c.position.y);
+    }
+    assert.ok(highest > 0.16 + dune.height - 0.05, `crest ${highest}`);
+    assert.ok(c.position.x > dune.x + dune.rx, `crossed to ${c.position.x}`);
+  });
+
+  test(`a jump on a dune lands on it, physics ${physics}`, () => {
+    const dune = BEACH_DUNES[0];
+    const c = walker(dune.x, dune.z, physics);
+    c.update(0.02, nav, still, 0);
+    c.update(0.02, nav, { ...still, jump: true }, 0);
+    assert.ok(c.position.y > 0.16 + dune.height);
+    for (let t = 0; t < 2; t += 0.02) c.update(0.02, nav, still, 0);
+    assert.ok(Math.abs(c.position.y - 0.16 - dune.height) < 1e-6, `landed at ${c.position.y}`);
+  });
+}
+
+test('cars stop at a dune, walkers do not', () => {
+  const dune = BEACH_DUNES[0];
+  const start = dune.x - dune.rx - 3;
+  let car = start;
+  let person = start;
+  for (let i = 0; i < 200; i++) {
+    [car] = nav.resolveMovement(car, dune.z, car + 0.1, dune.z, 1.2);
+    [person] = nav.resolveMovement(person, dune.z, person + 0.1, dune.z, 0.28, true);
+  }
+  assert.ok(!isOnDune(car, dune.z, 1.19), `car at ${car}`);
+  assert.ok(person > dune.x);
+});

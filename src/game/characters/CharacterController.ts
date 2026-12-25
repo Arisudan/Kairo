@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharacterGender } from '../core/types';
 import type { AABB2D, NavigationManager } from '../navigation/NavigationManager';
 import { CharacterPhysics } from '../physics/CharacterPhysics';
+import { isOnLand } from '../world/land.ts';
+import { terrainHeight } from '../world/terrain.ts';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { RagdollController } from '../physics/RagdollController';
 import { AnimationManager } from './AnimationManager';
@@ -598,8 +600,11 @@ export class CharacterController {
         this.grounded ? 0 : this.vy * dt,
         moveZ * groundSpeed * dt,
       );
+      const fromX = this.position.x;
+      const fromZ = this.position.z;
       const res = this.charPhys.move(delta);
       this.position.copy(res.position);
+      this.stayAshore(fromX, fromZ);
       if (!this.grounded && res.grounded && this.vy <= 0) {
         this.vy = 0;
         this.grounded = true;
@@ -607,10 +612,13 @@ export class CharacterController {
       } else if (res.grounded && this.vy <= 0) {
         this.grounded = true;
       }
-      if (this.position.y < this.groundY) {
-        this.position.y = this.groundY;
+      // The colliders are flat: raised ground is followed here, and the capsule moved with it.
+      const floor = this.floorAt(this.position.x, this.position.z);
+      if (this.position.y < floor || (this.grounded && this.vy <= 0 && this.position.y !== floor)) {
+        this.position.y = floor;
         this.vy = 0;
         this.grounded = true;
+        this.charPhys.teleport(this.position);
       }
     } else {
       if (groundSpeed > 0.05) {
@@ -620,10 +628,13 @@ export class CharacterController {
         this.position.x = rx;
         this.position.z = rz;
       }
-      if (!this.grounded) {
+      const floor = this.floorAt(this.position.x, this.position.z);
+      if (this.grounded) {
+        this.position.y = floor;
+      } else {
         this.position.y += this.vy * dt;
-        if (this.position.y <= this.groundY) {
-          this.position.y = this.groundY;
+        if (this.position.y <= floor) {
+          this.position.y = floor;
           this.vy = 0;
           this.grounded = true;
           this.landTimer = 0.18;
@@ -686,12 +697,31 @@ export class CharacterController {
       rig.root.position.copy(this.position);
       rig.root.rotation.set(0, this.yaw, 0);
       rig.anim.update(dt);
-      rig.footIK.update(dt, this.phys, rig.root, this.grounded, this.speedNow, this.charPhys?.colliderHandle);
+      // Foot IK casts onto the flat colliders, so it is left off on raised ground.
+      const flat = terrainHeight(this.position.x, this.position.z) === 0;
+      rig.footIK.update(dt, this.phys, rig.root, this.grounded && flat, this.speedNow, this.charPhys?.colliderHandle);
       rig.secondary.update(dt, this.speedNow, this.vy, this.yawDelta);
       rig.facial.update(dt, this.position, this.yaw, gazeTarget);
     }
     this.updateInactivePartner(dt, nav);
     this.syncRigTransforms();
+  }
+
+  private floorAt(x: number, z: number): number {
+    return this.groundY + terrainHeight(x, z);
+  }
+
+  /** The physics colliders overhang the water, so the coast is enforced here. */
+  private stayAshore(fromX: number, fromZ: number) {
+    const pad = 0.2;
+    const { x, z } = this.position;
+    // Someone already off the land is left free to get back.
+    if (isOnLand(x, z, pad) || !isOnLand(fromX, fromZ, pad)) return;
+    // Slide along the shore on whichever axis stays dry.
+    if (isOnLand(x, fromZ, pad)) this.position.z = fromZ;
+    else if (isOnLand(fromX, z, pad)) this.position.x = fromX;
+    else this.position.set(fromX, this.position.y, fromZ);
+    this.charPhys?.teleport(this.position);
   }
 
   updateInactivePartner(dt: number, nav: NavigationManager) {
@@ -725,6 +755,7 @@ export class CharacterController {
         );
         this.partnerPos.x = rx;
         this.partnerPos.z = rz;
+        this.partnerPos.y = this.floorAt(rx, rz);
       }
     } else {
       this.partnerWaitTimer -= dt;

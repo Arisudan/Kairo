@@ -5,6 +5,7 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
+  PlaneGeometry,
   MeshStandardMaterial,
   BufferGeometry,
   type Object3D,
@@ -37,6 +38,8 @@ export const LANDMARKS = [
   { id: 'harbourfront', x: 87, z: 8 },
   { id: 'port', x: 122, z: -37 },
 ];
+
+import { BEACH_DUNES, moundHeight, type Mound } from './terrain.ts';
 
 /** Roads, as the areas they cover. */
 export const DISTRICT_ROADS: Land[] = [
@@ -293,8 +296,22 @@ function airport(kit: Kit) {
   kit.solid('PROP_FuelTank', 95.5, 104.5, -159, -153, 6);
 }
 
+/** The sand over one dune: a flat sheet lifted to the height walking uses. */
+function dune(kit: Kit, m: Mound) {
+  const sheet = new PlaneGeometry(m.rx * 2, m.rz * 2, 24, 16).rotateX(-Math.PI / 2).translate(m.x, 0, m.z);
+  const points = sheet.getAttribute('position');
+  for (let i = 0; i < points.count; i++) {
+    const height = moundHeight(m, points.getX(i), points.getZ(i));
+    // Outside the mound the sheet sits just under the flat sand, out of sight.
+    points.setY(i, GROUND + (height > 0 ? height : -0.02));
+  }
+  sheet.computeVertexNormals();
+  kit.add(0xe2cf98, sheet);
+}
+
 function beach(kit: Kit) {
   ground(kit, BEACH_LAND, 0xead9a8);
+  for (const mound of BEACH_DUNES) dune(kit, mound);
   // Sand under the town's south edge, where the city models stop short of the beach.
   kit.box(0xead9a8, -18, 55.8, -0.8, 0.12, 14, BEACH_LAND.minZ);
   // Boardwalk along the town edge; the coastline carries the sand down to the water.
