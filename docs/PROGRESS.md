@@ -1,7 +1,7 @@
 # Progress on the world upgrade
 
-Status against the "KAIRO World Upgrade" master prompt, one phase at a time.
-Read this before a task and update it after. Section numbers refer to that prompt.
+Status against [the world upgrade specification](WORLD_UPGRADE.md), one phase at a time.
+Read this before a task and update it after. Section numbers refer to it.
 
 ## Done
 - Phase 0: drones removed, `CLAUDE.md`, `src/game/world/scale.ts`, `docs/PERF_BASELINE.md`.
