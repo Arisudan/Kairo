@@ -50,8 +50,15 @@ function box(material: MeshStandardMaterial, minX: number, maxX: number, minY: n
 
 const paint = (color: number, roughness = 0.85) => new MeshStandardMaterial({ color, roughness });
 
-/** Places the kit's buildings and returns what a walker or car must not pass through. */
-export function buildNorthQuarter(scene: Object3D, kit: Object3D): { collisionRoots: Object3D[] } {
+/**
+ * Places the kit's buildings. Returns what a walker or car must not pass through, the
+ * buildings the follow camera must stay outside of, and the whole quarter.
+ */
+export function buildNorthQuarter(scene: Object3D, kit: Object3D): {
+  group: Group;
+  collisionRoots: Object3D[];
+  cameraRoots: Object3D[];
+} {
   const group = new Group();
   group.name = 'NorthQuarter';
   const { minX, maxX, minZ, maxZ } = NORTH_QUARTER_LAND;
@@ -106,6 +113,7 @@ export function buildNorthQuarter(scene: Object3D, kit: Object3D): { collisionRo
   const collision = new Group();
   collision.name = 'NorthQuarterCollision';
   const solid = new MeshStandardMaterial();
+  const cameraRoots: Object3D[] = [];
   for (const p of NORTH_QUARTER_BUILDINGS) {
     const building = kit.getObjectByName(p.root);
     if (!building) throw new Error(`district kit is missing ${p.root}`);
@@ -115,6 +123,7 @@ export function buildNorthQuarter(scene: Object3D, kit: Object3D): { collisionRo
       if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
     });
     group.add(building);
+    cameraRoots.push(building);
     const [south, north] = p.turned ? [p.back, p.front] : [p.front, p.back];
     const hull = box(solid, p.x - p.width / 2, p.x + p.width / 2, 0.16, 3.2, p.z - north, p.z + south);
     hull.name = `BLD_Collision_${p.root}`;
@@ -128,5 +137,5 @@ export function buildNorthQuarter(scene: Object3D, kit: Object3D): { collisionRo
   }
   group.add(collision);
   scene.add(group);
-  return { collisionRoots: [collision] };
+  return { group, collisionRoots: [collision], cameraRoots };
 }

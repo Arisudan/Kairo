@@ -236,13 +236,16 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   }
 
   // The new quarter north of the city. If its model fails to load, the city still plays.
-  let quarterCollision: Object3D[] = [];
+  let quarter: ReturnType<typeof buildNorthQuarter> | null = null;
   try {
     const kit = (await loader.loadAsync(cleanBase + '/models/district_architecture.glb')).scene;
-    quarterCollision = buildNorthQuarter(scene, kit).collisionRoots;
+    quarter = buildNorthQuarter(scene, kit);
   } catch (error) {
     console.warn('KAIRO: the north quarter could not be loaded', error);
   }
+  const quarterCollision = quarter?.collisionRoots ?? [];
+  // The follow camera tests the buildings themselves: their collision boxes stop at head height.
+  const cameraColliders: Object3D[] = [...loadedRoots, ...(quarter?.cameraRoots ?? [])];
 
   const contribIsland = buildContributorIsland(scene);
   contribIsland.updateHouseStyle(
@@ -288,7 +291,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   charCtrl.attachPhysics(physWorld);
   unstickPlayer(); // a saved position can now be inside a building
-  envMgr.registerWorldObjects(loadedRoots);
+  envMgr.registerWorldObjects(quarter ? [...loadedRoots, quarter.group] : loadedRoots);
   batchStaticCityMeshes(loadedRoots);
   trafficMgr.init(physWorld);
   void trafficMgr.loadModels(loader, cleanBase); // not awaited: the placeholders drive until the models arrive
@@ -1191,7 +1194,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     npcMgr.update(dt, nav, charCtrl.position, allVehicles);
     const npcUpdateMs = Number((performance.now() - npcT0).toFixed(2));
 
-    const lookPt = camMgr.update(dt, charCtrl.position, loadedRoots);
+    const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders);
     envMgr.update(dt, t, clock, lookPt);
     sun.target.position.copy(lookPt);
     sun.position.copy(lookPt).add(new Vector3(36, 52, 28));
@@ -1436,7 +1439,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           camMgr.focusPoint(1.5, 2.5, 1.55);
           camMgr.isoTarget.set(1.5, 0.4, 2.5);
           camMgr.isoZoom = 1.55;
-          camMgr.update(0.1, charCtrl.position, loadedRoots);
+          camMgr.update(0.1, charCtrl.position, cameraColliders);
           renderer.render(scene, camMgr.activeCamera);
           return {
             url,
