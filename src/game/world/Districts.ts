@@ -374,12 +374,6 @@ function harbour(kit: Kit) {
       for (const x of [pier.minX + 0.3, pier.maxX - 0.3]) kit.post(0x6d4b2f, x, z, -1, 0.75, 0.2);
     }
   }
-  // The ferry, beside the first pier.
-  kit.box(0xf5f5f0, 91, 98, -0.4, 1.4, 2, 20);
-  kit.box(0x2c6e7a, 90.95, 98.05, 0.4, 0.8, 1.95, 20.05);
-  kit.box(0xf5f5f0, 92, 97, 1.4, 3.4, 6, 16);
-  for (let z = 7; z < 15; z += 2) kit.box(0x35586b, 91.95, 97.05, 2.1, 2.9, z, z + 1.2);
-  kit.post(0xc4452f, 94.5, 8, 3.4, 5.4, 0.6, 10);
   kit.boat(99.5, 4, 0xc4452f, 6, true);
   kit.boat(109, 8, 0x2c6e7a, 6, true);
   kit.boat(113, 2, 0xd99b26, 5, false);
@@ -444,4 +438,18 @@ export function buildDistricts(scene: Object3D): {
   scene.add(group);
   const cameraRoots = collision.children.filter((h) => h.name.startsWith('BLD_'));
   return { group, solids, collisionRoots: [collision], cameraRoots };
+}
+
+/** The ferry, built around its own origin so it can sail; its length runs along z. */
+export function buildFerry(): Group {
+  const kit = new Kit();
+  kit.box(0xf5f5f0, -3.5, 3.5, -0.4, 1.4, -9, 9);
+  kit.box(0x2c6e7a, -3.55, 3.55, 0.4, 0.8, -9.05, 9.05);
+  kit.box(0xf5f5f0, -2.5, 2.5, 1.4, 3.4, -5, 5);
+  for (let z = -4; z < 4; z += 2) kit.box(0x35586b, -2.55, 2.55, 2.1, 2.9, z, z + 1.2);
+  kit.post(0xc4452f, 0, -3, 3.4, 5.4, 0.6, 10);
+  const group = new Group();
+  group.name = 'PLACEHOLDER_Ferry';
+  group.add(...kit.meshes());
+  return group;
 }

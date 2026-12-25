@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
-import { ISLAND_REGISTRY } from '../islands/IslandRegistry';
+import { ISLAND_REGISTRY } from '../islands/IslandRegistry.ts';
 import type { IslandConfig } from '../core/types';
+import type { RideRoute } from './RideManager';
 
 export type TransportTerminal = {
   id: string;
@@ -16,6 +17,21 @@ export const TRANSPORT_TERMINALS: TransportTerminal[] = [
   { id: 'term_island', kind: 'harbour', name: 'Island Jetty', position: new Vector3(365, 0.2, 102.9), to: 'main_city' },
   { id: 'term_transit', kind: 'railway', name: 'KAIRO Railway Station', position: new Vector3(14, 0.2, -104) },
 ];
+
+/** Open water from the harbour berth (beside the first pier) to the island jetty. */
+export const FERRY_PATH: [number, number][] = [[94.5, 11], [94.5, 45], [330, 130], [348, 109], [362, 109]];
+
+export function ferryRoute(to: 'main_city' | 'contributor_island'): RideRoute {
+  const at = (id: string) => TRANSPORT_TERMINALS.find((t) => t.id === id)!.position;
+  const out = to === 'contributor_island';
+  return {
+    from: at(out ? 'term_harbour' : 'term_island'),
+    to: at(out ? 'term_island' : 'term_harbour'),
+    path: out ? FERRY_PATH : [...FERRY_PATH].reverse(),
+    deck: { x: 0, y: 1.4, z: -7.5 },
+    speed: 14,
+  };
+}
 
 export class TransportManager {
   getNearestTerminal(pos: Vector3, maxDist = 6): TransportTerminal | null {
