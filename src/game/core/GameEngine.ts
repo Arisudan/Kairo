@@ -308,6 +308,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   trafficMgr.init(physWorld);
   void trafficMgr.loadModels(loader, cleanBase); // not awaited: the placeholders drive until the models arrive
   scene.add(trafficMgr.group);
+  charCtrl.vehicleBoxes = () => (trafficPaused ? [] : trafficMgr.boxes());
   scene.add(charCtrl.group);
   scene.add(npcMgr.group);
 
