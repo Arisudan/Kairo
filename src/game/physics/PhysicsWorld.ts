@@ -86,7 +86,7 @@ export class PhysicsWorld {
     const added: RAPIER.Collider[] = [];
     const box = new Box3();
     for (const root of roots) {
-      root.updateMatrixWorld(true);
+      root.updateWorldMatrix(true, true); // the scaled parent may not have rendered yet
       root.traverse((obj) => {
         if (!(obj instanceof Mesh)) return;
         const n = obj.name;

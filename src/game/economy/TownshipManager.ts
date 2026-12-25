@@ -35,8 +35,8 @@ export type ActionResult = {
 };
 
 export const TOWN_PLOTS: TownPlotDef[] = [
-  { id: 'plot_town_01', label: 'Plot 1 (Town Workshop Pad)', position: [-8.4, 0.16, -8.4] },
-  { id: 'plot_town_02', label: 'Plot 2 (Town Cottage Pad)', position: [7.2, 0.16, -8.4] },
+  { id: 'plot_town_01', label: 'Plot 1 (West Lawn, Workshop Pad)', position: [-27, 0.16, -4] },
+  { id: 'plot_town_02', label: 'Plot 2 (West Lawn, Cottage Pad)', position: [-27, 0.16, 7] },
   {
     id: 'plot_water_invalid',
     label: 'Harbour Water Basin',
