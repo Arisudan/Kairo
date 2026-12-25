@@ -21,9 +21,10 @@ Read this before a task and update it after. Section numbers refer to it.
 - [ ] Sea floor and height changes (hill, dunes, river or canal). Done: four walkable beach dunes and a 4 m viewpoint hill with a
       pavilion in the west park (`game/world/terrain.ts`); the explorer and partner follow their
       height, the camera stays above it and cars stop at them.
-      Remaining: the 25 m temple hill (needs the section 4 world size), river or canal, sea floor. Physics colliders are still flat (ragdolls sink
-      into a mound, foot IK is off on raised ground), and NPCs, cars and map-click picking
-      assume flat ground.
+      Each mound has a trimesh collider, so ragdolls rest on it and foot IK works there; the
+      player's capsule ignores it and keeps following `terrainHeight`.
+      Remaining: the 25 m temple hill (needs the section 4 world size), river or canal, sea floor.
+      NPCs, cars and map-click picking assume flat ground.
 - [ ] Chunk streaming (`world/WorldStreamer.ts`) and per-chunk colliders.
 - [ ] 64 m navigation chunks (the A* open list is already a binary heap).
 - [ ] World sizes from section 4 (Central 900 x 640 m, island 520 x 360 m at x = 1260).

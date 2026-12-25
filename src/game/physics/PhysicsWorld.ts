@@ -1,5 +1,6 @@
 import { worldY } from '../world/scale.ts';
 import { ALL_LAND, SHORE_SLABS } from '../world/land.ts';
+import { MOUNDS, moundSurface } from '../world/terrain.ts';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
@@ -28,6 +29,7 @@ export class PhysicsWorld {
   private accum = 0;
   private readonly fixedDt = 1 / 60;
   private staticColliders: RAPIER.Collider[] = [];
+  private terrainHandles = new Set<number>();
   private vehicleBodies: Map<string, { body: RAPIER.RigidBody; halfExtents: [number, number, number] }> = new Map();
 
   async init() {
@@ -58,6 +60,7 @@ export class PhysicsWorld {
       if (this.world.getCollider(c.handle)) this.world.removeCollider(c, false);
     }
     this.staticColliders = [];
+    this.terrainHandles.clear();
 
     // One ground slab under each piece of land; the sea has none.
     for (const l of [...ALL_LAND, ...SHORE_SLABS]) {
@@ -68,7 +71,25 @@ export class PhysicsWorld {
       this.staticColliders.push(this.world.createCollider(groundDesc));
     }
 
+    // Raised ground sits on the slabs, for ragdolls and foot rays.
+    for (const m of MOUNDS) {
+      const sheet = moundSurface(m, groundY);
+      const desc = this.rapier.ColliderDesc.trimesh(
+        new Float32Array(sheet.getAttribute('position').array),
+        new Uint32Array(sheet.getIndex()!.array),
+      ).setFriction(0.9).setRestitution(0.05);
+      const collider = this.world.createCollider(desc);
+      this.terrainHandles.add(collider.handle);
+      this.staticColliders.push(collider);
+      sheet.dispose();
+    }
+
     this.staticColliders.push(...this.addBoxColliders(roots));
+  }
+
+  /** True for a mound's collider. Walkers follow `terrainHeight` instead of colliding with it. */
+  isTerrain(handle: number): boolean {
+    return this.terrainHandles.has(handle);
   }
 
   private buildingColliders: RAPIER.Collider[] = [];
