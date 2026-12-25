@@ -15,8 +15,8 @@ registerHooks({
 globalThis.document = { dispatchEvent: () => true };
 const { CharacterController } = await import('../src/game/characters/CharacterController.ts');
 const { NavigationManager } = await import('../src/game/navigation/NavigationManager.ts');
-const { BEACH_DUNES, terrainHeight, isOnDune } = await import('../src/game/world/terrain.ts');
-const { BEACH_LAND, isOnLand } = await import('../src/game/world/land.ts');
+const { BEACH_DUNES, PARK_HILL, terrainHeight, isOnRaisedGround } = await import('../src/game/world/terrain.ts');
+const { BEACH_LAND, HOSPITAL_LAND, isOnLand } = await import('../src/game/world/land.ts');
 const { Vector3 } = await import('three');
 const { default: RAPIER } = await import('@dimforge/rapier3d-compat');
 
@@ -93,8 +93,37 @@ test('cars stop at a dune, walkers do not', () => {
     [car] = nav.resolveMovement(car, dune.z, car + 0.1, dune.z, 1.2);
     [person] = nav.resolveMovement(person, dune.z, person + 0.1, dune.z, 0.28, true);
   }
-  assert.ok(!isOnDune(car, dune.z, 1.19), `car at ${car}`);
+  assert.ok(!isOnRaisedGround(car, dune.z, 1.19), `car at ${car}`);
   assert.ok(person > dune.x);
+});
+
+test('the park hill is inside the west district and no steeper than 30 degrees', () => {
+  const m = PARK_HILL;
+  assert.ok(m.x - m.rx >= HOSPITAL_LAND.minX && m.x + m.rx <= HOSPITAL_LAND.maxX);
+  assert.ok(m.z - m.rz >= HOSPITAL_LAND.minZ && m.z + m.rz <= HOSPITAL_LAND.maxZ);
+  for (let z = m.z - m.rz; z < m.z + m.rz; z += 0.1) {
+    assert.ok(Math.abs(terrainHeight(m.x, z + 0.1) - terrainHeight(m.x, z)) < 0.1 * Math.tan(Math.PI / 6));
+  }
+});
+
+test('walking with real physics goes up the park hill and down the far side', async () => {
+  await RAPIER.init();
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world.createCollider(RAPIER.ColliderDesc.cuboid(60, 0.25, 40).setTranslation(PARK_HILL.x, 0.16 - 0.25, 0));
+  world.step();
+  // South of the pavilion, so no post is in the way.
+  const z = PARK_HILL.z + 4;
+  const c = walker(PARK_HILL.x - PARK_HILL.rx - 1, z);
+  c.attachPhysics({ isReady: true, R: RAPIER, world, castRay: () => null });
+  let highest = 0;
+  for (let t = 0; t < 45; t += 1 / 60) {
+    c.update(1 / 60, nav, { ...still, forward: 1, run: true }, -Math.PI / 2);
+    assert.ok(Math.abs(c.position.y - 0.16 - terrainHeight(c.position.x, c.position.z)) < 0.05, `left the ground at ${c.position.x}`);
+    highest = Math.max(highest, c.position.y);
+    if (c.position.x > PARK_HILL.x + PARK_HILL.rx + 1) break;
+  }
+  assert.ok(highest > 0.16 + terrainHeight(PARK_HILL.x, z) - 0.05, `crest ${highest}`);
+  assert.ok(c.position.x > PARK_HILL.x + PARK_HILL.rx, `stopped at ${c.position.x}`);
 });
 
 // Real Rapier: the stand-in above has no autostep, so it cannot show this.

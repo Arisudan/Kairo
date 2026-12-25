@@ -8,6 +8,7 @@ import {
 } from 'three';
 import type { GameMode } from '../core/types';
 import { WORLD_BOUNDS } from '../world/land.ts';
+import { terrainHeight } from '../world/terrain.ts';
 import { onVehicle } from '../transport/RideManager.ts';
 import { FERRY_SEAT } from '../transport/TransportManager.ts';
 
@@ -293,7 +294,8 @@ export class CameraManager {
 
     this.tpDist += (maxDist - this.tpDist) * (1 - Math.exp(-14 * dt));
     const camPos = this.tpLookAt.clone().addScaledVector(dir, this.tpDist);
-    camPos.y = Math.max(0.65, camPos.y);
+    // Stay above the ground, which is not among the raycast colliders.
+    camPos.y = Math.max(0.65 + terrainHeight(camPos.x, camPos.z), camPos.y);
     this.persp.position.copy(camPos);
     this.persp.lookAt(this.tpLookAt);
     return this.tpLookAt;

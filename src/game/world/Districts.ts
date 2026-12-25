@@ -39,7 +39,7 @@ export const LANDMARKS = [
   { id: 'port', x: 122, z: -37 },
 ];
 
-import { BEACH_DUNES, moundHeight, type Mound } from './terrain.ts';
+import { BEACH_DUNES, PARK_HILL, moundHeight, terrainHeight, type Mound } from './terrain.ts';
 
 /** Roads, as the areas they cover. */
 export const DISTRICT_ROADS: Land[] = [
@@ -204,9 +204,26 @@ function hospital(kit: Kit) {
   kit.post(0xf2f1ec, -100, -58, 0.7, 2, 0.25);
   kit.solid('PROP_Fountain', -102.6, -97.4, -60.6, -55.4, 1);
   for (const [x, z] of [[-107, -63], [-93, -63], [-107, -53], [-93, -53]]) kit.palm(x, z);
+  viewpoint(kit);
   kit.building('BLD_Pharmacy', 0xcfe3d4, 0x3f7d3a, -70, -56, -62, -52, 1);
   kit.door(-63, -52, 1);
   for (const x of [-100, -86, -56, -44, -30]) kit.palm(x, -38);
+}
+
+/** The park hill with an open stone pavilion on its crest. */
+function viewpoint(kit: Kit) {
+  const { x, z } = PARK_HILL;
+  mound(kit, PARK_HILL, 0x6f9554);
+  const eaves = GROUND + PARK_HILL.height + 2.6;
+  for (const dx of [-1.6, 1.6]) {
+    for (const dz of [-1.6, 1.6]) {
+      const foot = GROUND + terrainHeight(x + dx, z + dz) - 0.1;
+      kit.post(0xd9d4c8, x + dx, z + dz, foot, eaves, 0.18);
+      kit.solid('PROP_PavilionPost', x + dx - 0.25, x + dx + 0.25, z + dz - 0.25, z + dz + 0.25, eaves);
+    }
+  }
+  kit.box(0xd9d4c8, x - 2, x + 2, eaves, eaves + 0.25, z - 2, z + 2);
+  kit.add(0x8a3b2a, new ConeGeometry(2.9, 1.4, 4).rotateY(Math.PI / 4).translate(x, eaves + 0.95, z));
 }
 
 function railway(kit: Kit) {
@@ -296,22 +313,22 @@ function airport(kit: Kit) {
   kit.solid('PROP_FuelTank', 95.5, 104.5, -159, -153, 6);
 }
 
-/** The sand over one dune: a flat sheet lifted to the height walking uses. */
-function dune(kit: Kit, m: Mound) {
+/** The surface of one mound: a flat sheet lifted to the height walking uses. */
+function mound(kit: Kit, m: Mound, color: number) {
   const sheet = new PlaneGeometry(m.rx * 2, m.rz * 2, 24, 16).rotateX(-Math.PI / 2).translate(m.x, 0, m.z);
   const points = sheet.getAttribute('position');
   for (let i = 0; i < points.count; i++) {
     const height = moundHeight(m, points.getX(i), points.getZ(i));
-    // Outside the mound the sheet sits just under the flat sand, out of sight.
+    // Outside the mound the sheet sits just under the flat ground, out of sight.
     points.setY(i, GROUND + (height > 0 ? height : -0.02));
   }
   sheet.computeVertexNormals();
-  kit.add(0xe2cf98, sheet);
+  kit.add(color, sheet);
 }
 
 function beach(kit: Kit) {
   ground(kit, BEACH_LAND, 0xead9a8);
-  for (const mound of BEACH_DUNES) dune(kit, mound);
+  for (const dune of BEACH_DUNES) mound(kit, dune, 0xe2cf98);
   // Sand under the town's south edge, where the city models stop short of the beach.
   kit.box(0xead9a8, -18, 55.8, -0.8, 0.12, 14, BEACH_LAND.minZ);
   // Boardwalk along the town edge; the coastline carries the sand down to the water.

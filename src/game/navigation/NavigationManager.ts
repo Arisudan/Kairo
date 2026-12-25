@@ -1,6 +1,6 @@
 import { worldY } from '../world/scale.ts';
 import { ALL_LAND, isOnLand, SHORE_SLABS, WORLD_BOUNDS } from '../world/land.ts';
-import { isOnDune } from '../world/terrain.ts';
+import { isOnRaisedGround } from '../world/terrain.ts';
 import { smoothPath, type Point } from '../characters/locomotion';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
@@ -173,8 +173,8 @@ export class NavigationManager {
     // Already inside the safety margin: every step would be refused, so only keep out of the obstacle itself.
     if (walker && this.isPointBlocked(curX, curZ, radius)) radius = 0.02;
 
-    // Vehicles do not follow ground height, so dunes are solid to them.
-    const blocked = (px: number, pz: number) => this.isPointBlocked(px, pz, radius) || (!walker && isOnDune(px, pz, radius));
+    // Vehicles do not follow ground height, so raised ground is solid to them.
+    const blocked = (px: number, pz: number) => this.isPointBlocked(px, pz, radius) || (!walker && isOnRaisedGround(px, pz, radius));
 
     // Try X then Z separately if combined target hits an obstacle
     if (blocked(x, z)) {
