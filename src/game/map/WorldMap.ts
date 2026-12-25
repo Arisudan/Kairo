@@ -348,14 +348,19 @@ export class WorldMap {
     this.selected = place;
     const route = place ? this.host.route(place) : null;
     const stuck = this.host.driving() && this.host.mode() === 'town';
+    // What can be walked now: the whole route, or the way to the ferry pier.
+    const onFoot = route?.status === 'ok' ? route.points : route?.status === 'ferry' ? route.legs[0].points : [];
+    const line = route?.status === 'ferry' ? route.legs.flatMap((leg) => leg.points) : onFoot;
     this.routeLayer.setAttribute(
       'points',
-      route?.status === 'ok' ? [this.host.player(), ...route.points].map((p) => `${p.x},${p.z}`).join(' ') : '',
+      line.length ? [this.host.player(), ...line].map((p) => `${p.x},${p.z}`).join(' ') : '',
     );
-    this.action.hidden = route?.status !== 'ok';
+    // Guidance works even from the pier itself, where there is nothing left to walk.
+    this.action.hidden = !onFoot.length && !(route?.status === 'ferry' && this.host.mode() !== 'town');
     // Guidance is only advice, so it is fine from a vehicle; walking off is not.
     this.action.disabled = stuck;
-    this.action.textContent = this.host.mode() === 'town' ? 'Walk there' : 'Guide me';
+    const walkLabel = route?.status === 'ferry' ? 'Walk to the ferry' : 'Walk there';
+    this.action.textContent = this.host.mode() === 'town' ? walkLabel : 'Guide me';
     if (!place || !route) {
       this.detail.textContent = 'Choose a place to see the way there.';
     } else if (route.status === 'ok') {
@@ -363,8 +368,14 @@ export class WorldMap {
       const note = stuck ? ' Leave the vehicle to set off.' : '';
       this.detail.textContent = `${place.name}: ${Math.round(route.distance)} m on foot, ${turns}.${note}`;
     } else if (route.status === 'ferry') {
-      const where = route.to === 'contributor_island' ? 'the harbour pier' : 'the island jetty';
-      this.detail.textContent = `${place.name} is across the sea. Take the ferry from ${where}, or use the World menu.`;
+      const [toPier, , onward] = route.legs;
+      const [pier, island] = route.to === 'contributor_island'
+        ? ['the harbour pier', 'Contributor Island']
+        : ['the island jetty', 'KAIRO Central'];
+      const note = stuck ? ' Leave the vehicle to set off.' : '';
+      this.detail.textContent = `${place.name}: ${Math.round(toPier.distance)} m on foot to ${pier}, `
+        + `ferry to ${island} (about ${Math.round(route.rideSeconds)} s, no wait), `
+        + `then ${Math.round(onward.distance)} m on foot.${note}`;
     } else if (route.status === 'here') {
       this.detail.textContent = `You are at ${place.name}.`;
     } else if (route.status === 'planned') {

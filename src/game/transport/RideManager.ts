@@ -107,6 +107,16 @@ export class RideManager {
   }
 }
 
+/** How long a whole ride takes, boarding and stepping off included. */
+export function rideSeconds(route: RideRoute): number {
+  const rides = new RideManager();
+  rides.start(route);
+  const step = 1 / 30;
+  let seconds = step;
+  while (!rides.update(step)!.finished) seconds += step;
+  return seconds;
+}
+
 function pointOnPath(path: [number, number][], distance: number) {
   let left = distance;
   for (let i = 1; ; i++) {

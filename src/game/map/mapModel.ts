@@ -1,6 +1,8 @@
 // Pure map logic: what is on the map, where it is drawn and whether it can be walked to.
 import { KAIRO_DISTRICTS, PIN_DISTRICTS } from '../../data/kairoRegistry';
 import { getIslandConfig } from '../islands/IslandRegistry';
+import { rideSeconds } from '../transport/RideManager';
+import { ferryRoute } from '../transport/TransportManager';
 import type { AABB2D } from '../navigation/NavigationManager';
 import { ISLAND_JETTY, PORT_LAND } from '../world/land.ts';
 
@@ -24,10 +26,12 @@ export type Walkable = {
   findPath(from: never, to: never): Point[];
 };
 
+export type Leg = { kind: 'walk' | 'ferry'; points: Point[]; distance: number };
+
 export type Route =
   | { status: 'ok'; points: Point[]; distance: number }
-  /** Across the sea: there is no walking route, only the ferry. */
-  | { status: 'ferry'; to: IslandId }
+  /** Across the sea: walk to the pier, take the ferry, walk on. The ferry waits at the pier. */
+  | { status: 'ferry'; to: IslandId; legs: [Leg, Leg, Leg]; rideSeconds: number }
   | { status: 'here' }
   | { status: 'planned' }
   | { status: 'unreachable' };
@@ -35,6 +39,8 @@ export type Route =
 /** A route has to end this close to the place for the place to count as reached. */
 const ARRIVAL_RADIUS = 10;
 const HERE_RADIUS = 2.5;
+/** The ferry can be boarded from this close to its pier. */
+const BOARDING_RADIUS = 4;
 /** A walker stops within this distance of a route's last waypoint. */
 const ROUTE_DONE = 0.6;
 
@@ -84,27 +90,43 @@ export function pathLength(points: Point[]): number {
   return total;
 }
 
+type Nav = Pick<Walkable, 'snapToWalkable' | 'sharesCell'>;
+type FindPath = (from: Point, to: Point) => Point[];
+
+/** The walk from one spot to within `radius` of another, or null when there is no way. */
+function walkLeg(nav: Nav, findPath: FindPath, from: Point, to: Point, radius: number): Leg | null {
+  const [gx, gz] = nav.snapToWalkable(to.x, to.z);
+  const points = findPath(from, { x: gx, z: gz });
+  // findPath returns nothing both when there is no way and when there is nowhere left to go.
+  const end = points[points.length - 1] ?? (nav.sharesCell(from.x, from.z, gx, gz) ? from : undefined);
+  if (!end || Math.hypot(end.x - to.x, end.z - to.z) > radius) return null;
+  return { kind: 'walk', points, distance: pathLength([from, ...points]) };
+}
+
 /**
  * A route by the game's own walkability rules. `findPath` is injected so callers pass their
  * own vector type; the returned points are the waypoints only, as `setPath` expects.
  */
-export function planRoute(
-  nav: Pick<Walkable, 'snapToWalkable' | 'sharesCell'>,
-  findPath: (from: Point, to: Point) => Point[],
-  from: Point,
-  place: MapPlace,
-): Route {
+export function planRoute(nav: Nav, findPath: FindPath, from: Point, place: MapPlace): Route {
   if (place.status === 'planned') return { status: 'planned' };
   if (Math.hypot(place.x - from.x, place.z - from.z) <= HERE_RADIUS) return { status: 'here' };
-  if (islandAt(from.x) !== place.islandId) return { status: 'ferry', to: place.islandId };
-  const [gx, gz] = nav.snapToWalkable(place.x, place.z);
-  const points = findPath(from, { x: gx, z: gz });
-  // findPath returns nothing both when there is no way and when there is nowhere left to go.
-  const end = points[points.length - 1] ?? (nav.sharesCell(from.x, from.z, gx, gz) ? from : undefined);
-  if (!end || Math.hypot(end.x - place.x, end.z - place.z) > ARRIVAL_RADIUS) return { status: 'unreachable' };
-  const distance = pathLength([from, ...points]);
-  if (distance <= ROUTE_DONE) return { status: 'here' };
-  return { status: 'ok', points, distance };
+  if (islandAt(from.x) !== place.islandId) {
+    const ferry = ferryRoute(place.islandId);
+    const toPier = walkLeg(nav, findPath, from, ferry.from, BOARDING_RADIUS);
+    const onward = walkLeg(nav, findPath, ferry.to, place, ARRIVAL_RADIUS);
+    if (!toPier || !onward) return { status: 'unreachable' };
+    const sea = ferry.path.map(([x, z]) => ({ x, z }));
+    return {
+      status: 'ferry',
+      to: place.islandId,
+      legs: [toPier, { kind: 'ferry', points: sea, distance: pathLength(sea) }, onward],
+      rideSeconds: rideSeconds(ferry),
+    };
+  }
+  const walk = walkLeg(nav, findPath, from, place, ARRIVAL_RADIUS);
+  if (!walk) return { status: 'unreachable' };
+  if (walk.distance <= ROUTE_DONE) return { status: 'here' };
+  return { status: 'ok', points: walk.points, distance: walk.distance };
 }
 
 /** The visible part of the world, in world units. North (negative z) is up. */

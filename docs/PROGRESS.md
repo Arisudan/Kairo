@@ -11,10 +11,11 @@ Read this before a task and update it after. Section numbers refer to it.
 - [x] Footbridge gone; districts laid out; Contributor Island offshore.
 - [x] Passenger ferry that carries the player both ways (`transport/RideManager.ts`).
 - [ ] Boarding through a door; seat, cabin and outside ride cameras.
-- [ ] Map routes returned as legs (`walk -> ferry -> walk`) with waiting time.
+- [x] Map routes returned as legs (`walk -> ferry -> walk`) with waiting time (none: the boat
+      is always at the pier). Still to do: World menu island entries start guidance, not travel.
 - [ ] Irregular coastline, sea floor and height changes (`src/data/worldPlan.ts`).
 - [ ] Chunk streaming (`world/WorldStreamer.ts`) and per-chunk colliders.
-- [ ] 64 m navigation chunks and a binary heap for the A* open list.
+- [ ] 64 m navigation chunks (the A* open list is already a binary heap).
 - [ ] World sizes from section 4 (Central 900 x 640 m, island 520 x 360 m at x = 1260).
 
 ## Placeholders
