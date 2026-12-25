@@ -18,16 +18,18 @@ Read this before a task and update it after. Section numbers refer to it.
       (`src/data/worldPlan.ts`, `game/world/land.ts`). The harbour quay and the pier side of
       the island stay straight.
 - [x] Keyboard walking with physics stops at the coast.
-- [ ] Sea floor and height changes (hill, dunes, river or canal). Done: four walkable beach dunes
-      (`game/world/terrain.ts`); the explorer and partner follow their height and cars stop at them.
-      Remaining: hill, river or canal, sea floor. Physics colliders are still flat (ragdolls sink
-      into a dune, foot IK is off on raised ground), and NPCs, cars and map-click picking
+- [ ] Sea floor and height changes (hill, dunes, river or canal). Done: four walkable beach dunes and a 4 m viewpoint hill with a
+      pavilion in the west park (`game/world/terrain.ts`); the explorer and partner follow their
+      height, the camera stays above it and cars stop at them.
+      Remaining: the 25 m temple hill (needs the section 4 world size), river or canal, sea floor. Physics colliders are still flat (ragdolls sink
+      into a mound, foot IK is off on raised ground), and NPCs, cars and map-click picking
       assume flat ground.
 - [ ] Chunk streaming (`world/WorldStreamer.ts`) and per-chunk colliders.
 - [ ] 64 m navigation chunks (the A* open list is already a binary heap).
 - [ ] World sizes from section 4 (Central 900 x 640 m, island 520 x 360 m at x = 1260).
 
 ## Placeholders
+- The park viewpoint pavilion: four posts and a roof built in code.
 - `PLACEHOLDER_Ferry`: built from boxes (now a hollow cabin with doorways); needs a shaped Blender model,
   with a gangway: the passenger still crosses the gap between pier and door in mid-air.
 
