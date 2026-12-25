@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+
+registerHooks({
+  resolve: (spec, context, next) => {
+    try {
+      return next(spec, context);
+    } catch (error) {
+      if (spec.startsWith('.')) return next(`${spec}.ts`, context);
+      throw error;
+    }
+  },
+});
+const quarter = await import('../src/game/world/NorthQuarter.ts');
+const { NavigationManager } = await import('../src/game/navigation/NavigationManager.ts');
+const { Group, Vector3 } = await import('three');
+
+const bytes = readFileSync(new URL('../public/models/district_architecture.glb', import.meta.url));
+const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+
+/** A stand-in kit with the shipped model's root names. */
+function build() {
+  const kit = new Group();
+  for (const index of gltf.scenes[0].nodes) {
+    const root = new Group();
+    root.name = gltf.nodes[index].name;
+    kit.add(root);
+  }
+  return quarter.buildNorthQuarter(new Group(), kit);
+}
+
+test('every building of the shipped kit is placed, on land and clear of the streets', () => {
+  const placed = quarter.NORTH_QUARTER_BUILDINGS;
+  assert.deepEqual(placed.map((p) => p.root).sort(), gltf.scenes[0].nodes.map((i) => gltf.nodes[i].name).sort());
+  const boxes = placed.map((p) => {
+    const [south, north] = p.turned ? [p.back, p.front] : [p.front, p.back];
+    return { name: p.root, minX: p.x - p.width / 2, maxX: p.x + p.width / 2, minZ: p.z - north, maxZ: p.z + south };
+  });
+  const overlaps = (a, b) => a.minX < b.maxX && b.minX < a.maxX && a.minZ < b.maxZ && b.minZ < a.maxZ;
+  const land = quarter.NORTH_QUARTER_LAND;
+  boxes.forEach((a, i) => {
+    assert.ok(a.minX >= land.minX && a.maxX <= land.maxX && a.minZ >= land.minZ && a.maxZ <= land.maxZ, `${a.name} is off the land`);
+    for (const street of quarter.NORTH_QUARTER_STREETS) assert.ok(!overlaps(a, street), `${a.name} stands in a street`);
+    for (const b of boxes.slice(i + 1)) assert.ok(!overlaps(a, b), `${a.name} overlaps ${b.name}`);
+  });
+});
+
+test('the quarter can be walked to from the city, and its buildings cannot be walked through', () => {
+  const nav = new NavigationManager();
+  nav.buildFromRoots(build().collisionRoots);
+  const path = nav.findPath(new Vector3(15, 0.16, 6), new Vector3(15, 0.16, -44));
+  assert.ok(path.length > 0);
+  assert.ok(path.at(-1).distanceTo(new Vector3(15, 0.16, -44)) < 1);
+  assert.ok(nav.isPointBlocked(15, -58), 'the town hall is solid');
+  assert.ok(nav.isPointBlocked(90, -44), 'open water east of the quarter');
+});

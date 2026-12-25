@@ -1,4 +1,5 @@
 import { worldY } from '../world/scale.ts';
+import { NORTH_QUARTER_LAND } from '../world/NorthQuarter.ts';
 import { smoothPath, type Point } from '../characters/locomotion';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
@@ -19,7 +20,7 @@ export class NavigationManager {
   private obstacles: AABB2D[] = [];
   private minX = -18;
   private maxX = 111.6;
-  private minZ = -16.5;
+  private minZ = -70;
   private maxZ = 22.2;
   private cellSize = 0.6;
   private cols = 0;
@@ -117,11 +118,12 @@ export class NavigationManager {
     // Water channel between KAIRO Central (x=55.8) and Contributor Island (x=73.2)
     // except across the timber footbridge at z=10.65..15.15
     const { minX, maxX, bridgeMinZ, bridgeMaxZ } = WATER_CHANNEL;
-    if (x > minX - pad && x < maxX + pad && (z < bridgeMinZ + pad || z > bridgeMaxZ - pad)) {
-      return true;
-    }
-    if (x > 72 && (z < -8.4 + pad || z > 21 - pad)) {
-      return true;
+    if (z < NORTH_QUARTER_LAND.maxZ) {
+      // North of the city there is only the new quarter's land.
+      if (x > NORTH_QUARTER_LAND.maxX - pad) return true;
+    } else {
+      if (x > minX - pad && x < maxX + pad && (z < bridgeMinZ + pad || z > bridgeMaxZ - pad)) return true;
+      if (x > 72 && (z < -8.4 + pad || z > 21 - pad)) return true;
     }
     for (const o of this.obstacles) {
       if (x >= o.minX - pad && x <= o.maxX + pad && z >= o.minZ - pad && z <= o.maxZ + pad) {
@@ -249,6 +251,10 @@ export class NavigationManager {
           k = cameFrom[k];
         }
         path.reverse();
+        // End where the player asked, not at the centre of that cell, when the spot is clear.
+        if (path.length > 0 && goal[0] === goalRaw[0] && goal[1] === goalRaw[1] && !this.isPointBlocked(to.x, to.z)) {
+          path[path.length - 1] = new Vector3(to.x, 0.16, to.z);
+        }
         return smoothPath(from, path, (a, b) => this.isLineClear(a, b));
       }
 
