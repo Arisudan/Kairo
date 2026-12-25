@@ -12,7 +12,8 @@ Read this before a task and update it after. Section numbers refer to it.
 - [x] Passenger ferry that carries the player both ways (`transport/RideManager.ts`).
 - [ ] Boarding through a door; seat, cabin and outside ride cameras.
 - [x] Map routes returned as legs (`walk -> ferry -> walk`) with waiting time (none: the boat
-      is always at the pier). Still to do: World menu island entries start guidance, not travel.
+      is always at the pier). World menu island entries and Community start guidance to the pier;
+      only the debug `travelToIsland` still teleports.
 - [ ] Irregular coastline, sea floor and height changes (`src/data/worldPlan.ts`).
 - [ ] Chunk streaming (`world/WorldStreamer.ts`) and per-chunk colliders.
 - [ ] 64 m navigation chunks (the A* open list is already a binary heap).

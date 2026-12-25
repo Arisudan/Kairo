@@ -682,8 +682,24 @@ try {
   await page.click('#w-card .c-close');
 
   // Contributor Island travel + customisation
+  const beforeCommunity = await page.evaluate(() => window.__KAIRO__.playerPos);
   await page.click('#w-nav-community');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
+  const guided = await page.evaluate(() => ({
+    position: window.__KAIRO__.playerPos,
+    island: window.__KAIRO__.islandId,
+    text: document.querySelector('.wguide:not([hidden]) span')?.textContent ?? '',
+  }));
+  assert(guided.island === 'main_city' && Math.hypot(guided.position[0] - beforeCommunity[0], guided.position[2] - beforeCommunity[2]) < 1,
+    `Community must not teleport: ${JSON.stringify(guided)}`);
+  assert(guided.text.startsWith('Contributor Island:') && guided.text.includes('ferry'), `Expected ferry guidance, got: ${guided.text}`);
+  results.checks.islandGuidance = guided;
+  await page.evaluate(() => {
+    window.__KAIRO__.travelToIsland('contributor_island');
+    window.__KAIRO__.stepSimulation(1, 0.03);
+  });
   assert((await page.textContent('#w-island-name')) === 'Contributor Island', 'Expected Contributor Island badge');
+  assert((await page.locator('.wguide').isHidden()), 'Island guidance should end on arrival');
   await page.evaluate(() => window.__KAIRO__.inspectContributorPlot('plot_contrib_01'));
   await page.selectOption('#w-house-style', 'modern');
   await page.selectOption('#w-house-accent', 'teal');
