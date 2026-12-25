@@ -38,4 +38,4 @@ The outer districts (`src/game/world/Districts.ts`) add no third-party assets.
 
 ## Title menu backgrounds
 
-`public/entry/menu-*.webp` are renders of the project's own 3D world and add no third-party material.
+`public/entry/menu-*.webp` are Blender Cycles renders of the project's own 3D world and add no third-party material.
