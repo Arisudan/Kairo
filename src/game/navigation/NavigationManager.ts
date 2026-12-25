@@ -1,5 +1,5 @@
 import { worldY } from '../world/scale.ts';
-import { NORTH_QUARTER_LAND } from '../world/NorthQuarter.ts';
+import { isOnLand, WORLD_BOUNDS } from '../world/land.ts';
 import { smoothPath, type Point } from '../characters/locomotion';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
@@ -13,16 +13,14 @@ const IGNORED_PREFIXES = [
 
 export type AABB2D = { minX: number; maxX: number; minZ: number; maxZ: number };
 
-/** Water between KAIRO Central and Contributor Island, crossed only by the timber footbridge. */
-export const WATER_CHANNEL = { minX: 55.8, maxX: 73.2, bridgeMinZ: 10.65, bridgeMaxZ: 15.15 };
-
 export class NavigationManager {
   private obstacles: AABB2D[] = [];
-  private minX = -18;
-  private maxX = 111.6;
-  private minZ = -70;
-  private maxZ = 22.2;
-  private cellSize = 0.6;
+  private readonly cellSize = 0.6;
+  // Cells stay on the lattice the city was tuned on (origin -18, -70) however far the land reaches.
+  private readonly minX = -18 - Math.ceil((-18 - WORLD_BOUNDS.minX) / 0.6) * 0.6;
+  private readonly minZ = -70 - Math.ceil((-70 - WORLD_BOUNDS.minZ) / 0.6) * 0.6;
+  private readonly maxX = WORLD_BOUNDS.maxX;
+  private readonly maxZ = WORLD_BOUNDS.maxZ;
   private cols = 0;
   private rows = 0;
   private blocked: Uint8Array = new Uint8Array(0);
@@ -76,15 +74,22 @@ export class NavigationManager {
     this.rows = Math.ceil((this.maxZ - this.minZ) / this.cellSize);
     this.blocked = new Uint8Array(this.cols * this.rows);
 
+    // The world is mostly sea and open ground, so mark the water first and then only the
+    // cells each obstacle covers, instead of testing every cell against every obstacle.
     const pad = 0.24;
-    for (let r = 0; r < this.rows; r++) {
-      const z = this.minZ + (r + 0.5) * this.cellSize;
-      for (let c = 0; c < this.cols; c++) {
-        const x = this.minX + (c + 0.5) * this.cellSize;
-        if (this.isPointBlocked(x, z, pad)) {
-          this.blocked[r * this.cols + c] = 1;
-        }
+    const { cellSize: size, cols, rows, minX, minZ } = this;
+    for (let r = 0; r < rows; r++) {
+      const z = minZ + (r + 0.5) * size;
+      for (let c = 0; c < cols; c++) {
+        if (!isOnLand(minX + (c + 0.5) * size, z, pad)) this.blocked[r * cols + c] = 1;
       }
+    }
+    for (const o of this.obstacles) {
+      const c0 = Math.max(0, Math.ceil((o.minX - pad - minX) / size - 0.5));
+      const c1 = Math.min(cols - 1, Math.floor((o.maxX + pad - minX) / size - 0.5));
+      const r0 = Math.max(0, Math.ceil((o.minZ - pad - minZ) / size - 0.5));
+      const r1 = Math.min(rows - 1, Math.floor((o.maxZ + pad - minZ) / size - 0.5));
+      for (let r = r0; r <= r1; r++) this.blocked.fill(1, r * cols + c0, r * cols + Math.max(c0, c1 + 1));
     }
   }
 
@@ -114,17 +119,7 @@ export class NavigationManager {
   }
 
   isPointBlocked(x: number, z: number, pad = 0.28): boolean {
-    if (!this.isInsideBounds(x, z)) return true;
-    // Water channel between KAIRO Central (x=55.8) and Contributor Island (x=73.2)
-    // except across the timber footbridge at z=10.65..15.15
-    const { minX, maxX, bridgeMinZ, bridgeMaxZ } = WATER_CHANNEL;
-    if (z < NORTH_QUARTER_LAND.maxZ) {
-      // North of the city there is only the new quarter's land.
-      if (x > NORTH_QUARTER_LAND.maxX - pad) return true;
-    } else {
-      if (x > minX - pad && x < maxX + pad && (z < bridgeMinZ + pad || z > bridgeMaxZ - pad)) return true;
-      if (x > 72 && (z < -8.4 + pad || z > 21 - pad)) return true;
-    }
+    if (!isOnLand(x, z, pad)) return true;
     for (const o of this.obstacles) {
       if (x >= o.minX - pad && x <= o.maxX + pad && z >= o.minZ - pad && z <= o.maxZ + pad) {
         return true;
@@ -229,6 +224,33 @@ export class NavigationManager {
     gScore[sIdx] = 0;
     fScore[sIdx] = Math.hypot(goal[0] - start[0], goal[1] - start[1]);
     const open: number[] = [sIdx];
+    const push = (node: number) => {
+      let i = open.push(node) - 1;
+      while (i > 0) {
+        const parent = (i - 1) >> 1;
+        if (fScore[open[parent]] <= fScore[node]) break;
+        open[i] = open[parent];
+        i = parent;
+      }
+      open[i] = node;
+    };
+    const pop = () => {
+      const top = open[0];
+      const last = open.pop()!;
+      if (open.length === 0) return top;
+      let i = 0;
+      for (;;) {
+        let child = i * 2 + 1;
+        if (child >= open.length) break;
+        if (child + 1 < open.length && fScore[open[child + 1]] < fScore[open[child]]) child++;
+        if (fScore[open[child]] >= fScore[last]) break;
+        open[i] = open[child];
+        i = child;
+      }
+      open[i] = last;
+      return top;
+    };
+
 
     const dirs = [
       [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
@@ -236,11 +258,8 @@ export class NavigationManager {
     ];
 
     while (open.length > 0) {
-      let bestPos = 0;
-      for (let i = 1; i < open.length; i++) {
-        if (fScore[open[i]] < fScore[open[bestPos]]) bestPos = i;
-      }
-      const cur = open.splice(bestPos, 1)[0];
+      const cur = pop();
+      if (closed[cur]) continue; // an older, costlier entry
       if (cur === gIdx) {
         const path: Vector3[] = [];
         let k = cur;
@@ -276,7 +295,7 @@ export class NavigationManager {
           cameFrom[nIdx] = cur;
           gScore[nIdx] = tentative;
           fScore[nIdx] = tentative + Math.hypot(goal[0] - nc, goal[1] - nr);
-          if (!open.includes(nIdx)) open.push(nIdx);
+          push(nIdx);
         }
       }
     }

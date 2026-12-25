@@ -232,6 +232,7 @@ button.tile:active { box-shadow: 0 1px 0 #dccfbb, 0 8px 16px rgba(74, 61, 51, .1
 #w-work-menu {
   position: absolute; top: 70px; right: 16px; z-index: 7; width: min(310px, calc(100% - 32px));
   padding: 8px; border-radius: 18px; display: grid; gap: 4px;
+  max-height: calc(100% - 90px); overflow-y: auto;
 }
 #w-work-menu[hidden] { display: none; }
 #w-work-menu button {

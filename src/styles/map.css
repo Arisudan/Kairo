@@ -13,8 +13,9 @@
 .wmap-svg { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; }
 .wmap-land { fill: #e9dcc0; }
 .wmap-bridge { fill: #b88b5a; }
+.wmap-road { fill: #8b8e92; }
 .wmap-solid { fill: #a8957c; }
-.wmap-island { font: 700 .7px var(--font-body); fill: #2a2521; text-anchor: middle; }
+.wmap-island { font: 700 8px var(--font-body); fill: #2a2521; text-anchor: middle; }
 .wmap-route { fill: none; stroke: #c4452f; stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; pointer-events: none; }
 .wmap-marker { cursor: pointer; }
 .wmap-marker circle { fill: #2a2521; stroke: #fff6e3; stroke-width: 2px; vector-effect: non-scaling-stroke; }

@@ -1,5 +1,6 @@
 import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
+import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import {
   AmbientLight,
   Box3,
@@ -243,9 +244,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   } catch (error) {
     console.warn('KAIRO: the north quarter could not be loaded', error);
   }
-  const quarterCollision = quarter?.collisionRoots ?? [];
+  const districtsBuilt = buildDistricts(scene);
+  const quarterCollision = [...(quarter?.collisionRoots ?? []), ...districtsBuilt.collisionRoots];
+  for (const l of LANDMARKS) markerAnchors.push({ pinId: l.id, position: new Vector3(l.x, 0.16, l.z) });
   // The follow camera tests the buildings themselves: their collision boxes stop at head height.
-  const cameraColliders: Object3D[] = [...loadedRoots, ...(quarter?.cameraRoots ?? [])];
+  const cameraColliders: Object3D[] = [
+    ...loadedRoots, ...(quarter?.cameraRoots ?? []), ...districtsBuilt.cameraRoots,
+  ];
 
   const contribIsland = buildContributorIsland(scene);
   contribIsland.updateHouseStyle(
@@ -335,7 +340,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     { id: 'engineering', name: 'Engineering', center: new Vector3(0, 1.0, 0), pillPos: new Vector3(0, 0.2, 18.6), zoom: 0.55 },
     { id: 'robotics', name: 'Robotics Yard', center: new Vector3(39, 1.0, 0), pillPos: new Vector3(39, 0.2, 18.6), zoom: 0.55 },
     { id: 'quarter', name: 'Coastal Quarter', center: new Vector3(20, 1.0, -44), pillPos: new Vector3(20, 0.2, -66), zoom: 0.4 },
-    { id: 'contributor', name: 'Contributor Island', center: new Vector3(91.5, 1.0, 6.3), pillPos: new Vector3(91.5, 0.2, 18.6), zoom: 0.55 },
+    { id: 'contributor', name: 'Contributor Island', center: new Vector3(391.5, 1.0, 96.3), pillPos: new Vector3(391.5, 0.2, 108.6), zoom: 0.55 },
+    { id: 'hospital', name: 'Hospital', center: new Vector3(-70, 1.0, -30), pillPos: new Vector3(-72, 0.2, -5), zoom: 0.3 },
+    { id: 'station', name: 'Railway Station', center: new Vector3(14, 1.0, -102), pillPos: new Vector3(14, 0.2, -78), zoom: 0.3 },
+    { id: 'airport', name: 'Airport', center: new Vector3(15, 1.0, -185), pillPos: new Vector3(15, 0.2, -234), zoom: 0.16 },
+    { id: 'beach', name: 'Beach', center: new Vector3(-20, 1.0, 44), pillPos: new Vector3(-20, 0.2, 60), zoom: 0.25 },
+    { id: 'port', name: 'Port & Harbour', center: new Vector3(120, 1.0, -20), pillPos: new Vector3(130, 0.2, -70), zoom: 0.3 },
   ];
 
   // Resize handling
@@ -797,7 +807,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     moveToSpawn(charCtrl, vehicleCtrl, new Vector3(cfg.spawn[0], cfg.spawn[1], cfg.spawn[2]));
     if (camMgr.currentMode === 'town') {
       if (islandId === 'contributor_island') {
-        camMgr.focusPoint(90.6, 6.3, 0.55);
+        camMgr.focusPoint(390.6, 96.3, 0.55);
       } else {
         camMgr.focusPoint(15, 0.6, 0.5);
       }
@@ -967,6 +977,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (nearestNpc) {
       charCtrl.triggerInteract();
       openNpcDialogue(nearestNpc);
+      return;
+    }
+    const ferry = transport.getNearestTerminal(charCtrl.position, 4);
+    if (ferry?.to) {
+      travelToIsland(ferry.to);
       return;
     }
     if (nearestMarker) {
@@ -1248,6 +1263,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
     nearestMarker = best;
     if (promptEl) {
+      const ferry = transport.getNearestTerminal(charCtrl.position, 4);
       const nearCar = camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving
         ? trafficMgr.getNearestAvailable(charCtrl.position, 4.5)
         : null;
@@ -1256,6 +1272,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         promptEl.classList.add('on');
       } else if (nearCar && !card?.classList.contains('on')) {
         promptEl.textContent = `Press F — Drive ${nearCar.kind}`;
+        promptEl.classList.add('on');
+      } else if (ferry?.to && !card?.classList.contains('on')) {
+        promptEl.textContent = `Press E — Ferry to ${getIslandConfig(ferry.to).name}`;
         promptEl.classList.add('on');
       } else if (nearestNpc && !card?.classList.contains('on')) {
         promptEl.textContent = `Press E — Talk to ${nearestNpc.def.name}`;

@@ -1,6 +1,9 @@
+import { ALL_LAND, AIRPORT_LAND, HARBOUR_PIERS, ISLAND_JETTY, ISLAND_LAND, RAILWAY_LAND, type Land } from '../world/land.ts';
+import { DISTRICT_ROADS } from '../world/Districts.ts';
+import { NORTH_QUARTER_STREETS as CITY_ROADS } from '../world/NorthQuarter.ts';
 import { KAIRO_DISTRICTS } from '../../data/kairoRegistry';
 import { getIslandConfig, ISLAND_REGISTRY } from '../islands/IslandRegistry';
-import { WATER_CHANNEL, type AABB2D } from '../navigation/NavigationManager';
+import type { AABB2D } from '../navigation/NavigationManager';
 import {
   buildPlaces,
   centreView,
@@ -210,7 +213,7 @@ export class WorldMap {
   }
 
   private fit() {
-    this.fitted = fitView(this.host.bounds(), this.size());
+    this.fitted = fitView(this.host.bounds(), this.size(), 24);
     this.setView(this.fitted);
   }
 
@@ -273,25 +276,23 @@ export class WorldMap {
   }
 
   private drawBase() {
-    const b = this.host.bounds();
-    const c = WATER_CHANNEL;
-    const land = [
-      { x: b.minX, width: c.minX - b.minX },
-      { x: c.maxX, width: b.maxX - c.maxX },
-    ].map((r) => shape('rect', { ...r, y: b.minZ, height: b.maxZ - b.minZ, rx: 0.8, class: 'wmap-land' }));
-    const bridge = shape('rect', {
-      x: c.minX, y: c.bridgeMinZ, width: c.maxX - c.minX, height: c.bridgeMaxZ - c.bridgeMinZ, class: 'wmap-bridge',
+    const rect = (l: Land, kind: string, rx = 0) => shape('rect', {
+      x: l.minX, y: l.minZ, width: l.maxX - l.minX, height: l.maxZ - l.minZ, rx, class: kind,
     });
+    const land = ALL_LAND.map((l) => rect(l, l === ISLAND_JETTY || HARBOUR_PIERS.includes(l) ? 'wmap-bridge' : 'wmap-land'));
+    const roads = [...CITY_ROADS, ...DISTRICT_ROADS].map((r) => rect(r, 'wmap-road'));
     const solids = this.host.obstacles()
       .map((o) => `M${o.minX} ${o.minZ}H${o.maxX}V${o.maxZ}H${o.minX}Z`)
       .join('');
     const names = ISLAND_REGISTRY.map((island) => {
-      const x = island.id === 'main_city' ? (b.minX + c.minX) / 2 : (c.maxX + b.maxX) / 2;
-      const text = shape('text', { x, y: b.minZ - 0.25, class: 'wmap-island' });
+      const home = island.id === 'main_city';
+      const x = home ? (RAILWAY_LAND.minX + RAILWAY_LAND.maxX) / 2 : (ISLAND_LAND.minX + ISLAND_LAND.maxX) / 2;
+      const z = home ? AIRPORT_LAND.minZ : ISLAND_LAND.minZ;
+      const text = shape('text', { x, y: z - 1.5, class: 'wmap-island' });
       text.textContent = island.name;
       return text;
     });
-    this.baseLayer.replaceChildren(...land, bridge, shape('path', { d: solids, class: 'wmap-solid' }), ...names);
+    this.baseLayer.replaceChildren(...land, ...roads, shape('path', { d: solids, class: 'wmap-solid' }), ...names);
   }
 
   private drawMarkers() {
@@ -358,10 +359,12 @@ export class WorldMap {
     if (!place || !route) {
       this.detail.textContent = 'Choose a place to see the way there.';
     } else if (route.status === 'ok') {
-      const via = route.crossesBridge ? ' over the footbridge' : '';
       const turns = route.points.length === 1 ? '1 waypoint' : `${route.points.length} waypoints`;
       const note = stuck ? ' Leave the vehicle to set off.' : '';
-      this.detail.textContent = `${place.name}: ${Math.round(route.distance)} m on foot${via}, ${turns}.${note}`;
+      this.detail.textContent = `${place.name}: ${Math.round(route.distance)} m on foot, ${turns}.${note}`;
+    } else if (route.status === 'ferry') {
+      const where = route.to === 'contributor_island' ? 'the harbour pier' : 'the island jetty';
+      this.detail.textContent = `${place.name} is across the sea. Take the ferry from ${where}, or use the World menu.`;
     } else if (route.status === 'here') {
       this.detail.textContent = `You are at ${place.name}.`;
     } else if (route.status === 'planned') {
