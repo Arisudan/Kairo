@@ -76,6 +76,14 @@ const reachAt = ({ points }: Shore, along: number): number => {
   return -1;
 };
 
+/** The box round each shore, so that open sea is rejected without reading its profile. */
+const SHORE_BOXES = SHORES.map((shore) => {
+  const reach = Math.max(...shore.points.map(([, out]) => out));
+  const [ax, az] = shorePoint(shore, shore.points[0][0], 0);
+  const [bx, bz] = shorePoint(shore, shore.points[shore.points.length - 1][0], reach);
+  return { shore, minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz) };
+});
+
 const onShore = (shore: Shore, x: number, z: number): boolean => {
   const sideways = shore.side === 'west' || shore.side === 'east';
   const sign = shore.side === 'west' || shore.side === 'north' ? -1 : 1;
@@ -103,8 +111,10 @@ const covered = (x: number, z: number): boolean => {
   for (const l of ALL_LAND) {
     if (x >= l.minX && x <= l.maxX && z >= l.minZ && z <= l.maxZ) return true;
   }
-  for (const shore of SHORES) {
-    if (onShore(shore, x, z)) return true;
+  // Indexed: this runs for every navigation cell.
+  for (let i = 0; i < SHORE_BOXES.length; i++) {
+    const b = SHORE_BOXES[i];
+    if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && onShore(b.shore, x, z)) return true;
   }
   return false;
 };
