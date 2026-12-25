@@ -438,6 +438,7 @@ try {
     });
     assert(hero.url.endsWith('.webp') && hero.bytes <= 250 * 1024, `Entry backdrop over budget: ${JSON.stringify(hero)}`);
     results.checks.entryHero = hero;
+    await other.click('#entry-new');
     // A user must be able to scroll to the profile submit button on a short landscape phone.
     await other.setViewportSize({ width: 844, height: 390 });
     await other.mouse.move(400, 200);
@@ -486,7 +487,17 @@ try {
       if (/\.(?:glb|wasm)(?:$|\?)/i.test(request.url())) heavyBeforePlay.push(request.url());
     });
     await profilePage.goto(URL, { waitUntil: 'domcontentloaded' });
-    assert(await profilePage.locator('#entry-profile-form').isVisible(), 'New visitor should see profile creation');
+    assert(await profilePage.locator('#entry-new').isVisible() && !(await profilePage.locator('#entry-play').isVisible()),
+      'New visitor should see New Game and nothing to continue');
+    // The menu works from the keyboard, and each item brings its own 3D view.
+    await profilePage.keyboard.press('ArrowDown');
+    assert(await profilePage.locator('[data-scene-view="settings"].is-active').count() === 1, 'Arrow keys did not move the title menu');
+    await profilePage.keyboard.press('Enter');
+    await profilePage.click('#entry-quality');
+    assert((await profilePage.locator('#entry-quality').textContent()) === 'Graphics: Medium', 'Graphics setting did not change');
+    await profilePage.keyboard.press('Escape');
+    await profilePage.click('#entry-new');
+    assert(await profilePage.locator('#entry-profile-form').isVisible(), 'New Game should open profile creation');
     await profilePage.locator('#entry-name').fill('Bad<script>');
     await profilePage.locator('#entry-profile-form button[type="submit"]').click();
     assert(await profilePage.locator('#entry-profile-error').isVisible(), 'Invalid profile name should be rejected');
