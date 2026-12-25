@@ -1,3 +1,4 @@
+import { worldY } from '../world/scale.ts';
 import { smoothPath, type Point } from '../characters/locomotion';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
@@ -12,15 +13,15 @@ const IGNORED_PREFIXES = [
 export type AABB2D = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 /** Water between KAIRO Central and Contributor Island, crossed only by the timber footbridge. */
-export const WATER_CHANNEL = { minX: 18.6, maxX: 24.4, bridgeMinZ: 3.55, bridgeMaxZ: 5.05 };
+export const WATER_CHANNEL = { minX: 55.8, maxX: 73.2, bridgeMinZ: 10.65, bridgeMaxZ: 15.15 };
 
 export class NavigationManager {
   private obstacles: AABB2D[] = [];
-  private minX = -6.0;
-  private maxX = 37.2;
-  private minZ = -5.5;
-  private maxZ = 7.4;
-  private cellSize = 0.4;
+  private minX = -18;
+  private maxX = 111.6;
+  private minZ = -16.5;
+  private maxZ = 22.2;
+  private cellSize = 0.6;
   private cols = 0;
   private rows = 0;
   private blocked: Uint8Array = new Uint8Array(0);
@@ -52,10 +53,10 @@ export class NavigationManager {
 
         box.setFromObject(obj);
         // Only treat objects at character height (0.22m .. 2.2m) as walkable obstacles
-        if (box.max.y < 0.23 || box.min.y > 2.0) return;
+        if (box.max.y < worldY(0.23) || box.min.y > worldY(2.0)) return;
         const w = box.max.x - box.min.x;
         const d = box.max.z - box.min.z;
-        if (w > 10 || d > 10) return; // skip huge ground slabs
+        if (w > 30 || d > 30) return; // skip huge ground slabs
 
         found.push({
           minX: box.min.x,
@@ -96,7 +97,7 @@ export class NavigationManager {
 
   snapToWalkable(x: number, z: number, pad = 0.25): [number, number] {
     if (!this.isPointBlocked(x, z, pad)) return [x, z];
-    for (let r = 0.35; r <= 3.5; r += 0.35) {
+    for (let r = 0.35; r <= 10; r += 0.35) {
       for (let a = 0; a < 12; a++) {
         const ang = (a / 12) * Math.PI * 2;
         const nx = x + Math.cos(ang) * r;
@@ -113,13 +114,13 @@ export class NavigationManager {
 
   isPointBlocked(x: number, z: number, pad = 0.28): boolean {
     if (!this.isInsideBounds(x, z)) return true;
-    // Water channel between KAIRO Central (x=18.6) and Contributor Island (x=24.4)
-    // except across the timber footbridge at z=3.55..5.05
+    // Water channel between KAIRO Central (x=55.8) and Contributor Island (x=73.2)
+    // except across the timber footbridge at z=10.65..15.15
     const { minX, maxX, bridgeMinZ, bridgeMaxZ } = WATER_CHANNEL;
     if (x > minX - pad && x < maxX + pad && (z < bridgeMinZ + pad || z > bridgeMaxZ - pad)) {
       return true;
     }
-    if (x > 24.0 && (z < -2.8 + pad || z > 7.0 - pad)) {
+    if (x > 72 && (z < -8.4 + pad || z > 21 - pad)) {
       return true;
     }
     for (const o of this.obstacles) {
@@ -173,7 +174,7 @@ export class NavigationManager {
 
   private findNearestWalkable(c: number, r: number): [number, number] | null {
     if (!this.blocked[r * this.cols + c]) return [c, r];
-    for (let rad = 1; rad <= 6; rad++) {
+    for (let rad = 1; rad <= 12; rad++) {
       for (let dr = -rad; dr <= rad; dr++) {
         for (let dc = -rad; dc <= rad; dc++) {
           const nc = c + dc;

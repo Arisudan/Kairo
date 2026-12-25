@@ -1,17 +1,18 @@
 import type { SaveData } from '../core/types';
+import { CITY_MODEL_SCALE } from '../world/scale.ts';
 import { sanitizeHouseAccent, sanitizeHouseStyle } from '../../data/contributorRegistry.ts';
 
 const STORAGE_KEY = 'kairo_save_v1';
 const LEGACY_KEYS = ['arisudan_world_save_v1'] as const;
 
 const DEFAULT_SAVE: SaveData = {
-  version: 4,
+  version: 5,
   mode: 'town',
   character: 'male',
   islandId: 'main_city',
-  position: [-1.2, 0.16, 2.2],
+  position: [-3.6, 0.16, 6.6],
   yaw: 0,
-  partnerPosition: [0.4, 0.16, 1.8],
+  partnerPosition: [1.2, 0.16, 5.4],
   partnerYaw: Math.PI * 0.75,
   collectedStamps: [],
   unlockedIslands: ['main_city', 'contributor_island'],
@@ -46,6 +47,11 @@ const MAX_BUILDING_LEVEL = 10;
 const MAX_ARRAY_ITEMS = 64;
 const MAX_READY = 99;
 // Building ids that were renamed; older saves keep their level and waiting goods under the new id.
+/** The world was enlarged in save version 5; older positions are in diorama units. */
+const SCALED_WORLD_VERSION = 5;
+const MAX_HORIZONTAL = 3000;
+const ISLAND_SPAWN: [number, number, number] = [78.6, 0.16, 12.9];
+const ISLAND_PARTNER_SPAWN: [number, number, number] = [80.4, 0.16, 12.9];
 const RENAMED_BUILDINGS: Record<string, string> = { bld_uav_hangar: 'bld_depot' };
 
 function renameBuildings(v: unknown): Record<string, unknown> | null {
@@ -78,9 +84,9 @@ export class SaveManager {
       if (!Array.isArray(v) || v.length !== 3) return [...fallback] as [number, number, number];
       const [x, y, z] = v;
       if (
-        typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= 200 &&
+        typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= MAX_HORIZONTAL &&
         typeof y === 'number' && Number.isFinite(y) && y >= -5 && y <= 50 &&
-        typeof z === 'number' && Number.isFinite(z) && Math.abs(z) <= 200
+        typeof z === 'number' && Number.isFinite(z) && Math.abs(z) <= MAX_HORIZONTAL
       ) {
         return [x, y, z];
       }
@@ -91,6 +97,17 @@ export class SaveManager {
       Array.isArray(v)
         ? Array.from(new Set(v.slice(0, MAX_ARRAY_ITEMS).filter((x): x is string => typeof x === 'string' && x.length > 0)))
         : [];
+
+    const oldWorld = !(typeof rawParsed.version === 'number' && rawParsed.version >= SCALED_WORLD_VERSION);
+    /** An old position moves with the enlarged city; one on Contributor Island goes to its spawn. */
+    const worldPosition = (v: unknown, fallback: [number, number, number], islandSpawn: [number, number, number]) => {
+      const saved = sanitizeVec3(v, fallback);
+      // A missing or rejected position is already the fallback, in metres.
+      if (!oldWorld || !Array.isArray(v) || saved.some((n, i) => n !== v[i])) return saved;
+      // 21.5 was the middle of the channel between the two islands.
+      if (saved[0] > 21.5) return [...islandSpawn] as [number, number, number];
+      return [saved[0] * CITY_MODEL_SCALE, saved[1], saved[2] * CITY_MODEL_SCALE] as [number, number, number];
+    };
 
     const allowedIslands = new Set(['main_city', 'contributor_island']);
     const unlockedRaw = sanitizeStringArray(rawParsed.unlockedIslands).filter((id) => allowedIslands.has(id));
@@ -195,13 +212,13 @@ export class SaveManager {
     const partnerYaw = normalizeYaw(rawParsed.partnerYaw, DEFAULT_SAVE.partnerYaw);
 
     return {
-      version: 4,
+      version: 5,
       mode,
       character,
       islandId,
-      position: sanitizeVec3(rawParsed.position, DEFAULT_SAVE.position),
+      position: worldPosition(rawParsed.position, DEFAULT_SAVE.position, ISLAND_SPAWN),
       yaw,
-      partnerPosition: sanitizeVec3(rawParsed.partnerPosition, DEFAULT_SAVE.partnerPosition),
+      partnerPosition: worldPosition(rawParsed.partnerPosition, DEFAULT_SAVE.partnerPosition, ISLAND_PARTNER_SPAWN),
       partnerYaw,
       collectedStamps: sanitizeStringArray(rawParsed.collectedStamps).filter((s) => allowedStamps.has(s)),
       unlockedIslands: unlocked,

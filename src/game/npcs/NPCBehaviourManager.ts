@@ -21,7 +21,7 @@ export class NPCBehaviourManager {
     let waitForTraffic = false;
     let hitImpulse: Vector3 | null = null;
 
-    const nearRoadZ = Math.abs(npcPos.z - 3.1) < 0.95;
+    const nearRoadZ = Math.abs(npcPos.z - 13.95) < 2.85;
     for (const v of vehicles) {
       const vSpeed = Math.hypot(v.vx, v.vz);
       if (vSpeed < 0.35) continue; // Ignore parked/stationary vehicles
@@ -30,13 +30,13 @@ export class NPCBehaviourManager {
       const dz = npcPos.z - v.z;
       const dist = Math.hypot(dx, dz);
 
-      if (dist < 0.68) {
+      if (dist < 1.8) {
         const len = dist || 1;
         hitImpulse = new Vector3((dx / len) * 2.4 + v.vx * 0.4, 1.3, (dz / len) * 2.4 + v.vz * 0.4);
         break;
       }
 
-      if (nearRoadZ && dist < 3.0) {
+      if (nearRoadZ && dist < 7) {
         // Check if moving vehicle is heading toward the NPC
         const dot = dx * v.vx + dz * v.vz;
         if (dot > 0.05) {

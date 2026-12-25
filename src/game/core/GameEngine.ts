@@ -1,3 +1,4 @@
+import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import {
   AmbientLight,
   Box3,
@@ -87,7 +88,7 @@ function createWaterTexture(): CanvasTexture {
   const tex = new CanvasTexture(c);
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
-  tex.repeat.set(34, 34);
+  tex.repeat.set(98, 98);
   tex.colorSpace = SRGBColorSpace;
   return tex;
 }
@@ -133,16 +134,16 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   fill.position.set(-20, 14, -16);
 
   const sun = new DirectionalLight(0xffe6c4, 2.35);
-  sun.position.set(18, 26, 14);
+  sun.position.set(36, 52, 28);
   sun.castShadow = true;
   const sres = coarse ? 1024 : 2048;
   sun.shadow.mapSize.set(sres, sres);
-  sun.shadow.camera.left = -26;
-  sun.shadow.camera.right = 26;
-  sun.shadow.camera.top = 26;
-  sun.shadow.camera.bottom = -26;
+  sun.shadow.camera.left = -50;
+  sun.shadow.camera.right = 50;
+  sun.shadow.camera.top = 50;
+  sun.shadow.camera.bottom = -50;
   sun.shadow.camera.near = 2;
-  sun.shadow.camera.far = 96;
+  sun.shadow.camera.far = 180;
   sun.shadow.bias = -0.00035;
   sun.shadow.normalBias = 0.035;
   scene.add(hemi, ambient, fill, sun, sun.target);
@@ -151,7 +152,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const hud = new GameHUD(bus, gameState, clock, envMgr, economy, missions, audio, township);
 
   // Water plane
-  const waterGeo = new PlaneGeometry(420, 420);
+  const waterGeo = new PlaneGeometry(1200, 1200);
   const waterTex = createWaterTexture();
   const waterMat = new MeshStandardMaterial({ map: waterTex, roughness: 0.24, metalness: 0.06 });
   const waterMesh = new Mesh(waterGeo, waterMat);
@@ -161,7 +162,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(waterMesh);
 
   // Point-and-click destination ring
-  const ringGeo = new RingGeometry(0.18, 0.28, 24);
+  const ringGeo = new RingGeometry(0.36, 0.56, 24);
   const ringMat = new MeshBasicMaterial({ color: 0xc4452f, transparent: true, opacity: 0.0 });
   const destRing = new Mesh(ringGeo, ringMat);
   destRing.rotation.x = -Math.PI / 2;
@@ -210,6 +211,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       }));
     });
     const root = gltf.scene;
+    root.scale.setScalar(CITY_MODEL_SCALE);
+    root.position.y = worldY(0);
     root.updateMatrixWorld(true);
     root.traverse((obj) => {
       if (obj instanceof Mesh) {
@@ -265,7 +268,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (obj instanceof Group && (obj.name.includes('Car') || obj.name.includes('Van') || obj.name.includes('Rover'))) {
         const wp = new Vector3();
         obj.getWorldPosition(wp);
-        physWorld.syncKinematicVehicle(obj.name, wp.x, wp.y + 0.35, wp.z, obj.rotation.y);
+        physWorld.syncKinematicVehicle(obj.name, wp.x, wp.y + 0.9, wp.z, obj.rotation.y);
         vehicleSamples.push({ id: obj.name, x: wp.x, z: wp.z, vx: 0, vz: 0 });
       }
     });
@@ -315,9 +318,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   if (islandBadge) islandBadge.textContent = island.name;
 
   const districts: DistrictDef[] = [
-    { id: 'engineering', name: 'Engineering', center: new Vector3(0, 1.0, 0), pillPos: new Vector3(0, 0.2, 6.2), zoom: 1.05 },
-    { id: 'robotics', name: 'Robotics Yard', center: new Vector3(13.0, 1.0, 0), pillPos: new Vector3(13.0, 0.2, 6.2), zoom: 1.08 },
-    { id: 'contributor', name: 'Contributor Island', center: new Vector3(30.5, 1.0, 2.1), pillPos: new Vector3(30.5, 0.2, 6.2), zoom: 1.05 },
+    { id: 'engineering', name: 'Engineering', center: new Vector3(0, 1.0, 0), pillPos: new Vector3(0, 0.2, 18.6), zoom: 0.55 },
+    { id: 'robotics', name: 'Robotics Yard', center: new Vector3(39, 1.0, 0), pillPos: new Vector3(39, 0.2, 18.6), zoom: 0.55 },
+    { id: 'contributor', name: 'Contributor Island', center: new Vector3(91.5, 1.0, 6.3), pillPos: new Vector3(91.5, 0.2, 18.6), zoom: 0.55 },
   ];
 
   // Resize handling
@@ -366,7 +369,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           bus.emit('toast', { message: 'Exited vehicle' });
         }
       } else {
-        const nearCar = trafficMgr.getNearestAvailable(charCtrl.position, 2.8);
+        const nearCar = trafficMgr.getNearestAvailable(charCtrl.position, 4.5);
         if (nearCar && charCtrl.ragdollState === 'inactive') {
           vehicleCtrl.enter(nearCar);
           charCtrl.setDriving(true);
@@ -702,7 +705,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const selectProjectMarker = (m: { el: HTMLButtonElement; anchor: MarkerAnchor; pin: PinData }) => {
     markerEls.forEach((item) => item.el.classList.toggle('active', item === m));
     if (camMgr.currentMode === 'town') {
-      camMgr.focusPoint(m.anchor.position.x, m.anchor.position.z, 1.38, true);
+      camMgr.focusPoint(m.anchor.position.x, m.anchor.position.z, 0.8, true);
     }
     openPinCard(m.pin);
   };
@@ -776,9 +779,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     moveToSpawn(charCtrl, vehicleCtrl, new Vector3(cfg.spawn[0], cfg.spawn[1], cfg.spawn[2]));
     if (camMgr.currentMode === 'town') {
       if (islandId === 'contributor_island') {
-        camMgr.focusPoint(30.2, 2.1, 1.08);
+        camMgr.focusPoint(90.6, 6.3, 0.55);
       } else {
-        camMgr.focusPoint(5.0, 0.2, 1.0);
+        camMgr.focusPoint(15, 0.6, 0.5);
       }
     }
     bus.emit('toast', { message: `Arrived at ${cfg.name}` });
@@ -797,7 +800,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   function inspectContributorPlot(houseId: string) {
     const plotDef = CONTRIBUTOR_PLOTS.find((p) => p.houseId === houseId);
     if (plotDef && camMgr.currentMode === 'town') {
-      camMgr.focusPoint(plotDef.position[0], plotDef.position[2], 1.35, true);
+      camMgr.focusPoint(plotDef.position[0], plotDef.position[2], 0.8, true);
     }
     const contributor = getContributorForPlot(houseId);
     if (!contributor) {
@@ -953,12 +956,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       selectProjectMarker(nearestMarker);
       return;
     }
-    const nearBld = economy.getNearestBuilding(charCtrl.position, 3.2);
+    const nearBld = economy.getNearestBuilding(charCtrl.position, 8);
     if (nearBld && economy.getReadyCount(nearBld.id) > 0) {
       economy.collect(nearBld.id);
       return;
     }
-    const nearTerm = transport.getNearestTerminal(charCtrl.position, 2.8);
+    const nearTerm = transport.getNearestTerminal(charCtrl.position, 6);
     if (nearTerm) {
       const dests = transport.getDestinations(save.data.unlockedIslands);
       const unlockedNames = dests.filter((d) => d.unlocked).map((d) => d.name).join(', ');
@@ -1179,7 +1182,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const lookPt = camMgr.update(dt, charCtrl.position, loadedRoots);
     envMgr.update(dt, t, clock, lookPt);
     sun.target.position.copy(lookPt);
-    sun.position.copy(lookPt).add(new Vector3(18, 26, 14));
+    sun.position.copy(lookPt).add(new Vector3(36, 52, 28));
 
     if (!reduce) {
       waterTex.offset.x = (t * 0.012) % 1;
@@ -1208,14 +1211,14 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const bearing = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][
         (Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8
       ];
-      const text = away < 2.4 ? `Arrived at ${guideTo.name}` : `${guideTo.name}: ${Math.round(away)} m ${bearing}`;
+      const text = away < 6 ? `Arrived at ${guideTo.name}` : `${guideTo.name}: ${Math.round(away)} m ${bearing}`;
       if (guideText.textContent !== text) guideText.textContent = text;
     }
 
     // Nearest NPC or marker proximity prompt
     nearestNpc = npcMgr.getNearest(charCtrl.position, 2.4);
     let best: { el: HTMLButtonElement; anchor: MarkerAnchor; pin: PinData } | null = null;
-    let bestDist = 3.2;
+    let bestDist = 8;
     for (const m of markerEls) {
       const d = Math.hypot(charCtrl.position.x - m.anchor.position.x, charCtrl.position.z - m.anchor.position.z);
       if (d < bestDist) {
@@ -1226,7 +1229,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     nearestMarker = best;
     if (promptEl) {
       const nearCar = camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving
-        ? trafficMgr.getNearestAvailable(charCtrl.position, 2.6)
+        ? trafficMgr.getNearestAvailable(charCtrl.position, 4.5)
         : null;
       if (vehicleCtrl.isDriving) {
         promptEl.textContent = 'Driving — Press F to exit vehicle';
@@ -1369,9 +1372,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           trafficMgr.group.visible = false;
           npcMgr.setupCorridorTestFixture();
           camMgr.setMode('town');
-          camMgr.focusPoint(1.5, 2.0, coarse ? 1.0 : 1.15);
-          camMgr.isoTarget.set(1.5, 1.0, 2.0);
-          camMgr.isoZoom = coarse ? 1.0 : 1.15;
+          camMgr.focusPoint(4.5, 6, coarse ? 0.33 : 0.4);
+          camMgr.isoTarget.set(4.5, 1.0, 6);
+          camMgr.isoZoom = coarse ? 0.33 : 0.4;
           stepFrame(0.016, simClockSec, 16);
           return (window as unknown as Record<string, unknown>).__ARISUDAN_WORLD__;
         },
@@ -1506,7 +1509,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
 
     // District pills (Town View only)
-    const showPills = camMgr.currentMode === 'town' && camMgr.isoZoom < (coarse ? 0.72 : 0.92);
+    const showPills = camMgr.currentMode === 'town' && camMgr.isoZoom < (coarse ? 0.26 : 0.4);
     for (const { el, d } of districtPills) {
       const p = projectToScreen(d.pillPos);
       const cx = clamp(p.x, 76, innerWidth - 76);

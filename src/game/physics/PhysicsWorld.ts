@@ -1,3 +1,4 @@
+import { worldY } from '../world/scale.ts';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
@@ -58,8 +59,8 @@ export class PhysicsWorld {
     this.staticColliders = [];
 
     // Main ground slab collider (covers main city + slopes)
-    const groundDesc = this.rapier.ColliderDesc.cuboid(24, 0.25, 16)
-      .setTranslation(6.0, groundY - 0.25, 0.0)
+    const groundDesc = this.rapier.ColliderDesc.cuboid(72, 0.25, 48)
+      .setTranslation(18, groundY - 0.25, 0)
       .setFriction(0.9)
       .setRestitution(0.05);
     this.staticColliders.push(this.world.createCollider(groundDesc));
@@ -89,11 +90,11 @@ export class PhysicsWorld {
         if (IGNORED_STATIC_PREFIXES.some((p) => n.startsWith(p))) return;
 
         box.setFromObject(obj);
-        if (box.max.y < 0.23 || box.min.y > 2.4) return;
+        if (box.max.y < worldY(0.23) || box.min.y > worldY(2.4)) return;
         const hx = (box.max.x - box.min.x) * 0.5;
         const hy = (box.max.y - box.min.y) * 0.5;
         const hz = (box.max.z - box.min.z) * 0.5;
-        if (hx < 0.05 || hy < 0.05 || hz < 0.05 || hx > 5 || hz > 5) return;
+        if (hx < 0.15 || hy < 0.15 || hz < 0.15 || hx > 15 || hz > 15) return;
 
         const cx = (box.min.x + box.max.x) * 0.5;
         const cy = (box.min.y + box.max.y) * 0.5;
@@ -109,7 +110,7 @@ export class PhysicsWorld {
   }
 
   /** Register or update a moving kinematic vehicle collider so characters/ragdolls collide physically. */
-  syncKinematicVehicle(id: string, x: number, y: number, z: number, yaw: number, halfExtents: [number, number, number] = [0.62, 0.35, 0.32]) {
+  syncKinematicVehicle(id: string, x: number, y: number, z: number, yaw: number, halfExtents: [number, number, number] = [1.86, 1.05, 0.96]) {
     if (!this.ready) return;
     let entry = this.vehicleBodies.get(id);
     if (!entry) {

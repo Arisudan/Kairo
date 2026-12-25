@@ -33,8 +33,11 @@ npm run test:smoke   # needs Chromium; rewrites evidence/smoke
 - Object names in the city GLBs drive collision, navigation and map pins (`MARKER_<pin id>`).
 
 ## World scale
-Targets live in `src/game/world/scale.ts`. `tests/scale-bounds.test.mjs` reports the
-models that miss them as `todo`; remove `todo` as Phase 1 fixes each one.
+One unit is one metre; targets and load-time factors live in `src/game/world/scale.ts`.
+City GLBs and the code-built island are authored at diorama size and enlarged by
+`CITY_MODEL_SCALE` when they load; coordinates written in TypeScript are already metres
+(the meshes inside `ContributorIsland.ts` are diorama units inside a scaled group).
+`tests/scale-bounds.test.mjs` reports the remaining misses as `todo`.
 
 ## Performance
 Compare changes with `docs/PERF_BASELINE.md`.

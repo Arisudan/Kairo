@@ -5,10 +5,13 @@ import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
 import {
   BUILDING_M,
   CHARACTER_HEIGHT_M,
+  CHARACTER_MODEL_SCALE,
+  CITY_MODEL_SCALE,
   RESIDENT_HEIGHT_M,
   SCALE_TOLERANCE,
   STREET_M,
   VEHICLE_LENGTH_M,
+  VEHICLE_MODEL_SCALE,
 } from '../src/game/world/scale.ts';
 
 // Reads the glTF JSON only, so textured and skinned models measure without a browser.
@@ -44,25 +47,74 @@ function measure(path, only = /./) {
   return box.getSize(new Vector3());
 }
 
-// Misses deferred to Phase 1. A listed check is a todo only while its measurement is out of
-// range; in range, or when the model cannot be measured, it passes or fails like any other.
+// Misses the uniform city enlargement cannot fix; street and planting assets will. A listed
+// check is a todo only while out of range; in range, or unmeasurable, it passes or fails.
 const KNOWN_MISSES = new Set([
-  'characters/male.glb height',
-  'characters/female.glb height',
-  'npc_base height',
-  'npc_female_casual height',
-  'npc_female_res height',
-  'npc_male_eng height',
-  'npc_male_senior height',
-  'vehicles/sedan.glb length',
-  'vehicles/taxi.glb length',
-  'vehicles/van.glb length',
-  'door height',
-  'railing height',
+  'kerb height',
+  'entrance riser height',
   'streetlight height',
   'mature tree height',
   'lane width',
 ]);
+
+// Standing height as rendered: skinned vertices follow their joints, not their node bounds.
+function skinnedHeight(path) {
+  const bytes = readFileSync(new URL(`../public/models/${path}`, import.meta.url));
+  const jsonLength = bytes.readUInt32LE(12);
+  const gltf = readGltf(path);
+  const bin = bytes.subarray(28 + jsonLength);
+  const world = [];
+  const visit = (index, parent) => {
+    const node = gltf.nodes[index];
+    const local = node.matrix
+      ? new Matrix4().fromArray(node.matrix)
+      : new Matrix4().compose(
+          new Vector3(...(node.translation ?? [0, 0, 0])),
+          new Quaternion(...(node.rotation ?? [0, 0, 0, 1])),
+          new Vector3(...(node.scale ?? [1, 1, 1])),
+        );
+    world[index] = parent.clone().multiply(local);
+    for (const child of node.children ?? []) visit(child, world[index]);
+  };
+  for (const root of gltf.scenes[gltf.scene ?? 0].nodes) visit(root, new Matrix4());
+  const read = (index) => {
+    const a = gltf.accessors[index];
+    const view = gltf.bufferViews[a.bufferView];
+    const [size, method, unit] = { 5121: [1, 'readUInt8', 255], 5123: [2, 'readUInt16LE', 65535], 5125: [4, 'readUInt32LE', 1], 5126: [4, 'readFloatLE', 1] }[a.componentType];
+    const width = { VEC3: 3, VEC4: 4, MAT4: 16 }[a.type];
+    const stride = view.byteStride || width * size;
+    const offset = (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
+    return Array.from({ length: a.count }, (_, k) =>
+      Array.from({ length: width }, (_, j) => bin[method](offset + k * stride + j * size) / (a.normalized ? unit : 1)));
+  };
+  const box = new Box3();
+  const point = new Vector3();
+  const influence = new Vector3();
+  gltf.nodes.forEach((node, index) => {
+    if (node.mesh === undefined || !world[index]) return;
+    const skin = node.skin === undefined ? null : gltf.skins[node.skin];
+    let joints;
+    if (skin) {
+      const inverse = read(skin.inverseBindMatrices);
+      joints = skin.joints.map((j, k) => world[j].clone().multiply(new Matrix4().fromArray(inverse[k])));
+    }
+    for (const primitive of gltf.meshes[node.mesh].primitives) {
+      const positions = read(primitive.attributes.POSITION);
+      const bones = skin && read(primitive.attributes.JOINTS_0);
+      const weights = skin && read(primitive.attributes.WEIGHTS_0);
+      positions.forEach((v, k) => {
+        if (skin) {
+          point.set(0, 0, 0);
+          for (let m = 0; m < 4; m++) {
+            if (weights[k][m]) point.addScaledVector(influence.set(...v).applyMatrix4(joints[bones[k][m]]), weights[k][m]);
+          }
+        } else point.set(...v).applyMatrix4(world[index]);
+        box.expandByPoint(point);
+      });
+    }
+  });
+  return box.max.y - box.min.y;
+}
 
 function check(label, target, read) {
   const [min, max] = Array.isArray(target)
@@ -78,13 +130,13 @@ function check(label, target, read) {
   });
 }
 
-for (const [path, height] of Object.entries(CHARACTER_HEIGHT_M)) check(`${path} height`, height, () => measure(path).y);
+for (const [path, height] of Object.entries(CHARACTER_HEIGHT_M)) check(`${path} height`, height, () => skinnedHeight(path) * CHARACTER_MODEL_SCALE[path]);
 for (const path of ['npc_base', 'npc_female_casual', 'npc_female_res', 'npc_male_eng', 'npc_male_senior']) {
-  check(`${path} height`, RESIDENT_HEIGHT_M, () => measure(`npcs/${path}.glb`).y);
+  check(`${path} height`, RESIDENT_HEIGHT_M, () => skinnedHeight(`npcs/${path}.glb`) * CHARACTER_MODEL_SCALE[`npcs/${path}.glb`]);
 }
-for (const [path, length] of Object.entries(VEHICLE_LENGTH_M)) check(`${path} length`, length, () => measure(path).z);
+for (const [path, length] of Object.entries(VEHICLE_LENGTH_M)) check(`${path} length`, length, () => measure(path).z * VEHICLE_MODEL_SCALE[path.slice(9, -4)]);
 
-const city = (part) => measure('engineering.glb', part);
+const city = (part) => measure('engineering.glb', part).multiplyScalar(CITY_MODEL_SCALE);
 const roadWidth = () => {
   const size = city(/^ENG_Road_Front_Asphalt/);
   return Math.min(size.x, size.z);

@@ -30,8 +30,8 @@ export type Route =
   | { status: 'unreachable' };
 
 /** A route has to end this close to the place for the place to count as reached. */
-const ARRIVAL_RADIUS = 3.6;
-const HERE_RADIUS = 1.2;
+const ARRIVAL_RADIUS = 10;
+const HERE_RADIUS = 2.5;
 /** A walker stops within this distance of a route's last waypoint. */
 const ROUTE_DONE = 0.6;
 

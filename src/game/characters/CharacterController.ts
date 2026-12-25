@@ -1,3 +1,4 @@
+import { CHARACTER_MODEL_SCALE, CHARACTER_STRIDE } from '../world/scale.ts';
 import { BoxGeometry, CapsuleGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharacterGender } from '../core/types';
@@ -41,7 +42,7 @@ export class CharacterController {
   private ragdoll: RagdollController | null = null;
   private ragdollLoading: Promise<void> | null = null;
 
-  readonly position = new Vector3(-1.2, 0.16, 2.2);
+  readonly position = new Vector3(-3.6, 0.16, 6.6);
   yaw = 0;
   private vy = 0;
   private grounded = true;
@@ -58,16 +59,16 @@ export class CharacterController {
   private getUpTimer = 0;
   private idleTimer = 0;
   private sitting = false;
-  private partnerPos = new Vector3(0.4, 0.16, 1.8);
+  private partnerPos = new Vector3(1.2, 0.16, 5.4);
   private partnerYaw = Math.PI * 0.75;
   private partnerPath: Vector3[] = [];
   private partnerWaitTimer = 2.0;
   private partnerWaypointIdx = 0;
   private readonly partnerWaypoints: [number, number][] = [
-    [0.4, 1.8],
-    [-2.0, 2.2],
-    [1.8, 0.6],
-    [-0.6, 0.4],
+    [1.2, 5.4],
+    [-6, 6.6],
+    [5.4, 1.8],
+    [-1.8, 1.2],
   ];
   private path: Vector3[] = [];
   /** Closest the walker has been to its next waypoint, and how long since that improved. */
@@ -82,6 +83,7 @@ export class CharacterController {
       male: this.createLoadingExplorer('male'),
       female: this.createLoadingExplorer('female'),
     };
+    for (const standIn of Object.values(this.placeholders)) standIn.scale.setScalar(1.1);
     this.group.add(this.placeholders.male, this.placeholders.female);
     this.syncRigTransforms();
   }
@@ -128,7 +130,7 @@ export class CharacterController {
     if (phys.isReady) {
       // Capsule collision is essential for play; articulated ragdoll is an optional,
       // separately loaded feature and is created only when the player requests it.
-      this.charPhys = new CharacterPhysics(phys, this.position, 0.24, 0.42);
+      this.charPhys = new CharacterPhysics(phys, this.position, 0.27, 0.62);
     }
   }
 
@@ -136,7 +138,7 @@ export class CharacterController {
     initialGender: CharacterGender,
     initialPos: [number, number, number],
     initialYaw: number,
-    partnerPos: [number, number, number] = [0.4, 0.16, 1.8],
+    partnerPos: [number, number, number] = [1.2, 0.16, 5.4],
     partnerYaw = Math.PI * 0.75,
   ) {
     this.position.set(initialPos[0], initialPos[1], initialPos[2]);
@@ -217,6 +219,7 @@ export class CharacterController {
         }));
       });
       const root = gltf.scene;
+      root.scale.setScalar(CHARACTER_MODEL_SCALE[`characters/${gender}.glb`]);
       root.traverse((o) => {
         if (o instanceof Mesh) {
           o.castShadow = true;
@@ -470,7 +473,7 @@ export class CharacterController {
       const len = Math.hypot(moveX, moveZ) || 1;
       moveX /= len;
       moveZ /= len;
-      targetSpeed = input.run ? 5.6 : 3.1;
+      targetSpeed = input.run ? 6.2 : 3.1;
     } else if (this.path.length > 0) {
       const next = this.path[0];
       const dx = next.x - this.position.x;
@@ -530,7 +533,9 @@ export class CharacterController {
     if (this.charPhys && this.phys?.isReady) {
       const delta = new Vector3(
         moveX * groundSpeed * dt,
-        this.grounded ? -0.02 : this.vy * dt,
+        // No downward push while grounded: on the large ground slab Rapier turns it into a
+        // sideways drift. Snap-to-ground keeps the capsule down.
+        this.grounded ? 0 : this.vy * dt,
         moveZ * groundSpeed * dt,
       );
       const res = this.charPhys.move(delta);
@@ -598,7 +603,7 @@ export class CharacterController {
     } else if (this.sitting) {
       targetClip = 'Player_Sit';
     } else if (this.speedNow > 4.2) {
-      ({ clip: targetClip, timeScale } = gait(groundSpeed));
+      ({ clip: targetClip, timeScale } = gait(groundSpeed / CHARACTER_STRIDE));
     } else if (this.startTimer > 0 && this.speedNow > 0.3) {
       targetClip = 'Player_Start';
     } else if (this.speedNow > 0.3) {
@@ -606,7 +611,7 @@ export class CharacterController {
       if (moving && groundSpeed < 0.8 && Math.abs(this.yawDelta) > 2 * dt) {
         targetClip = this.yawDelta > 0 ? 'Player_TurnLeft' : 'Player_TurnRight';
       } else {
-        ({ clip: targetClip, timeScale } = gait(groundSpeed));
+        ({ clip: targetClip, timeScale } = gait(groundSpeed / CHARACTER_STRIDE));
       }
     } else if (this.stopTimer > 0) {
       targetClip = 'Player_Stop';
@@ -675,7 +680,7 @@ export class CharacterController {
     partnerRoot.position.copy(this.partnerPos);
     partnerRoot.rotation.set(0, this.partnerYaw, 0);
     if (partner) {
-      partner.anim.play(moving ? 'Player_Walk' : 'Player_Breathe', 0.2, moving ? gait(1.35).timeScale : 1.0);
+      partner.anim.play(moving ? 'Player_Walk' : 'Player_Breathe', 0.2, moving ? gait(1.35 / CHARACTER_STRIDE).timeScale : 1.0);
       partner.anim.update(dt);
       partner.facial.update(dt, this.partnerPos, this.partnerYaw, this.position);
       partner.secondary.update(dt, moving ? 1.35 : 0, 0, 0);

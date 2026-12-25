@@ -1,3 +1,4 @@
+import { CHARACTER_MODEL_SCALE, CHARACTER_STRIDE } from '../world/scale.ts';
 import { AnimationClip, Group, Mesh, Vector3 } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { AnimationManager } from '../characters/AnimationManager';
@@ -57,6 +58,7 @@ export class NPCController {
       def.id,
     );
 
+    cloned.scale.setScalar(CHARACTER_MODEL_SCALE[`npcs/${def.archetype}.glb`] ?? 1);
     this.group.add(cloned);
     this.position.set(def.spawn[0], 0.16, def.spawn[1]);
     this.group.position.copy(this.position);
@@ -296,7 +298,7 @@ export class NPCController {
 
     const clip = this.fsm.clipForState();
     // Feet follow the real speed, so a resident turning or queueing does not treadmill.
-    const timeScale = clip === 'Player_Walk' ? gait(this.speedNow).timeScale : 1.0;
+    const timeScale = clip === 'Player_Walk' ? gait(this.speedNow / CHARACTER_STRIDE).timeScale : 1.0;
     this.anim.play(clip, 0.2, timeScale);
     this.facial.offsets.revert();
     this.anim.update(dt);

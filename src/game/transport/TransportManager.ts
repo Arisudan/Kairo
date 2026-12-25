@@ -10,12 +10,12 @@ export type TransportTerminal = {
 };
 
 export const TRANSPORT_TERMINALS: TransportTerminal[] = [
-  { id: 'term_harbour', kind: 'harbour', name: 'Coastal Harbour Pier', position: new Vector3(11.6, 0.2, 4.6) },
-  { id: 'term_transit', kind: 'railway', name: 'Township Transit Stop', position: new Vector3(12.2, 0.2, 2.5) },
+  { id: 'term_harbour', kind: 'harbour', name: 'Coastal Harbour Pier', position: new Vector3(34.8, 0.2, 13.8) },
+  { id: 'term_transit', kind: 'railway', name: 'Township Transit Stop', position: new Vector3(36.6, 0.2, 7.5) },
 ];
 
 export class TransportManager {
-  getNearestTerminal(pos: Vector3, maxDist = 2.8): TransportTerminal | null {
+  getNearestTerminal(pos: Vector3, maxDist = 6): TransportTerminal | null {
     let best: TransportTerminal | null = null;
     let bestD = maxDist;
     for (const t of TRANSPORT_TERMINALS) {

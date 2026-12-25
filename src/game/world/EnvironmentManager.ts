@@ -53,7 +53,7 @@ export class EnvironmentManager {
     private readonly hemi: HemisphereLight,
     private readonly ambient: AmbientLight,
   ) {
-    this.fog = new FogExp2('#8ec6cc', 0.008);
+    this.fog = new FogExp2('#8ec6cc', 0.0025);
     scene.fog = this.fog;
     this.buildClouds();
     this.buildBirds();
@@ -86,9 +86,10 @@ export class EnvironmentManager {
         m.scale.set(1.3 + (p % 2) * 0.4, 0.72, 0.95);
         g.add(m);
       }
-      g.position.set(-16 + i * 4.2, 11.5 + (i % 3) * 1.4, -10 + (i % 4) * 5.2);
+      g.position.set(-48 + i * 12.6, 34 + (i % 3) * 4, -30 + (i % 4) * 15.6);
+      g.scale.setScalar(2.4);
       this.cloudsGroup.add(g);
-      this.clouds.push({ mesh: g, speed: 0.35 + (i % 3) * 0.14, minX: -20, maxX: 28 });
+      this.clouds.push({ mesh: g, speed: 0.35 + (i % 3) * 0.14, minX: -60, maxX: 110 });
     }
   }
 
@@ -108,11 +109,11 @@ export class EnvironmentManager {
         group: g,
         leftWing: lw,
         rightWing: rw,
-        center: new Vector3(i < 3 ? 2 : 13, 0, i < 3 ? 1 : 2),
-        radius: 4.5 + (i % 3) * 1.8,
+        center: new Vector3(i < 3 ? 6 : 39, 0, i < 3 ? 3 : 6),
+        radius: 12 + (i % 3) * 5,
         speed: 0.42 + (i % 2) * 0.16,
         phase: i * 1.1,
-        alt: 5.2 + (i % 3) * 1.1,
+        alt: 15 + (i % 3) * 3,
       });
     }
   }
@@ -160,7 +161,7 @@ export class EnvironmentManager {
 
     this.scene.background = this.curSky;
     this.fog.color.copy(this.curSky);
-    this.fog.density = this.weather === 'fog' ? 0.036 : this.weather === 'rain' ? 0.018 : 0.0065;
+    this.fog.density = this.weather === 'fog' ? 0.014 : this.weather === 'rain' ? 0.007 : 0.0025;
 
     const dayLight = clock.isNight ? 0.32 : this.weather === 'rain' ? 0.65 : 1.0;
     this.sun.intensity = 2.0 * dayLight;

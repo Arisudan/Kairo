@@ -63,7 +63,7 @@ export class NPCManager {
 
   /**
    * Deterministic Gate A fixture: isolates two opposing walkers on the same
-   * narrow corridor (`z = 2.0`, `x = -0.5` <-> `3.5`) with social pauses disabled.
+   * narrow corridor (`z = 6`, `x = -1.5` <-> `10.5`) with social pauses disabled.
    */
   setupCorridorTestFixture() {
     this.endDialogue();
@@ -78,18 +78,18 @@ export class NPCManager {
     const pair = [
       {
         ...karthikBase,
-        spawn: [-0.5, 2.0] as [number, number],
+        spawn: [-1.5, 6] as [number, number],
         schedule: [
-          { action: 'walk' as const, target: [3.5, 2.0] as [number, number], duration: 1.0 },
-          { action: 'wait' as const, target: [3.5, 2.0] as [number, number], duration: 3.0, faceYaw: 0.0 },
+          { action: 'walk' as const, target: [10.5, 6] as [number, number], duration: 1.0 },
+          { action: 'wait' as const, target: [10.5, 6] as [number, number], duration: 3.0, faceYaw: 0.0 },
         ],
       },
       {
         ...divyaBase,
-        spawn: [3.5, 2.0] as [number, number],
+        spawn: [10.5, 6] as [number, number],
         schedule: [
-          { action: 'walk' as const, target: [-0.5, 2.0] as [number, number], duration: 1.0 },
-          { action: 'wait' as const, target: [-0.5, 2.0] as [number, number], duration: 3.0, faceYaw: Math.PI },
+          { action: 'walk' as const, target: [-1.5, 6] as [number, number], duration: 1.0 },
+          { action: 'wait' as const, target: [-1.5, 6] as [number, number], duration: 3.0, faceYaw: Math.PI },
         ],
       },
     ];

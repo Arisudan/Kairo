@@ -19,7 +19,7 @@ test('fresh initialization has no existing save and no migration', () => {
   assert.equal(manager.migratedFrom, null);
   assert.equal(manager.data.currency, 250);
   assert.equal(manager.data.reputation, 10);
-  assert.deepEqual(manager.data.position, [-1.2, 0.16, 2.2]);
+  assert.deepEqual(manager.data.position, [-3.6, 0.16, 6.6]);
 });
 
 test('legacy arisudan_world_save_v1 migrates to kairo_save_v1 preserving fields', () => {
@@ -35,7 +35,7 @@ test('legacy arisudan_world_save_v1 migrates to kairo_save_v1 preserving fields'
   assert.equal(manager.migratedFrom, 'arisudan_world_save_v1');
   assert.equal(manager.data.currency, 777);
   assert.equal(manager.data.reputation, 42);
-  assert.deepEqual(manager.data.position, [10, 1, -5]);
+  assert.deepEqual(manager.data.position, [30, 1, -15]);
   assert.equal(manager.data.islandId, 'contributor_island');
   assert.ok(manager.data.unlockedIslands.includes('contributor_island'));
   assert.ok(manager.data.unlockedIslands.includes('main_city'));
@@ -50,7 +50,7 @@ test('malformed JSON falls back to the default save', () => {
   assert.equal(manager.migratedFrom, null);
   assert.equal(manager.data.currency, 250);
   assert.equal(manager.data.reputation, 10);
-  assert.deepEqual(manager.data.position, [-1.2, 0.16, 2.2]);
+  assert.deepEqual(manager.data.position, [-3.6, 0.16, 6.6]);
   assert.deepEqual(manager.data.unlockedIslands, ['main_city', 'contributor_island']);
 });
 
@@ -110,7 +110,7 @@ test('a save from before the drone removal moves its hangar level to the depot a
     readyQueue: { bld_uav_hangar: 3 },
   }));
   const manager = new SaveManager();
-  assert.equal(manager.data.version, 4);
+  assert.equal(manager.data.version, 5);
   assert.equal(manager.data.currency, 900);
   assert.equal(manager.data.buildingLevels.bld_depot, 4);
   assert.equal(manager.data.buildingLevels.bld_harbour, 2);
@@ -124,4 +124,20 @@ test('the depot keeps the recipe the old building had', async () => {
   const depot = TOWN_BUILDINGS.find((b) => b.id === 'bld_depot');
   assert.equal(depot.name, 'Transport Depot');
   assert.deepEqual([depot.produces, depot.intervalSec, depot.maxQueue], ['components', 14, 4]);
+});
+
+test('a save from the small world moves with the enlarged city', () => {
+  localStorage.setItem('kairo_save_v1', JSON.stringify({
+    version: 4,
+    position: [10, 0.16, -2],
+    partnerPosition: [30, 0.16, 4.3],
+  }));
+  const manager = new SaveManager();
+  assert.deepEqual(manager.data.position, [30, 0.16, -6]);
+  assert.deepEqual(manager.data.partnerPosition, [80.4, 0.16, 12.9]);
+});
+
+test('a save from the enlarged world is not moved again, and keeps positions beyond the old limit', () => {
+  localStorage.setItem('kairo_save_v1', JSON.stringify({ version: 5, position: [500, 0.16, -2] }));
+  assert.deepEqual(new SaveManager().data.position, [500, 0.16, -2]);
 });

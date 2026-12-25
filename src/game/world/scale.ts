@@ -1,13 +1,36 @@
 /**
  * World scale in one place: one Three.js unit is one metre.
  *
- * These are targets, not current facts. The models are still authored at diorama
- * size, and tests/scale-bounds.test.mjs reports each miss (marked todo until
- * Phase 1 of the world upgrade). Nothing in the game reads this file yet.
+ * The models are authored at diorama size and enlarged by the factors below when they
+ * load. Coordinates written in code are already in metres. tests/scale-bounds.test.mjs
+ * reports the targets still missed (marked todo).
  */
 
-/** Factor the two city models are to be enlarged by, once, at load time (Phase 1). */
+/** Factor the city models and the code-built island are enlarged by, once, at load time. */
 export const CITY_MODEL_SCALE = 3;
+
+/** Height of the walkable ground. Enlarging the world keeps it where it is. */
+export const GROUND_Y = 0.16;
+
+/** World height of something authored at diorama height `y`. */
+export const worldY = (y: number): number => GROUND_Y + (y - GROUND_Y) * CITY_MODEL_SCALE;
+
+/** Load-time factor of each character model, keyed by path under public/models. */
+export const CHARACTER_MODEL_SCALE: Readonly<Record<string, number>> = {
+  'characters/male.glb': 1.364,
+  'characters/female.glb': 1.316,
+  'npcs/npc_base.glb': 1.578,
+  'npcs/npc_female_casual.glb': 1.334,
+  'npcs/npc_female_res.glb': 1.342,
+  'npcs/npc_male_eng.glb': 1.366,
+  'npcs/npc_male_senior.glb': 1.338,
+};
+
+/** How much longer the enlarged characters' strides are, for matching clips to ground speed. */
+export const CHARACTER_STRIDE = 1.34;
+
+/** Load-time factor of each vehicle model. */
+export const VEHICLE_MODEL_SCALE = { sedan: 3.26, hatchback: 3.26, taxi: 3.55, van: 3.23 } as const;
 
 /** Allowed relative error when a measured model is compared with a single-value target. */
 export const SCALE_TOLERANCE = 0.1;
