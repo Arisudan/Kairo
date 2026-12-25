@@ -35,3 +35,7 @@ The district architecture kit (`public/models/district_architecture.glb`) is ori
 - **Three.js** (https://github.com/mrdoob/three.js) — **MIT License**. Used for WebGL rendering, `GLTFLoader`, `AnimationMixer`, and `SkeletonUtils`.
 
 The outer districts (`src/game/world/Districts.ts`) add no third-party assets.
+
+## Title menu backgrounds
+
+`public/entry/menu-*.webp` are renders of the project's own 3D world and add no third-party material.

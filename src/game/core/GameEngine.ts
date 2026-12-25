@@ -1,4 +1,5 @@
 import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
+import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import {
@@ -100,6 +101,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const coarse = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const save = new SaveManager();
+  // Chosen on the title menu before there was a game to apply them to.
+  try {
+    const chosen = parseSettings(localStorage.getItem(SETTINGS_STORAGE_KEY));
+    if (Object.keys(chosen).length) save.update(chosen);
+    localStorage.removeItem(SETTINGS_STORAGE_KEY);
+  } catch { /* Settings are optional; the saved ones stay. */ }
   const bus = new EventBus();
   const clock = new GameClock(save.data.timeOfDay);
   const gameState = new GameState(save, bus);
@@ -122,7 +129,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     alpha: true,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2));
+  renderer.setPixelRatio(pixelRatioFor(save.data.quality, devicePixelRatio, coarse));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
@@ -355,6 +362,18 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   };
   addEventListener('resize', resize);
   resize();
+
+  sun.castShadow = save.data.quality !== 'low';
+  document.addEventListener('kairo:settings', (event) => {
+    const { muted, quality } = (event as CustomEvent<EntrySettings>).detail;
+    if (muted !== undefined) audio.setMuted(muted);
+    if (quality) {
+      save.update({ quality });
+      sun.castShadow = quality !== 'low';
+      renderer.setPixelRatio(pixelRatioFor(quality, devicePixelRatio, coarse));
+      resize();
+    }
+  });
 
   // Keyboard & Virtual Joystick state
   const keys = new Set<string>();

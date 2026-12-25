@@ -10,6 +10,10 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 - `docs/images/kairo_readme_banner.png`: Derived dark-navy (`#141a24`) README header banner compositing `KAIRO_Logo_Transparent.png` without altering the lockup.
 - `public/favicon.svg`: Derived mountain-ridge icon using the same `#141a24` / `#ffffff` / `#F28A20` brand palette.
 
+## 0b. Title Menu Backgrounds
+
+- `public/entry/menu-{continue,newgame,settings,about}.webp` and their `-mobile` versions: still 3D renders of KAIRO's own world, made with the game's Three.js renderer from the models listed below, with a painted sky and warmer lighting. Project-owned; no third-party art and no generated images.
+
 ## 1. Human Models, Textures & Morph Targets
 
 | Asset / Pack | Source URL | Creator / Org | License | Commercial & Redistribution | Usage in Project |
