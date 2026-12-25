@@ -1,5 +1,5 @@
 import { worldY } from '../world/scale.ts';
-import { isOnLand, WORLD_BOUNDS } from '../world/land.ts';
+import { ALL_LAND, isOnLand, SHORE_SLABS, WORLD_BOUNDS } from '../world/land.ts';
 import { smoothPath, type Point } from '../characters/locomotion';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
@@ -82,26 +82,43 @@ export class NavigationManager {
     this.rows = Math.ceil((this.maxZ - this.minZ) / this.cellSize);
     this.blocked = new Uint8Array(this.cols * this.rows);
 
-    // The world is mostly sea and open ground, so mark the water first and then only the
-    // cells each obstacle covers, instead of testing every cell against every obstacle.
+    // The world is mostly sea and open ground, so start with everything blocked, open the land
+    // and then block only the cells each obstacle covers. Sea outside every land box is never
+    // tested, and the inside of a rectangle needs no test: this runs during the first load.
     const pad = 0.24;
-    const { cellSize: size, cols, rows, minX, minZ } = this;
-    for (let r = 0; r < rows; r++) {
-      const z = minZ + (r + 0.5) * size;
-      for (let c = 0; c < cols; c++) {
-        if (!isOnLand(minX + (c + 0.5) * size, z, pad)) this.blocked[r * cols + c] = 1;
+    this.blocked.fill(1);
+    for (const l of ALL_LAND) this.fillCells(this.blocked, l, -pad, 0);
+    const { cellSize: size, cols, minX, minZ } = this;
+    for (const l of [...ALL_LAND, ...SHORE_SLABS]) {
+      const [c0, c1, r0, r1] = this.cellRange(l, pad);
+      for (let r = r0; r <= r1; r++) {
+        const z = minZ + (r + 0.5) * size;
+        for (let c = c0; c <= c1; c++) {
+          if (this.blocked[r * cols + c] && isOnLand(minX + (c + 0.5) * size, z, pad)) this.blocked[r * cols + c] = 0;
+        }
       }
     }
     for (const o of this.obstacles) this.markCells(this.blocked, o, pad);
   }
 
-  private markCells(grid: Uint8Array, o: AABB2D, pad: number) {
+  /** First and last column and row whose centres lie in `box` grown by `pad`. */
+  private cellRange(box: AABB2D, pad: number): [number, number, number, number] {
     const { cellSize: size, cols, rows, minX, minZ } = this;
-    const c0 = Math.max(0, Math.ceil((o.minX - pad - minX) / size - 0.5));
-    const c1 = Math.min(cols - 1, Math.floor((o.maxX + pad - minX) / size - 0.5));
-    const r0 = Math.max(0, Math.ceil((o.minZ - pad - minZ) / size - 0.5));
-    const r1 = Math.min(rows - 1, Math.floor((o.maxZ + pad - minZ) / size - 0.5));
-    for (let r = r0; r <= r1; r++) grid.fill(1, r * cols + c0, r * cols + Math.max(c0, c1 + 1));
+    return [
+      Math.max(0, Math.ceil((box.minX - pad - minX) / size - 0.5)),
+      Math.min(cols - 1, Math.floor((box.maxX + pad - minX) / size - 0.5)),
+      Math.max(0, Math.ceil((box.minZ - pad - minZ) / size - 0.5)),
+      Math.min(rows - 1, Math.floor((box.maxZ + pad - minZ) / size - 0.5)),
+    ];
+  }
+
+  private fillCells(grid: Uint8Array, box: AABB2D, pad: number, value: 0 | 1) {
+    const [c0, c1, r0, r1] = this.cellRange(box, pad);
+    for (let r = r0; r <= r1; r++) grid.fill(value, r * this.cols + c0, r * this.cols + Math.max(c0, c1 + 1));
+  }
+
+  private markCells(grid: Uint8Array, o: AABB2D, pad: number) {
+    this.fillCells(grid, o, pad, 1);
   }
 
   getBounds(): AABB2D {

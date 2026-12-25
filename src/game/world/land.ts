@@ -1,6 +1,8 @@
+import { COASTLINE, type ShorePlan, type ShoreSide } from '../../data/worldPlan.ts';
+
 /**
  * Where there is ground, in metres. Walking, driving, physics and the map all read this;
- * everything outside these rectangles is sea.
+ * everything outside these rectangles and the shore around them is sea.
  */
 export type Land = { minX: number; maxX: number; minZ: number; maxZ: number };
 
@@ -43,17 +45,76 @@ export const MAINLAND: Land[] = [
 export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY];
 export const ALL_LAND: Land[] = [...MAINLAND, ...ISLAND];
 
+/** A stretch of irregular coast: the straight edge it grows from and its profile. */
+export type Shore = ShorePlan & { base: number };
+
+const edgeOf = (l: Land, side: ShoreSide): number =>
+  side === 'west' ? l.minX : side === 'east' ? l.maxX : side === 'north' ? l.minZ : l.maxZ;
+
+/** Every shore with the coordinate of the outermost land edge it starts at. */
+export const SHORES: Shore[] = COASTLINE.map((plan) => {
+  const lands = plan.island === 'main_city' ? MAINLAND : [ISLAND_LAND];
+  const edges = lands.map((l) => edgeOf(l, plan.side));
+  const outer = plan.side === 'west' || plan.side === 'north' ? Math.min(...edges) : Math.max(...edges);
+  return { ...plan, base: outer };
+});
+
+/** The map point `along` a shore and `out` to sea from its base edge. */
+export const shorePoint = (shore: Shore, along: number, out: number): [number, number] => {
+  const sign = shore.side === 'west' || shore.side === 'north' ? -1 : 1;
+  const across = shore.base + sign * out;
+  return shore.side === 'west' || shore.side === 'east' ? [across, along] : [along, across];
+};
+
+/** How far the shore reaches out at `along`, or -1 beyond its ends. */
+const reachAt = ({ points }: Shore, along: number): number => {
+  for (let i = 1; i < points.length; i++) {
+    const [a, from] = points[i - 1];
+    const [b, to] = points[i];
+    if (along >= a && along <= b) return from + ((to - from) * (along - a)) / (b - a);
+  }
+  return -1;
+};
+
+/** The box round each shore, so that open sea is rejected without reading its profile. */
+const SHORE_BOXES = SHORES.map((shore) => {
+  const reach = Math.max(...shore.points.map(([, out]) => out));
+  const [ax, az] = shorePoint(shore, shore.points[0][0], 0);
+  const [bx, bz] = shorePoint(shore, shore.points[shore.points.length - 1][0], reach);
+  return { shore, minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz) };
+});
+
+const onShore = (shore: Shore, x: number, z: number): boolean => {
+  const sideways = shore.side === 'west' || shore.side === 'east';
+  const sign = shore.side === 'west' || shore.side === 'north' ? -1 : 1;
+  const out = ((sideways ? x : z) - shore.base) * sign;
+  return out >= 0 && out <= reachAt(shore, sideways ? z : x);
+};
+
+/** A box round each stretch of shore, for the ground colliders and the world bounds. */
+export const SHORE_SLABS: Land[] = SHORES.flatMap((shore) => shore.points.slice(1).map(([along, reach], i) => {
+  const [from, fromReach] = shore.points[i];
+  const [ax, az] = shorePoint(shore, from, 0);
+  const [bx, bz] = shorePoint(shore, along, Math.max(reach, fromReach));
+  return { minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz) };
+}));
+
 /** The rectangle holding every piece of land. */
 export const WORLD_BOUNDS: Land = {
-  minX: Math.min(...ALL_LAND.map((l) => l.minX)),
-  maxX: Math.max(...ALL_LAND.map((l) => l.maxX)),
-  minZ: Math.min(...ALL_LAND.map((l) => l.minZ)),
-  maxZ: Math.max(...ALL_LAND.map((l) => l.maxZ)),
+  minX: Math.min(...[...ALL_LAND, ...SHORE_SLABS].map((l) => l.minX)),
+  maxX: Math.max(...[...ALL_LAND, ...SHORE_SLABS].map((l) => l.maxX)),
+  minZ: Math.min(...[...ALL_LAND, ...SHORE_SLABS].map((l) => l.minZ)),
+  maxZ: Math.max(...[...ALL_LAND, ...SHORE_SLABS].map((l) => l.maxZ)),
 };
 
 const covered = (x: number, z: number): boolean => {
   for (const l of ALL_LAND) {
     if (x >= l.minX && x <= l.maxX && z >= l.minZ && z <= l.maxZ) return true;
+  }
+  // Indexed: this runs for every navigation cell.
+  for (let i = 0; i < SHORE_BOXES.length; i++) {
+    const b = SHORE_BOXES[i];
+    if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && onShore(b.shore, x, z)) return true;
   }
   return false;
 };

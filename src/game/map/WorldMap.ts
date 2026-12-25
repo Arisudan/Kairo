@@ -1,4 +1,4 @@
-import { ALL_LAND, AIRPORT_LAND, HARBOUR_PIERS, ISLAND_JETTY, ISLAND_LAND, RAILWAY_LAND, type Land } from '../world/land.ts';
+import { ALL_LAND, AIRPORT_LAND, HARBOUR_PIERS, ISLAND_JETTY, ISLAND_LAND, RAILWAY_LAND, SHORES, shorePoint, type Land } from '../world/land.ts';
 import { DISTRICT_ROADS } from '../world/Districts.ts';
 import { NORTH_QUARTER_STREETS as CITY_ROADS } from '../world/NorthQuarter.ts';
 import { KAIRO_DISTRICTS } from '../../data/kairoRegistry';
@@ -280,6 +280,9 @@ export class WorldMap {
       x: l.minX, y: l.minZ, width: l.maxX - l.minX, height: l.maxZ - l.minZ, rx, class: kind,
     });
     const land = ALL_LAND.map((l) => rect(l, l === ISLAND_JETTY || HARBOUR_PIERS.includes(l) ? 'wmap-bridge' : 'wmap-land'));
+    const shores = SHORES.map((s) => shape('path', {
+      d: `M${s.points.map(([along, reach]) => shorePoint(s, along, reach).join(' ')).join('L')}Z`, class: 'wmap-land',
+    }));
     const roads = [...CITY_ROADS, ...DISTRICT_ROADS].map((r) => rect(r, 'wmap-road'));
     const solids = this.host.obstacles()
       .map((o) => `M${o.minX} ${o.minZ}H${o.maxX}V${o.maxZ}H${o.minX}Z`)
@@ -292,7 +295,7 @@ export class WorldMap {
       text.textContent = island.name;
       return text;
     });
-    this.baseLayer.replaceChildren(...land, ...roads, shape('path', { d: solids, class: 'wmap-solid' }), ...names);
+    this.baseLayer.replaceChildren(...shores, ...land, ...roads, shape('path', { d: solids, class: 'wmap-solid' }), ...names);
   }
 
   private drawMarkers() {
