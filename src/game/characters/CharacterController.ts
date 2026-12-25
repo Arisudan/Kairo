@@ -2,7 +2,7 @@ import { CHARACTER_MODEL_SCALE, CHARACTER_STRIDE } from '../world/scale.ts';
 import { BoxGeometry, CapsuleGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharacterGender } from '../core/types';
-import type { NavigationManager } from '../navigation/NavigationManager';
+import type { AABB2D, NavigationManager } from '../navigation/NavigationManager';
 import { CharacterPhysics } from '../physics/CharacterPhysics';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { RagdollController } from '../physics/RagdollController';
@@ -74,6 +74,11 @@ export class CharacterController {
   /** Closest the walker has been to its next waypoint, and how long since that improved. */
   private bestDist = Infinity;
   private stalledFor = 0;
+  /** How long this walk has been held up by a vehicle, and how often it has been re-routed. */
+  private heldByVehicle = 0;
+  private detours = 0;
+  /** Where the vehicles stand right now; they are not part of the walking grid. */
+  vehicleBoxes: () => AABB2D[] = () => [];
   /** True once a walk was given up for lack of progress, until the next walk or cancel. */
   pathBlocked = false;
 
@@ -419,7 +424,32 @@ export class CharacterController {
     this.sitting = false;
     this.path = waypoints;
     this.pathBlocked = false;
+    this.heldByVehicle = 0;
+    this.detours = 0;
     this.resetStall();
+  }
+
+  /**
+   * A stalled walk next to a vehicle is kept: it is routed round the vehicle, or, with no
+   * way round, waits for it to move. False once there is nothing left to try.
+   */
+  private tryPastVehicle(nav: NavigationManager): boolean {
+    const { x, z } = this.position;
+    const boxes = this.vehicleBoxes();
+    const held = boxes.some((o) =>
+      Math.hypot(Math.max(o.minX - x, 0, x - o.maxX), Math.max(o.minZ - z, 0, z - o.maxZ)) < 1);
+    if (!held || this.heldByVehicle > 12) return false;
+    this.heldByVehicle += this.stalledFor;
+    this.resetStall();
+    const goal = this.path[this.path.length - 1];
+    const route = this.detours < 3 ? nav.findPath(this.position, goal, boxes) : [];
+    const end = route[route.length - 1];
+    // A route that stops short means the goal is under the vehicle: wait instead.
+    if (end && Math.hypot(end.x - goal.x, end.z - goal.z) < 0.7) {
+      this.path = route;
+      this.detours++;
+    }
+    return true;
   }
 
   private resetStall() {
@@ -520,7 +550,7 @@ export class CharacterController {
       if (dist < 0.22) {
         this.path.shift();
         this.resetStall();
-      } else if (this.stalledFor > 1.5) {
+      } else if (this.stalledFor > 1.5 && !this.tryPastVehicle(nav)) {
         this.clearPath();
         this.pathBlocked = true;
       } else {

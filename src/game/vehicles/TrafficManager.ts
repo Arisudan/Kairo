@@ -1,6 +1,7 @@
 import { VEHICLE_MODEL_SCALE } from '../world/scale.ts';
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { AABB2D } from '../navigation/NavigationManager';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { CITY_ROAD_LANES, type RoadLane } from './RoadNetwork';
@@ -133,6 +134,18 @@ export class TrafficManager {
       }
     }
     return best;
+  }
+
+  /** Ground footprint of every car nobody is driving, as walkers have to get round it. */
+  boxes(): AABB2D[] {
+    const [halfWidth, , halfLength] = TRAFFIC_HALF_EXTENTS;
+    return this.cars.filter((c) => !c.occupiedByPlayer).map((c) => {
+      const cos = Math.abs(Math.cos(c.yaw));
+      const sin = Math.abs(Math.sin(c.yaw));
+      const x = cos * halfWidth + sin * halfLength;
+      const z = sin * halfWidth + cos * halfLength;
+      return { minX: c.position.x - x, maxX: c.position.x + x, minZ: c.position.z - z, maxZ: c.position.z + z };
+    });
   }
 
   update(dt: number, phys: PhysicsWorld, playerPos: Vector3): VehicleSample[] {

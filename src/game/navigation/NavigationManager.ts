@@ -13,6 +13,14 @@ const IGNORED_PREFIXES = [
 
 export type AABB2D = { minX: number; maxX: number; minZ: number; maxZ: number };
 
+/** Room left around a moving thing when a walk is routed round it: the walker's capsule and some slack. */
+const DETOUR_PAD = 0.4;
+
+function isInside(boxes: AABB2D[], x: number, z: number): boolean {
+  return boxes.some((o) =>
+    x >= o.minX - DETOUR_PAD && x <= o.maxX + DETOUR_PAD && z >= o.minZ - DETOUR_PAD && z <= o.maxZ + DETOUR_PAD);
+}
+
 export class NavigationManager {
   private obstacles: AABB2D[] = [];
   private readonly cellSize = 0.6;
@@ -84,13 +92,16 @@ export class NavigationManager {
         if (!isOnLand(minX + (c + 0.5) * size, z, pad)) this.blocked[r * cols + c] = 1;
       }
     }
-    for (const o of this.obstacles) {
-      const c0 = Math.max(0, Math.ceil((o.minX - pad - minX) / size - 0.5));
-      const c1 = Math.min(cols - 1, Math.floor((o.maxX + pad - minX) / size - 0.5));
-      const r0 = Math.max(0, Math.ceil((o.minZ - pad - minZ) / size - 0.5));
-      const r1 = Math.min(rows - 1, Math.floor((o.maxZ + pad - minZ) / size - 0.5));
-      for (let r = r0; r <= r1; r++) this.blocked.fill(1, r * cols + c0, r * cols + Math.max(c0, c1 + 1));
-    }
+    for (const o of this.obstacles) this.markCells(this.blocked, o, pad);
+  }
+
+  private markCells(grid: Uint8Array, o: AABB2D, pad: number) {
+    const { cellSize: size, cols, rows, minX, minZ } = this;
+    const c0 = Math.max(0, Math.ceil((o.minX - pad - minX) / size - 0.5));
+    const c1 = Math.min(cols - 1, Math.floor((o.maxX + pad - minX) / size - 0.5));
+    const r0 = Math.max(0, Math.ceil((o.minZ - pad - minZ) / size - 0.5));
+    const r1 = Math.min(rows - 1, Math.floor((o.maxZ + pad - minZ) / size - 0.5));
+    for (let r = r0; r <= r1; r++) grid.fill(1, r * cols + c0, r * cols + Math.max(c0, c1 + 1));
   }
 
   getBounds(): AABB2D {
@@ -169,14 +180,14 @@ export class NavigationManager {
     );
   }
 
-  private findNearestWalkable(c: number, r: number): [number, number] | null {
-    if (!this.blocked[r * this.cols + c]) return [c, r];
+  private findNearestWalkable(c: number, r: number, grid = this.blocked): [number, number] | null {
+    if (!grid[r * this.cols + c]) return [c, r];
     for (let rad = 1; rad <= 12; rad++) {
       for (let dr = -rad; dr <= rad; dr++) {
         for (let dc = -rad; dc <= rad; dc++) {
           const nc = c + dc;
           const nr = r + dr;
-          if (nc >= 0 && nc < this.cols && nr >= 0 && nr < this.rows && !this.blocked[nr * this.cols + nc]) {
+          if (nc >= 0 && nc < this.cols && nr >= 0 && nr < this.rows && !grid[nr * this.cols + nc]) {
             return [nc, nr];
           }
         }
@@ -194,21 +205,29 @@ export class NavigationManager {
   }
 
   /** A* pathfinding for Town View point-and-click character navigation. */
-  private isLineClear(a: Point, b: Point): boolean {
+  private isLineClear(a: Point, b: Point, extra: AABB2D[]): boolean {
     const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1);
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
-      if (this.isPointBlocked(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, 0.28)) return false;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      if (this.isPointBlocked(x, z, 0.28) || isInside(extra, x, z)) return false;
     }
     return true;
   }
 
-  findPath(from: Vector3, to: Vector3): Vector3[] {
+  /** `extra` holds things that are not part of the grid, such as vehicles standing right now. */
+  findPath(from: Vector3, to: Vector3, extra: AABB2D[] = []): Vector3[] {
     if (!this.cols || !this.rows) return [];
     const startRaw = this.toCell(from.x, from.z);
     const goalRaw = this.toCell(to.x, to.z);
-    const start = this.findNearestWalkable(startRaw[0], startRaw[1]);
-    const goal = this.findNearestWalkable(goalRaw[0], goalRaw[1]);
+    let grid = this.blocked;
+    if (extra.length) {
+      grid = grid.slice();
+      for (const o of extra) this.markCells(grid, o, DETOUR_PAD);
+    }
+    const start = this.findNearestWalkable(startRaw[0], startRaw[1], grid);
+    const goal = this.findNearestWalkable(goalRaw[0], goalRaw[1], grid);
     if (!start || !goal) return [];
 
     const total = this.cols * this.rows;
@@ -271,10 +290,10 @@ export class NavigationManager {
         }
         path.reverse();
         // End where the player asked, not at the centre of that cell, when the spot is clear.
-        if (path.length > 0 && goal[0] === goalRaw[0] && goal[1] === goalRaw[1] && !this.isPointBlocked(to.x, to.z)) {
+        if (path.length > 0 && goal[0] === goalRaw[0] && goal[1] === goalRaw[1] && !this.isPointBlocked(to.x, to.z) && !isInside(extra, to.x, to.z)) {
           path[path.length - 1] = new Vector3(to.x, 0.16, to.z);
         }
-        return smoothPath(from, path, (a, b) => this.isLineClear(a, b));
+        return smoothPath(from, path, (a, b) => this.isLineClear(a, b, extra));
       }
 
       closed[cur] = 1;
@@ -286,9 +305,9 @@ export class NavigationManager {
         const nr = cr + dr;
         if (nc < 0 || nc >= this.cols || nr < 0 || nr >= this.rows) continue;
         const nIdx = idx(nc, nr);
-        if (closed[nIdx] || this.blocked[nIdx]) continue;
+        if (closed[nIdx] || grid[nIdx]) continue;
         // Prevent diagonal corner-cutting
-        if (dc !== 0 && dr !== 0 && (this.blocked[idx(cc + dc, cr)] || this.blocked[idx(cc, cr + dr)])) continue;
+        if (dc !== 0 && dr !== 0 && (grid[idx(cc + dc, cr)] || grid[idx(cc, cr + dr)])) continue;
 
         const tentative = gScore[cur] + cost;
         if (tentative < gScore[nIdx]) {
