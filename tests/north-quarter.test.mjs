@@ -92,9 +92,18 @@ test('street furniture leaves the streets, the walking strip and the buildings c
     assert.ok(!quarter.NORTH_QUARTER_STREETS.some((s) => inside(item, s)), `${item.kind} at ${item.x} is in the road`);
     assert.ok(nav.isPointBlocked(item.x, item.z), `${item.kind} at ${item.x} can be walked through`);
   }
-  // 1.5 m beside the furniture stays open along the whole of both sidewalks.
-  for (let x = -15; x <= 71; x += 0.3) {
-    assert.ok(!nav.isPointBlocked(x, -47.6, 0.28), `north walkway blocked at ${x}`);
-    if (x < 9 || x > 21) assert.ok(!nav.isPointBlocked(x, -38.7, 0.28), `south walkway blocked at ${x}`);
+  // A 1.5 m lane along the building side of every sidewalk touches no collider at all:
+  // no building, tree or furniture, anywhere along its length.
+  const lanes = quarter.NORTH_QUARTER_SIDEWALKS.map((s) => {
+    if (s.maxX - s.minX > s.maxZ - s.minZ) {
+      return s.minZ < -43 ? { ...s, maxZ: s.minZ + 1.5 } : { ...s, minZ: s.maxZ - 1.5 };
+    }
+    return s.minX < 15 ? { ...s, maxX: s.minX + 1.5 } : { ...s, minX: s.maxX - 1.5 };
+  });
+  const EPS = 1e-6;
+  for (const lane of lanes) {
+    const hit = nav.getObstacles().find((o) =>
+      o.minX < lane.maxX - EPS && o.maxX > lane.minX + EPS && o.minZ < lane.maxZ - EPS && o.maxZ > lane.minZ + EPS);
+    assert.equal(hit, undefined, `lane ${JSON.stringify(lane)} is narrowed by ${JSON.stringify(hit)}`);
   }
 });
