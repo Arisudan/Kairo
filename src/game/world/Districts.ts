@@ -18,6 +18,7 @@ import {
   RAILWAY_LAND,
   type Land,
 } from './land.ts';
+import { FERRY_DOOR, FERRY_SEAT } from '../transport/TransportManager.ts';
 
 /**
  * The outer districts: hospital, railway station, airport, beach, port and harbour.
@@ -445,9 +446,24 @@ export function buildFerry(): Group {
   const kit = new Kit();
   kit.box(0xf5f5f0, -3.5, 3.5, -0.4, 1.4, -9, 9);
   kit.box(0x2c6e7a, -3.55, 3.55, 0.4, 0.8, -9.05, 9.05);
-  kit.box(0xf5f5f0, -2.5, 2.5, 1.4, 3.4, -5, 5);
-  for (let z = -4; z < 4; z += 2) kit.box(0x35586b, -2.55, 2.55, 2.1, 2.9, z, z + 1.2);
-  kit.post(0xc4452f, 0, -3, 3.4, 5.4, 0.6, 10);
+  // The cabin is hollow, so that it can be seen into and out of.
+  const doorMin = FERRY_DOOR.z - FERRY_DOOR.width / 2;
+  const doorMax = FERRY_DOOR.z + FERRY_DOOR.width / 2;
+  for (const [minX, maxX] of [[-2.5, -2.35], [2.35, 2.5]]) {
+    kit.box(0xf5f5f0, minX, maxX, 1.4, 2.3, -5, doorMin);
+    kit.box(0xf5f5f0, minX, maxX, 1.4, 2.3, doorMax, 5);
+    for (const z of [-5, -3, -1, 1, 3.3, 4.8]) kit.box(0xf5f5f0, minX, maxX, 2.3, 3.5, z, z + 0.2);
+    kit.box(0x2c6e7a, minX, maxX, 3.5, 3.8, -5, 5);
+  }
+  for (const [minZ, maxZ] of [[-5, -4.85], [4.85, 5]]) {
+    kit.box(0xf5f5f0, -2.35, 2.35, 1.4, 2.3, minZ, maxZ);
+    for (const x of [-1.6, 0, 1.6]) kit.box(0xf5f5f0, x - 0.1, x + 0.1, 2.3, 3.5, minZ, maxZ);
+    kit.box(0x2c6e7a, -2.35, 2.35, 3.5, 3.8, minZ, maxZ);
+  }
+  kit.box(0xf5f5f0, -2.6, 2.6, 3.8, 3.95, -5.1, 5.1);
+  // Benches: one along the middle for the passenger, two against the back wall.
+  for (const z of [FERRY_SEAT.z - 0.25, -3.6]) kit.box(0x35586b, -1.3, 1.3, 1.4, 1.85, z - 0.25, z + 0.25);
+  kit.post(0xc4452f, 0, -3, 3.95, 5.9, 0.6, 10);
   const group = new Group();
   group.name = 'PLACEHOLDER_Ferry';
   group.add(...kit.meshes());

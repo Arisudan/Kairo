@@ -1282,7 +1282,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         // The boat is waiting at the harbour for the next crossing.
         if (ferryDestination === 'main_city') mooredFerry();
       } else {
-        charCtrl.ride(dt, ride.player, ride.player.yaw);
+        charCtrl.ride(dt, ride.player, ride.player.yaw, ride.seated);
       }
       charCtrl.updateInactivePartner(dt, nav);
     } else if (vehicleCtrl.isDriving) {
@@ -1303,6 +1303,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     npcMgr.update(dt, nav, charCtrl.position, allVehicles);
     const npcUpdateMs = Number((performance.now() - npcT0).toFixed(2));
 
+    camMgr.setRide(ride && !ride.finished ? ride.vehicle : null);
     const needsThirdPerson = vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive';
     const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders, needsThirdPerson);
     charCtrl.setBodyHidden(camMgr.isAtEyes(needsThirdPerson));
@@ -1369,7 +1370,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         ? trafficMgr.getNearestAvailable(charCtrl.position, 4.5)
         : null;
       if (rides.active) {
-        promptEl.textContent = `Ferry to ${getIslandConfig(ferryDestination).name} — Press E to skip`;
+        const view = camMgr.currentMode === 'adventure' ? `, C to change view (${camMgr.rideView})` : '';
+        promptEl.textContent = `Ferry to ${getIslandConfig(ferryDestination).name} — Press E to skip${view}`;
         promptEl.classList.add('on');
       } else if (vehicleCtrl.isDriving) {
         promptEl.textContent = 'Driving — Press F to exit vehicle';
@@ -1446,6 +1448,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get character() { return charCtrl.gender; },
         get isDriving() { return vehicleCtrl.isDriving; },
         get isRiding() { return rides.active; },
+        get rideView() { return camMgr.rideView; },
+        cycleCamera: () => camMgr.cycleThirdPersonPreset(),
         get currency() { return gameState.currency; },
         get reputation() { return gameState.reputation; },
         get timeOfDay() { return Number(clock.timeOfDay.toFixed(2)); },

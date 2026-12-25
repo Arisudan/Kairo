@@ -9,8 +9,10 @@ export type RideRoute = {
   to: Point;
   /** The vehicle's path, from its berth at `from` to its berth at `to`. */
   path: [number, number][];
-  /** Where the passenger stands on deck, relative to the vehicle. */
-  deck: Point;
+  /** The doorway the passenger walks through, relative to the vehicle; `x` is mirrored to face the pier. */
+  door: Point;
+  /** Where the passenger sits, relative to the vehicle. */
+  seat: Point;
   speed: number;
 };
 
@@ -20,11 +22,14 @@ export type RideState = {
   phase: RidePhase;
   vehicle: { x: number; z: number; yaw: number };
   player: Point & { yaw: number };
+  seated: boolean;
   /** True on the one update where the passenger steps off. */
   finished: boolean;
 };
 
-const STEP_SEC = 1.2;
+const WALK_MPS = 4;
+const MIN_STEP_SEC = 1.2;
+const MAX_STEP_SEC = 3;
 const EASE_M = 20;
 
 export class RideManager {
@@ -81,30 +86,50 @@ export class RideManager {
     }
 
     const vehicle = pointOnPath(route.path, this.travelled);
-    const sin = Math.sin(vehicle.yaw);
-    const cos = Math.cos(vehicle.yaw);
-    const { deck } = route;
-    const onDeck = { x: vehicle.x + deck.x * cos + deck.z * sin, y: deck.y, z: vehicle.z - deck.x * sin + deck.z * cos };
-    let player = { ...onDeck, yaw: vehicle.yaw };
+    const seat = onVehicle(vehicle, route.seat);
+    let player = { ...seat, yaw: vehicle.yaw };
+    let seated = true;
     let finished = false;
 
     if (this.phase === 'boarding' || this.phase === 'arriving') {
-      const [a, b] = this.phase === 'boarding' ? [route.from, onDeck] : [onDeck, route.to];
-      const k = Math.min(1, this.time / STEP_SEC);
+      const boarding = this.phase === 'boarding';
+      // Whichever doorway faces the pier.
+      const dock = boarding ? route.from : route.to;
+      const localX = (dock.x - vehicle.x) * Math.cos(vehicle.yaw) - (dock.z - vehicle.z) * Math.sin(vehicle.yaw);
+      const door = onVehicle(vehicle, { ...route.door, x: Math.sign(localX || 1) * route.door.x });
+      const walk = boarding ? [route.from, door, seat] : [seat, door, route.to];
+      const first = distance(walk[0], walk[1]);
+      const total = first + distance(walk[1], walk[2]);
+      const k = Math.min(1, this.time / Math.min(MAX_STEP_SEC, Math.max(MIN_STEP_SEC, total / WALK_MPS)));
+      const along = k * total;
+      const [a, b, part] = along <= first ? [walk[0], walk[1], along / first] : [walk[1], walk[2], (along - first) / (total - first)];
       player = {
-        x: a.x + (b.x - a.x) * k,
-        y: a.y + (b.y - a.y) * k,
-        z: a.z + (b.z - a.z) * k,
+        x: a.x + (b.x - a.x) * part,
+        y: a.y + (b.y - a.y) * part,
+        z: a.z + (b.z - a.z) * part,
         yaw: Math.atan2(b.x - a.x, b.z - a.z),
       };
-      if (k === 1 && this.phase === 'boarding') this.phase = 'riding';
-      else if (k === 1) {
+      seated = false;
+      if (k === 1 && boarding) {
+        this.phase = 'riding';
+        player.yaw = vehicle.yaw;
+        seated = true;
+      } else if (k === 1) {
         finished = true;
         this.cancel();
       }
     }
-    return { phase: this.phase, vehicle, player, finished };
+    return { phase: this.phase, vehicle, player, seated, finished };
   }
+}
+
+const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+
+/** A point given relative to the vehicle, in world coordinates. */
+export function onVehicle(vehicle: { x: number; z: number; yaw: number }, local: Point): Point {
+  const sin = Math.sin(vehicle.yaw);
+  const cos = Math.cos(vehicle.yaw);
+  return { x: vehicle.x + local.x * cos + local.z * sin, y: local.y, z: vehicle.z - local.x * sin + local.z * cos };
 }
 
 /** How long a whole ride takes, boarding and stepping off included. */

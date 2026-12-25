@@ -10,7 +10,7 @@ Read this before a task and update it after. Section numbers refer to it.
 ## Phase 2: islands without a bridge (in progress)
 - [x] Footbridge gone; districts laid out; Contributor Island offshore.
 - [x] Passenger ferry that carries the player both ways (`transport/RideManager.ts`).
-- [ ] Boarding through a door; seat, cabin and outside ride cameras.
+- [x] Boarding through a cabin door; seat, cabin and outside ride cameras (C or the Cam button).
 - [x] Map routes returned as legs (`walk -> ferry -> walk`) with waiting time (none: the boat
       is always at the pier). World menu island entries and Community start guidance to the pier;
       only the debug `travelToIsland` still teleports.
@@ -20,7 +20,8 @@ Read this before a task and update it after. Section numbers refer to it.
 - [ ] World sizes from section 4 (Central 900 x 640 m, island 520 x 360 m at x = 1260).
 
 ## Placeholders
-- `PLACEHOLDER_Ferry`: built from boxes; needs a shaped Blender model.
+- `PLACEHOLDER_Ferry`: built from boxes (now a hollow cabin with doorways); needs a shaped Blender model,
+  with a gangway: the passenger still crosses the gap between pier and door in mid-air.
 
 ## Later phases
 3 roads and vehicles, 4A-4C buildings, 5 transport, 6 greenery, 7 crowds, 8 beach,

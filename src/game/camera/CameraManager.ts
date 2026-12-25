@@ -8,11 +8,20 @@ import {
 } from 'three';
 import type { GameMode } from '../core/types';
 import { WORLD_BOUNDS } from '../world/land.ts';
+import { onVehicle } from '../transport/RideManager.ts';
+import { FERRY_SEAT } from '../transport/TransportManager.ts';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const EYE_HEIGHT = 1.62;
 const THIRD_PERSON_FOV = 48;
 const FIRST_PERSON_FOV = 68;
+const SEATED_EYE_HEIGHT = 1.2;
+/** The cabin view's corner, relative to the vehicle: high up at the back. */
+const CABIN_VIEW = { x: -1.9, y: 3.0, z: -4.4 };
+
+export type RideView = 'outside' | 'seat' | 'cabin';
+export const RIDE_VIEWS: RideView[] = ['outside', 'seat', 'cabin'];
+type Vehicle = { x: number; z: number; yaw: number };
 
 export class CameraManager {
   readonly ortho: OrthographicCamera;
@@ -39,6 +48,12 @@ export class CameraManager {
   private tpDist = 8.0;
   private tpLookAt = new Vector3();
   private raycaster = new Raycaster();
+
+  // Views while a vehicle carries the player
+  private vehicle: Vehicle | null = null;
+  private rideViewIdx = 0;
+  private ridePitch = 0; // positive looks down
+  private rideDist = 22;
 
   private coarse = false;
 
@@ -109,19 +124,46 @@ export class CameraManager {
     return this.fp;
   }
 
+  /** The view in use while riding, or null on foot. */
+  get rideView(): RideView | null {
+    return this.vehicle ? RIDE_VIEWS[this.rideViewIdx] : null;
+  }
+
+  /** Called every frame with the vehicle carrying the player, or null when nothing does. */
+  setRide(vehicle: Vehicle | null) {
+    if (vehicle && !this.vehicle) {
+      this.rideViewIdx = 0;
+      this.ridePitch = 0;
+    }
+    if (!vehicle && this.vehicle) this.tpDist = 0; // ease back out behind the explorer
+    this.vehicle = vehicle;
+  }
+
   /** True when the view is from the explorer's eyes, so their body must not be drawn. */
   isAtEyes(thirdPersonOnly = false): boolean {
-    return this.mode === 'adventure' && this.fp && !thirdPersonOnly;
+    if (this.mode !== 'adventure') return false;
+    if (this.vehicle) return this.rideView === 'seat';
+    return this.fp && !thirdPersonOnly;
   }
 
   toggleFirstPerson() {
+    if (this.vehicle) return; // the ride has its own views
     this.fp = !this.fp;
     this.fpPitch = 0;
   }
 
   /** Near, middle, far, first person, and round again. */
   cycleThirdPersonPreset() {
-    if (this.fp) {
+    if (this.vehicle) {
+      // Outside, seat, cabin, and round again.
+      this.rideViewIdx = (this.rideViewIdx + 1) % RIDE_VIEWS.length;
+      // From the seat, look ahead; from the corner of the cabin, look at the seat.
+      if (this.rideView === 'seat') this.faceHeading(this.vehicle.yaw);
+      if (this.rideView === 'cabin') {
+        this.faceHeading(this.vehicle.yaw + Math.atan2(-CABIN_VIEW.x, FERRY_SEAT.z - CABIN_VIEW.z));
+      }
+      this.ridePitch = 0;
+    } else if (this.fp) {
       this.fp = false;
       this.tpPresetIdx = 0;
     } else if (this.tpPresetIdx === this.tpPresets.length - 1) {
@@ -143,7 +185,11 @@ export class CameraManager {
 
   orbitThirdPerson(dx: number, dy: number) {
     this.tpYaw -= dx * 0.0065;
-    if (this.fp) {
+    if (this.vehicle && this.rideView !== 'outside') {
+      this.ridePitch = clamp(this.ridePitch + dy * 0.004, -1.2, 1.2);
+      return;
+    }
+    if (this.fp && !this.vehicle) {
       this.fpPitch = clamp(this.fpPitch + dy * 0.004, -1.2, 1.2);
       return;
     }
@@ -153,6 +199,8 @@ export class CameraManager {
   zoomBy(factor: number) {
     if (this.mode === 'town') {
       this.isoGoalZoom = clamp(this.isoGoalZoom * factor, 0.12, 2.6);
+    } else if (this.vehicle) {
+      if (this.rideView === 'outside') this.rideDist = clamp(this.rideDist / factor, 14, 45);
     } else if (this.fp) {
       if (factor < 1) this.cycleThirdPersonPreset(); // zooming out leaves the explorer's eyes
     } else {
@@ -194,11 +242,13 @@ export class CameraManager {
     }
 
     const atEyes = this.isAtEyes(thirdPersonOnly);
-    const fov = atEyes ? FIRST_PERSON_FOV : THIRD_PERSON_FOV;
+    const view = this.rideView;
+    const fov = atEyes || view === 'cabin' ? FIRST_PERSON_FOV : THIRD_PERSON_FOV;
     if (this.persp.fov !== fov) {
       this.persp.fov = fov;
       this.persp.updateProjectionMatrix();
     }
+    if (this.vehicle) return this.updateRide(this.vehicle, view!, playerPos);
     if (atEyes) {
       this.tpLookAt.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
       this.persp.position.copy(this.tpLookAt);
@@ -246,6 +296,38 @@ export class CameraManager {
     camPos.y = Math.max(0.65, camPos.y);
     this.persp.position.copy(camPos);
     this.persp.lookAt(this.tpLookAt);
+    return this.tpLookAt;
+  }
+
+  private updateRide(vehicle: Vehicle, view: RideView, playerPos: Vector3): Vector3 {
+    if (view === 'outside') {
+      // Orbit the whole boat, rigidly, so that it never outruns the camera.
+      this.tpLookAt.set(vehicle.x, 2.5, vehicle.z);
+      const horiz = Math.cos(this.tpPitch) * this.rideDist;
+      this.persp.position.set(
+        vehicle.x + Math.sin(this.tpYaw) * horiz,
+        this.tpLookAt.y + Math.sin(this.tpPitch) * this.rideDist,
+        vehicle.z + Math.cos(this.tpYaw) * horiz,
+      );
+      this.persp.lookAt(this.tpLookAt);
+      return this.tpLookAt;
+    }
+    if (view === 'seat') {
+      this.tpLookAt.set(playerPos.x, playerPos.y + SEATED_EYE_HEIGHT, playerPos.z);
+      this.persp.position.copy(this.tpLookAt);
+    } else {
+      const at = onVehicle(vehicle, CABIN_VIEW);
+      this.tpLookAt.set(at.x, at.y, at.z);
+      this.persp.position.copy(this.tpLookAt);
+    }
+    // The cabin camera starts tipped towards the benches.
+    const pitch = this.ridePitch + (view === 'cabin' ? 0.22 : 0);
+    const level = Math.cos(pitch);
+    this.persp.lookAt(
+      this.tpLookAt.x - Math.sin(this.tpYaw) * level,
+      this.tpLookAt.y - Math.sin(pitch),
+      this.tpLookAt.z - Math.cos(this.tpYaw) * level,
+    );
     return this.tpLookAt;
   }
 }
