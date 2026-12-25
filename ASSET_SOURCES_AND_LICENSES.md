@@ -12,7 +12,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 ## 0b. Title Menu Backgrounds
 
-- `public/entry/menu-{continue,newgame,settings,about}.webp` and their `-mobile` versions: still 3D renders of KAIRO's own world, made with the game's Three.js renderer from the models listed below, with a painted sky and warmer lighting. Project-owned; no third-party art and no generated images.
+- `public/entry/menu-{continue,newgame,settings,about}.webp` and their `-mobile` versions: path-traced stills of KAIRO's own world, rendered with Blender's Cycles (`blender/environment/render_title_art.py`) from the game's scene and the models listed below, with a gradient sky, rippled sea and lit windows added in the script. Project-owned; no third-party art and no generated images. Blender (GPL) is used only offline.
 
 ## 1. Human Models, Textures & Morph Targets
 
