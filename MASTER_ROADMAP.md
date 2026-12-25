@@ -11,7 +11,7 @@
 | **T2.1** | Stage 2 | Fix Showcase shadow bias; MPFB2 human & NPC systems verified | T0.1 | P0 | **DONE** | Showcase shadow acne fixed; garment spikes eliminated |
 | **T3.1** | Stage 3 | `EnvironmentManager`: day/night cycle, sun/sky/fog, clouds, rain/weather, birds & tree sway | T1.1 | P1 | **DONE** | Verified Morning/Sunset/Night & Sunny/Cloudy/Rain/Fog transitions |
 | **T4.1** | Stage 4 | `RoadNetwork`, `TrafficManager` (moving cars on city roads), `VehicleController` (enter/exit/drive with `KeyF`) | T1.1 | P0 | **DONE** | Verified moving traffic (`carMoved: true`) & player driving substate |
-| **T5.1** | Stage 5 | `TransportManager` (Harbour, Helipad, Transit terminal proximity & island destination registry) | T1.1, T4.1 | P1 | **PARTIAL** | Terminal proximity & destination listing works; dedicated island GLB scenes pending |
+| **T5.1** | Stage 5 | `TransportManager` (Harbour, Transit terminal proximity & island destination registry) | T1.1, T4.1 | P1 | **PARTIAL** | Terminal proximity & destination listing works; dedicated island GLB scenes pending |
 | **T6.1** | Stage 6 | Township Economy: `EconomyManager` (production, storage, deliveries, building upgrades) | T1.1 | P0 | **DONE** | Verified collect + deliver (`250 → 470` coins, `10 → 40` rep) |
 | **T7.1** | Stage 7 | `MissionManager` (`MISSION_REGISTRY`, rewards, persistence) | T1.1, T6.1 | P1 | **DONE** | Verified mission tracking & completion rewards |
 | **T8.1** | Stage 8 | Replace portfolio-style panels with game-first World / Build / Community navigation | T1.1 | P0 | **REWORK REQUIRED** | Credits contain only game credits/licences; Creator is concise attribution; exhibits are physical in-world locations |

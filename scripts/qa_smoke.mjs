@@ -106,7 +106,7 @@ async function checkWorldMap(page, label) {
     `${label}: a planned district must be named but not selectable`);
   const before = await page.evaluate(() => window.__KAIRO__.playerPos);
   await page.locator('#w-map .wmap-search').pressSequentially(' wasdm');
-  await page.locator('#w-map .wmap-search').fill('flight log');
+  await page.locator('#w-map .wmap-search').fill('field workbench');
   assert(await dialog.isVisible(), `${label}: typing M in the search closed the map`);
   await page.evaluate(() => window.__KAIRO__.stepSimulation(8, 0.05));
   const typed = await page.evaluate(() => window.__KAIRO__.playerPos);
@@ -377,13 +377,14 @@ try {
     await page.evaluate((p) => window.__KAIRO__.teleportPlayer(p[0], p[2]), start);
     await page.click('#w-mode-adv');
     await page.click('#w-map-open');
-    await page.click('#w-map .wmap-list button[data-id="drone15"]');
+    assert((await page.locator('#w-map .wmap-list button[data-id="drone15"]').count()) === 0, 'The removed pin is still listed');
+    await page.click('#w-map .wmap-list button[data-id="toolkit"]');
     await page.click('#w-map .wmap-go');
     await page.evaluate(() => window.__KAIRO__.stepSimulation(20, 0.05));
     const still = await page.evaluate(() => window.__KAIRO__.playerPos);
     assert(Math.hypot(still[0] - start[0], still[2] - start[2]) < 0.1, 'Guidance must not walk for the player');
     const guide = await page.textContent('.wguide span');
-    assert(/Quadrotor Pad: \d+ m /.test(guide), `No guidance shown: ${guide}`);
+    assert(/Field Workbench: \d+ m /.test(guide), `No guidance shown: ${guide}`);
     await page.click('.wguide button');
     await page.click('#w-mode-town');
     results.checks.worldMapDesktop = { ...preview, walkedMeters: Number(moved.toFixed(2)), guide };
@@ -392,7 +393,7 @@ try {
     // Teleported rather than walked, so a vehicle in the way cannot make this flaky.
     await page.click('#w-map-open');
     await page.fill('#w-map .wmap-search', '');
-    for (const id of ['drone15', 'toolkit', 'sweepsar', 'walle']) {
+    for (const id of ['toolkit', 'sweepsar', 'walle']) {
       const row = `#w-map .wmap-list button[data-id="${id}"]`;
       await page.evaluate((p) => window.__KAIRO__.teleportPlayer(p[0], p[2]), start);
       await page.click(row);
@@ -737,8 +738,8 @@ try {
   await page.evaluate(() => window.__KAIRO__.stepSimulation(120, 0.1));
   assert(Number(await harbourCount()) >= 1, 'Expected harbour count to refresh with the panel open');
 
-  // Collect UAV Hangar components + deliver electronics + upgrade facility check
-  await page.click('[data-collect="bld_uav_hangar"]');
+  // Collect Transport Depot components + deliver electronics + upgrade facility check
+  await page.click('[data-collect="bld_depot"]');
   await page.click('#w-deliver-btn');
   await page.click('[data-upgrade="bld_eng_hq"]');
   const afterEco = await page.evaluate(() => window.__KAIRO__.township.getState());
@@ -855,7 +856,7 @@ try {
       currency: -50,
       reputation: 'NaN',
       inventory: { wood: 'hack', planks: -3, components: 1e12, hacked_item: 99 },
-      buildingLevels: { bld_uav_hangar: 999999, bld_hacked: 99 },
+      buildingLevels: { bld_depot: 999999, bld_hacked: 99 },
       plots: {
         plot_town_01: { buildingId: 'bogus_bld', stage: 'built' },
         plot_town_02: { buildingId: 'town_cottage', stage: 'built' },
@@ -887,12 +888,12 @@ try {
     township: window.__KAIRO__.township.getState(),
     rawSave: JSON.parse(localStorage.getItem('kairo_save_v1') || '{}'),
   }));
-  assert(sanitized.saveVersion === 3, 'Expected saveVersion 3');
+  assert(sanitized.saveVersion === 4, 'Expected saveVersion 4');
   assert(sanitized.mode === 'town' && sanitized.character === 'male' && sanitized.islandId === 'main_city' && sanitized.weather === 'sunny', 'Expected invalid enums normalized');
   assert(sanitized.playerPos.every((n) => typeof n === 'number' && Number.isFinite(n)), 'Expected finite position vector');
   assert(sanitized.township.currency === 0 && sanitized.township.reputation === 10, 'Expected currency clamped to 0 and NaN rep fallback to default 10');
   assert(sanitized.township.inventory.wood === 4 && sanitized.township.inventory.planks === 0 && sanitized.township.inventory.components === 9999 && !('hacked_item' in sanitized.township.inventory), 'Expected polluted inventory sanitized and components clamped to 9999');
-  assert(sanitized.rawSave.buildingLevels?.bld_uav_hangar === 10 && !('bld_hacked' in (sanitized.rawSave.buildingLevels || {})), 'Expected buildingLevels clamped to 10 and invalid stripped');
+  assert(sanitized.rawSave.buildingLevels?.bld_depot === 10 && !('bld_hacked' in (sanitized.rawSave.buildingLevels || {})), 'Expected buildingLevels clamped to 10 and invalid stripped');
   assert(sanitized.township.plots.plot_town_01.stage === 'empty' && sanitized.township.plots.plot_town_02.stage === 'built' && !('plot_hacked' in sanitized.township.plots), 'Expected invalid plot sanitized while valid built plot preserved');
   assert(Math.abs(sanitized.rawSave.yaw) <= Math.PI && Math.abs(sanitized.rawSave.partnerYaw) <= Math.PI, 'Expected yaw wrapped to [-PI, PI]');
   assert(
@@ -1275,7 +1276,9 @@ try {
   await pPage.waitForFunction(() => document.activeElement?.matches('#w-card .c-close'));
   let leaked = await escaped();
   assert(leaked.length === 0, `Phone: Tab reached controls behind the card: ${leaked}`);
-  await pPage.screenshot({ path: path.join(OUT, 'focus-card-mobile.png') });
+  // Diagnostic image only, as above.
+  await pPage.screenshot({ path: path.join(OUT, 'focus-card-mobile.png') })
+    .catch((error) => console.warn(`Focus-card screenshot skipped: ${error.message.split('\n')[0]}`));
   await pPage.click('#w-card .c-close');
   await pPage.tap('#w-plain');
   await pPage.click('#mode-toggle');
@@ -1288,7 +1291,9 @@ try {
   await pPage.keyboard.press('Tab');
   const forced = await pPage.evaluate(() => `${document.activeElement.id} ${getComputedStyle(document.activeElement).outlineStyle}`);
   assert(forced === 'w-work solid', `No focus ring in forced colours: ${forced}`);
-  await pPage.screenshot({ path: path.join(OUT, 'focus-forced-colors-mobile.png') });
+  // Diagnostic image only, as above.
+  await pPage.screenshot({ path: path.join(OUT, 'focus-forced-colors-mobile.png') })
+    .catch((error) => console.warn(`Forced-colours screenshot skipped: ${error.message.split('\n')[0]}`));
   await pCtx.close();
   results.checks.mobileExit = exits;
   await browser.close();

@@ -34,7 +34,7 @@ KAIRO brings together six connected pillars:
 |---|---|---|
 | **KAIRO Central** | Main township: homes, Town Hall, market, public spaces, roads and services | Main playable world prototype |
 | **Contributor Island** | Community island where each participating contributor can have one opt-in home | Prototype: first island, QA sample house and open plots are in the current build; contributor onboarding and populated homes remain planned |
-| **Aviation District** | Airport, hangars, drone workshops and flight-test spaces | Planned expansion around the existing aviation content |
+| **Aviation District** | Airport, hangars and maintenance spaces | Planned (Phase 5); not in the game yet |
 | **Research District** | Robotics, computer vision, SLAM and experimental laboratories | Planned |
 | **Industrial District** | Farms, forestry, quarries, factories, warehouses and production chains | Planned |
 | **Harbour District** | Port, fishing, freight, passenger boats and island connections | Planned / partial environment direction |
@@ -75,7 +75,7 @@ Exhibits should be physical places the player can visit, not a menu that dumps e
 
 Examples of suitable locations:
 
-- **Aviation hangar:** aircraft, UAVs, flight-test equipment and safe game simulations.
+- **Transport depot:** vehicles, maintenance equipment and safe game simulations.
 - **Research laboratory:** robotics, sensors, computer vision and SLAM demonstrations.
 - **Innovation workshop:** maker projects, electronics and software demonstrations.
 - **Harbour operations centre:** port logistics, shipping and town supply systems.

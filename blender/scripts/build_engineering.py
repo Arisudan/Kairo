@@ -358,11 +358,10 @@ def build_engineering_district():
     for idx, bx in enumerate((-1.4, 0.2)):
         place_asset(lib_path, "ASSET_Bench", root, f"ENG_Bench_{idx}", (bx, -1.2, 0.15))
 
-    # Vehicles & Hovering Quadrotor
+    # Vehicles
     place_asset(lib_path, "ASSET_Car_Navy", root, "ENG_Car_1", (-2.5, -4.25, 0.17), rot_z=0.0)
     place_asset(lib_path, "ASSET_Van_Cream", root, "ENG_Van_1", (1.8, -5.05, 0.17), rot_z=math.pi)
     place_asset(lib_path, "ASSET_Car_Red", root, "ENG_Car_2", (4.65, 1.8, 0.17), rot_z=-math.pi / 2)
-    place_asset(lib_path, "ASSET_Quadrotor", root, "ENG_Quadrotor", (-0.6, -1.6, 2.25), rot_z=0.4, scale=1.0)
 
     # (Markers already added above; keep only one set)
 

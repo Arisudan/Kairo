@@ -184,23 +184,6 @@ def build_vehicle(col, name: str, is_van: bool, paint_mat: str):
             add_cyl(sub, f"{name}_Wheel_{x}_{y}", 0.095, 0.095, 0.06, 14, (x, y, 0.095), "MAT_DarkMetal", rot=(math.pi / 2, 0, 0))
 
 
-def build_quadrotor(col):
-    sub = ensure_collection("ASSET_Quadrotor", col)
-    add_box(sub, "UAV_Frame", (0.32, 0.22, 0.08), (0, 0, 0.08), "MAT_DarkMetal", bevel=0.01)
-    add_box(sub, "UAV_Stack", (0.18, 0.15, 0.055), (0, 0, 0.145), "MAT_AccentGold", bevel=0.008)
-    add_cyl(sub, "UAV_LiDAR", 0.055, 0.055, 0.05, 14, (0, 0, 0.195), "MAT_BrushedSteel")
-    add_box(sub, "UAV_DepthCam", (0.05, 0.14, 0.045), (0.17, 0, 0.08), "MAT_BrushedSteel", bevel=0.005)
-    for y in (-0.13, 0.13):
-        add_box(sub, f"UAV_Skid_{y}", (0.34, 0.025, 0.02), (0, y, 0.01), "MAT_DarkMetal")
-        for x in (-0.09, 0.09):
-            add_box(sub, f"UAV_Strut_{x}_{y}", (0.02, 0.02, 0.08), (x, y * 0.85, 0.045), "MAT_DarkMetal")
-    for ax, ay in [(0.24, 0.24), (0.24, -0.24), (-0.24, 0.24), (-0.24, -0.24)]:
-        ang = math.atan2(ay, ax)
-        add_box(sub, f"UAV_Arm_{ax}_{ay}", (0.34, 0.035, 0.03), (ax * 0.5, ay * 0.5, 0.085), "MAT_DarkMetal", rot=(0, 0, ang))
-        add_cyl(sub, f"UAV_Motor_{ax}_{ay}", 0.042, 0.042, 0.06, 12, (ax, ay, 0.11), "MAT_BrushedSteel")
-        add_torus(sub, f"UAV_Rotor_{ax}_{ay}", 0.14, 0.01, (ax, ay, 0.145), "MAT_BrushedSteel")
-
-
 def build_hvac(col):
     sub = ensure_collection("ASSET_HVAC", col)
     add_box(sub, "HVAC_Body", (0.62, 0.44, 0.34), (0, 0, 0.17), "MAT_ConcreteMid", bevel=0.015)
@@ -275,7 +258,7 @@ def build_storage_cabinet(col):
     add_box(sub, "Cab_Body", (0.85, 0.44, 0.96), (0, 0, 0.48), "MAT_ConcreteMid", bevel=0.01)
     add_box(sub, "Cab_DoorL", (0.39, 0.03, 0.84), (-0.20, -0.22, 0.48), "MAT_BrushedSteel")
     add_box(sub, "Cab_DoorR", (0.39, 0.03, 0.84), (0.20, -0.22, 0.48), "MAT_BrushedSteel")
-    # Stacked Pelican drone cases beside cabinet
+    # Stacked equipment cases beside cabinet
     add_box(sub, "Case_Bottom", (0.52, 0.38, 0.22), (0.76, 0, 0.11), "MAT_AccentRed", bevel=0.015)
     add_box(sub, "Case_Top", (0.44, 0.32, 0.18), (0.76, 0, 0.31), "MAT_DarkMetal", bevel=0.012)
 
@@ -297,25 +280,6 @@ def build_calibration_target(col):
     add_cyl(sub, "Cal_Stand", 0.04, 0.025, 0.76, 8, (0, 0, 0.38), "MAT_DarkMetal")
     add_box(sub, "Cal_Frame", (0.56, 0.04, 0.44), (0, 0, 0.70), "MAT_BrushedSteel", bevel=0.008)
     add_box(sub, "Cal_Board", (0.50, 0.05, 0.38), (0, -0.005, 0.70), "MAT_Checkerboard")
-
-
-def build_drone_test_cage(col):
-    sub = ensure_collection("ASSET_DroneTestCage", col)
-    w, d, h = 3.2, 2.6, 2.0
-    add_box(sub, "Cage_Pad", (w + 0.18, d + 0.18, 0.08), (0, 0, 0.04), "MAT_ConcreteMid", bevel=0.015)
-    add_box(sub, "Cage_Floor", (w - 0.16, d - 0.16, 0.02), (0, 0, 0.09), "MAT_ConcreteDark")
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            add_cyl(sub, f"Cage_Post_{sx}_{sy}", 0.045, 0.045, h, 8, (sx * (w / 2 - 0.06), sy * (d / 2 - 0.06), h / 2 + 0.08), "MAT_DarkMetal")
-    for z in (h * 0.52 + 0.08, h + 0.08):
-        for sy in (-1, 1):
-            add_box(sub, f"Cage_BeamX_{z}_{sy}", (w, 0.05, 0.05), (0, sy * (d / 2 - 0.06), z), "MAT_DarkMetal")
-        for sx in (-1, 1):
-            add_box(sub, f"Cage_BeamY_{z}_{sx}", (0.05, d, 0.05), (sx * (w / 2 - 0.06), 0, z), "MAT_DarkMetal")
-    for sy in (-1, 1):
-        add_box(sub, f"Cage_NetY_{sy}", (w - 0.14, 0.02, h - 0.1), (0, sy * (d / 2 - 0.06), h / 2 + 0.08), "MAT_SafetyNet")
-    for sx in (-1, 1):
-        add_box(sub, f"Cage_NetX_{sx}", (0.02, d - 0.14, h - 0.1), (sx * (w / 2 - 0.06), 0, h / 2 + 0.08), "MAT_SafetyNet")
 
 
 def build_grass_tuft(col):
@@ -371,7 +335,6 @@ def build_asset_library():
     build_vehicle(root, "ASSET_Car_Navy", False, "MAT_CarNavy")
     build_vehicle(root, "ASSET_Car_Red", False, "MAT_CarRed")
     build_vehicle(root, "ASSET_Van_Cream", True, "MAT_CarCream")
-    build_quadrotor(root)
     build_hvac(root)
     build_solar_array(root)
     build_bus_stop(root)
@@ -383,7 +346,6 @@ def build_asset_library():
     build_storage_cabinet(root)
     build_rover_ugv(root)
     build_calibration_target(root)
-    build_drone_test_cage(root)
     build_grass_tuft(root)
     build_pebble_cluster(root)
     build_potted_plant(root)

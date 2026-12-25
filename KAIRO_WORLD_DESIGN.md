@@ -70,7 +70,7 @@ Credits should remain available from a pause/about/legal area, not occupy a prim
 
 Do not delete useful project information without an owner-approved content migration. First remove it from inappropriate panels, then decide whether each item is worth retaining as an optional in-world engineering experience.
 
-Where retained, place it in a relevant location such as the Aviation District, Robotics Lab, Research District or Innovation Workshop. It should be represented as one of:
+Where retained, place it in a relevant location such as the Robotics Lab, Research District or Innovation Workshop. It should be represented as one of:
 
 - **[A] Playable Simulation** — the visitor can actually operate a meaningful simulation.
 - **[B] Interactive Demo** — the visitor can manipulate or inspect a real interactive demonstration.
@@ -163,9 +163,11 @@ Treat this as a target data contract, not a claim that the implementation alread
 
 ### 3.3 Aviation District / Island
 
-**Purpose:** Airport, hangars, drone workshops, flight-test facilities and transport.
+Planned for Phase 5 of the world upgrade; the current game has no aviation district.
 
-Possible experiences: aircraft and drone displays, a safe flight-test arena, delivery dispatch and airport transport. Drone controls must remain a contained game simulation; never imply a virtual panel controls a real aircraft.
+**Purpose:** Airport, hangars, maintenance workshops and transport.
+
+Possible experiences: aircraft displays, delivery dispatch and airport transport. Drones were removed from KAIRO; do not reintroduce them.
 
 ### 3.4 Research District / Island
 

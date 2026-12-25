@@ -5,7 +5,7 @@ const STORAGE_KEY = 'kairo_save_v1';
 const LEGACY_KEYS = ['arisudan_world_save_v1'] as const;
 
 const DEFAULT_SAVE: SaveData = {
-  version: 3,
+  version: 4,
   mode: 'town',
   character: 'male',
   islandId: 'main_city',
@@ -22,7 +22,7 @@ const DEFAULT_SAVE: SaveData = {
   inventory: { wood: 4, planks: 0, metal: 2, electronics: 1 },
   buildingLevels: {
     bld_eng_hq: 1,
-    bld_uav_hangar: 1,
+    bld_depot: 1,
     bld_workshop: 1,
     bld_harbour: 1,
   },
@@ -45,6 +45,18 @@ const MAX_INVENTORY = 9999;
 const MAX_BUILDING_LEVEL = 10;
 const MAX_ARRAY_ITEMS = 64;
 const MAX_READY = 99;
+// Building ids that were renamed; older saves keep their level and waiting goods under the new id.
+const RENAMED_BUILDINGS: Record<string, string> = { bld_uav_hangar: 'bld_depot' };
+
+function renameBuildings(v: unknown): Record<string, unknown> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out: Record<string, unknown> = { ...(v as Record<string, unknown>) };
+  for (const [from, to] of Object.entries(RENAMED_BUILDINGS)) {
+    if (out[to] === undefined && out[from] !== undefined) out[to] = out[from];
+    delete out[from];
+  }
+  return out;
+}
 
 export class SaveManager {
   private state: SaveData;
@@ -95,11 +107,12 @@ export class SaveManager {
       }
     }
 
-    const allowedBuildingIds = ['bld_eng_hq', 'bld_uav_hangar', 'bld_workshop', 'bld_harbour'] as const;
+    const allowedBuildingIds = ['bld_eng_hq', 'bld_depot', 'bld_workshop', 'bld_harbour'] as const;
     const buildingLevels: Record<string, number> = { ...DEFAULT_SAVE.buildingLevels };
-    if (rawParsed.buildingLevels && typeof rawParsed.buildingLevels === 'object' && !Array.isArray(rawParsed.buildingLevels)) {
+    const savedLevels = renameBuildings(rawParsed.buildingLevels);
+    if (savedLevels) {
       for (const bId of allowedBuildingIds) {
-        const val = (rawParsed.buildingLevels as Record<string, unknown>)[bId];
+        const val = savedLevels[bId];
         if (typeof val === 'number' && Number.isFinite(val)) {
           buildingLevels[bId] = Math.min(MAX_BUILDING_LEVEL, Math.max(1, Math.floor(val)));
         }
@@ -133,10 +146,11 @@ export class SaveManager {
 
     // Saves from before the queue was stored have none; leaving it out lets the economy seed its defaults.
     let readyQueue: Record<string, number> | undefined;
-    if (rawParsed.readyQueue && typeof rawParsed.readyQueue === 'object' && !Array.isArray(rawParsed.readyQueue)) {
+    const savedQueue = renameBuildings(rawParsed.readyQueue);
+    if (savedQueue) {
       readyQueue = {};
       for (const bId of allowedBuildingIds) {
-        const val = (rawParsed.readyQueue as Record<string, unknown>)[bId];
+        const val = savedQueue[bId];
         if (typeof val === 'number' && Number.isFinite(val)) {
           readyQueue[bId] = Math.min(MAX_READY, Math.max(0, Math.floor(val)));
         }
@@ -181,7 +195,7 @@ export class SaveManager {
     const partnerYaw = normalizeYaw(rawParsed.partnerYaw, DEFAULT_SAVE.partnerYaw);
 
     return {
-      version: 3,
+      version: 4,
       mode,
       character,
       islandId,

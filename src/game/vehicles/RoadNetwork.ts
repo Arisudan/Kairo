@@ -7,7 +7,7 @@ export type RoadLane = {
 };
 
 /**
- * Connected two-way road loops spanning Engineering and Robotics & UAV districts.
+ * Connected two-way road loops spanning Engineering and Robotics districts.
  */
 export const CITY_ROAD_LANES: RoadLane[] = [
   {

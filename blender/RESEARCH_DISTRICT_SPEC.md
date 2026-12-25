@@ -7,9 +7,9 @@
   - `MARKER_more` — **Smaller builds and experiments** (anchored at the Perception & Embedded AI Annex: Lane Detection YOLOv8, Lucas-Kanade Optical Flow, ASTER, QuickSplit Pro, Embedded Careers Hub)
 
 ## 2. Urban Connection & Spatial Placement
-- **Coordinate Placement**: `cx = 13.0m, cy = -12.0m` (in Blender; `x = 13.0, z = +12.0` in Three.js), positioned directly **south** of the Robotics & UAV District (`cy = 0.0m`), creating an L-shaped urban expansion connected via a continuous north-south avenue and pedestrian promenade.
+- **Coordinate Placement**: `cx = 13.0m, cy = -12.0m` (in Blender; `x = 13.0, z = +12.0` in Three.js), positioned directly **south** of the Robotics District (`cy = 0.0m`), creating an L-shaped urban expansion connected via a continuous north-south avenue and pedestrian promenade.
 - **Seam Alignment**:
-  - North edge (`y = -6.0m` relative to Research, `y = -6.0m` world) meets the south edge of Robotics & UAV (`y = -6.0m`) seamlessly with matching `MAT_StonePlaza` and `MAT_EarthBase` flush-trimmed edges—zero duplicate curb lip.
+  - North edge (`y = -6.0m` relative to Research, `y = -6.0m` world) meets the south edge of Robotics (`y = -6.0m`) seamlessly with matching `MAT_StonePlaza` and `MAT_EarthBase` flush-trimmed edges—zero duplicate curb lip.
   - A north-south asphalt avenue (`x = 6.5m`–`8.4m`) connects the Engineering/Robotics boulevard (`y = -4.65m`) down into the Research District plaza with zebra crosswalks.
 
 ## 3. Architectural Elements
