@@ -774,6 +774,11 @@ html:not(.js) .entry-screen { display: none; }
   .menu-item { font-size: 1rem; padding-block: 4px; }
   #entry-profile-card, #entry-caption { display: none; }
 }
+/* While the world loads, and once it is showing, the view stands still and costs nothing. */
+.entry-screen.is-loading .entry-scene, .entry-screen.is-exiting .entry-scene { transition: none; transform: none; will-change: auto; }
+.entry-screen.is-loading .entry-scene img, .entry-screen.is-exiting .entry-scene img { animation: none; translate: none; }
+.entry-screen.is-loading .entry-scene:not(.is-active) { display: none; }
+.entry-screen.is-loading .entry-shade ~ * { text-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
   .entry-scene, .menu-item { transition: none; transform: none; }
   .entry-scene img { animation: none; }
