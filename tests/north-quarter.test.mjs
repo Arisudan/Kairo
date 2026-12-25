@@ -82,3 +82,28 @@ test('the follow camera stays outside the quarter buildings, above head height t
   const hall = quarter.NORTH_QUARTER_BUILDINGS.find((p) => p.root === 'BLD_CivicTownHall');
   assert.ok(camera.persp.position.z > hall.z + hall.front - 0.5, `camera is inside the town hall at z=${camera.persp.position.z}`);
 });
+
+test('street furniture leaves the streets, the walking strip and the buildings clear', () => {
+  const nav = new NavigationManager();
+  nav.buildFromRoots(build().collisionRoots);
+  const inside = (p, a) => p.x > a.minX && p.x < a.maxX && p.z > a.minZ && p.z < a.maxZ;
+  for (const item of quarter.NORTH_QUARTER_FURNITURE) {
+    assert.ok(quarter.NORTH_QUARTER_SIDEWALKS.some((s) => inside(item, s)), `${item.kind} at ${item.x} is off the sidewalk`);
+    assert.ok(!quarter.NORTH_QUARTER_STREETS.some((s) => inside(item, s)), `${item.kind} at ${item.x} is in the road`);
+    assert.ok(nav.isPointBlocked(item.x, item.z), `${item.kind} at ${item.x} can be walked through`);
+  }
+  // A 1.5 m lane along the building side of every sidewalk touches no collider at all:
+  // no building, tree or furniture, anywhere along its length.
+  const lanes = quarter.NORTH_QUARTER_SIDEWALKS.map((s) => {
+    if (s.maxX - s.minX > s.maxZ - s.minZ) {
+      return s.minZ < -43 ? { ...s, maxZ: s.minZ + 1.5 } : { ...s, minZ: s.maxZ - 1.5 };
+    }
+    return s.minX < 15 ? { ...s, maxX: s.minX + 1.5 } : { ...s, minX: s.maxX - 1.5 };
+  });
+  const EPS = 1e-6;
+  for (const lane of lanes) {
+    const hit = nav.getObstacles().find((o) =>
+      o.minX < lane.maxX - EPS && o.maxX > lane.minX + EPS && o.minZ < lane.maxZ - EPS && o.maxZ > lane.minZ + EPS);
+    assert.equal(hit, undefined, `lane ${JSON.stringify(lane)} is narrowed by ${JSON.stringify(hit)}`);
+  }
+});
