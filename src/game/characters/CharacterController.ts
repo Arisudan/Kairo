@@ -181,7 +181,7 @@ export class CharacterController {
         standIn.rotation.set(0, yaw, 0);
       }
       // Every path that shows the explorer comes through here, including a late model load.
-      if (isPlayer && this.driving) {
+      if (isPlayer && (this.driving || this.bodyHidden)) {
         standIn.visible = false;
         if (rig) rig.root.visible = false;
       }
@@ -309,8 +309,16 @@ export class CharacterController {
   }
 
   private driving = false;
+  private bodyHidden = false;
 
   /** While driving, the avatar is hidden and its capsule stops blocking the road. */
+  /** First-person view hides the explorer's own body. */
+  setBodyHidden(hidden: boolean) {
+    if (hidden === this.bodyHidden) return;
+    this.bodyHidden = hidden;
+    this.syncRigTransforms();
+  }
+
   setDriving(driving: boolean) {
     this.driving = driving;
     this.charPhys?.setEnabled(!driving);

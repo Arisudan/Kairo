@@ -9,6 +9,9 @@ import {
 import type { GameMode } from '../core/types';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+const EYE_HEIGHT = 1.62;
+const THIRD_PERSON_FOV = 48;
+const FIRST_PERSON_FOV = 68;
 
 export class CameraManager {
   readonly ortho: OrthographicCamera;
@@ -29,6 +32,8 @@ export class CameraManager {
   private tpPitch = 0.42;
   private tpPresets = [5.5, 8.0, 12.0];
   private tpPresetIdx = 1;
+  private fp = false;
+  private fpPitch = 0; // positive looks down, as in third person
   private tpGoalDist = 8.0;
   private tpDist = 8.0;
   private tpLookAt = new Vector3();
@@ -38,7 +43,7 @@ export class CameraManager {
 
   constructor() {
     this.ortho = new OrthographicCamera(-10, 10, 10, -10, 0.1, 600);
-    this.persp = new PerspectiveCamera(48, innerWidth / Math.max(1, innerHeight), 0.15, 500);
+    this.persp = new PerspectiveCamera(THIRD_PERSON_FOV, innerWidth / Math.max(1, innerHeight), 0.15, 500);
     this.updateCoarse();
     this.isoZoom = this.getOverviewZoom();
     this.isoGoalZoom = this.isoZoom;
@@ -94,8 +99,31 @@ export class CameraManager {
     }
   }
 
+  get firstPerson(): boolean {
+    return this.fp;
+  }
+
+  /** True when the view is from the explorer's eyes, so their body must not be drawn. */
+  isAtEyes(thirdPersonOnly = false): boolean {
+    return this.mode === 'adventure' && this.fp && !thirdPersonOnly;
+  }
+
+  toggleFirstPerson() {
+    this.fp = !this.fp;
+    this.fpPitch = 0;
+  }
+
+  /** Near, middle, far, first person, and round again. */
   cycleThirdPersonPreset() {
-    this.tpPresetIdx = (this.tpPresetIdx + 1) % this.tpPresets.length;
+    if (this.fp) {
+      this.fp = false;
+      this.tpPresetIdx = 0;
+    } else if (this.tpPresetIdx === this.tpPresets.length - 1) {
+      this.toggleFirstPerson();
+      return;
+    } else {
+      this.tpPresetIdx += 1;
+    }
     this.tpGoalDist = this.tpPresets[this.tpPresetIdx];
   }
 
@@ -109,12 +137,18 @@ export class CameraManager {
 
   orbitThirdPerson(dx: number, dy: number) {
     this.tpYaw -= dx * 0.0065;
+    if (this.fp) {
+      this.fpPitch = clamp(this.fpPitch + dy * 0.004, -1.2, 1.2);
+      return;
+    }
     this.tpPitch = clamp(this.tpPitch + dy * 0.005, 0.14, 1.15);
   }
 
   zoomBy(factor: number) {
     if (this.mode === 'town') {
       this.isoGoalZoom = clamp(this.isoGoalZoom * factor, 0.12, 2.6);
+    } else if (this.fp) {
+      if (factor < 1) this.cycleThirdPersonPreset(); // zooming out leaves the explorer's eyes
     } else {
       this.tpGoalDist = clamp(this.tpGoalDist / factor, 3.5, 20);
     }
@@ -142,7 +176,8 @@ export class CameraManager {
     this.savedView = null;
   }
 
-  update(dt: number, playerPos: Vector3, colliders: Object3D[]): Vector3 {
+  /** `thirdPersonOnly` is set while driving or tumbling, when there are no eyes to look from. */
+  update(dt: number, playerPos: Vector3, colliders: Object3D[], thirdPersonOnly = false): Vector3 {
     const damp = 1 - Math.exp(-9 * dt);
 
     if (this.mode === 'town') {
@@ -150,6 +185,25 @@ export class CameraManager {
       this.isoZoom += (this.isoGoalZoom - this.isoZoom) * damp;
       this.updateOrthoProjection();
       return this.isoTarget;
+    }
+
+    const atEyes = this.isAtEyes(thirdPersonOnly);
+    const fov = atEyes ? FIRST_PERSON_FOV : THIRD_PERSON_FOV;
+    if (this.persp.fov !== fov) {
+      this.persp.fov = fov;
+      this.persp.updateProjectionMatrix();
+    }
+    if (atEyes) {
+      this.tpLookAt.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
+      this.persp.position.copy(this.tpLookAt);
+      const level = Math.cos(this.fpPitch);
+      this.persp.lookAt(
+        playerPos.x - Math.sin(this.tpYaw) * level,
+        this.tpLookAt.y - Math.sin(this.fpPitch),
+        playerPos.z - Math.cos(this.tpYaw) * level,
+      );
+      this.tpDist = 0; // pull back out smoothly on the way to third person
+      return this.tpLookAt;
     }
 
     // Adventure Mode third-person follow camera with raycast obstacle avoidance
