@@ -888,7 +888,7 @@ try {
     township: window.__KAIRO__.township.getState(),
     rawSave: JSON.parse(localStorage.getItem('kairo_save_v1') || '{}'),
   }));
-  assert(sanitized.saveVersion === 3, 'Expected saveVersion 3');
+  assert(sanitized.saveVersion === 4, 'Expected saveVersion 4');
   assert(sanitized.mode === 'town' && sanitized.character === 'male' && sanitized.islandId === 'main_city' && sanitized.weather === 'sunny', 'Expected invalid enums normalized');
   assert(sanitized.playerPos.every((n) => typeof n === 'number' && Number.isFinite(n)), 'Expected finite position vector');
   assert(sanitized.township.currency === 0 && sanitized.township.reputation === 10, 'Expected currency clamped to 0 and NaN rep fallback to default 10');

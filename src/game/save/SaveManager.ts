@@ -5,7 +5,7 @@ const STORAGE_KEY = 'kairo_save_v1';
 const LEGACY_KEYS = ['arisudan_world_save_v1'] as const;
 
 const DEFAULT_SAVE: SaveData = {
-  version: 3,
+  version: 4,
   mode: 'town',
   character: 'male',
   islandId: 'main_city',
@@ -195,7 +195,7 @@ export class SaveManager {
     const partnerYaw = normalizeYaw(rawParsed.partnerYaw, DEFAULT_SAVE.partnerYaw);
 
     return {
-      version: 3,
+      version: 4,
       mode,
       character,
       islandId,

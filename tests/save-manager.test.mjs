@@ -110,6 +110,7 @@ test('a save from before the drone removal moves its hangar level to the depot a
     readyQueue: { bld_uav_hangar: 3 },
   }));
   const manager = new SaveManager();
+  assert.equal(manager.data.version, 4);
   assert.equal(manager.data.currency, 900);
   assert.equal(manager.data.buildingLevels.bld_depot, 4);
   assert.equal(manager.data.buildingLevels.bld_harbour, 2);
