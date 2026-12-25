@@ -53,3 +53,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 |---|---|---|---|---|
 | **Three.js (`^0.187.0`)** | https://github.com/mrdoob/three.js | Three.js Authors | **MIT** | WebGL rendering, `GLTFLoader`, `AnimationMixer`, `SkeletonUtils` |
 | **@dimforge/rapier3d-compat** | https://github.com/dimforge/rapier.js | Dimforge | **Apache-2.0** | Real-time WASM 3D rigid-body physics, character collision capsules, articulated ragdoll bodies & joint constraints |
+
+## Outer districts
+
+The hospital, railway station, airport, beach, port and harbour are original geometry generated in `src/game/world/Districts.ts`. No third-party models or textures.

@@ -1,4 +1,5 @@
 import { worldY } from '../world/scale.ts';
+import { ALL_LAND } from '../world/land.ts';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
@@ -58,12 +59,14 @@ export class PhysicsWorld {
     }
     this.staticColliders = [];
 
-    // Main ground slab collider (covers main city + slopes)
-    const groundDesc = this.rapier.ColliderDesc.cuboid(72, 0.25, 62)
-      .setTranslation(18, groundY - 0.25, -13)
-      .setFriction(0.9)
-      .setRestitution(0.05);
-    this.staticColliders.push(this.world.createCollider(groundDesc));
+    // One ground slab under each piece of land; the sea has none.
+    for (const l of ALL_LAND) {
+      const groundDesc = this.rapier.ColliderDesc.cuboid((l.maxX - l.minX) / 2 + 1, 0.25, (l.maxZ - l.minZ) / 2 + 1)
+        .setTranslation((l.minX + l.maxX) / 2, groundY - 0.25, (l.minZ + l.maxZ) / 2)
+        .setFriction(0.9)
+        .setRestitution(0.05);
+      this.staticColliders.push(this.world.createCollider(groundDesc));
+    }
 
     this.staticColliders.push(...this.addBoxColliders(roots));
   }

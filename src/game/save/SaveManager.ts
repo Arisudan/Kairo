@@ -1,12 +1,13 @@
 import type { SaveData } from '../core/types';
 import { CITY_MODEL_SCALE } from '../world/scale.ts';
+import { ISLAND_OFFSET } from '../world/land.ts';
 import { sanitizeHouseAccent, sanitizeHouseStyle } from '../../data/contributorRegistry.ts';
 
 const STORAGE_KEY = 'kairo_save_v1';
 const LEGACY_KEYS = ['arisudan_world_save_v1'] as const;
 
 const DEFAULT_SAVE: SaveData = {
-  version: 5,
+  version: 6,
   mode: 'town',
   character: 'male',
   islandId: 'main_city',
@@ -50,8 +51,10 @@ const MAX_READY = 99;
 /** The world was enlarged in save version 5; older positions are in diorama units. */
 const SCALED_WORLD_VERSION = 5;
 const MAX_HORIZONTAL = 3000;
-const ISLAND_SPAWN: [number, number, number] = [78.6, 0.16, 12.9];
-const ISLAND_PARTNER_SPAWN: [number, number, number] = [80.4, 0.16, 12.9];
+const ISLAND_SPAWN: [number, number, number] = [378.6, 0.16, 102.9];
+const ISLAND_PARTNER_SPAWN: [number, number, number] = [380.4, 0.16, 102.9];
+/** Contributor Island moved out to sea and lost its footbridge in save version 6. */
+const FAR_ISLAND_VERSION = 6;
 const RENAMED_BUILDINGS: Record<string, string> = { bld_uav_hangar: 'bld_depot' };
 
 function renameBuildings(v: unknown): Record<string, unknown> | null {
@@ -98,6 +101,14 @@ export class SaveManager {
         ? Array.from(new Set(v.slice(0, MAX_ARRAY_ITEMS).filter((x): x is string => typeof x === 'string' && x.length > 0)))
         : [];
 
+    const nearIsland = !(typeof rawParsed.version === 'number' && rawParsed.version >= FAR_ISLAND_VERSION);
+    /** A position on the island goes with it; one on the old footbridge goes back to the city. */
+    const followIsland = (at: [number, number, number], spawn: [number, number, number]) => {
+      const [x, y, z] = at;
+      if (!nearIsland || z < -17 || x <= 55.8 || x > 111.6) return at;
+      if (x < 73.2) return [...spawn] as [number, number, number];
+      return [x + ISLAND_OFFSET.x, y, z + ISLAND_OFFSET.z] as [number, number, number];
+    };
     const oldWorld = !(typeof rawParsed.version === 'number' && rawParsed.version >= SCALED_WORLD_VERSION);
     /** An old position moves with the enlarged city; one on Contributor Island goes to its spawn. */
     const worldPosition = (v: unknown, fallback: [number, number, number], islandSpawn: [number, number, number]) => {
@@ -212,13 +223,16 @@ export class SaveManager {
     const partnerYaw = normalizeYaw(rawParsed.partnerYaw, DEFAULT_SAVE.partnerYaw);
 
     return {
-      version: 5,
+      version: 6,
       mode,
       character,
       islandId,
-      position: worldPosition(rawParsed.position, DEFAULT_SAVE.position, ISLAND_SPAWN),
+      position: followIsland(worldPosition(rawParsed.position, DEFAULT_SAVE.position, ISLAND_SPAWN), DEFAULT_SAVE.position),
       yaw,
-      partnerPosition: worldPosition(rawParsed.partnerPosition, DEFAULT_SAVE.partnerPosition, ISLAND_PARTNER_SPAWN),
+      partnerPosition: followIsland(
+        worldPosition(rawParsed.partnerPosition, DEFAULT_SAVE.partnerPosition, ISLAND_PARTNER_SPAWN),
+        DEFAULT_SAVE.partnerPosition,
+      ),
       partnerYaw,
       collectedStamps: sanitizeStringArray(rawParsed.collectedStamps).filter((s) => allowedStamps.has(s)),
       unlockedIslands: unlocked,

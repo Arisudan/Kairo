@@ -27,6 +27,10 @@ export const KAIRO_DISTRICTS: KairoDistrictDef[] = [
   { id: 'industrial', name: 'Industrial District', theme: 'Factories, resource production chains & deliveries', status: 'planned' },
   { id: 'innovation', name: 'Innovation District', theme: 'Open-source studios, infotainment & hardware demos', status: 'planned' },
   { id: 'harbour', name: 'Harbour District', theme: 'Port, freight logistics & inter-island sea transport', status: 'implemented' },
+  { id: 'hospital', name: 'Hospital District', theme: 'General hospital, pharmacy & recovery garden', status: 'implemented' },
+  { id: 'railway', name: 'Railway District', theme: 'Station, platform & level crossing', status: 'implemented' },
+  { id: 'airport', name: 'Airport District', theme: 'Terminal, control tower, hangar & runway', status: 'implemented' },
+  { id: 'beach', name: 'Beach District', theme: 'South shore sand, huts & lifeguard tower', status: 'implemented' },
 ];
 
 export const TIER_LABELS: Record<ExhibitTier, string> = {
@@ -47,6 +51,12 @@ export const PIN_DISTRICTS: Record<string, string> = Object.fromEntries([
   ['more', 'innovation'],
   ['oss', 'innovation'],
   ['hello', 'harbour'],
+  ['hospital', 'hospital'],
+  ['station', 'railway'],
+  ['airport', 'airport'],
+  ['beach', 'beach'],
+  ['harbourfront', 'harbour'],
+  ['port', 'harbour'],
 ]);
 
 const exhibit = (id: string, pinId: string): KairoExhibitDef => {

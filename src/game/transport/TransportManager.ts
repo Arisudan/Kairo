@@ -7,11 +7,14 @@ export type TransportTerminal = {
   kind: 'harbour' | 'railway';
   name: string;
   position: Vector3;
+  /** Where the ferry from here goes; absent where nothing runs yet. */
+  to?: 'main_city' | 'contributor_island';
 };
 
 export const TRANSPORT_TERMINALS: TransportTerminal[] = [
-  { id: 'term_harbour', kind: 'harbour', name: 'Coastal Harbour Pier', position: new Vector3(34.8, 0.2, 13.8) },
-  { id: 'term_transit', kind: 'railway', name: 'Township Transit Stop', position: new Vector3(36.6, 0.2, 7.5) },
+  { id: 'term_harbour', kind: 'harbour', name: 'Harbour Ferry Pier', position: new Vector3(87, 0.2, 19), to: 'contributor_island' },
+  { id: 'term_island', kind: 'harbour', name: 'Island Jetty', position: new Vector3(365, 0.2, 102.9), to: 'main_city' },
+  { id: 'term_transit', kind: 'railway', name: 'KAIRO Railway Station', position: new Vector3(14, 0.2, -104) },
 ];
 
 export class TransportManager {

@@ -36,6 +36,8 @@ KAIRO is not a personal portfolio with a 3D background. The game itself is the p
 
 Status: third person, first person, walking and driving exist. Combat and realistic art do not.
 
+The mainland has a hospital (west), railway station and airport (north), beach (south), and port and harbour (east), all code-built exteriors: no interiors, moving trains, planes or boats yet. Contributor Island is about 300 m out to sea and reached by ferry (no bridge).
+
 ### 1.3 Product boundaries
 
 - KAIRO is the game; it is not a showcase site for one person's career.

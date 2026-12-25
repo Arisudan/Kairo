@@ -1,7 +1,8 @@
 // Pure map logic: what is on the map, where it is drawn and whether it can be walked to.
 import { KAIRO_DISTRICTS, PIN_DISTRICTS } from '../../data/kairoRegistry';
 import { getIslandConfig } from '../islands/IslandRegistry';
-import { WATER_CHANNEL, type AABB2D } from '../navigation/NavigationManager';
+import type { AABB2D } from '../navigation/NavigationManager';
+import { ISLAND_JETTY, PORT_LAND } from '../world/land.ts';
 
 export type Point = { x: number; z: number };
 
@@ -24,7 +25,9 @@ export type Walkable = {
 };
 
 export type Route =
-  | { status: 'ok'; points: Point[]; distance: number; crossesBridge: boolean }
+  | { status: 'ok'; points: Point[]; distance: number }
+  /** Across the sea: there is no walking route, only the ferry. */
+  | { status: 'ferry'; to: IslandId }
   | { status: 'here' }
   | { status: 'planned' }
   | { status: 'unreachable' };
@@ -36,7 +39,8 @@ const HERE_RADIUS = 2.5;
 const ROUTE_DONE = 0.6;
 
 export function islandAt(x: number): IslandId {
-  return x > (WATER_CHANNEL.minX + WATER_CHANNEL.maxX) / 2 ? 'contributor_island' : 'main_city';
+  // Halfway between the easternmost mainland and the island's jetty.
+  return x > (PORT_LAND.maxX + ISLAND_JETTY.minX) / 2 ? 'contributor_island' : 'main_city';
 }
 
 export function buildPlaces(
@@ -92,10 +96,7 @@ export function planRoute(
 ): Route {
   if (place.status === 'planned') return { status: 'planned' };
   if (Math.hypot(place.x - from.x, place.z - from.z) <= HERE_RADIUS) return { status: 'here' };
-  const fromIsland = islandAt(from.x);
-  if (fromIsland !== place.islandId && !getIslandConfig(fromIsland).connections.includes(place.islandId)) {
-    return { status: 'unreachable' };
-  }
+  if (islandAt(from.x) !== place.islandId) return { status: 'ferry', to: place.islandId };
   const [gx, gz] = nav.snapToWalkable(place.x, place.z);
   const points = findPath(from, { x: gx, z: gz });
   // findPath returns nothing both when there is no way and when there is nowhere left to go.
@@ -103,13 +104,7 @@ export function planRoute(
   if (!end || Math.hypot(end.x - place.x, end.z - place.z) > ARRIVAL_RADIUS) return { status: 'unreachable' };
   const distance = pathLength([from, ...points]);
   if (distance <= ROUTE_DONE) return { status: 'here' };
-  const xs = [from.x, ...points.map((p) => p.x)];
-  return {
-    status: 'ok',
-    points,
-    distance,
-    crossesBridge: Math.min(...xs) < WATER_CHANNEL.maxX && Math.max(...xs) > WATER_CHANNEL.minX,
-  };
+  return { status: 'ok', points, distance };
 }
 
 /** The visible part of the world, in world units. North (negative z) is up. */

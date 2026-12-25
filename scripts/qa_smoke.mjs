@@ -723,7 +723,7 @@ try {
   // Buildings made in code block the player (issue #51); open ground beside them does not
   const walkable = await page.evaluate(() => {
     const at = window.__KAIRO__.isWalkable;
-    return { house: at(84, 3), workshop: at(-8.4, -8.4), cottage: at(7.2, -8.4), spawn: at(-3.6, 6.6), island: at(78.6, 12.9) };
+    return { house: at(384, 93), workshop: at(-8.4, -8.4), cottage: at(7.2, -8.4), spawn: at(-3.6, 6.6), island: at(378.6, 102.9) };
   });
   assert(
     !walkable.house && !walkable.workshop && !walkable.cottage && walkable.spawn && walkable.island,
@@ -888,7 +888,7 @@ try {
     township: window.__KAIRO__.township.getState(),
     rawSave: JSON.parse(localStorage.getItem('kairo_save_v1') || '{}'),
   }));
-  assert(sanitized.saveVersion === 5, 'Expected saveVersion 5');
+  assert(sanitized.saveVersion === 6, 'Expected saveVersion 6');
   assert(sanitized.mode === 'town' && sanitized.character === 'male' && sanitized.islandId === 'main_city' && sanitized.weather === 'sunny', 'Expected invalid enums normalized');
   assert(sanitized.playerPos.every((n) => typeof n === 'number' && Number.isFinite(n)), 'Expected finite position vector');
   assert(sanitized.township.currency === 0 && sanitized.township.reputation === 10, 'Expected currency clamped to 0 and NaN rep fallback to default 10');
@@ -969,14 +969,15 @@ try {
   assert(v1Preserved.character === 'male' && v1Preserved.township.currency === 777 && v1Preserved.township.reputation === 42 && v1Preserved.township.inventory.wood === 6, 'Expected profile avatar and existing v1 gameplay progress to be preserved');
   results.checks.v1Preserved = v1Preserved;
 
-  // Bridge & water navigation boundaries + Mode/Character switching
-  const navBridge = await page.evaluate(() => ({
-    bridgeWalkable: window.__KAIRO__.isWalkable(64.5, 12.9),
-    channelBlocked: !window.__KAIRO__.isWalkable(64.5, 3),
-    islandWalkable: window.__KAIRO__.isWalkable(84, 12.9),
+  // Sea between the harbour and Contributor Island, with no bridge across it
+  const navSea = await page.evaluate(() => ({
+    oldBridgeGone: !window.__KAIRO__.isWalkable(64.5, 12.9),
+    openSeaBlocked: !window.__KAIRO__.isWalkable(250, 60),
+    pierWalkable: window.__KAIRO__.isWalkable(87, 16),
+    islandWalkable: window.__KAIRO__.isWalkable(384, 102.9),
   }));
-  assert(navBridge.bridgeWalkable && navBridge.channelBlocked && navBridge.islandWalkable, `Nav boundary failed: ${JSON.stringify(navBridge)}`);
-  results.checks.navigation = navBridge;
+  assert(Object.values(navSea).every(Boolean), `Nav boundary failed: ${JSON.stringify(navSea)}`);
+  results.checks.navigation = navSea;
 
   await page.click('#w-mode-adv');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));

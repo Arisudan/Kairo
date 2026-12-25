@@ -37,7 +37,7 @@ const routeOn = (nav, from, place) =>
 const places = map.buildPlaces([
   { id: 'toolkit', name: 'Field Workbench', x: 24, z: 0 },
   { id: 'slam', name: 'Mapping Lab', x: 30, z: 6 },
-  { id: 'plot_x', name: 'Plot X', x: 84, z: 12.9 },
+  { id: 'plot_x', name: 'Plot X', x: 384, z: 102.9 },
 ]);
 const [bench, lab, plot] = places;
 
@@ -65,13 +65,12 @@ test('a reachable place gets a route with its walking distance', () => {
   const route = routeOn(navWith([[12, 0, 3, 12]]), { x: 0, z: 0 }, bench);
   assert.equal(route.status, 'ok');
   assert.ok(route.distance > 24, `the way round the wall is longer than 24, got ${route.distance}`);
-  assert.equal(route.crossesBridge, false);
 });
 
-test('the other island is reached over the footbridge', () => {
-  const route = routeOn(navWith(), { x: 36, z: 12.9 }, plot);
-  assert.equal(route.status, 'ok');
-  assert.equal(route.crossesBridge, true);
+test('the other island is only reached by ferry, and walking works once there', () => {
+  assert.deepEqual(routeOn(navWith(), { x: 36, z: 12.9 }, plot), { status: 'ferry', to: 'contributor_island' });
+  assert.deepEqual(routeOn(navWith(), { x: 378, z: 102.9 }, bench), { status: 'ferry', to: 'main_city' });
+  assert.equal(routeOn(navWith(), { x: 376, z: 102.9 }, plot).status, 'ok');
 });
 
 test('a walled-in place has no route', () => {
@@ -120,10 +119,4 @@ test('replanning from the end of a route says you are there, even for a place in
   assert.equal(routeOn(nav, { x: end.x, z: end.z }, place).status, 'here');
   // The walker stops a little short of the last waypoint.
   assert.equal(routeOn(nav, { x: end.x + 0.2, z: end.z }, place).status, 'here');
-});
-
-test('a route that starts on the footbridge still says it uses it', () => {
-  for (const x of [60, 69]) {
-    assert.equal(routeOn(navWith(), { x, z: 12.9 }, plot).crossesBridge, true, `from x=${x}`);
-  }
 });
