@@ -1,5 +1,5 @@
 import { worldY } from '../world/scale.ts';
-import { ALL_LAND, SHORE_SLABS } from '../world/land.ts';
+import { ALL_LAND } from '../world/land.ts';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 
@@ -60,7 +60,7 @@ export class PhysicsWorld {
     this.staticColliders = [];
 
     // One ground slab under each piece of land; the sea has none.
-    for (const l of [...ALL_LAND, ...SHORE_SLABS]) {
+    for (const l of ALL_LAND) {
       const groundDesc = this.rapier.ColliderDesc.cuboid((l.maxX - l.minX) / 2 + 1, 0.25, (l.maxZ - l.minZ) / 2 + 1)
         .setTranslation((l.minX + l.maxX) / 2, groundY - 0.25, (l.minZ + l.maxZ) / 2)
         .setFriction(0.9)
