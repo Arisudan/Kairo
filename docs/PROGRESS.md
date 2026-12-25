@@ -17,8 +17,12 @@ Read this before a task and update it after. Section numbers refer to it.
 - [x] Irregular coastline: walkable capes and coves with shallows round both islands
       (`src/data/worldPlan.ts`, `game/world/land.ts`). The harbour quay and the pier side of
       the island stay straight.
-- [ ] Sea floor and height changes (hill, dunes, river or canal). Needs walking, physics and
-      navigation to follow ground height, which today is flat.
+- [x] Keyboard walking with physics stops at the coast.
+- [ ] Sea floor and height changes (hill, dunes, river or canal). Done: four walkable beach dunes
+      (`game/world/terrain.ts`); the explorer and partner follow their height and cars stop at them.
+      Remaining: hill, river or canal, sea floor. Physics colliders are still flat (ragdolls sink
+      into a dune, foot IK is off on raised ground), and NPCs, cars and map-click picking
+      assume flat ground.
 - [ ] Chunk streaming (`world/WorldStreamer.ts`) and per-chunk colliders.
 - [ ] 64 m navigation chunks (the A* open list is already a binary heap).
 - [ ] World sizes from section 4 (Central 900 x 640 m, island 520 x 360 m at x = 1260).
