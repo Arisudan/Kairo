@@ -59,8 +59,8 @@ export class PhysicsWorld {
     this.staticColliders = [];
 
     // Main ground slab collider (covers main city + slopes)
-    const groundDesc = this.rapier.ColliderDesc.cuboid(72, 0.25, 48)
-      .setTranslation(18, groundY - 0.25, 0)
+    const groundDesc = this.rapier.ColliderDesc.cuboid(72, 0.25, 62)
+      .setTranslation(18, groundY - 0.25, -13)
       .setFriction(0.9)
       .setRestitution(0.05);
     this.staticColliders.push(this.world.createCollider(groundDesc));

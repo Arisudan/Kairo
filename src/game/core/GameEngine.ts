@@ -1,4 +1,5 @@
 import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
+import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import {
   AmbientLight,
   Box3,
@@ -21,6 +22,7 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+ type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getExhibitByPinId } from '../../data/kairoRegistry';
@@ -233,6 +235,15 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     loadedRoots.push(root);
   }
 
+  // The new quarter north of the city. If its model fails to load, the city still plays.
+  let quarterCollision: Object3D[] = [];
+  try {
+    const kit = (await loader.loadAsync(cleanBase + '/models/district_architecture.glb')).scene;
+    quarterCollision = buildNorthQuarter(scene, kit).collisionRoots;
+  } catch (error) {
+    console.warn('KAIRO: the north quarter could not be loaded', error);
+  }
+
   const contribIsland = buildContributorIsland(scene);
   contribIsland.updateHouseStyle(
     save.data.contributorHouseCustom.style,
@@ -256,10 +267,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     unstickPlayer();
   });
 
-  nav.buildFromRoots(loadedRoots);
+  nav.buildFromRoots([...loadedRoots, ...quarterCollision]);
   setBootPhase('Preparing collision and physics…');
   await Promise.all([physicsReady, characterReady]);
-  physWorld.buildStaticFromRoots(loadedRoots, 0.16);
+  physWorld.buildStaticFromRoots([...loadedRoots, ...quarterCollision], 0.16);
   rebuildCollision();
   // Register static/parked vehicle colliders from city models
   const vehicleSamples: VehicleSample[] = [];
@@ -320,6 +331,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const districts: DistrictDef[] = [
     { id: 'engineering', name: 'Engineering', center: new Vector3(0, 1.0, 0), pillPos: new Vector3(0, 0.2, 18.6), zoom: 0.55 },
     { id: 'robotics', name: 'Robotics Yard', center: new Vector3(39, 1.0, 0), pillPos: new Vector3(39, 0.2, 18.6), zoom: 0.55 },
+    { id: 'quarter', name: 'Coastal Quarter', center: new Vector3(20, 1.0, -44), pillPos: new Vector3(20, 0.2, -66), zoom: 0.4 },
     { id: 'contributor', name: 'Contributor Island', center: new Vector3(91.5, 1.0, 6.3), pillPos: new Vector3(91.5, 0.2, 18.6), zoom: 0.55 },
   ];
 

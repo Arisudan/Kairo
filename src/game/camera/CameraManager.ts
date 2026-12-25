@@ -17,11 +17,11 @@ export class CameraManager {
 
   // Town View (Orthographic) state
   private isoOffset = new Vector3(72, 60, 72);
-  readonly overviewTarget = new Vector3(40, 1.0, 2);
+  readonly overviewTarget = new Vector3(32, 1.0, -18);
   readonly isoTarget = new Vector3(19.5, 1.0, 0);
   readonly isoGoalTarget = new Vector3(19.5, 1.0, 0);
-  isoZoom = 0.22;
-  isoGoalZoom = 0.22;
+  isoZoom = 0.18;
+  isoGoalZoom = 0.18;
   private savedView: { target: Vector3; zoom: number } | null = null;
 
   // Adventure Mode (Third-Person Perspective) state
@@ -57,7 +57,7 @@ export class CameraManager {
   }
 
   getOverviewZoom(): number {
-    return this.coarse ? 0.14 : 0.22;
+    return this.coarse ? 0.12 : 0.18;
   }
 
   updateCoarse() {
@@ -104,7 +104,7 @@ export class CameraManager {
     const panX = (-dx - dy) * scale * 0.707;
     const panZ = (dx - dy) * scale * 0.707;
     this.isoGoalTarget.x = clamp(this.isoGoalTarget.x + panX, -36, 100);
-    this.isoGoalTarget.z = clamp(this.isoGoalTarget.z + panZ, -40, 40);
+    this.isoGoalTarget.z = clamp(this.isoGoalTarget.z + panZ, -72, 40);
   }
 
   orbitThirdPerson(dx: number, dy: number) {
@@ -172,7 +172,7 @@ export class CameraManager {
       this.raycaster.far = this.tpGoalDist;
       const hits = this.raycaster.intersectObjects(colliders, true);
       for (const h of hits) {
-        if (h.object.name.startsWith('ENG_') || h.object.name.startsWith('ROB_') || h.object.name.startsWith('HQ_') || h.object.name.startsWith('CS_') || h.object.name.startsWith('BW_') || h.object.name.startsWith('Hangar_')) {
+        if (h.object.name.startsWith('BLD_') || h.object.name.startsWith('ENG_') || h.object.name.startsWith('ROB_') || h.object.name.startsWith('HQ_') || h.object.name.startsWith('CS_') || h.object.name.startsWith('BW_') || h.object.name.startsWith('Hangar_')) {
           if (h.distance > 0.6 && h.distance < maxDist) {
             maxDist = Math.max(1.4, h.distance - 0.35);
             break;
