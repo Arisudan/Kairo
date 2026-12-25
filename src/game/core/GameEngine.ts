@@ -51,7 +51,7 @@ import { EconomyManager } from '../economy/EconomyManager';
 import { TOWN_PLOTS, TownshipManager } from '../economy/TownshipManager';
 import { buildContributorIsland } from '../islands/ContributorIsland';
 import { getIslandConfig } from '../islands/IslandRegistry';
-import { planRoute, type MapPlace } from '../map/mapModel';
+import { islandAt, planRoute, type MapPlace } from '../map/mapModel';
 import { WorldMap } from '../map/WorldMap';
 import { MissionManager } from '../missions/MissionManager';
 import { NavigationManager } from '../navigation/NavigationManager';
@@ -982,13 +982,16 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     driving: () => vehicleCtrl.isDriving,
     walk: (place) => {
       const route = routeTo(place);
-      if (route.status !== 'ok' || vehicleCtrl.isDriving) return;
+      // Across the sea only the way to the pier can be walked; boarding is the player's own press.
+      const points = route.status === 'ok' ? route.points : route.status === 'ferry' ? route.legs[0].points : [];
+      if (!points.length || vehicleCtrl.isDriving) return;
       guideTo = null;
       guideEl.hidden = true;
-      charCtrl.setPath(route.points.map((p) => new Vector3(p.x, 0.16, p.z)));
-      const end = route.points[route.points.length - 1];
+      charCtrl.setPath(points.map((p) => new Vector3(p.x, 0.16, p.z)));
+      const end = points[points.length - 1];
       showDestination(end.x, end.z);
-      camMgr.focusPoint(place.x, place.z, camMgr.isoZoom, false);
+      const seen = route.status === 'ferry' ? end : place;
+      camMgr.focusPoint(seen.x, seen.z, camMgr.isoZoom, false);
     },
     guide: (place) => {
       guideTo = place;
@@ -1302,14 +1305,19 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       blockedEl.textContent = '';
     }
     if (guideTo) {
-      const away = Math.hypot(guideTo.x - charCtrl.position.x, guideTo.z - charCtrl.position.z);
+      // With the sea in between, lead to the ferry pier first.
+      const overSea = islandAt(charCtrl.position.x) !== guideTo.islandId;
+      const target = overSea ? ferryRoute(guideTo.islandId).from : guideTo;
+      const away = Math.hypot(target.x - charCtrl.position.x, target.z - charCtrl.position.z);
       // Compass words match the north-up map.
-      const dz = guideTo.z - charCtrl.position.z;
-      const dx = guideTo.x - charCtrl.position.x;
+      const dz = target.z - charCtrl.position.z;
+      const dx = target.x - charCtrl.position.x;
       const bearing = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][
         (Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8
       ];
-      const text = away < 6 ? `Arrived at ${guideTo.name}` : `${guideTo.name}: ${Math.round(away)} m ${bearing}`;
+      const there = away < 6 ? `Arrived at ${guideTo.name}` : `${guideTo.name}: ${Math.round(away)} m ${bearing}`;
+      const toPier = away < 4 ? `${guideTo.name}: board the ferry` : `${guideTo.name}: ferry pier ${Math.round(away)} m ${bearing}`;
+      const text = overSea ? toPier : there;
       if (guideText.textContent !== text) guideText.textContent = text;
     }
 

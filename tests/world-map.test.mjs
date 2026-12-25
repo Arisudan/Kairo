@@ -68,9 +68,25 @@ test('a reachable place gets a route with its walking distance', () => {
 });
 
 test('the other island is only reached by ferry, and walking works once there', () => {
-  assert.deepEqual(routeOn(navWith(), { x: 36, z: 12.9 }, plot), { status: 'ferry', to: 'contributor_island' });
-  assert.deepEqual(routeOn(navWith(), { x: 378, z: 102.9 }, bench), { status: 'ferry', to: 'main_city' });
+  for (const [from, place, pier, landing] of [
+    [{ x: 36, z: 12.9 }, plot, [87, 19], [365, 102.9]],
+    [{ x: 378, z: 102.9 }, bench, [365, 102.9], [87, 19]],
+  ]) {
+    const route = routeOn(navWith(), from, place);
+    assert.equal(route.status, 'ferry');
+    assert.equal(route.to, place.islandId);
+    assert.deepEqual(route.legs.map((leg) => leg.kind), ['walk', 'ferry', 'walk']);
+    const [toPier, sea, onward] = route.legs;
+    const off = (point, [x, z]) => Math.hypot(point.x - x, point.z - z);
+    assert.ok(off(toPier.points.at(-1), pier) <= 4, 'the first walk ends at the boarding pier');
+    assert.ok(off(onward.points.at(-1), [place.x, place.z]) <= 10, 'the last walk ends at the place');
+    assert.ok(onward.distance >= off({ x: landing[0], z: landing[1] }, [place.x, place.z]) - 10);
+    assert.ok(sea.distance > 250);
+    assert.ok(route.rideSeconds > 15 && route.rideSeconds < 45, `${route.rideSeconds}`);
+  }
   assert.equal(routeOn(navWith(), { x: 376, z: 102.9 }, plot).status, 'ok');
+  // A pier that cannot be reached is no route at all.
+  assert.equal(routeOn(navWith([[87, 19, 24, 24]]), { x: 36, z: 12.9 }, plot).status, 'unreachable');
 });
 
 test('a walled-in place has no route', () => {
