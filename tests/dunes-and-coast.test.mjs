@@ -18,6 +18,7 @@ const { NavigationManager } = await import('../src/game/navigation/NavigationMan
 const { BEACH_DUNES, terrainHeight, isOnDune } = await import('../src/game/world/terrain.ts');
 const { BEACH_LAND, isOnLand } = await import('../src/game/world/land.ts');
 const { Vector3 } = await import('three');
+const { default: RAPIER } = await import('@dimforge/rapier3d-compat');
 
 const nav = new NavigationManager();
 nav.buildFromRoots([]);
@@ -95,3 +96,24 @@ test('cars stop at a dune, walkers do not', () => {
   assert.ok(!isOnDune(car, dune.z, 1.19), `car at ${car}`);
   assert.ok(person > dune.x);
 });
+
+// Real Rapier: the stand-in above has no autostep, so it cannot show this.
+for (const top of [0.3, 0.45, 0.55]) {
+  test(`physics walking still steps onto a box with its top at ${top}`, async () => {
+    await RAPIER.init();
+    const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    const slab = (hx, hy, hz, x, y, z) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z));
+    slab(20, 0.25, 20, 0, 0.16 - 0.25, 0); // ground
+    slab(1, (top - 0.16) / 2, 2, 3, (top + 0.16) / 2, 0);
+    world.step();
+    const c = walker(0, 0);
+    c.attachPhysics({ isReady: true, R: RAPIER, world, castRay: () => null });
+    let highest = 0;
+    for (let t = 0; t < 4; t += 1 / 60) {
+      c.update(1 / 60, nav, { ...still, forward: 1 }, -Math.PI / 2);
+      if (c.position.x > 2.2 && c.position.x < 3.8) highest = Math.max(highest, c.position.y);
+    }
+    assert.ok(highest > top - 0.03, `rose only to ${highest}`);
+    assert.ok(c.position.x > 4, `stopped at ${c.position.x}`);
+  });
+}

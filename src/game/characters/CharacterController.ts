@@ -614,7 +614,9 @@ export class CharacterController {
       }
       // The colliders are flat: raised ground is followed here, and the capsule moved with it.
       const floor = this.floorAt(this.position.x, this.position.z);
-      if (this.position.y < floor || (this.grounded && this.vy <= 0 && this.position.y !== floor)) {
+      // Only on or just off raised ground: on the flat, Rapier's step up onto kerbs must stand.
+      const raised = floor > this.groundY || terrainHeight(fromX, fromZ) > 0;
+      if (this.position.y < floor || (raised && this.grounded && this.vy <= 0 && this.position.y !== floor)) {
         this.position.y = floor;
         this.vy = 0;
         this.grounded = true;
