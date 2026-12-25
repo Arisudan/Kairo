@@ -31,9 +31,9 @@ export type Placement = {
 
 export const NORTH_QUARTER_BUILDINGS: Placement[] = [
   { root: 'BLD_CoastalResidential2', x: -10, z: -54, width: 12.2, front: 4.1, back: 4.1 },
-  { root: 'BLD_CivicTownHall', x: 15, z: -58.2, width: 23, front: 9.8, back: 6.6 },
+  { root: 'BLD_CivicTownHall', x: 15, z: -58.9, width: 23, front: 9.8, back: 6.6 },
   { root: 'BLD_CoastalResidential3', x: 37, z: -54, width: 14.2, front: 4.6, back: 4.6 },
-  { root: 'BLD_HarbourWarehouseTerminal', x: 61, z: -55.5, width: 24.2, front: 7.1, back: 7.1 },
+  { root: 'BLD_HarbourWarehouseTerminal', x: 61, z: -56, width: 24.2, front: 7.1, back: 7.1 },
   { root: 'BLD_MarketFrontage', x: -4, z: -31, turned: true, width: 15, front: 4, back: 4 },
   { root: 'BLD_ResearchRoboticsLab', x: 38, z: -31, turned: true, width: 20.2, front: 5.6, back: 5.6 },
 ];
