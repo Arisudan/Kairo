@@ -324,8 +324,8 @@ export class CharacterController {
     this.syncRigTransforms();
   }
 
-  /** Carried by a vehicle: the avatar stays visible, standing, with its capsule off. */
-  ride(dt: number, pos: { x: number; y: number; z: number }, yaw: number) {
+  /** Carried by a vehicle: the avatar stays visible, seated or standing, with its capsule off. */
+  ride(dt: number, pos: { x: number; y: number; z: number }, yaw: number, seated = false) {
     this.undoProceduralOffsets();
     this.charPhys?.setEnabled(false);
     this.clearPath();
@@ -335,7 +335,7 @@ export class CharacterController {
     this.speedNow = 0;
     this.vy = 0;
     this.grounded = true;
-    this.playClip('Player_Idle', 0.2, 1.0);
+    this.playClip(seated ? 'Player_Sit' : 'Player_Idle', 0.2, 1.0);
     this.rigs[this.currentGender]?.anim.update(dt);
     this.syncRigTransforms();
   }

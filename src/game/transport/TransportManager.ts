@@ -21,6 +21,10 @@ export const TRANSPORT_TERMINALS: TransportTerminal[] = [
 /** Open water from the harbour berth (beside the first pier) to the island jetty. */
 export const FERRY_PATH: [number, number][] = [[94.5, 11], [94.5, 45], [330, 130], [348, 109], [362, 109]];
 
+/** Cabin doorways (one in each side wall) and the seat beside them, relative to the boat. */
+export const FERRY_DOOR = { x: 2.5, y: 1.4, z: 4.1, width: 1.2 };
+export const FERRY_SEAT = { x: 0, y: 1.4, z: 1.5 };
+
 export function ferryRoute(to: 'main_city' | 'contributor_island'): RideRoute {
   const at = (id: string) => TRANSPORT_TERMINALS.find((t) => t.id === id)!.position;
   const out = to === 'contributor_island';
@@ -28,7 +32,8 @@ export function ferryRoute(to: 'main_city' | 'contributor_island'): RideRoute {
     from: at(out ? 'term_harbour' : 'term_island'),
     to: at(out ? 'term_island' : 'term_harbour'),
     path: out ? FERRY_PATH : [...FERRY_PATH].reverse(),
-    deck: { x: 0, y: 1.4, z: -7.5 },
+    door: FERRY_DOOR,
+    seat: FERRY_SEAT,
     speed: 14,
   };
 }
