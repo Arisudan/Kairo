@@ -16,29 +16,29 @@ export class CameraManager {
   private mode: GameMode = 'town';
 
   // Town View (Orthographic) state
-  private isoOffset = new Vector3(24, 20, 24);
-  readonly overviewTarget = new Vector3(6.5, 1.0, 0);
-  readonly isoTarget = new Vector3(6.5, 1.0, 0);
-  readonly isoGoalTarget = new Vector3(6.5, 1.0, 0);
-  isoZoom = 0.72;
-  isoGoalZoom = 0.72;
+  private isoOffset = new Vector3(72, 60, 72);
+  readonly overviewTarget = new Vector3(40, 1.0, 2);
+  readonly isoTarget = new Vector3(19.5, 1.0, 0);
+  readonly isoGoalTarget = new Vector3(19.5, 1.0, 0);
+  isoZoom = 0.22;
+  isoGoalZoom = 0.22;
   private savedView: { target: Vector3; zoom: number } | null = null;
 
   // Adventure Mode (Third-Person Perspective) state
   private tpYaw = Math.PI * 0.25;
   private tpPitch = 0.42;
-  private tpPresets = [4.8, 7.0, 9.6];
+  private tpPresets = [5.5, 8.0, 12.0];
   private tpPresetIdx = 1;
-  private tpGoalDist = 7.0;
-  private tpDist = 7.0;
+  private tpGoalDist = 8.0;
+  private tpDist = 8.0;
   private tpLookAt = new Vector3();
   private raycaster = new Raycaster();
 
   private coarse = false;
 
   constructor() {
-    this.ortho = new OrthographicCamera(-10, 10, 10, -10, 0.1, 180);
-    this.persp = new PerspectiveCamera(48, innerWidth / Math.max(1, innerHeight), 0.15, 220);
+    this.ortho = new OrthographicCamera(-10, 10, 10, -10, 0.1, 600);
+    this.persp = new PerspectiveCamera(48, innerWidth / Math.max(1, innerHeight), 0.15, 500);
     this.updateCoarse();
     this.isoZoom = this.getOverviewZoom();
     this.isoGoalZoom = this.isoZoom;
@@ -57,7 +57,7 @@ export class CameraManager {
   }
 
   getOverviewZoom(): number {
-    return this.coarse ? 0.40 : 0.72;
+    return this.coarse ? 0.14 : 0.22;
   }
 
   updateCoarse() {
@@ -88,7 +88,7 @@ export class CameraManager {
   setMode(mode: GameMode, playerPos?: Vector3) {
     this.mode = mode;
     if (mode === 'adventure' && playerPos) {
-      this.tpLookAt.set(playerPos.x, playerPos.y + 1.0, playerPos.z);
+      this.tpLookAt.set(playerPos.x, playerPos.y + 1.4, playerPos.z);
     } else if (mode === 'town' && playerPos) {
       this.isoGoalTarget.set(playerPos.x, 1.0, playerPos.z);
     }
@@ -103,8 +103,8 @@ export class CameraManager {
     const scale = (this.coarse ? 18 : 15) / (innerHeight * this.isoZoom);
     const panX = (-dx - dy) * scale * 0.707;
     const panZ = (dx - dy) * scale * 0.707;
-    this.isoGoalTarget.x = clamp(this.isoGoalTarget.x + panX, -12, 24);
-    this.isoGoalTarget.z = clamp(this.isoGoalTarget.z + panZ, -14, 14);
+    this.isoGoalTarget.x = clamp(this.isoGoalTarget.x + panX, -36, 100);
+    this.isoGoalTarget.z = clamp(this.isoGoalTarget.z + panZ, -40, 40);
   }
 
   orbitThirdPerson(dx: number, dy: number) {
@@ -114,9 +114,9 @@ export class CameraManager {
 
   zoomBy(factor: number) {
     if (this.mode === 'town') {
-      this.isoGoalZoom = clamp(this.isoGoalZoom * factor, 0.3, 2.6);
+      this.isoGoalZoom = clamp(this.isoGoalZoom * factor, 0.12, 2.6);
     } else {
-      this.tpGoalDist = clamp(this.tpGoalDist / factor, 3.2, 13.0);
+      this.tpGoalDist = clamp(this.tpGoalDist / factor, 3.5, 20);
     }
   }
 
@@ -153,7 +153,7 @@ export class CameraManager {
     }
 
     // Adventure Mode third-person follow camera with raycast obstacle avoidance
-    const desiredLook = new Vector3(playerPos.x, playerPos.y + 1.05, playerPos.z);
+    const desiredLook = new Vector3(playerPos.x, playerPos.y + 1.45, playerPos.z);
     this.tpLookAt.lerp(desiredLook, 1 - Math.exp(-12 * dt));
 
     const horiz = Math.cos(this.tpPitch) * this.tpGoalDist;

@@ -1,8 +1,12 @@
+import { CHARACTER_STRIDE } from '../world/scale.ts';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Bone, Group, Quaternion, Vector3 } from 'three';
 import type { PhysicsWorld } from './PhysicsWorld';
 
 export type RagdollState = 'inactive' | 'active' | 'recovering';
+
+// The table is written for the model at its authored size.
+const scaled = (v: [number, number, number]) => v.map((n) => n * CHARACTER_STRIDE) as [number, number, number];
 
 type LimbSpec = {
   key: string;
@@ -16,56 +20,56 @@ type LimbSpec = {
 };
 
 const LIMB_SPECS: LimbSpec[] = [
-  { key: 'pelvis', boneName: 'DEF-spine', halfExtents: [0.13, 0.10, 0.09], mass: 14, offsetFromRoot: [0, 0.76, 0] },
+  { key: 'pelvis', boneName: 'DEF-spine', halfExtents: scaled([0.13, 0.10, 0.09]), mass: 14, offsetFromRoot: scaled([0, 0.76, 0]) },
   {
     key: 'chest', boneName: 'DEF-spine.003', parentKey: 'pelvis',
-    halfExtents: [0.14, 0.16, 0.10], mass: 18, offsetFromRoot: [0, 1.02, 0],
-    jointAnchorParent: [0, 0.11, 0], jointAnchorChild: [0, -0.15, 0],
+    halfExtents: scaled([0.14, 0.16, 0.10]), mass: 18, offsetFromRoot: scaled([0, 1.02, 0]),
+    jointAnchorParent: scaled([0, 0.11, 0]), jointAnchorChild: scaled([0, -0.15, 0]),
   },
   {
     key: 'head', boneName: 'DEF-spine.006', parentKey: 'chest',
-    halfExtents: [0.09, 0.10, 0.09], mass: 5, offsetFromRoot: [0, 1.28, 0],
-    jointAnchorParent: [0, 0.18, 0], jointAnchorChild: [0, -0.09, 0],
+    halfExtents: scaled([0.09, 0.10, 0.09]), mass: 5, offsetFromRoot: scaled([0, 1.28, 0]),
+    jointAnchorParent: scaled([0, 0.18, 0]), jointAnchorChild: scaled([0, -0.09, 0]),
   },
   {
     key: 'upperArmL', boneName: 'DEF-upper_arm.L', parentKey: 'chest',
-    halfExtents: [0.05, 0.12, 0.05], mass: 3.2, offsetFromRoot: [0.20, 1.05, 0],
-    jointAnchorParent: [0.15, 0.10, 0], jointAnchorChild: [0, 0.10, 0],
+    halfExtents: scaled([0.05, 0.12, 0.05]), mass: 3.2, offsetFromRoot: scaled([0.20, 1.05, 0]),
+    jointAnchorParent: scaled([0.15, 0.10, 0]), jointAnchorChild: scaled([0, 0.10, 0]),
   },
   {
     key: 'lowerArmL', boneName: 'DEF-forearm.L', parentKey: 'upperArmL',
-    halfExtents: [0.045, 0.11, 0.045], mass: 2.2, offsetFromRoot: [0.24, 0.82, 0],
-    jointAnchorParent: [0, -0.11, 0], jointAnchorChild: [0, 0.10, 0],
+    halfExtents: scaled([0.045, 0.11, 0.045]), mass: 2.2, offsetFromRoot: scaled([0.24, 0.82, 0]),
+    jointAnchorParent: scaled([0, -0.11, 0]), jointAnchorChild: scaled([0, 0.10, 0]),
   },
   {
     key: 'upperArmR', boneName: 'DEF-upper_arm.R', parentKey: 'chest',
-    halfExtents: [0.05, 0.12, 0.05], mass: 3.2, offsetFromRoot: [-0.20, 1.05, 0],
-    jointAnchorParent: [-0.15, 0.10, 0], jointAnchorChild: [0, 0.10, 0],
+    halfExtents: scaled([0.05, 0.12, 0.05]), mass: 3.2, offsetFromRoot: scaled([-0.20, 1.05, 0]),
+    jointAnchorParent: scaled([-0.15, 0.10, 0]), jointAnchorChild: scaled([0, 0.10, 0]),
   },
   {
     key: 'lowerArmR', boneName: 'DEF-forearm.R', parentKey: 'upperArmR',
-    halfExtents: [0.045, 0.11, 0.045], mass: 2.2, offsetFromRoot: [-0.24, 0.82, 0],
-    jointAnchorParent: [0, -0.11, 0], jointAnchorChild: [0, 0.10, 0],
+    halfExtents: scaled([0.045, 0.11, 0.045]), mass: 2.2, offsetFromRoot: scaled([-0.24, 0.82, 0]),
+    jointAnchorParent: scaled([0, -0.11, 0]), jointAnchorChild: scaled([0, 0.10, 0]),
   },
   {
     key: 'upperLegL', boneName: 'DEF-thigh.L', parentKey: 'pelvis',
-    halfExtents: [0.065, 0.17, 0.065], mass: 7.5, offsetFromRoot: [0.09, 0.54, 0],
-    jointAnchorParent: [0.08, -0.09, 0], jointAnchorChild: [0, 0.15, 0],
+    halfExtents: scaled([0.065, 0.17, 0.065]), mass: 7.5, offsetFromRoot: scaled([0.09, 0.54, 0]),
+    jointAnchorParent: scaled([0.08, -0.09, 0]), jointAnchorChild: scaled([0, 0.15, 0]),
   },
   {
     key: 'lowerLegL', boneName: 'DEF-shin.L', parentKey: 'upperLegL',
-    halfExtents: [0.055, 0.17, 0.055], mass: 4.5, offsetFromRoot: [0.09, 0.22, 0],
-    jointAnchorParent: [0, -0.16, 0], jointAnchorChild: [0, 0.16, 0],
+    halfExtents: scaled([0.055, 0.17, 0.055]), mass: 4.5, offsetFromRoot: scaled([0.09, 0.22, 0]),
+    jointAnchorParent: scaled([0, -0.16, 0]), jointAnchorChild: scaled([0, 0.16, 0]),
   },
   {
     key: 'upperLegR', boneName: 'DEF-thigh.R', parentKey: 'pelvis',
-    halfExtents: [0.065, 0.17, 0.065], mass: 7.5, offsetFromRoot: [-0.09, 0.54, 0],
-    jointAnchorParent: [-0.08, -0.09, 0], jointAnchorChild: [0, 0.15, 0],
+    halfExtents: scaled([0.065, 0.17, 0.065]), mass: 7.5, offsetFromRoot: scaled([-0.09, 0.54, 0]),
+    jointAnchorParent: scaled([-0.08, -0.09, 0]), jointAnchorChild: scaled([0, 0.15, 0]),
   },
   {
     key: 'lowerLegR', boneName: 'DEF-shin.R', parentKey: 'upperLegR',
-    halfExtents: [0.055, 0.17, 0.055], mass: 4.5, offsetFromRoot: [-0.09, 0.22, 0],
-    jointAnchorParent: [0, -0.16, 0], jointAnchorChild: [0, 0.16, 0],
+    halfExtents: scaled([0.055, 0.17, 0.055]), mass: 4.5, offsetFromRoot: scaled([-0.09, 0.22, 0]),
+    jointAnchorParent: scaled([0, -0.16, 0]), jointAnchorChild: scaled([0, 0.16, 0]),
   },
 ];
 
@@ -194,7 +198,7 @@ export class RagdollController {
       const pelvis = this.bodies.get('pelvis');
       if (pelvis) {
         const pt = pelvis.translation();
-        characterGroup.position.set(pt.x, Math.max(0.16, pt.y - 0.72), pt.z);
+        characterGroup.position.set(pt.x, Math.max(0.16, pt.y - 0.72 * CHARACTER_STRIDE), pt.z);
         const vel = pelvis.linvel();
         const speed = Math.hypot(vel.x, vel.y, vel.z);
         if (speed < 0.55) {

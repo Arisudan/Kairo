@@ -35,9 +35,9 @@ const routeOn = (nav, from, place) =>
   map.planRoute(nav, (a, b) => nav.findPath(new Vector3(a.x, 0.16, a.z), new Vector3(b.x, 0.16, b.z)), from, place);
 
 const places = map.buildPlaces([
-  { id: 'toolkit', name: 'Field Workbench', x: 8, z: 0 },
-  { id: 'slam', name: 'Mapping Lab', x: 10, z: 2 },
-  { id: 'plot_x', name: 'Plot X', x: 28, z: 4.3 },
+  { id: 'toolkit', name: 'Field Workbench', x: 24, z: 0 },
+  { id: 'slam', name: 'Mapping Lab', x: 30, z: 6 },
+  { id: 'plot_x', name: 'Plot X', x: 84, z: 12.9 },
 ]);
 const [bench, lab, plot] = places;
 
@@ -62,26 +62,26 @@ test('search matches place and district names, ignoring case', () => {
 });
 
 test('a reachable place gets a route with its walking distance', () => {
-  const route = routeOn(navWith([[4, 0, 1, 4]]), { x: 0, z: 0 }, bench);
+  const route = routeOn(navWith([[12, 0, 3, 12]]), { x: 0, z: 0 }, bench);
   assert.equal(route.status, 'ok');
-  assert.ok(route.distance > 8, `the way round the wall is longer than 8, got ${route.distance}`);
+  assert.ok(route.distance > 24, `the way round the wall is longer than 24, got ${route.distance}`);
   assert.equal(route.crossesBridge, false);
 });
 
 test('the other island is reached over the footbridge', () => {
-  const route = routeOn(navWith(), { x: 12, z: 4.3 }, plot);
+  const route = routeOn(navWith(), { x: 36, z: 12.9 }, plot);
   assert.equal(route.status, 'ok');
   assert.equal(route.crossesBridge, true);
 });
 
 test('a walled-in place has no route', () => {
-  const nav = navWith([[8, -4, 10, 1], [8, 4, 10, 1], [3, 0, 1, 9], [13, 0, 1, 9]]);
+  const nav = navWith([[24, -12, 29, 3], [24, 12, 29, 3], [9, 0, 3, 27], [39, 0, 3, 27]]);
   assert.equal(routeOn(nav, { x: 0, z: 0 }, bench).status, 'unreachable');
 });
 
 test('planned places are never routed, and standing on a place needs no route', () => {
   assert.equal(routeOn(navWith(), { x: 0, z: 0 }, lab).status, 'planned');
-  assert.equal(routeOn(navWith(), { x: 8, z: 0.5 }, bench).status, 'here');
+  assert.equal(routeOn(navWith(), { x: 24, z: 1.5 }, bench).status, 'here');
 });
 
 test('the fitted view holds the whole world and screen points map back to it', () => {
@@ -110,20 +110,20 @@ test('zoom keeps the point under the cursor and stays within limits', () => {
 });
 
 test('replanning from the end of a route says you are there, even for a place inside a building', () => {
-  const nav = navWith([[8, 0, 3, 3]]);
-  const [place] = map.buildPlaces([{ id: 'toolkit', name: 'Field Workbench', x: 8, z: 0 }]);
+  const nav = navWith([[24, 0, 9, 9]]);
+  const [place] = map.buildPlaces([{ id: 'toolkit', name: 'Field Workbench', x: 24, z: 0 }]);
   const first = routeOn(nav, { x: 0, z: 0 }, place);
   assert.equal(first.status, 'ok');
   const end = first.points.at(-1);
   // Precondition of the old bug: the route ends farther from the place than HERE_RADIUS.
-  assert.ok(Math.hypot(end.x - place.x, end.z - place.z) > 1.2);
+  assert.ok(Math.hypot(end.x - place.x, end.z - place.z) > 2.5);
   assert.equal(routeOn(nav, { x: end.x, z: end.z }, place).status, 'here');
   // The walker stops a little short of the last waypoint.
   assert.equal(routeOn(nav, { x: end.x + 0.2, z: end.z }, place).status, 'here');
 });
 
 test('a route that starts on the footbridge still says it uses it', () => {
-  for (const x of [20, 23]) {
-    assert.equal(routeOn(navWith(), { x, z: 4.3 }, plot).crossesBridge, true, `from x=${x}`);
+  for (const x of [60, 69]) {
+    assert.equal(routeOn(navWith(), { x, z: 12.9 }, plot).crossesBridge, true, `from x=${x}`);
   }
 });

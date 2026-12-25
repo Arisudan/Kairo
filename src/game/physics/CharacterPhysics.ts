@@ -15,7 +15,7 @@ export class CharacterPhysics {
   private readonly halfHeight: number;
   private active = false;
 
-  constructor(phys: PhysicsWorld, initialPos: Vector3, radius = 0.24, halfHeight = 0.42) {
+  constructor(phys: PhysicsWorld, initialPos: Vector3, radius = 0.27, halfHeight = 0.62) {
     this.phys = phys;
     this.radius = radius;
     this.halfHeight = halfHeight;
@@ -35,8 +35,8 @@ export class CharacterPhysics {
     this.controller = this.phys.world.createCharacterController(0.02);
     this.controller.setMaxSlopeClimbAngle((42 * Math.PI) / 180);
     this.controller.setMinSlopeSlideAngle((48 * Math.PI) / 180);
-    this.controller.enableAutostep(0.24, 0.16, true);
-    this.controller.enableSnapToGround(0.22);
+    this.controller.enableAutostep(0.45, 0.2, true);
+    this.controller.enableSnapToGround(0.3);
     this.active = true;
   }
 

@@ -562,7 +562,7 @@ try {
           if (Math.hypot(dx, dz) <= 1.7 && !window.__KAIRO__.isWalkable(x + dx, z + dz)) return false;
       return true;
     };
-    for (let x = -16; x <= 24; x += 0.4) for (let z = -14; z <= 14; z += 0.4) if (clear(x, z)) return [x, z];
+    for (let x = -16; x <= 100; x += 1) for (let z = -15; z <= 20; z += 1) if (clear(x, z)) return [x, z];
     return null;
   });
   assert(open, 'No open ground for the heading check');
@@ -723,7 +723,7 @@ try {
   // Buildings made in code block the player (issue #51); open ground beside them does not
   const walkable = await page.evaluate(() => {
     const at = window.__KAIRO__.isWalkable;
-    return { house: at(28, 1), workshop: at(-2.8, -2.8), cottage: at(2.4, -2.8), spawn: at(-1.2, 2.2), island: at(26.2, 4.3) };
+    return { house: at(84, 3), workshop: at(-8.4, -8.4), cottage: at(7.2, -8.4), spawn: at(-3.6, 6.6), island: at(78.6, 12.9) };
   });
   assert(
     !walkable.house && !walkable.workshop && !walkable.cottage && walkable.spawn && walkable.island,
@@ -748,14 +748,14 @@ try {
     `Unexpected economy state after collect/deliver/upgrade: ${JSON.stringify(afterEco)}`,
   );
 
-  // Verify 3D canvas click on built Township building (plot_town_02 at [2.4, 0.6, -2.8]) opens Township Operations with plot_town_02 selected
+  // Verify 3D canvas click on built Township building (plot_town_02 at [7.2, 1.48, -8.4]) opens Township Operations with plot_town_02 selected
   await page.click('#w-ops-close');
   assert(await page.evaluate(() => document.getElementById('w-ops-panel')?.hidden === true), 'Expected ops panel closed');
   await page.evaluate(() => {
     window.__KAIRO__.travelToIsland('main_city');
     window.__KAIRO__.stepSimulation(2, 0.03);
   });
-  const plot2Pt = await page.evaluate(() => window.__KAIRO__.projectWorldToScreen(2.4, 0.6, -2.8));
+  const plot2Pt = await page.evaluate(() => window.__KAIRO__.projectWorldToScreen(7.2, 1.48, -8.4));
   assert(plot2Pt.visible, 'Expected plot_town_02 visible on screen');
   await page.mouse.click(plot2Pt.x, plot2Pt.y);
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
@@ -888,7 +888,7 @@ try {
     township: window.__KAIRO__.township.getState(),
     rawSave: JSON.parse(localStorage.getItem('kairo_save_v1') || '{}'),
   }));
-  assert(sanitized.saveVersion === 4, 'Expected saveVersion 4');
+  assert(sanitized.saveVersion === 5, 'Expected saveVersion 5');
   assert(sanitized.mode === 'town' && sanitized.character === 'male' && sanitized.islandId === 'main_city' && sanitized.weather === 'sunny', 'Expected invalid enums normalized');
   assert(sanitized.playerPos.every((n) => typeof n === 'number' && Number.isFinite(n)), 'Expected finite position vector');
   assert(sanitized.township.currency === 0 && sanitized.township.reputation === 10, 'Expected currency clamped to 0 and NaN rep fallback to default 10');
@@ -971,9 +971,9 @@ try {
 
   // Bridge & water navigation boundaries + Mode/Character switching
   const navBridge = await page.evaluate(() => ({
-    bridgeWalkable: window.__KAIRO__.isWalkable(21.5, 4.3),
-    channelBlocked: !window.__KAIRO__.isWalkable(21.5, 1.0),
-    islandWalkable: window.__KAIRO__.isWalkable(28.0, 4.3),
+    bridgeWalkable: window.__KAIRO__.isWalkable(64.5, 12.9),
+    channelBlocked: !window.__KAIRO__.isWalkable(64.5, 3),
+    islandWalkable: window.__KAIRO__.isWalkable(84, 12.9),
   }));
   assert(navBridge.bridgeWalkable && navBridge.channelBlocked && navBridge.islandWalkable, `Nav boundary failed: ${JSON.stringify(navBridge)}`);
   results.checks.navigation = navBridge;
@@ -1156,7 +1156,7 @@ try {
     new MutationObserver(() => el.textContent && window.__blockedSaid.push(el.textContent))
       .observe(el, { childList: true, characterData: true, subtree: true });
     // Straight off toward -z, ignoring the walking grid, so something solid is in the way.
-    window.__KAIRO__.walkStraightTo(window.__KAIRO__.playerPos[0], -30);
+    window.__KAIRO__.walkStraightTo(window.__KAIRO__.playerPos[0], -90);
   });
   await mPage.evaluate(() => window.__KAIRO__.stepSimulation(120, 0.05));
   await mPage.screenshot({ path: path.join(OUT, 'walk-blocked-mobile.png') });

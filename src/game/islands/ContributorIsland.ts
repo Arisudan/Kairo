@@ -1,3 +1,4 @@
+import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import * as THREE from 'three';
 import {
   CONTRIBUTOR_PLOTS,
@@ -158,6 +159,11 @@ function buildTownBuildingMesh(buildingId: string): THREE.Group {
 export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHandle {
   const group = new THREE.Group();
   group.name = 'ContributorIslandRoot';
+  // Everything below is laid out at diorama size; the group is enlarged like the city models.
+  group.scale.setScalar(CITY_MODEL_SCALE);
+  group.position.y = worldY(0);
+  /** Plot coordinates are in metres; inside the group they are diorama units. */
+  const local = (metres: number) => metres / CITY_MODEL_SCALE;
 
   // 1. Coastal timber footbridge connecting KAIRO Central (x=18.6) -> Contributor Island (x=24.4) at z=4.3
   const bridgeDeck = makeBox(6.0, 0.18, 1.85, 0xb88b5a, 0.8);
@@ -231,7 +237,7 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
 
   for (const p of CONTRIBUTOR_PLOTS) {
     const pad = makeBox(2.8, 0.05, 2.3, p.houseId === 'plot_contrib_01' ? 0xc7bea9 : 0xb5ad9a, 0.85);
-    pad.position.set(p.position[0], 0.18, p.position[2]);
+    pad.position.set(local(p.position[0]), 0.18, local(p.position[2]));
     pad.name = `PlotPad_${p.houseId}`;
     group.add(pad);
 
@@ -244,7 +250,7 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
         [1.2, 0.95],
       ]) {
         const stake = makeBox(0.1, 0.36, 0.1, 0xc84b31, 0.7);
-        stake.position.set(p.position[0] + ox, 0.34, p.position[2] + oz);
+        stake.position.set(local(p.position[0]) + ox, 0.34, local(p.position[2]) + oz);
         group.add(stake);
       }
     }
@@ -261,7 +267,7 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
   for (const tp of TOWN_PLOTS) {
     const padColor = tp.waterBlocked ? 0x2f6c80 : 0xc5bba6;
     const pad = makeBox(2.3, 0.05, 1.9, padColor, 0.86);
-    pad.position.set(tp.position[0], tp.waterBlocked ? -0.02 : 0.18, tp.position[2]);
+    pad.position.set(local(tp.position[0]), tp.waterBlocked ? -0.02 : 0.18, local(tp.position[2]));
     pad.name = `TownPlotPad_${tp.id}`;
     group.add(pad);
 
@@ -273,7 +279,7 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
         [1.0, 0.8],
       ]) {
         const post = makeBox(0.09, 0.3, 0.09, 0xd99b26, 0.7);
-        post.position.set(tp.position[0] + ox, 0.32, tp.position[2] + oz);
+        post.position.set(local(tp.position[0]) + ox, 0.32, local(tp.position[2]) + oz);
         group.add(post);
       }
     }
@@ -316,7 +322,7 @@ export function buildContributorIsland(scene: THREE.Scene): ContributorIslandHan
       if (!def || def.waterBlocked) return;
       const built = buildTownBuildingMesh(buildingId);
       built.userData.plotId = plotId;
-      built.position.set(def.position[0], def.position[1], def.position[2]);
+      built.position.set(local(def.position[0]), def.position[1], local(def.position[2]));
       group.add(built);
       townPlotMeshes.set(plotId, built);
     },

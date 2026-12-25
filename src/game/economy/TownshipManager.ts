@@ -35,12 +35,12 @@ export type ActionResult = {
 };
 
 export const TOWN_PLOTS: TownPlotDef[] = [
-  { id: 'plot_town_01', label: 'Plot 1 (Town Workshop Pad)', position: [-2.8, 0.16, -2.8] },
-  { id: 'plot_town_02', label: 'Plot 2 (Town Cottage Pad)', position: [2.4, 0.16, -2.8] },
+  { id: 'plot_town_01', label: 'Plot 1 (Town Workshop Pad)', position: [-8.4, 0.16, -8.4] },
+  { id: 'plot_town_02', label: 'Plot 2 (Town Cottage Pad)', position: [7.2, 0.16, -8.4] },
   {
     id: 'plot_water_invalid',
     label: 'Harbour Water Basin',
-    position: [18.5, 0.16, -1.0],
+    position: [55.5, 0.16, -3],
     waterBlocked: true,
     blockedReason: 'Blocked: invalid terrain (open water)',
   },

@@ -17,7 +17,7 @@ export const TOWN_BUILDINGS: BuildingDef[] = [
     name: 'Engineering HQ',
     produces: 'electronics',
     intervalSec: 12,
-    position: new Vector3(0.2, 0.2, -1.6),
+    position: new Vector3(0.6, 0.2, -4.8),
     maxQueue: 4,
   },
   {
@@ -25,7 +25,7 @@ export const TOWN_BUILDINGS: BuildingDef[] = [
     name: 'Transport Depot',
     produces: 'components',
     intervalSec: 14,
-    position: new Vector3(13.5, 0.2, -1.8),
+    position: new Vector3(40.5, 0.2, -5.4),
     maxQueue: 4,
   },
   {
@@ -33,7 +33,7 @@ export const TOWN_BUILDINGS: BuildingDef[] = [
     name: 'Fabrication Workshop',
     produces: 'metal',
     intervalSec: 10,
-    position: new Vector3(-2.4, 0.2, -1.4),
+    position: new Vector3(-7.2, 0.2, -4.2),
     maxQueue: 5,
   },
   {
@@ -41,7 +41,7 @@ export const TOWN_BUILDINGS: BuildingDef[] = [
     name: 'Coastal Harbour Pier',
     produces: 'wood',
     intervalSec: 11,
-    position: new Vector3(11.6, 0.2, 4.6),
+    position: new Vector3(34.8, 0.2, 13.8),
     maxQueue: 4,
   },
 ];
@@ -62,7 +62,7 @@ export class EconomyManager {
     return this.readyQueue[buildingId] ?? 0;
   }
 
-  getNearestBuilding(pos: Vector3, maxDist = 3.2): BuildingDef | null {
+  getNearestBuilding(pos: Vector3, maxDist = 8): BuildingDef | null {
     let best: BuildingDef | null = null;
     let bestD = maxDist;
     for (const b of TOWN_BUILDINGS) {

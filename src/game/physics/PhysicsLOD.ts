@@ -6,9 +6,9 @@ export type SimulationTier = 'near' | 'medium' | 'far' | 'very_far';
  */
 export class PhysicsLOD {
   static getTier(distanceToPlayer: number, isPlayer = false): SimulationTier {
-    if (isPlayer || distanceToPlayer <= 7.5) return 'near';
-    if (distanceToPlayer <= 15.0) return 'medium';
-    if (distanceToPlayer <= 25.0) return 'far';
+    if (isPlayer || distanceToPlayer <= 15) return 'near';
+    if (distanceToPlayer <= 30) return 'medium';
+    if (distanceToPlayer <= 50) return 'far';
     return 'very_far';
   }
 

@@ -1,8 +1,12 @@
+import { VEHICLE_MODEL_SCALE } from '../world/scale.ts';
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { CITY_ROAD_LANES, type RoadLane } from './RoadNetwork';
+
+/** Half width, height and length of a traffic car's collision box; its length runs along z. */
+export const TRAFFIC_HALF_EXTENTS: [number, number, number] = [1.1, 0.8, 2.2];
 
 export type TrafficCar = {
   id: string;
@@ -86,6 +90,7 @@ export class TrafficManager {
       const start = lane.waypoints[s.wpIdx].clone();
       const { group, wheels } = createStylizedCarMesh(s.color, s.kind);
       group.position.copy(start);
+      group.scale.setScalar(VEHICLE_MODEL_SCALE[s.kind]);
       this.group.add(group);
       this.cars.push({
         id: s.id,
@@ -101,7 +106,7 @@ export class TrafficManager {
         vz: 0,
         occupiedByPlayer: false,
       });
-      phys.syncKinematicVehicle(s.id, start.x, start.y + 0.32, start.z, 0);
+      phys.syncKinematicVehicle(s.id, start.x, start.y + 0.9, start.z, 0, TRAFFIC_HALF_EXTENTS);
     }
   }
 
@@ -116,7 +121,7 @@ export class TrafficManager {
     }));
   }
 
-  getNearestAvailable(pos: Vector3, maxDist = 2.6): TrafficCar | null {
+  getNearestAvailable(pos: Vector3, maxDist = 4.5): TrafficCar | null {
     let best: TrafficCar | null = null;
     let bestD = maxDist;
     for (const c of this.cars) {
@@ -142,7 +147,7 @@ export class TrafficManager {
       const dz = target.z - c.position.z;
       const dist = Math.hypot(dx, dz);
 
-      if (dist < 0.35) {
+      if (dist < 0.8) {
         c.wpIdx = (c.wpIdx + 1) % c.lane.waypoints.length;
       } else {
         const dirX = dx / dist;
@@ -151,7 +156,7 @@ export class TrafficManager {
         const pdx = playerPos.x - c.position.x;
         const pdz = playerPos.z - c.position.z;
         const pDist = Math.hypot(pdx, pdz);
-        const ahead = pDist < 2.2 && (pdx * dirX + pdz * dirZ) > 0.4;
+        const ahead = pDist < 5.5 && (pdx * dirX + pdz * dirZ) > 1;
         const spd = ahead ? 0 : c.speed;
 
         c.vx = dirX * spd;
@@ -162,12 +167,12 @@ export class TrafficManager {
         const desiredYaw = Math.atan2(dirX, dirZ);
         const diff = Math.atan2(Math.sin(desiredYaw - c.yaw), Math.cos(desiredYaw - c.yaw));
         c.yaw += diff * (1 - Math.exp(-8 * dt));
-        for (const w of c.wheels) w.rotation.x += spd * dt * 5.0;
+        for (const w of c.wheels) w.rotation.x += (spd * dt * 5.0) / VEHICLE_MODEL_SCALE[c.kind];
       }
 
       c.group.position.copy(c.position);
       c.group.rotation.y = c.yaw;
-      phys.syncKinematicVehicle(c.id, c.position.x, c.position.y + 0.32, c.position.z, c.yaw);
+      phys.syncKinematicVehicle(c.id, c.position.x, c.position.y + 0.9, c.position.z, c.yaw, TRAFFIC_HALF_EXTENTS);
       samples.push({ id: c.id, x: c.position.x, z: c.position.z, vx: c.vx, vz: c.vz });
     }
     return samples;
