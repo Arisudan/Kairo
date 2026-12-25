@@ -14,7 +14,11 @@ Read this before a task and update it after. Section numbers refer to it.
 - [x] Map routes returned as legs (`walk -> ferry -> walk`) with waiting time (none: the boat
       is always at the pier). World menu island entries and Community start guidance to the pier;
       only the debug `travelToIsland` still teleports.
-- [ ] Irregular coastline, sea floor and height changes (`src/data/worldPlan.ts`).
+- [x] Irregular coastline: walkable capes and coves with shallows round both islands
+      (`src/data/worldPlan.ts`, `game/world/land.ts`). The harbour quay and the pier side of
+      the island stay straight.
+- [ ] Sea floor and height changes (hill, dunes, river or canal). Needs walking, physics and
+      navigation to follow ground height, which today is flat.
 - [ ] Chunk streaming (`world/WorldStreamer.ts`) and per-chunk colliders.
 - [ ] 64 m navigation chunks (the A* open list is already a binary heap).
 - [ ] World sizes from section 4 (Central 900 x 640 m, island 520 x 360 m at x = 1260).
