@@ -79,3 +79,77 @@ test('a new path, or dropping the walk, clears the blocked report', () => {
     assert.equal(c.pathBlocked, false);
   }
 });
+
+// A van across the way: the walker is stopped by its face, and only findPath with the boxes gets round it.
+const van = { minX: 1.3, maxX: 3.5, minZ: -2, maxZ: 2 };
+function vanWorld() {
+  let box = van;
+  const inside = (x, z) => box && x > box.minX - 0.27 && x < box.maxX + 0.27 && z > box.minZ - 0.27 && z < box.maxZ + 0.27;
+  return {
+    remove: () => { box = null; },
+    boxes: () => (box ? [box] : []),
+    nav: { findPath: () => [], resolveMovement: (x, z, nx, nz) => (inside(nx, nz) ? [x, z] : [nx, nz]) },
+  };
+}
+
+test('a walk held up by a vehicle is routed round it', () => {
+  const c = walker();
+  const world = vanWorld();
+  c.vehicleBoxes = world.boxes;
+  const asked = [];
+  const nav = {
+    ...world.nav,
+    findPath: (from, to, extra) => {
+      if (!extra) return []; // the other explorer strolling
+      asked.push(extra);
+      return [new Vector3(0.6, 0.16, 2.8), new Vector3(4.2, 0.16, 2.8), to.clone()];
+    },
+  };
+  c.setPath([new Vector3(5, 0.16, 0)]);
+  walk(c, nav, 8);
+  assert.deepEqual(asked, [[van]]);
+  assert.equal(c.pathBlocked, false);
+  assert.ok(Math.hypot(c.position.x - 5, c.position.z) < 0.3, `ended at ${c.position.x}, ${c.position.z}`);
+});
+
+test('with no way round, a walk waits for the vehicle to move and then finishes', () => {
+  const c = walker();
+  const world = vanWorld();
+  c.vehicleBoxes = world.boxes;
+  c.setPath([new Vector3(5, 0.16, 0)]);
+  walk(c, world.nav, 4);
+  assert.equal(c.pathBlocked, false);
+  world.remove();
+  walk(c, world.nav, 4);
+  assert.equal(c.path.length, 0);
+  assert.ok(Math.abs(c.position.x - 5) < 0.3, `ended at ${c.position.x}`);
+});
+
+test('a vehicle that never moves ends the walk in the end', () => {
+  const c = walker();
+  const world = vanWorld();
+  c.vehicleBoxes = world.boxes;
+  c.setPath([new Vector3(5, 0.16, 0)]);
+  walk(c, world.nav, 20);
+  assert.equal(c.path.length, 0);
+  assert.equal(c.pathBlocked, true);
+});
+
+test('the walking grid routes round an extra box, and only when given it', async () => {
+  const { NavigationManager } = await import('../src/game/navigation/NavigationManager.ts');
+  const nav = new NavigationManager();
+  nav.buildFromRoots([]);
+  const from = new Vector3(13.75, 0.16, -4);
+  const to = new Vector3(13.75, 0.16, 6);
+  const parked = { minX: 12.65, maxX: 14.85, minZ: -0.4, maxZ: 4 };
+  assert.equal(nav.findPath(from, to).length, 1, 'clear ground is a straight walk');
+  const route = [from, ...nav.findPath(from, to, [parked])];
+  assert.ok(route.length > 2);
+  assert.ok(route.at(-1).distanceTo(to) < 1e-6);
+  for (let i = 1; i < route.length; i++) {
+    for (let t = 0; t <= 1; t += 0.02) {
+      const { x, z } = route[i - 1].clone().lerp(route[i], t);
+      assert.ok(x < 12.38 || x > 15.12 || z < -0.67 || z > 4.27, `leg ${i} touches the car at ${x}, ${z}`);
+    }
+  }
+});
