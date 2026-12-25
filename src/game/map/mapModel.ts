@@ -68,6 +68,13 @@ export function buildPlaces(
   });
 }
 
+/** An island as somewhere to be guided to: the jetty its ferry lands at. */
+export function islandPlace(islandId: IslandId): MapPlace {
+  const { x, z } = ferryRoute(islandId).to;
+  const { name } = getIslandConfig(islandId);
+  return { id: `island:${islandId}`, name, district: name, islandId, status: 'implemented', x, z };
+}
+
 export function filterPlaces(places: MapPlace[], query: string): MapPlace[] {
   const q = query.trim().toLowerCase();
   if (!q) return places;

@@ -136,3 +136,11 @@ test('replanning from the end of a route says you are there, even for a place in
   // The walker stops a little short of the last waypoint.
   assert.equal(routeOn(nav, { x: end.x + 0.2, z: end.z }, place).status, 'here');
 });
+
+test('guidance to an island leads to where its ferry lands', () => {
+  for (const id of ['main_city', 'contributor_island']) {
+    const place = map.islandPlace(id);
+    assert.equal(place.islandId, id);
+    assert.equal(map.islandAt(place.x), id);
+  }
+});

@@ -51,7 +51,7 @@ import { EconomyManager } from '../economy/EconomyManager';
 import { TOWN_PLOTS, TownshipManager } from '../economy/TownshipManager';
 import { buildContributorIsland } from '../islands/ContributorIsland';
 import { getIslandConfig } from '../islands/IslandRegistry';
-import { islandAt, planRoute, type MapPlace } from '../map/mapModel';
+import { islandAt, islandPlace, planRoute, type MapPlace } from '../map/mapModel';
 import { WorldMap } from '../map/WorldMap';
 import { MissionManager } from '../missions/MissionManager';
 import { NavigationManager } from '../navigation/NavigationManager';
@@ -1011,6 +1011,31 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
   $('w-map-open')?.addEventListener('click', () => worldMap.open());
 
+  // World menu and Community: the way to an island is shown, and the player makes the journey.
+  function guideToIsland(islandId: 'main_city' | 'contributor_island') {
+    const { name } = getIslandConfig(islandId);
+    const town = camMgr.currentMode === 'town';
+    if (!rides.active && islandAt(charCtrl.position.x) === islandId) {
+      guideTo = null;
+      guideEl.hidden = true;
+      if (town) {
+        if (islandId === 'contributor_island') camMgr.focusPoint(390.6, 96.3, 0.55);
+        else camMgr.focusPoint(15, 0.6, 0.5);
+      }
+      bus.emit('toast', { message: `You are on ${name}` });
+      return;
+    }
+    guideTo = islandPlace(islandId);
+    guideEl.hidden = false;
+    if (rides.active) return;
+    const pier = ferryRoute(islandId).from;
+    if (town) {
+      camMgr.focusPoint(pier.x, pier.z, camMgr.isoZoom, false);
+      showDestination(pier.x, pier.z);
+    }
+    bus.emit('toast', { message: `Ferry to ${name}: walk to the pier and press E` });
+  }
+
   // Contextual interaction (E key / Interact button near NPC or marker)
   const promptEl = $('w-prompt');
   let nearestMarker: { el: HTMLButtonElement; anchor: MarkerAnchor; pin: PinData } | null = null;
@@ -1086,7 +1111,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       btn.addEventListener('click', () => {
         toggleWorkMenu(false);
         titleCard?.classList.add('gone');
-        travelToIsland(dest.id);
+        guideToIsland(dest.id);
       });
     }
     for (const m of markerEls) {
@@ -1122,7 +1147,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
   $('w-nav-community')?.addEventListener('click', () => {
     titleCard?.classList.add('gone');
-    travelToIsland('contributor_island');
+    guideToIsland('contributor_island');
   });
 
   // Mode Switch & Character Switch buttons
@@ -1304,6 +1329,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     } else if (blockedFor > 0 && (blockedFor -= dt) <= 0) {
       blockedEl.textContent = '';
     }
+    // An island is reached by setting foot on it; a single place keeps its guidance until dismissed.
+    if (guideTo?.id.startsWith('island:') && !rides.active && islandAt(charCtrl.position.x) === guideTo.islandId) {
+      guideTo = null;
+      guideEl.hidden = true;
+    }
     if (guideTo) {
       // With the sea in between, lead to the ferry pier first.
       const overSea = islandAt(charCtrl.position.x) !== guideTo.islandId;
@@ -1317,7 +1347,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       ];
       const there = away < 6 ? `Arrived at ${guideTo.name}` : `${guideTo.name}: ${Math.round(away)} m ${bearing}`;
       const toPier = away < 4 ? `${guideTo.name}: board the ferry` : `${guideTo.name}: ferry pier ${Math.round(away)} m ${bearing}`;
-      const text = overSea ? toPier : there;
+      const text = rides.active ? `${guideTo.name}: on the ferry` : overSea ? toPier : there;
       if (guideText.textContent !== text) guideText.textContent = text;
     }
 
