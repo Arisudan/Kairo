@@ -372,6 +372,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (e.code === 'KeyC' && camMgr.currentMode === 'adventure') {
       camMgr.cycleThirdPersonPreset();
     }
+    if (e.code === 'KeyV' && camMgr.currentMode === 'adventure') {
+      camMgr.toggleFirstPerson();
+    }
     if (e.code === 'KeyE') {
       handleContextualInteract();
     }
@@ -1194,7 +1197,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     npcMgr.update(dt, nav, charCtrl.position, allVehicles);
     const npcUpdateMs = Number((performance.now() - npcT0).toFixed(2));
 
-    const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders);
+    const needsThirdPerson = vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive';
+    const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders, needsThirdPerson);
+    charCtrl.setBodyHidden(camMgr.isAtEyes(needsThirdPerson));
     envMgr.update(dt, t, clock, lookPt);
     sun.target.position.copy(lookPt);
     sun.position.copy(lookPt).add(new Vector3(36, 52, 28));
@@ -1314,6 +1319,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           return { x: p.x, y: p.y, visible: p.visible };
         },
         get mode() { return camMgr.currentMode; },
+        get firstPerson() { return camMgr.firstPerson; },
         get character() { return charCtrl.gender; },
         get isDriving() { return vehicleCtrl.isDriving; },
         get currency() { return gameState.currency; },
