@@ -1,0 +1,25 @@
+# Progress on the world upgrade
+
+Status against the "KAIRO World Upgrade" master prompt, one phase at a time.
+Read this before a task and update it after. Section numbers refer to that prompt.
+
+## Done
+- Phase 0: drones removed, `CLAUDE.md`, `src/game/world/scale.ts`, `docs/PERF_BASELINE.md`.
+- Phase 1: real-metre scale (some targets are still `todo` in `tests/scale-bounds.test.mjs`).
+
+## Phase 2: islands without a bridge (in progress)
+- [x] Footbridge gone; districts laid out; Contributor Island offshore.
+- [x] Passenger ferry that carries the player both ways (`transport/RideManager.ts`).
+- [ ] Boarding through a door; seat, cabin and outside ride cameras.
+- [ ] Map routes returned as legs (`walk -> ferry -> walk`) with waiting time.
+- [ ] Irregular coastline, sea floor and height changes (`src/data/worldPlan.ts`).
+- [ ] Chunk streaming (`world/WorldStreamer.ts`) and per-chunk colliders.
+- [ ] 64 m navigation chunks and a binary heap for the A* open list.
+- [ ] World sizes from section 4 (Central 900 x 640 m, island 520 x 360 m at x = 1260).
+
+## Placeholders
+- `PLACEHOLDER_Ferry`: built from boxes; needs a shaped Blender model.
+
+## Later phases
+3 roads and vehicles, 4A-4C buildings, 5 transport, 6 greenery, 7 crowds, 8 beach,
+9 characters, 10 polish, 11 Mathikettan Solai. Not audited against the code yet.

@@ -1,7 +1,7 @@
 import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
-import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
+import { buildDistricts, buildFerry, LANDMARKS } from '../world/Districts.ts';
 import {
   AmbientLight,
   Box3,
@@ -61,7 +61,8 @@ import type { NPCController } from '../npcs/NPCController';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { SaveManager } from '../save/SaveManager';
-import { TransportManager } from '../transport/TransportManager';
+import { RideManager } from '../transport/RideManager';
+import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
 import { TrafficManager } from '../vehicles/TrafficManager';
 import { VehicleController } from '../vehicles/VehicleController';
@@ -115,6 +116,16 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const township = new TownshipManager(gameState, save, bus);
   const missions = new MissionManager(save, gameState, bus);
   const transport = new TransportManager();
+  const rides = new RideManager();
+  const ferryBoat = buildFerry();
+  let ferryDestination: 'main_city' | 'contributor_island' = 'contributor_island';
+  /** Moored beside the harbour pier until someone boards it. */
+  const mooredFerry = () => {
+    const [x, z] = ferryRoute('contributor_island').path[0];
+    ferryBoat.position.set(x, 0, z);
+    ferryBoat.rotation.y = 0;
+  };
+  mooredFerry();
   const nav = new NavigationManager();
   const physWorld = new PhysicsWorld();
   const camMgr = new CameraManager();
@@ -308,6 +319,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   trafficMgr.init(physWorld);
   void trafficMgr.loadModels(loader, cleanBase); // not awaited: the placeholders drive until the models arrive
   scene.add(trafficMgr.group);
+  scene.add(ferryBoat);
   scene.add(charCtrl.group);
   scene.add(npcMgr.group);
 
@@ -322,6 +334,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   setMode(save.data.mode);
 
   const setCharacter = async (gender: CharacterGender) => {
+    // Switching swaps places with the partner, who is not on board.
+    if (rides.active) return;
     const btn = $<HTMLButtonElement>('w-char-switch');
     if (btn) btn.disabled = true;
     try {
@@ -407,7 +421,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (e.code === 'KeyE') {
       handleContextualInteract();
     }
-    if (e.code === 'KeyF' && camMgr.currentMode === 'adventure') {
+    if (e.code === 'KeyF' && camMgr.currentMode === 'adventure' && !rides.active) {
       if (vehicleCtrl.isDriving) {
         const exitPos = vehicleCtrl.exit();
         if (exitPos) {
@@ -424,7 +438,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         }
       }
     }
-    if (e.code === 'KeyR' && camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving) {
+    if (e.code === 'KeyR' && camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving && !rides.active) {
       void charCtrl.triggerRagdoll().catch((error) => {
         console.error('Could not initialize ragdoll physics:', error);
         bus.emit('toast', { message: 'Ragdoll physics could not be initialized.' });
@@ -820,6 +834,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   function travelToIsland(islandId: 'main_city' | 'contributor_island') {
     const cfg = getIslandConfig(islandId);
+    if (rides.active) {
+      rides.cancel();
+      charCtrl.alight(charCtrl.position.clone());
+      mooredFerry();
+    }
     save.update({ islandId });
     const badge = $('w-island-name');
     if (badge) badge.textContent = cfg.name;
@@ -993,14 +1012,21 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let nearestMarker: { el: HTMLButtonElement; anchor: MarkerAnchor; pin: PinData } | null = null;
   let nearestNpc: NPCController | null = null;
   function handleContextualInteract() {
+    if (rides.active) {
+      rides.skip();
+      return;
+    }
     if (nearestNpc) {
       charCtrl.triggerInteract();
       openNpcDialogue(nearestNpc);
       return;
     }
     const ferry = transport.getNearestTerminal(charCtrl.position, 4);
-    if (ferry?.to) {
-      travelToIsland(ferry.to);
+    if (ferry?.to && !vehicleCtrl.isDriving && rides.start(ferryRoute(ferry.to))) {
+      ferryDestination = ferry.to;
+      // Look forward over the deck from the stern.
+      const [[ax, az], [bx, bz]] = ferryRoute(ferry.to).path;
+      camMgr.faceHeading(Math.atan2(bx - ax, bz - az));
       return;
     }
     if (nearestMarker) {
@@ -1213,7 +1239,24 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
-    if (vehicleCtrl.isDriving) {
+    const ride = rides.update(dt);
+    if (ride) {
+      ferryBoat.position.set(ride.vehicle.x, 0, ride.vehicle.z);
+      ferryBoat.rotation.y = ride.vehicle.yaw;
+      if (ride.finished) {
+        const cfg = getIslandConfig(ferryDestination);
+        charCtrl.alight(new Vector3(ride.player.x, ride.player.y, ride.player.z));
+        save.update({ islandId: ferryDestination });
+        const badge = $('w-island-name');
+        if (badge) badge.textContent = cfg.name;
+        bus.emit('toast', { message: `Arrived at ${cfg.name}` });
+        // The boat is waiting at the harbour for the next crossing.
+        if (ferryDestination === 'main_city') mooredFerry();
+      } else {
+        charCtrl.ride(dt, ride.player, ride.player.yaw);
+      }
+      charCtrl.updateInactivePartner(dt, nav);
+    } else if (vehicleCtrl.isDriving) {
       const carPos = vehicleCtrl.update(
         dt,
         { throttle: input.forward, steer: input.right, brake: input.jump },
@@ -1286,7 +1329,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const nearCar = camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving
         ? trafficMgr.getNearestAvailable(charCtrl.position, 4.5)
         : null;
-      if (vehicleCtrl.isDriving) {
+      if (rides.active) {
+        promptEl.textContent = `Ferry to ${getIslandConfig(ferryDestination).name} — Press E to skip`;
+        promptEl.classList.add('on');
+      } else if (vehicleCtrl.isDriving) {
         promptEl.textContent = 'Driving — Press F to exit vehicle';
         promptEl.classList.add('on');
       } else if (nearCar && !card?.classList.contains('on')) {
@@ -1360,6 +1406,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get firstPerson() { return camMgr.firstPerson; },
         get character() { return charCtrl.gender; },
         get isDriving() { return vehicleCtrl.isDriving; },
+        get isRiding() { return rides.active; },
         get currency() { return gameState.currency; },
         get reputation() { return gameState.reputation; },
         get timeOfDay() { return Number(clock.timeOfDay.toFixed(2)); },
@@ -1513,11 +1560,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (saveTimer > 1.5) {
       saveTimer = 0;
       const partnerT = charCtrl.getPartnerTransform();
+      // A game saved mid-crossing resumes at the pier it left from.
+      const at = rides.departure ?? charCtrl.position;
       save.update({
         position: [
-          Number(charCtrl.position.x.toFixed(2)),
-          Number(charCtrl.position.y.toFixed(2)),
-          Number(charCtrl.position.z.toFixed(2)),
+          Number(at.x.toFixed(2)),
+          Number(at.y.toFixed(2)),
+          Number(at.z.toFixed(2)),
         ],
         yaw: Number(charCtrl.yaw.toFixed(2)),
         partnerPosition: partnerT.position,

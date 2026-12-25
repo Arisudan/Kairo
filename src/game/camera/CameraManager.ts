@@ -62,6 +62,11 @@ export class CameraManager {
     return this.mode === 'town' ? Math.PI * 0.25 : this.tpYaw;
   }
 
+  /** Turns the follow camera so that it looks along a heading (0 is +z). */
+  faceHeading(heading: number) {
+    this.tpYaw = heading + Math.PI;
+  }
+
   getOverviewZoom(): number {
     return this.coarse ? 0.12 : 0.18;
   }
