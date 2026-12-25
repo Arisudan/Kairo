@@ -687,6 +687,10 @@ try {
   const waterMsg = (await page.textContent('#w-town-validation'))?.trim();
   assert(waterMsg?.includes('invalid terrain'), `Expected invalid terrain message, got: ${waterMsg}`);
 
+  // An occupied plot would hide the new building inside another one (issue #30).
+  const openPlots = await page.evaluate(() => [[-27, -4], [-27, 7]].map(([x, z]) => window.__KAIRO__.isWalkable(x, z)));
+  assert(openPlots.every(Boolean), `Expected both town plots to start as open ground: ${openPlots}`);
+
   await page.selectOption('#w-town-plot-select', 'plot_town_01');
   await page.click('#w-sawmill-btn');
   await page.click('#w-build-workshop-btn');
@@ -723,7 +727,7 @@ try {
   // Buildings made in code block the player (issue #51); open ground beside them does not
   const walkable = await page.evaluate(() => {
     const at = window.__KAIRO__.isWalkable;
-    return { house: at(384, 93), workshop: at(-8.4, -8.4), cottage: at(7.2, -8.4), spawn: at(-3.6, 6.6), island: at(378.6, 102.9) };
+    return { house: at(384, 93), workshop: at(-27, -4), cottage: at(-27, 7), spawn: at(-3.6, 6.6), island: at(378.6, 102.9) };
   });
   assert(
     !walkable.house && !walkable.workshop && !walkable.cottage && walkable.spawn && walkable.island,
@@ -748,14 +752,19 @@ try {
     `Unexpected economy state after collect/deliver/upgrade: ${JSON.stringify(afterEco)}`,
   );
 
-  // Verify 3D canvas click on built Township building (plot_town_02 at [7.2, 1.48, -8.4]) opens Township Operations with plot_town_02 selected
+  // Verify 3D canvas click on built Township building (plot_town_02 at [-27, 1.48, 7]) opens Township Operations with plot_town_02 selected
   await page.click('#w-ops-close');
   assert(await page.evaluate(() => document.getElementById('w-ops-panel')?.hidden === true), 'Expected ops panel closed');
   await page.evaluate(() => {
     window.__KAIRO__.travelToIsland('main_city');
+    window.__KAIRO__.teleportPlayer(-21, 7);
     window.__KAIRO__.stepSimulation(2, 0.03);
   });
-  const plot2Pt = await page.evaluate(() => window.__KAIRO__.projectWorldToScreen(7.2, 1.48, -8.4));
+  // Town View centres on the player when it is entered, not when they are moved.
+  await page.click('#w-mode-adv');
+  await page.click('#w-mode-town');
+  await page.evaluate(() => window.__KAIRO__.stepSimulation(3, 0.03));
+  const plot2Pt = await page.evaluate(() => window.__KAIRO__.projectWorldToScreen(-27, 1.48, 7));
   assert(plot2Pt.visible, 'Expected plot_town_02 visible on screen');
   await page.mouse.click(plot2Pt.x, plot2Pt.y);
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
