@@ -54,3 +54,13 @@ a road bridge to the island, a village district and licensed props, 4A-4C buildi
   (West Line into the tunnel, Island Express and Island Local over the sea, one at a time on the shared block),
   an elevated double-track metro with six stops and four trains, and an interlocked level crossing.
 - Trains are built in code. The linked metro, bench and commuter-train models are not licensed for reuse.
+
+## Crowd, airport operations and backdrop, 26 December 2026
+
+- `crowd/`: about 260 townspeople simulated in a worker with daily routines, reserved workplaces, signal and
+  level-crossing waits and vehicle reactions; drawn with instanced meshes. `data/crowdPlan.ts` places them.
+- Airport: turnaround vehicles at gate B, one aircraft at a time on the runway, runway and approach lights, and
+  security that escorts trespassers off the runway side.
+- Backdrop: shader waves, a noise cloud dome with a sun glow, and instanced grass.
+- Left out for cost: screen-space reflections, ray-marched vapour and volumetrics, anamorphic flare.
+- Open: airport cargo contracts, emergency dispatch, taxiway reservation; delivery runs are in PR #141.

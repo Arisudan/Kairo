@@ -3,7 +3,7 @@ import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings 
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import { WorldStreamer } from '../world/WorldStreamer.ts';
-import {
+import { Color,
   AmbientLight,
   Box3,
   CanvasTexture,
@@ -66,6 +66,7 @@ import { RideManager } from '../transport/RideManager';
 import { Airfield, airSpotAt } from '../transport/Airfield';
 import { Railway } from '../transport/Railway';
 import { Crowd } from '../crowd/Crowd';
+import { addWaves, meadow, skyDome } from '../world/Nature';
 import { AirsideWatch } from '../transport/airside';
 import { buildCrowdGrid } from '../crowd/grid';
 import { Scenery } from '../world/Scenery';
@@ -202,7 +203,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   waterMesh.rotation.x = -Math.PI / 2;
   waterMesh.position.y = -0.32;
   waterMesh.receiveShadow = true;
+  // Waves, clouds and grass all move on the graphics card from these two clocks.
+  const seaTime = { value: 0 };
+  addWaves(waterMat, seaTime);
   scene.add(waterMesh);
+  const sky = skyDome();
+  scene.add(sky);
+  scene.add(meadow(seaTime));
 
   // Point-and-click destination ring
   const ringGeo = new RingGeometry(0.36, 0.56, 24);
@@ -1504,6 +1511,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     streamWorld();
     charCtrl.setBodyHidden(airfield.flying || railway.riding || camMgr.isAtEyes(needsThirdPerson));
     envMgr.update(dt, t, clock, lookPt);
+    // The dome goes with the eye; from above, in Town View, there is no sky to see.
+    sky.visible = camMgr.currentMode === 'adventure';
+    sky.position.copy(charCtrl.position);
+    sky.material.uniforms.uSky.value.copy(scene.background as Color);
+    sky.material.uniforms.uCover.value = envMgr.weather === 'sunny' ? 0.45 : envMgr.weather === 'cloudy' ? 0.68 : 0.8;
+    sky.material.uniforms.uLight.value = clock.isNight ? 0.1 : 1;
+    if (!reduce) sky.material.uniforms.uTime.value = seaTime.value = t;
     sun.target.position.copy(lookPt);
     sun.position.copy(lookPt).add(new Vector3(36, 52, 28));
 
