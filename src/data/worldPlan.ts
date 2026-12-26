@@ -22,7 +22,7 @@ export const COASTLINE: readonly ShorePlan[] = [
     base: -115,
     points: [[-14, 0], [-8, 5], [14, 12], [33, 17], [50, 9], [62, 0]],
   },
-  // Beyond the village, whose land juts out from the west coast.
+  // Beyond the west park, whose land juts out from the west coast.
   {
     island: 'main_city',
     side: 'west',
