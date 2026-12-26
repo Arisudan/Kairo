@@ -12,6 +12,41 @@ const IGNORED_STATIC_PREFIXES = [
   'MARKER_', 'Hangar_Floor', 'Pier_',
 ];
 
+/** One static box collider: its centre and half sizes. */
+export type ColliderBox = { x: number; y: number; z: number; hx: number; hy: number; hz: number };
+
+/**
+ * The boxes to collide with under `roots`. It needs no Rapier, so the city can be measured
+ * before its meshes are batched and before the physics engine has arrived.
+ */
+export function colliderBoxes(roots: Object3D[]): ColliderBox[] {
+  const boxes: ColliderBox[] = [];
+  const box = new Box3();
+  for (const root of roots) {
+    root.updateWorldMatrix(true, true); // the scaled parent may not have rendered yet
+    root.traverse((obj) => {
+      if (!(obj instanceof Mesh)) return;
+      const n = obj.name;
+      if (IGNORED_STATIC_PREFIXES.some((p) => n.startsWith(p))) return;
+
+      box.setFromObject(obj);
+      if (box.max.y < worldY(0.23) || box.min.y > worldY(2.4)) return;
+      const hx = (box.max.x - box.min.x) * 0.5;
+      const hy = (box.max.y - box.min.y) * 0.5;
+      const hz = (box.max.z - box.min.z) * 0.5;
+      if (hx < 0.15 || hy < 0.15 || hz < 0.15 || hx > 15 || hz > 15) return;
+
+      boxes.push({
+        x: (box.min.x + box.max.x) * 0.5,
+        y: (box.min.y + box.max.y) * 0.5,
+        z: (box.min.z + box.max.z) * 0.5,
+        hx, hy, hz,
+      });
+    });
+  }
+  return boxes;
+}
+
 export type RayHit = {
   point: Vector3;
   normal: Vector3;
@@ -53,6 +88,11 @@ export class PhysicsWorld {
 
   /** Build ground plane + static world AABB colliders from city GLB roots. */
   buildStaticFromRoots(roots: Object3D[], groundY = 0.16) {
+    this.buildStatic(colliderBoxes(roots), groundY);
+  }
+
+  /** The same from boxes measured earlier. */
+  buildStatic(boxes: ColliderBox[], groundY = 0.16) {
     if (!this.ready) return;
 
     // Clear previous static colliders
@@ -84,7 +124,7 @@ export class PhysicsWorld {
       sheet.dispose();
     }
 
-    this.staticColliders.push(...this.addBoxColliders(roots));
+    this.staticColliders.push(...this.addColliders(boxes));
   }
 
   /** True for a mound's collider. Walkers follow `terrainHeight` instead of colliding with it. */
@@ -120,33 +160,13 @@ export class PhysicsWorld {
   }
 
   private addBoxColliders(roots: Object3D[]): RAPIER.Collider[] {
-    const added: RAPIER.Collider[] = [];
-    const box = new Box3();
-    for (const root of roots) {
-      root.updateWorldMatrix(true, true); // the scaled parent may not have rendered yet
-      root.traverse((obj) => {
-        if (!(obj instanceof Mesh)) return;
-        const n = obj.name;
-        if (IGNORED_STATIC_PREFIXES.some((p) => n.startsWith(p))) return;
+    return this.addColliders(colliderBoxes(roots));
+  }
 
-        box.setFromObject(obj);
-        if (box.max.y < worldY(0.23) || box.min.y > worldY(2.4)) return;
-        const hx = (box.max.x - box.min.x) * 0.5;
-        const hy = (box.max.y - box.min.y) * 0.5;
-        const hz = (box.max.z - box.min.z) * 0.5;
-        if (hx < 0.15 || hy < 0.15 || hz < 0.15 || hx > 15 || hz > 15) return;
-
-        const cx = (box.min.x + box.max.x) * 0.5;
-        const cy = (box.min.y + box.max.y) * 0.5;
-        const cz = (box.min.z + box.max.z) * 0.5;
-
-        const desc = this.rapier.ColliderDesc.cuboid(hx, hy, hz)
-          .setTranslation(cx, cy, cz)
-          .setFriction(0.75);
-        added.push(this.world.createCollider(desc));
-      });
-    }
-    return added;
+  private addColliders(boxes: ColliderBox[]): RAPIER.Collider[] {
+    return boxes.map(({ x, y, z, hx, hy, hz }) => this.world.createCollider(
+      this.rapier.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.75),
+    ));
   }
 
   /** Register or update a moving kinematic vehicle collider so characters/ragdolls collide physically. */
