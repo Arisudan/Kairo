@@ -60,7 +60,7 @@ import { NPCManager } from '../npcs/NPCManager';
 import { createCardFocus } from './cardFocus';
 import type { NPCController } from '../npcs/NPCController';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
-import { PhysicsWorld } from '../physics/PhysicsWorld';
+import { colliderBoxes, PhysicsWorld } from '../physics/PhysicsWorld';
 import { SaveManager } from '../save/SaveManager';
 import { RideManager } from '../transport/RideManager';
 import { Airfield, airSpotAt } from '../transport/Airfield';
@@ -226,9 +226,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   } catch { /* A malformed local profile must never block loading the game save. */ }
   setBootPhase('Preparing your explorer…');
   const characterReady = charCtrl.init(save.data.character, save.data.position, save.data.yaw, save.data.partnerPosition, save.data.partnerYaw);
-  const physicsReady = physWorld.init();
 
   setBootPhase('Loading the coastal township…');
+  // The north quarter's kit downloads beside the city, not after it.
+  const kitLoad = loader.loadAsync(cleanBase + '/models/district_architecture.glb');
+  kitLoad.catch(() => {}); // handled where it is awaited, below
   const islandRoots = await Promise.all(island.models.map(async (file, i) => {
     setBootPhase('Loading ' + file.replace('.glb', '') + ' (' + (i + 1) + '/' + island.models.length + ')…');
     const gltf = await loader.loadAsync(cleanBase + '/models/' + file, (progress) => {
@@ -268,7 +270,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   // The new quarter north of the city. If its model fails to load, the city still plays.
   let quarter: ReturnType<typeof buildNorthQuarter> | null = null;
   try {
-    const kit = (await loader.loadAsync(cleanBase + '/models/district_architecture.glb')).scene;
+    const kit = (await kitLoad).scene;
     quarter = buildNorthQuarter(scene, kit);
   } catch (error) {
     console.warn('KAIRO: the north quarter could not be loaded', error);
@@ -305,33 +307,48 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
 
   nav.buildFromRoots([...loadedRoots, ...quarterCollision]);
-  setBootPhase('Preparing collision and physics…');
-  await Promise.all([physicsReady, characterReady]);
-  // District colliders are not static: they come and go with their chunks.
-  physWorld.buildStaticFromRoots([...loadedRoots, ...(quarter?.collisionRoots ?? [])], 0.16);
+  await characterReady;
+  // Measured now, while the city meshes are still unbatched. District colliders are not
+  // static: they come and go with their chunks.
+  const staticBoxes = colliderBoxes([...loadedRoots, ...(quarter?.collisionRoots ?? [])]);
   rebuildCollision();
   const streamer = new WorldStreamer(districtsBuilt.chunks, {
     load: (chunk) => physWorld.addChunk(chunk.key, chunk.solids),
     unload: (chunk) => physWorld.removeChunk(chunk.key),
   });
   const streamWorld = () => streamer.update(charCtrl.position.x, charCtrl.position.z, camMgr.currentMode === 'town');
-  streamWorld(); // the ground round a saved position is solid before the first step
-  // Register static/parked vehicle colliders from city models
+  streamWorld();
+  // Find static/parked vehicle colliders from city models
   const vehicleSamples: VehicleSample[] = [];
+  const parked: { id: string; x: number; y: number; z: number; yaw: number }[] = [];
   for (const root of loadedRoots) {
     root.traverse((obj) => {
       if (obj instanceof Group && (obj.name.includes('Car') || obj.name.includes('Van') || obj.name.includes('Rover'))) {
         const wp = new Vector3();
         obj.getWorldPosition(wp);
-        physWorld.syncKinematicVehicle(obj.name, wp.x, wp.y + 0.9, wp.z, obj.rotation.y);
+        parked.push({ id: obj.name, x: wp.x, y: wp.y + 0.9, z: wp.z, yaw: obj.rotation.y });
         vehicleSamples.push({ id: obj.name, x: wp.x, z: wp.z, vx: 0, vz: 0 });
       }
     });
   }
 
 
-  charCtrl.attachPhysics(physWorld);
   unstickPlayer(); // a saved position can now be inside a building
+
+  // Rapier is the largest download, and walking works without it (NavigationManager keeps
+  // the player out of buildings), so it loads once the first frame is on screen.
+  let physicsAttached: Promise<void> | null = null;
+  const attachPhysics = () => physicsAttached ??= physWorld.init().then(() => {
+    physWorld.buildStatic(staticBoxes, 0.16);
+    physWorld.setBuildingRoots(contribIsland.collisionRoots());
+    for (const chunk of districtsBuilt.chunks) {
+      if (streamer.isLoaded(chunk.key)) physWorld.addChunk(chunk.key, chunk.solids);
+    }
+    for (const v of parked) physWorld.syncKinematicVehicle(v.id, v.x, v.y, v.z, v.yaw);
+    charCtrl.attachPhysics(physWorld);
+  }).catch((error) => {
+    console.error('KAIRO: physics could not be loaded; walking continues without it', error);
+  });
   envMgr.registerWorldObjects(quarter ? [...loadedRoots, quarter.group] : loadedRoots);
   batchStaticCityMeshes(loadedRoots);
   trafficMgr.init(physWorld);
@@ -1592,7 +1609,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get ragdollState() { return charCtrl.ragdollState; },
         get clipCount() { return charCtrl.getActiveClipNames().length; },
         get morphTargets() { return charCtrl.getActiveMorphNames(); },
-        triggerRagdoll: () => charCtrl.triggerRagdoll(),
+        triggerRagdoll: () => attachPhysics().then(() => charCtrl.triggerRagdoll()),
         get rawFrameMs() { return Number(frame.rawDtMs.toFixed(1)); },
         get simDtMs() { return Number((frame.dt * 1000).toFixed(1)); },
         get frameMs() { return Number((frame.dt * 1000).toFixed(1)); },
@@ -1756,6 +1773,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         firstRenderSent = true;
         try { performance.mark('kairo:first-scene-render'); } catch {}
         document.dispatchEvent(new CustomEvent('kairo:first-render'));
+        setTimeout(() => void attachPhysics(), 0);
         const warmResidents = () => {
           if (residentsWarmupStarted) return;
           residentsWarmupStarted = true;

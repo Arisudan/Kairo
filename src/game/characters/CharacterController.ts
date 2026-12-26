@@ -138,6 +138,8 @@ export class CharacterController {
       // Capsule collision is essential for play; articulated ragdoll is an optional,
       // separately loaded feature and is created only when the player requests it.
       this.charPhys = new CharacterPhysics(phys, this.position, 0.27, 0.62);
+      // Physics can arrive after the player has already got into a car or onto the ferry.
+      if (this.driving || this.carried) this.charPhys.setEnabled(false);
     }
   }
 
@@ -317,6 +319,7 @@ export class CharacterController {
 
   private driving = false;
   private bodyHidden = false;
+  private carried = false;
 
   /** While driving, the avatar is hidden and its capsule stops blocking the road. */
   /** First-person view hides the explorer's own body. */
@@ -329,6 +332,7 @@ export class CharacterController {
   /** Carried by a vehicle: the avatar stays visible, seated or standing, with its capsule off. */
   ride(dt: number, pos: { x: number; y: number; z: number }, yaw: number, seated = false) {
     this.undoProceduralOffsets();
+    this.carried = true;
     this.charPhys?.setEnabled(false);
     this.clearPath();
     this.sitting = false;
@@ -347,6 +351,7 @@ export class CharacterController {
 
   /** Steps off a ride onto solid ground. */
   alight(pos: Vector3) {
+    this.carried = false;
     this.charPhys?.setEnabled(true);
     this.teleport(pos);
   }

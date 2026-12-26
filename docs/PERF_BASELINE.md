@@ -48,3 +48,17 @@ viewport only with itself.
 
 Smoke-test startup profile after the change (1920x1080, 4x CPU slowdown, 20 Mbps, 100 ms):
 time to first playable 4.9 s cold and 1.6 s warm (median).
+
+## Cold start: physics loaded after the first frame (2026-12-26)
+
+Smoke-test startup profile (same settings as above), five cold boots per build on the same
+machine. Rapier now downloads after the first frame instead of beside the city models, and
+the north quarter's kit downloads beside them instead of after.
+
+| Time to first playable, cold | Before (main 2a365f6) | After |
+| --- | ---: | ---: |
+| Runs (ms) | 5169, 5110, 5073, 5083, 5077 | 4246, 4130, 4156, 4155, 4143 |
+| Bytes before first play | 6,252,790 | 4,608,871 |
+
+For about a second after entry (on this profile) the explorer walks on the navigation
+collision only, and ragdoll input is ignored.
