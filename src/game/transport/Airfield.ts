@@ -1,14 +1,23 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import { BAGGAGE, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import { AirportDressing } from './AirportDressing.ts';
 import { AirportOps, TO_ISLAND, TO_MAINLAND, type FlightState } from './AirportOps.ts';
 
 const GROUND = 0.17;
 type IslandId = 'main_city' | 'contributor_island';
 
 /** Where the player presses E: the desk and gate in the terminal, and beside the plane on the island. */
-export type AirSpot = 'check-in' | 'gate' | 'island';
-export const AIR_SPOTS: Record<AirSpot, { x: number; z: number }> = { 'check-in': CHECK_IN, gate: GATE, island: ISLAND_BOARD };
+export type AirSpot = 'check-in' | 'gate' | 'island' | 'baggage';
+export const AIR_SPOTS: Record<AirSpot, { x: number; z: number }> = { 'check-in': CHECK_IN, gate: GATE, island: ISLAND_BOARD, baggage: BAGGAGE };
+
+/** What the loudspeakers say as each part of a flight begins. */
+const CALLS: Partial<Record<FlightState['phase'], (to: string) => string>> = {
+  pushback: (to) => `Cabin crew, doors closed. Pushing back for ${to}.`,
+  'taxi-out': () => 'Taxiing to runway. Please keep your seat belt fastened.',
+  takeoff: (to) => `Cleared for take-off. Next stop, ${to}.`,
+  landing: (to) => `Ladies and gentlemen, we are now landing at ${to}.`,
+};
 
 export const airSpotAt = (p: { x: number; z: number }, reach = 3): AirSpot | null =>
   (Object.keys(AIR_SPOTS) as AirSpot[]).find((id) => Math.hypot(p.x - AIR_SPOTS[id].x, p.z - AIR_SPOTS[id].z) < reach) ?? null;
@@ -30,6 +39,12 @@ export class Airfield {
   ride: FlightState | null = null;
   /** True once the player holds a boarding pass. */
   checkedIn = false;
+  /** A checked bag is on the carousel. */
+  bagWaiting = false;
+  private bagAboard = false;
+  private readonly dressing = new AirportDressing();
+  private called = '';
+  private readonly calls: string[] = [];
 
   constructor() {
     this.group.name = 'Airfield';
@@ -54,6 +69,8 @@ export class Airfield {
     slab(0xe9e4da, maxX - 0.5, maxX, 2.2, 4.3, minZ + 0.5, maxZ - 0.5);
     for (let x = minX + 2; x < maxX - 3; x += 4) slab(0x35586b, x, x + 2, 2.6, 3.6, maxZ - 0.5, maxZ + 0.06);
     this.group.add(this.roof);
+    this.roof.add(this.dressing.roofSigns);
+    this.group.add(this.dressing.group);
   }
 
   get flying() {
@@ -66,6 +83,12 @@ export class Airfield {
 
   /** Stands the island service at one end, ready to leave. */
   moor(island: IslandId) {
+    // A bag checked for the flight out comes back with the flight home.
+    if (this.trip?.to === 'main_city' && island === 'main_city' && this.bagAboard) {
+      this.bagWaiting = true;
+      this.bagAboard = false;
+      this.calls.push('Your bag is on the carousel in the arrivals hall.');
+    }
     this.trip = null;
     this.ride = null;
     const at = island === 'main_city' ? { x: STANDS[2], z: STAND_Z } : ISLAND_STAND;
@@ -76,8 +99,14 @@ export class Airfield {
   depart(to: IslandId) {
     if (this.trip) return false;
     this.trip = { to, ops: new AirportOps(to === 'contributor_island' ? TO_ISLAND : TO_MAINLAND, false) };
+    this.bagAboard ||= this.checkedIn;
     this.checkedIn = false;
     return true;
+  }
+
+  /** The next announcement not yet heard, or null. */
+  announcement(): string | null {
+    return this.calls.shift() ?? null;
   }
 
   skip() {
@@ -107,6 +136,13 @@ export class Airfield {
     // The scheduled aircraft gives way to the island service, or to the player on foot.
     this.flight = this.ops.update(dt, this.ride ?? person);
     pose(this.flyer, this.flight);
+    const call = this.ride && this.trip ? CALLS[this.ride.phase] : undefined;
+    const key = this.ride ? this.ride.phase : '';
+    if (key !== this.called) {
+      this.called = key;
+      if (call) this.calls.push(call(this.trip!.to === 'main_city' ? 'KAIRO Airport' : 'Contributor Island'));
+    }
+    this.dressing.update(dt, this.flight, this.ride, this.destination, this.bagWaiting);
   }
 }
 

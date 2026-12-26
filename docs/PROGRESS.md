@@ -39,5 +39,6 @@ Read this before a task and update it after. Section numbers refer to it.
 3 roads and vehicles (started: a school bus and a police car drive port - town - airport on
 `TOWN_ROUTE`, both can be driven), airport widened to a 500 m runway with taxiway, gates, tower, hangars
 and a scheduled aircraft flying its round (`data/airportPlan.ts`, `transport/AirportOps.ts`), a walk-in
-terminal (check-in, security, gate C, passengers) and a flight to an airstrip on Contributor Island and back, 4A-4C buildings, 5 transport, 6 greenery, 7 crowds, 8 beach,
+terminal (check-in, security, gate C, passengers) and a flight to an airstrip on Contributor Island and back, four-lane main road with signalled junctions (`traffic/`),
+a road bridge to the island, a village district and licensed props, 4A-4C buildings, 5 transport, 6 greenery, 7 crowds, 8 beach,
 9 characters, 10 polish, 11 Mathikettan Solai. Not audited against the code yet.

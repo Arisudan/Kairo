@@ -27,3 +27,7 @@ export const ISLAND_APRON = { minX: 370, maxX: 414, minZ: 42, maxZ: 81.6 };
 export const ISLAND_STAND = { x: 392, z: 62 };
 /** Where passengers step on and off beside the aircraft. */
 export const ISLAND_BOARD = { x: 383, z: 76 };
+
+/** The baggage carousel in the arrivals corner, and where a passenger takes their bag off it. */
+export const CAROUSEL = { x: -23, z: -160 };
+export const BAGGAGE = { x: -18, z: -160 };

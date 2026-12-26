@@ -52,6 +52,29 @@ export const TOWN_ROUTE: RoadLane = {
 };
 
 /**
+ * The outer lanes of the same road, carried on over the bridge to Contributor Island and back.
+ * Traffic keeps left, so this loop runs round outside `TOWN_ROUTE`.
+ */
+export const BRIDGE_ROUTE: RoadLane = {
+  id: 'lane_bridge_outer',
+  speed: 10,
+  waypoints: rounded([
+    [-40.95, -39.35, 6], // west along the street, then north
+    [-40.95, -146.95, 6],
+    [42, -146.95, 3.7], // turn back short of the bus's turning area
+    [42, -139.35, 3.7],
+    [-33.35, -139.35, 6],
+    [-33.35, -46.95, 6], // east to the port and out over the sea
+    [346.1, -46.95, 8],
+    [346.1, 86.5, 8],
+    [368, 86.5, 3.7], // turn at the island end
+    [368, 94.1, 3.7],
+    [338.5, 94.1, 8],
+    [338.5, -39.35, 8],
+  ], 0.185),
+};
+
+/**
  * Connected two-way road loops spanning Engineering and Robotics districts.
  */
 export const CITY_ROAD_LANES: RoadLane[] = [

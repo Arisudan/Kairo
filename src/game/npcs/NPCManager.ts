@@ -161,6 +161,9 @@ export class NPCManager {
     }
   }
 
+  /** Where residents must wait for a walk signal. */
+  holds: NPCController['holds'] = null;
+
   update(dt: number, nav: NavigationManager, playerPos: Vector3, vehicles: VehicleSample[] = []) {
     if (this.socialEnabled) {
       this.social.update(dt, this.npcs);
@@ -169,6 +172,7 @@ export class NPCManager {
     const before = this.npcs.map((n) => ({ x: n.position.x, z: n.position.z }));
     this.npcs.forEach((npc, i) => {
       const dist = Math.hypot(playerPos.x - npc.position.x, playerPos.z - npc.position.z);
+      npc.holds = this.holds;
       npc.update(dt, nav, before.filter((_, j) => j !== i), dist, playerPos, vehicles);
     });
   }

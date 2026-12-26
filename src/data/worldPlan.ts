@@ -20,8 +20,14 @@ export const COASTLINE: readonly ShorePlan[] = [
     island: 'main_city',
     side: 'west',
     base: -115,
-    points: [[-135, 0], [-118, 14], [-96, 4], [-74, 8], [-52, 18], [-29, 13], [-8, 5], [14, 12],
-      [33, 17], [50, 9], [62, 0]],
+    points: [[-14, 0], [-8, 5], [14, 12], [33, 17], [50, 9], [62, 0]],
+  },
+  // Beyond the village, whose land juts out from the west coast.
+  {
+    island: 'main_city',
+    side: 'west',
+    base: -227,
+    points: [[-126, 0], [-104, 9], [-76, 4], [-48, 11], [-14, 0]],
   },
   {
     island: 'main_city',
@@ -41,8 +47,8 @@ export const COASTLINE: readonly ShorePlan[] = [
     points: [[-115, 0], [-99, 10], [-82, 15], [-63, 7], [-45, 4], [-24, 12], [-3, 16], [17, 9],
       [33, 5], [45, 8], [55.8, 0]],
   },
-  // The island keeps its west shore south of the pier clear, where the ferry comes in.
-  { island: 'contributor_island', side: 'west', points: [[81.6, 0], [86, 4], [92, 5], [99.5, 0]] },
+  // The bridge comes ashore on the island's west side, and south of the pier the ferry does.
+  { island: 'contributor_island', side: 'west', points: [[95.4, 0], [96.6, 3], [98, 5], [99.5, 0]] },
   // Its north side runs straight into the airstrip's apron.
   { island: 'contributor_island', side: 'east', points: [[81.6, 0], [87, 7], [95, 4], [103, 8], [111, 0]] },
   { island: 'contributor_island', side: 'south', points: [[373.2, 0], [381, 5], [390, 9], [399, 4], [406, 6], [411.6, 0]] },

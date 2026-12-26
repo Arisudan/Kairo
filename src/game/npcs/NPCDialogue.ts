@@ -10,6 +10,7 @@ export const NPC_DIALOGUES: Record<string, DialogueEntry> = {
   air_guard: { greeting: 'Security this way.', body: 'Walk through the arch. The gates and the departure lounge are on the other side.' },
   air_passenger: { greeting: 'Off somewhere?', body: 'The island flight boards at gate C, at the far end of the lounge.' },
   air_island: { greeting: 'Welcome to the island strip.', body: 'When you want to fly home, board beside the aircraft.' },
+  town_walker: { greeting: 'Busy road these days!', body: 'Wait for the white walk lamp before you cross. The drivers stop for the red.' },
   eng_lead: {
     greeting: 'Welcome to the Engineering Campus!',
     body: 'Up on the terraced HQ roof is the Survey Planning Deck, where we plan search patterns over the coast.',

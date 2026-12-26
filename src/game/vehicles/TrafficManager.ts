@@ -4,9 +4,13 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { AABB2D } from '../navigation/NavigationManager';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
-import { CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
+import { BRIDGE_ROUTE, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
+import { JUNCTIONS } from '../traffic/junctions';
+import {
+  EW, HARD_BRAKE, laneLengths, linkLane, MODE, MODES, mustStop, SIGNAL, speedFor, STRIDE, type LaneLink,
+} from '../traffic/signals';
 
-export type VehicleKind = 'sedan' | 'hatchback' | 'van' | 'taxi' | 'schoolbus' | 'police';
+export type VehicleKind = 'sedan' | 'hatchback' | 'van' | 'taxi' | 'schoolbus' | 'police' | 'sports' | 'coupe';
 
 type VehicleSpec = {
   name: string;
@@ -24,6 +28,8 @@ export const VEHICLES: Readonly<Record<VehicleKind, VehicleSpec>> = {
   van: { name: 'van', halfExtents: CAR, wheelRadius: 0.39 },
   schoolbus: { name: 'school bus', halfExtents: [1.2, 1.35, 3.75], wheelRadius: 0.42 },
   police: { name: 'police car', halfExtents: CAR, wheelRadius: 0.33 },
+  sports: { name: 'sports car', halfExtents: CAR, wheelRadius: 0.34 },
+  coupe: { name: 'coupé', halfExtents: CAR, wheelRadius: 0.35 },
 };
 
 /** How much further a vehicle's nose is from its middle than a car's. */
@@ -31,6 +37,18 @@ const extraLength = (kind: VehicleKind) => VEHICLES[kind].halfExtents[2] - CAR[2
 
 /** Clear road a driver keeps in front of the bumper. */
 const GAP = 3;
+
+/** Further than this from the player, drivers do not stop for signals. */
+const SIGNAL_RADIUS = 150;
+const PICK_UP = 3.5;
+
+/** Each lane's lengths and its stop lines, worked out once. */
+const plans = new Map<RoadLane, { lengths: number[]; links: LaneLink[] }>();
+function plan(lane: RoadLane) {
+  let found = plans.get(lane);
+  if (!found) plans.set(lane, (found = { lengths: laneLengths(lane.waypoints), links: linkLane(lane.waypoints, JUNCTIONS) }));
+  return found;
+}
 
 /** Moves a vehicle's collision box to where the vehicle is. */
 export function syncVehicleBody(phys: PhysicsWorld, c: Pick<TrafficCar, 'id' | 'kind' | 'position' | 'yaw'>) {
@@ -48,6 +66,10 @@ export type TrafficCar = {
   position: Vector3;
   yaw: number;
   speed: number;
+  /** The speed it is doing now; `speed` is the most it will do. */
+  pace?: number;
+  /** Seconds waited at a signal that has failed. */
+  waited?: number;
   vx: number;
   vz: number;
   occupiedByPlayer: boolean;
@@ -135,6 +157,8 @@ export class TrafficManager {
   readonly group = new Group();
   readonly cars: TrafficCar[] = [];
   private time = 0;
+  /** The signal bytes; without them nobody stops. */
+  signals: Uint8Array | null = null;
 
   init(phys: PhysicsWorld) {
     const specs: { id: string; color: number; kind: TrafficCar['kind']; lane: RoadLane; wpIdx: number }[] = [
@@ -144,6 +168,11 @@ export class TrafficManager {
       // Half the route apart: one starts by the port, the other by the airport.
       { id: 'car_schoolbus', color: 0xf0b429, kind: 'schoolbus', lane: TOWN_ROUTE, wpIdx: TOWN_ROUTE.waypoints.length - 1 },
       { id: 'car_police', color: 0xf5f5f0, kind: 'police', lane: TOWN_ROUTE, wpIdx: Math.floor(TOWN_ROUTE.waypoints.length / 2) },
+      // A quarter of the way apart round the outer lanes and the bridge.
+      ...(['sports', 'coupe', 'sedan', 'van'] as const).map((kind, i) => ({
+        id: `car_bridge_${kind}`, color: [0xc4452f, 0x2c6e7a, 0x7a8699, 0xf0e9d6][i], kind, lane: BRIDGE_ROUTE,
+        wpIdx: Math.floor((BRIDGE_ROUTE.waypoints.length * i) / 4),
+      })),
     ];
 
     for (const s of specs) {
@@ -213,19 +242,49 @@ export class TrafficManager {
     });
   }
 
-  /** Another vehicle close in front on the same lane and going the same way. */
-  private queued(c: TrafficCar): boolean {
+  /** Metres a driver can go before closing up to a vehicle in front, going the same way. */
+  private roomBehindLead(c: TrafficCar): number {
     const dirX = Math.sin(c.yaw);
     const dirZ = Math.cos(c.yaw);
-    return this.cars.some((o) => {
-      if (o === c || o.lane !== c.lane || o.occupiedByPlayer || o.parked) return false;
-      if (Math.cos(o.yaw - c.yaw) < 0.5) return false;
+    let room = Infinity;
+    for (const o of this.cars) {
+      if (o === c || o.occupiedByPlayer || o.parked || Math.cos(o.yaw - c.yaw) < 0.5) continue;
       const dx = o.position.x - c.position.x;
       const dz = o.position.z - c.position.z;
       const ahead = dx * dirX + dz * dirZ;
-      return ahead > 0 && Math.abs(dx * dirZ - dz * dirX) < 2
-        && ahead < VEHICLES[c.kind].halfExtents[2] + VEHICLES[o.kind].halfExtents[2] + GAP;
-    });
+      if (ahead <= 0 || Math.abs(dx * dirZ - dz * dirX) >= 1.8) continue;
+      room = Math.min(room, ahead - VEHICLES[c.kind].halfExtents[2] - VEHICLES[o.kind].halfExtents[2] - GAP);
+    }
+    return room;
+  }
+
+  /** Metres to the nearest stop line the driver has to stop at. */
+  private roomToSignal(c: TrafficCar, dt: number): number {
+    const state = this.signals;
+    if (!state) return Infinity;
+    const { lengths, links } = plan(c.lane);
+    const total = lengths[c.lane.waypoints.length];
+    const target = c.lane.waypoints[c.wpIdx];
+    const along = lengths[c.wpIdx === 0 ? c.lane.waypoints.length : c.wpIdx]
+      - Math.hypot(target.x - c.position.x, target.z - c.position.z);
+    const nose = VEHICLES[c.kind].halfExtents[2];
+    let room = Infinity;
+    for (const link of links) {
+      let gap = (link.stopAt - along - nose + total * 2) % total;
+      if (gap > total - 8) gap -= total; // just past the line
+      if (gap > 40) continue;
+      const base = link.junction * STRIDE;
+      if (state[base + MODE] === MODES.FAULT) {
+        // A failed signal is a stop sign: wait a second at the line, then go.
+        if (gap < -0.3 || (c.waited ?? 0) > 1) continue;
+        if (gap < 0.6 && (c.pace ?? 0) < 0.1) c.waited = (c.waited ?? 0) + dt;
+      } else {
+        c.waited = 0;
+        if (!mustStop(state[base + EW + link.group] ?? SIGNAL.RED, gap, c.pace ?? 0)) continue;
+      }
+      room = Math.min(room, gap);
+    }
+    return room;
   }
 
   update(dt: number, phys: PhysicsWorld, playerPos: Vector3): VehicleSample[] {
@@ -252,7 +311,13 @@ export class TrafficManager {
         const pdz = playerPos.z - c.position.z;
         const pDist = Math.hypot(pdx, pdz);
         const ahead = pDist < 5.5 + extraLength(c.kind) && (pdx * dirX + pdz * dirZ) > 1;
-        const spd = ahead || this.queued(c) ? 0 : c.speed;
+        const near = pDist < SIGNAL_RADIUS;
+        const room = Math.min(this.roomBehindLead(c), near ? this.roomToSignal(c, dt) : Infinity);
+        const wanted = ahead ? 0 : speedFor(room, c.speed);
+        // Pulls away gently and brakes as hard as it has to; it stops dead for someone in the road.
+        const pace = c.pace ?? c.speed;
+        const spd = ahead ? 0 : wanted > pace ? Math.min(wanted, pace + PICK_UP * dt) : Math.max(wanted, pace - HARD_BRAKE * dt);
+        c.pace = spd;
 
         c.vx = dirX * spd;
         c.vz = dirZ * spd;

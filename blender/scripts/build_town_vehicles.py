@@ -1,4 +1,4 @@
-"""Original school bus and police car -> public/models/vehicles/{schoolbus,police}.glb.
+"""Original school bus, police car and two sports cars -> public/models/vehicles/*.glb.
 
 Run from the repo root (Blender 4.2):
     blender -b --factory-startup -P blender/scripts/build_town_vehicles.py
@@ -393,5 +393,58 @@ def police_car():
     export("police")
 
 
+def sports_car(name, body_hex, wing):
+    """A low two-seater of our own; `wing` adds wide arches and a rear wing."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    paint = material("Sport_Paint", body_hex, 0.28, 0.25)
+    glass = material("Sport_Glass", "1d2a36", 0.08, 0.3)
+    dark = material("Sport_Carbon", "1c1f23", 0.6)
+    steel = material("Sport_Hub", "c9ced1", 0.3, 0.7)
+    lamp = material("Sport_Lamp", "fff3c9", 0.2, glow=0.8)
+    tail = material("Sport_Tail", "e0303a", 0.3, glow=0.7)
+    m = Model([paint, glass, dark, steel, lamp, tail])
+    half, front, rear = 0.93 if wing else 0.91, -2.20, 2.15
+    axle_f, axle_r, r = -1.38, 1.30, 0.35 if wing else 0.34
+    sill = 0.20
+    m.profile([(front, 0.24), *arch(axle_f, r, 0.43, sill), *arch(axle_r, r, 0.43, sill), (rear, 0.32),
+               (rear + 0.03, 0.74), (rear - 0.20, 0.86), (1.05, 0.90), (-0.70, 0.78), (-1.55, 0.66),
+               (front + 0.12, 0.46), (front - 0.02, 0.34)], half, paint, 0.07, top_half=half - 0.09, segments=2)
+    m.box(-0.66, 0.66, front + 0.15, rear - 0.15, 0.16, 0.55, dark)
+    # Cabin, well back and narrow at the top.
+    m.profile([(-0.72, 0.76), (-0.02, 1.17), (0.62, 1.16), (1.45, 0.86)], 0.76, glass, 0.03, top_half=0.52)
+    m.profile([(-0.05, 1.15), (0.02, 1.20), (0.58, 1.19), (0.72, 1.13)], 0.54, paint, 0.02)
+    for s in (-1, 1):
+        for cy in (axle_f, axle_r):
+            inner, outer = arch(cy, r, 0.425, sill), arch(cy, r, 0.52 if wing else 0.47, sill)
+            for i in range(len(inner) - 1):
+                ring = [inner[i], outer[i], outer[i + 1], inner[i + 1]]
+                m.loft([[(s * (half + d), y, z) for y, z in ring] for d in (-0.04, 0.05 if wing else 0.012)], dark)
+        m.box(*sorted((s * 0.84, s * (half + 0.012))), -0.85, 0.85, 0.19, 0.30, dark, 0.02)     # skirt
+        m.box(*sorted((s * 0.86, s * (half + 0.006))), 0.35, 0.82, 0.40, 0.62, dark, 0.02)      # side intake
+        m.box(*sorted((s * 0.80, s * 1.02)), -0.62, -0.50, 0.82, 0.92, paint, 0.03)              # mirror
+        m.box(*sorted((s * 0.36, s * 0.80)), front - 0.015, front + 0.16, 0.45, 0.52, lamp, 0.015)
+        m.box(*sorted((s * 0.30, s * 0.82)), rear - 0.02, rear + 0.05, 0.62, 0.68, tail, 0.012)
+    m.box(-0.80, 0.80, front - 0.09, front + 0.18, 0.18, 0.27, dark, 0.03)                        # splitter
+    m.box(-0.46, 0.46, front - 0.03, front + 0.06, 0.28, 0.40, dark, 0.02)
+    m.box(-0.72, 0.72, rear - 0.12, rear + 0.08, 0.20, 0.40, dark, 0.03)                          # diffuser
+    for x in (-0.45, -0.25, 0.25, 0.45):
+        m.box(x - 0.015, x + 0.015, rear - 0.05, rear + 0.14, 0.17, 0.34, dark)
+    for x in (-0.12, 0.12):
+        m.box(x - 0.07, x + 0.07, rear + 0.04, rear + 0.11, 0.42, 0.53, steel, 0.02)              # exhausts
+    if wing:
+        for x in (-0.55, 0.55):
+            m.box(x - 0.025, x + 0.025, rear - 0.34, rear - 0.22, 0.82, 1.14, dark)
+        m.box(-0.92, 0.92, rear - 0.42, rear - 0.12, 1.14, 1.19, dark, 0.015)
+        for s in (-1, 1):
+            m.box(*sorted((s * 0.90, s * 0.94)), rear - 0.46, rear - 0.08, 1.07, 1.24, paint, 0.01)
+    else:
+        m.box(-0.80, 0.80, rear - 0.16, rear + 0.04, 0.85, 0.90, dark, 0.012)                     # lip spoiler
+    m.object("Body")
+    wheels(r, 0.30 if wing else 0.26, 0.80, axle_f, axle_r, dark, steel, dark)
+    export(name)
+
+
 school_bus()
 police_car()
+sports_car("sports", "c4271f", False)
+sports_car("coupe", "1f6f8b", True)

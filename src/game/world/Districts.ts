@@ -22,9 +22,11 @@ import {
   type Land,
 } from './land.ts';
 import {
-  APRON, BENCHES, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
+  APRON, BENCHES, CAROUSEL, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
   STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
 } from '../../data/airportPlan.ts';
+import { BRIDGE, VILLAGE_LAND } from './land.ts';
+import { PARKED_BIKES, TREES, VILLAGE_SOLIDS } from '../../data/sceneryPlan.ts';
 import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportManager.ts';
 
 /**
@@ -46,19 +48,19 @@ import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from 
 
 /** Roads, as the areas they cover. */
 export const DISTRICT_ROADS: Land[] = [
-  { minX: -105, maxX: -16, minZ: -46, maxZ: -40.3 }, // west, past the hospital
-  { minX: 72, maxX: 160, minZ: -46, maxZ: -40.3 }, // east, into the port
-  { minX: -40, maxX: -34.3, minZ: -146, maxZ: -46 }, // north, over the level crossing
-  { minX: -34.3, maxX: 44, minZ: -146, maxZ: -140.3 }, // airport forecourt
+  { minX: -119, maxX: -16, minZ: -48.25, maxZ: -38.05 }, // west, past the hospital to the village
+  { minX: 72, maxX: 170, minZ: -48.25, maxZ: -38.05 }, // east, through the port to the bridge
+  { minX: -42.25, maxX: -32.05, minZ: -148.25, maxZ: -48.25 }, // north, over the level crossing
+  { minX: -32.05, maxX: 44, minZ: -148.25, maxZ: -138.05 }, // airport forecourt
 ];
 
-/** Plain asphalt without a centre line: turning areas for the bus, and widened inner corners. */
+/** Plain asphalt without markings: turning areas, junction mouths and widened inner corners. */
 export const ROAD_PADS: Land[] = [
-  { minX: 97.5, maxX: 118, minZ: -40.3, maxZ: -26 }, // port
-  { minX: 97.5, maxX: 118, minZ: -48.5, maxZ: -46 },
+  { minX: 97.5, maxX: 118, minZ: -38.05, maxZ: -26 }, // port
   { minX: 44, maxX: 63.5, minZ: -151, maxZ: -130.5 }, // airport
-  { minX: -34.3, maxX: -29.5, minZ: -50.8, maxZ: -46 },
-  { minX: -34.3, maxX: -29.5, minZ: -140.3, maxZ: -135.5 },
+  { minX: -42.25, maxX: -32.05, minZ: -38.05, maxZ: -33 }, // the hospital car park's way in
+  { minX: -32.05, maxX: -27.25, minZ: -53.05, maxZ: -48.25 },
+  { minX: -32.05, maxX: -27.25, minZ: -138.05, maxZ: -133.25 },
 ];
 
 /** Solid things, as footprints with a height. The walker, cars and camera stay outside them. */
@@ -178,15 +180,21 @@ function ground(kit: Kit, land: Land, surface: number) {
   kit.box(surface, land.minX, land.maxX, 0.1, GROUND, land.minZ, land.maxZ);
 }
 
+/** A road; wide ones have two lanes each way, with a double line down the middle. */
 function road(kit: Kit, a: Land) {
   kit.flat(0x4a4d52, a, 0.185);
   const along = a.maxX - a.minX > a.maxZ - a.minZ;
   const from = along ? a.minX : a.minZ;
   const to = along ? a.maxX : a.maxZ;
   const mid = along ? (a.minZ + a.maxZ) / 2 : (a.minX + a.maxX) / 2;
+  const line = (color: number, offset: number, start: number, end: number, width: number) => {
+    const c = mid + offset;
+    if (along) kit.box(color, start, end, 0.185, 0.195, c - width / 2, c + width / 2);
+    else kit.box(color, c - width / 2, c + width / 2, 0.185, 0.195, start, end);
+  };
+  for (const offset of [-0.22, 0.22]) line(0xe6b832, offset, from, to, 0.14);
   for (let at = from + 2; at + 2.4 < to; at += 6) {
-    if (along) kit.box(0xe6b832, at, at + 2.4, 0.185, 0.195, mid - 0.15, mid + 0.15);
-    else kit.box(0xe6b832, mid - 0.15, mid + 0.15, 0.185, 0.195, at, at + 2.4);
+    for (const offset of [-2.55, 2.55]) line(0xf0e9d6, offset, at, at + 2.4, 0.14);
   }
 }
 
@@ -219,7 +227,7 @@ function hospital(kit: Kit) {
   viewpoint(kit);
   kit.building('BLD_Pharmacy', 0xcfe3d4, 0x3f7d3a, -70, -56, -62, -52, 1);
   kit.door(-63, -52, 1);
-  for (const x of [-100, -86, -56, -44, -30]) kit.palm(x, -38);
+  for (const x of [-100, -86, -56, -46, -28]) kit.palm(x, -35.5);
 }
 
 /** The park hill with an open stone pavilion on its crest. */
@@ -243,7 +251,7 @@ function railway(kit: Kit) {
   // Track bed, sleepers and rails run the width of the mainland.
   kit.flat(0x6f6a61, { minX: -113, maxX: 168, minZ: -115, maxZ: -109 }, 0.17);
   for (let x = -112; x < 168; x += 1.2) {
-    if (x > -41 && x < -34) continue; // the level crossing is flush
+    if (x > -43 && x < -31) continue; // the level crossing is flush
     kit.box(0x5a4330, x, x + 0.35, 0.17, 0.21, -113.6, -110.4);
   }
   for (const z of [-112.9, -111.1]) kit.box(0x55595e, -113, 168, 0.19, 0.27, z - 0.06, z + 0.06);
@@ -272,7 +280,7 @@ function railway(kit: Kit) {
     kit.solid('PROP_Train', x, x + 12, -113.4, -110.6, 3.6);
   }
   // Level crossing barriers, raised.
-  for (const x of [-41.2, -33.1]) {
+  for (const x of [-43.1, -31.2]) {
     for (const z of [-116.5, -107.5]) {
       kit.post(0x33373d, x, z, GROUND, 1.3, 0.14);
       kit.box(0xc4452f, x - 0.08, x + 0.08, 1.3, 4.6, z - 0.08, z + 0.08);
@@ -372,10 +380,13 @@ function terminal(kit: Kit) {
   kit.box(dark, DESK.minX, DESK.maxX, GROUND, 0.6, DESK.minZ - 2.2, DESK.minZ - 1.4);
   kit.solid('PROP_CheckIn', DESK.minX, DESK.maxX, DESK.minZ, DESK.maxZ, 1.3);
   kit.solid('PROP_BaggageBelt', DESK.minX, DESK.maxX, DESK.minZ - 2.2, DESK.minZ - 1.4, 0.6);
-  // Departures board over the desk.
-  kit.box(dark, DESK.minX + 2, DESK.maxX - 2, 2.6, 4, DESK.minZ - 2.6, DESK.minZ - 2.45);
-  for (const x of [DESK.minX + 2.2, DESK.maxX - 2.2]) kit.post(dark, x, DESK.minZ - 2.52, GROUND, 2.6, 0.08);
-  for (let row = 0; row < 3; row++) kit.box(0xffc95c, DESK.minX + 2.4, DESK.maxX - 3, 2.85 + row * 0.35, 3 + row * 0.35, DESK.minZ - 2.45, DESK.minZ - 2.43);
+  // Frame of the departures board over the desk; `AirportDressing` letters it.
+  kit.box(dark, DESK.minX + 0.4, DESK.maxX - 0.4, 2.5, 5.3, DESK.minZ - 2.6, DESK.minZ - 2.45);
+  for (const x of [DESK.minX + 0.6, DESK.maxX - 0.6]) kit.post(dark, x, DESK.minZ - 2.52, GROUND, 2.6, 0.08);
+  // Baggage carousel in the arrivals corner.
+  kit.box(0x55606a, CAROUSEL.x - 3.8, CAROUSEL.x + 3.8, GROUND, 0.7, CAROUSEL.z - 2.2, CAROUSEL.z + 2.2);
+  kit.box(dark, CAROUSEL.x - 2.2, CAROUSEL.x + 2.2, 0.7, 1.2, CAROUSEL.z - 0.7, CAROUSEL.z + 0.7);
+  kit.solid('PROP_Carousel', CAROUSEL.x - 3.8, CAROUSEL.x + 3.8, CAROUSEL.z - 2.2, CAROUSEL.z + 2.2, 0.7);
   for (const b of BENCHES) {
     kit.box(dark, b.x - 2.4, b.x + 2.4, GROUND, 0.55, b.z - 0.15, b.z + 0.15);
     for (let x = b.x - 2.4; x < b.x + 2; x += 1) {
@@ -408,6 +419,60 @@ function airstrip(kit: Kit) {
   kit.solid('PROP_Shelter', x - 7.6, x - 4.4, z - 0.5, z + 0.5, 0.7);
   kit.post(0x33373d, 440, 48, GROUND, 6, 0.1);
   kit.add(0xe07b2a, new ConeGeometry(0.5, 2.6, 8).rotateZ(-Math.PI / 2).translate(441.4, 5.8, 48));
+}
+
+/** The road bridge to Contributor Island: deck, piers, rails and two cable towers. */
+function bridge(kit: Kit) {
+  const deck = 0x4a4d52, concrete = 0xc9c6bd, rail = 0x2c6e7a, tower = 0xc4452f;
+  BRIDGE.forEach((span, i) => {
+    kit.box(concrete, span.minX, span.maxX, -0.5, 0.17, span.minZ, span.maxZ);
+    kit.flat(deck, span, 0.185);
+    const along = span.maxX - span.minX > span.maxZ - span.minZ;
+    const [from, to] = along ? [span.minX, span.maxX] : [span.minZ, span.maxZ];
+    const [low, high] = along ? [span.minZ, span.maxZ] : [span.minX, span.maxX];
+    // Piers down into the sea.
+    for (let at = from + 10; at < to - 4; at += 18) {
+      if (along) kit.box(concrete, at - 0.9, at + 0.9, -4, -0.5, low + 1.5, high - 1.5);
+      else kit.box(concrete, low + 1.5, high - 1.5, -4, -0.5, at - 0.9, at + 0.9);
+    }
+    // Rails down both sides, stopping short of the corners so the road can turn.
+    const gap = [[0, 0], [10.2, 10.2], [10.2, 0]][i];
+    for (const [side, a, b] of [[low, from, to - (i === 0 ? 0.2 : 0)], [high, from, to]]) {
+      const start = a + (i === 1 ? (side === low ? gap[0] : 0) : i === 2 ? 0 : 0);
+      const end = b - (i === 0 && side === high ? gap[0] : i === 1 && side === high ? gap[1] : 0);
+      if (along) {
+        kit.box(rail, start, end, 1, 1.12, side - 0.08, side + 0.08);
+        for (let at = start; at <= end; at += 3) kit.post(rail, at, side, GROUND, 1.06, 0.07, 5);
+      } else {
+        kit.box(rail, side - 0.08, side + 0.08, 1, 1.12, start, end);
+        for (let at = start; at <= end; at += 3) kit.post(rail, side, at, GROUND, 1.06, 0.07, 5);
+      }
+    }
+  });
+  // Cable towers over the long span, outside the roadway.
+  const long = BRIDGE[0];
+  const top = 26;
+  for (const x of [215, 300]) {
+    for (const z of [long.minZ - 0.8, long.maxZ + 0.8]) {
+      kit.box(tower, x - 0.6, x + 0.6, -4, top, z - 0.5, z + 0.5);
+      for (let reach = 7; reach <= 42; reach += 7) {
+        for (const dir of [-1, 1]) {
+          const length = Math.hypot(reach, top - 2);
+          kit.add(0xd5d9dc, new BoxGeometry(length, 0.12, 0.12).rotateZ(-dir * Math.atan2(top - 2, reach))
+            .translate(x + (dir * reach) / 2, (top + 2) / 2 - 0.5, z));
+        }
+      }
+    }
+    kit.box(tower, x - 0.6, x + 0.6, top - 1.5, top, long.minZ - 0.8, long.maxZ + 0.8);
+  }
+}
+
+/** Ground and collision for the licensed props; `Scenery.ts` draws them once they load. */
+function scenery(kit: Kit) {
+  ground(kit, VILLAGE_LAND, 0x9c8f78);
+  for (const r of VILLAGE_SOLIDS) kit.solid('BLD_Village', r.minX, r.maxX, r.minZ, r.maxZ, 2.6);
+  for (const [x, z] of Object.values(TREES).flat()) kit.solid('PROP_Tree', x - 0.3, x + 0.3, z - 0.3, z + 0.3, 3);
+  for (const [x, z] of PARKED_BIKES) kit.solid('PROP_Bike', x - 0.5, x + 0.5, z - 0.5, z + 0.5, 1.2);
 }
 
 function airport(kit: Kit) {
@@ -605,6 +670,8 @@ const DISTRICTS: District[] = [
   { name: 'RailwayDistrict', build: railway },
   { name: 'AirportDistrict', build: airport },
   { name: 'IslandAirstrip', build: airstrip },
+  { name: 'Bridge', build: bridge },
+  { name: 'Scenery', build: scenery },
   { name: 'BeachDistrict', build: beach },
   { name: 'PortDistrict', build: port },
   { name: 'Harbour', build: harbour },
