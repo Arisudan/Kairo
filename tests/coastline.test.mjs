@@ -78,12 +78,12 @@ test('the ferry stays at sea between the two berths', () => {
 test('the navigation grid opens exactly the cells that are on land', () => {
   const bare = new NavigationManager();
   bare.buildFromRoots([]);
-  const { blocked, cols, rows, minX, minZ, cellSize } = bare; // private only to TypeScript
+  const { cols, rows, originX, originZ } = bare; // private only to TypeScript
   let wrong = 0;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const land = isOnLand(minX + (c + 0.5) * cellSize, minZ + (r + 0.5) * cellSize, 0.24);
-      if (Boolean(blocked[r * cols + c]) === land) wrong++;
+      const land = isOnLand(originX + (c + 0.5) * 0.5, originZ + (r + 0.5) * 0.5, 0.28);
+      if (bare.cellBlocked(c, r) === land) wrong++;
     }
   }
   assert.ok(cols * rows > 0);
