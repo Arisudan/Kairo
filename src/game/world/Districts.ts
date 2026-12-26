@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  Color,
   ConeGeometry,
   CylinderGeometry,
   Float32BufferAttribute,
@@ -21,6 +22,7 @@ import {
   shorePoint,
   type Land,
 } from './land.ts';
+import { chunkKey, type Chunk } from './WorldStreamer.ts';
 import {
   APRON, BENCHES, CAROUSEL, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
   STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
@@ -64,11 +66,13 @@ export const ROAD_PADS: Land[] = [
 ];
 
 /** Solid things, as footprints with a height. The walker, cars and camera stay outside them. */
-export type Solid = { name: string; minX: number; maxX: number; minZ: number; maxZ: number; height: number };
+export type Solid = { name: string; minX: number; maxX: number; minZ: number; maxZ: number; height: number; color?: number };
 
 /** Largest side of one collision box; navigation and physics skip anything bigger. */
 const HULL = 28;
 const GROUND = 0.155;
+/** Parts no higher than this are ground, which stays when its chunk is far away. */
+const GROUND_TOP = 0.35;
 
 type District = {
   name: string;
@@ -77,7 +81,7 @@ type District = {
 
 /** Collects coloured parts and merges them into one mesh per colour. */
 class Kit {
-  private parts = new Map<number, BufferGeometry[]>();
+  readonly parts = new Map<number, BufferGeometry[]>();
   readonly solids: Solid[] = [];
 
   add(color: number, geometry: BufferGeometry) {
@@ -102,8 +106,8 @@ class Kit {
     this.add(color, new CylinderGeometry(radius, radius, y1 - y0, sides).translate(x, (y0 + y1) / 2, z));
   }
 
-  solid(name: string, minX: number, maxX: number, minZ: number, maxZ: number, height: number) {
-    this.solids.push({ name, minX, maxX, minZ, maxZ, height });
+  solid(name: string, minX: number, maxX: number, minZ: number, maxZ: number, height: number, color?: number) {
+    this.solids.push({ name, minX, maxX, minZ, maxZ, height, color });
   }
 
   /** A walled building: body, roof edge and rows of windows on all four sides. */
@@ -122,7 +126,7 @@ class Kit {
         this.box(0x35586b, maxX, maxX + 0.06, y, y + 1.5, z, z + 1.4);
       }
     }
-    this.solid(name, minX, maxX, minZ, maxZ, top);
+    this.solid(name, minX, maxX, minZ, maxZ, top, color);
   }
 
   door(x: number, z: number, facing: 1 | -1, width = 2.4) {
@@ -677,12 +681,41 @@ const DISTRICTS: District[] = [
   { name: 'Harbour', build: harbour },
 ];
 
-/** Builds the outer districts. Returns what blocks movement and what the camera stays out of. */
+/** One material for all district parts: each vertex carries its own colour. */
+const painted = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+/** Colour of a silhouette whose building did not name one. */
+const FAR_GREY = 0xb9b6ae;
+
+function paint(geometry: BufferGeometry, color: number): BufferGeometry {
+  // Parts merge across colours, so all must carry the same attributes; the material has no map.
+  geometry.deleteAttribute('uv');
+  const { r, g, b } = new Color(color);
+  const count = geometry.getAttribute('position').count;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  return geometry;
+}
+
+function merged(name: string, geometries: BufferGeometry[], shadows: boolean): Mesh {
+  const mesh = new Mesh(mergeGeometries(geometries), painted);
+  geometries.forEach((g) => g.dispose());
+  mesh.name = name;
+  mesh.receiveShadow = shadows;
+  mesh.castShadow = shadows;
+  return mesh;
+}
+
+/**
+ * Builds the outer districts. Returns what blocks movement and what the camera stays out of,
+ * and the chunks a `WorldStreamer` shows and hides: everything raised above the ground.
+ */
 export function buildDistricts(scene: Object3D): {
   group: Group;
   solids: Solid[];
   collisionRoots: Object3D[];
   cameraRoots: Object3D[];
+  chunks: Chunk<Mesh>[];
 } {
   const group = new Group();
   group.name = 'OuterDistricts';
@@ -690,6 +723,7 @@ export function buildDistricts(scene: Object3D): {
   collision.name = 'DistrictCollision';
   const solids: Solid[] = [];
   const hidden = new MeshStandardMaterial();
+  const raised = new Map<string, BufferGeometry[]>();
   for (const district of DISTRICTS) {
     const kit = new Kit();
     district.build(kit);
@@ -702,12 +736,53 @@ export function buildDistricts(scene: Object3D): {
       if (ROAD_PADS.includes(r)) kit.flat(0x4a4d52, r, 0.185);
       else road(kit, r);
     }
-    const part = new Group();
-    part.name = district.name;
-    part.add(...kit.meshes());
-    group.add(part);
+    const flat: BufferGeometry[] = [];
+    for (const [color, geometries] of kit.parts) {
+      for (const geometry of geometries) {
+        paint(geometry, color);
+        geometry.computeBoundingBox();
+        const { min, max } = geometry.boundingBox!;
+        if (max.y <= GROUND_TOP) {
+          flat.push(geometry);
+          continue;
+        }
+        const key = chunkKey((min.x + max.x) / 2, (min.z + max.z) / 2);
+        const list = raised.get(key) ?? [];
+        list.push(geometry);
+        raised.set(key, list);
+      }
+    }
+    if (flat.length) group.add(merged(district.name, flat, true));
     solids.push(...kit.solids);
   }
+
+  const chunks = new Map<string, Chunk<Mesh>>();
+  const chunkAt = (key: string): Chunk<Mesh> => {
+    let chunk = chunks.get(key);
+    if (!chunk) {
+      const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+      chunk = { key, bounds, detail: null, silhouette: null, solids: [] };
+      chunks.set(key, chunk);
+    }
+    return chunk;
+  };
+  const cover = ({ bounds }: Chunk, minX: number, maxX: number, minZ: number, maxZ: number) => {
+    bounds.minX = Math.min(bounds.minX, minX);
+    bounds.maxX = Math.max(bounds.maxX, maxX);
+    bounds.minZ = Math.min(bounds.minZ, minZ);
+    bounds.maxZ = Math.max(bounds.maxZ, maxZ);
+  };
+  for (const [key, geometries] of raised) {
+    const mesh = merged(`Chunk_${key}`, geometries, true);
+    mesh.geometry.computeBoundingBox();
+    const { min, max } = mesh.geometry.boundingBox!;
+    const chunk = chunkAt(key);
+    cover(chunk, min.x, max.x, min.z, max.z);
+    chunk.detail = mesh;
+    group.add(mesh);
+  }
+
+  const far = new Map<string, BufferGeometry[]>();
   for (const s of solids) {
     // Split large footprints into boxes that navigation and physics will take.
     const nx = Math.ceil((s.maxX - s.minX) / HULL);
@@ -721,13 +796,31 @@ export function buildDistricts(scene: Object3D): {
         hull.name = s.name;
         hull.visible = false;
         collision.add(hull);
+        const chunk = chunkAt(chunkKey(hull.position.x, hull.position.z));
+        cover(chunk, s.minX + w * i, s.minX + w * (i + 1), s.minZ + d * j, s.minZ + d * (j + 1));
+        chunk.solids.push(hull);
       }
     }
+    if (s.name.startsWith('BLD_')) {
+      const key = chunkKey((s.minX + s.maxX) / 2, (s.minZ + s.maxZ) / 2);
+      const box = new BoxGeometry(s.maxX - s.minX, s.height - GROUND, s.maxZ - s.minZ)
+        .translate((s.minX + s.maxX) / 2, (s.height + GROUND) / 2, (s.minZ + s.maxZ) / 2)
+        .toNonIndexed();
+      const list = far.get(key) ?? [];
+      list.push(paint(box, s.color ?? FAR_GREY));
+      far.set(key, list);
+    }
+  }
+  for (const [key, geometries] of far) {
+    const mesh = merged(`Silhouette_${key}`, geometries, false);
+    mesh.visible = false;
+    chunkAt(key).silhouette = mesh;
+    group.add(mesh);
   }
   group.add(collision);
   scene.add(group);
   const cameraRoots = collision.children.filter((h) => h.name.startsWith('BLD_'));
-  return { group, solids, collisionRoots: [collision], cameraRoots };
+  return { group, solids, collisionRoots: [collision], cameraRoots, chunks: [...chunks.values()] };
 }
 
 /** Boxes standing in for the ferry until its model loads; its length runs along z. */

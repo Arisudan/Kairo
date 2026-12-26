@@ -2,6 +2,7 @@ import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
+import { WorldStreamer } from '../world/WorldStreamer.ts';
 import {
   AmbientLight,
   Box3,
@@ -306,8 +307,15 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   nav.buildFromRoots([...loadedRoots, ...quarterCollision]);
   setBootPhase('Preparing collision and physics…');
   await Promise.all([physicsReady, characterReady]);
-  physWorld.buildStaticFromRoots([...loadedRoots, ...quarterCollision], 0.16);
+  // District colliders are not static: they come and go with their chunks.
+  physWorld.buildStaticFromRoots([...loadedRoots, ...(quarter?.collisionRoots ?? [])], 0.16);
   rebuildCollision();
+  const streamer = new WorldStreamer(districtsBuilt.chunks, {
+    load: (chunk) => physWorld.addChunk(chunk.key, chunk.solids),
+    unload: (chunk) => physWorld.removeChunk(chunk.key),
+  });
+  const streamWorld = () => streamer.update(charCtrl.position.x, charCtrl.position.z, camMgr.currentMode === 'town');
+  streamWorld(); // the ground round a saved position is solid before the first step
   // Register static/parked vehicle colliders from city models
   const vehicleSamples: VehicleSample[] = [];
   for (const root of loadedRoots) {
@@ -1413,6 +1421,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     camMgr.setRide(inAir ?? (ride && !ride.finished ? ride.vehicle : null));
     const needsThirdPerson = vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive';
     const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders, needsThirdPerson);
+    streamWorld();
     charCtrl.setBodyHidden(airfield.flying || camMgr.isAtEyes(needsThirdPerson));
     envMgr.update(dt, t, clock, lookPt);
     sun.target.position.copy(lookPt);
