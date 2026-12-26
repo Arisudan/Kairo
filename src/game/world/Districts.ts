@@ -5,7 +5,6 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
-  PlaneGeometry,
   MeshStandardMaterial,
   BufferGeometry,
   type Object3D,
@@ -39,7 +38,7 @@ export const LANDMARKS = [
   { id: 'port', x: 122, z: -37 },
 ];
 
-import { BEACH_DUNES, PARK_HILL, moundHeight, terrainHeight, type Mound } from './terrain.ts';
+import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from './terrain.ts';
 
 /** Roads, as the areas they cover. */
 export const DISTRICT_ROADS: Land[] = [
@@ -315,15 +314,7 @@ function airport(kit: Kit) {
 
 /** The surface of one mound: a flat sheet lifted to the height walking uses. */
 function mound(kit: Kit, m: Mound, color: number) {
-  const sheet = new PlaneGeometry(m.rx * 2, m.rz * 2, 24, 16).rotateX(-Math.PI / 2).translate(m.x, 0, m.z);
-  const points = sheet.getAttribute('position');
-  for (let i = 0; i < points.count; i++) {
-    const height = moundHeight(m, points.getX(i), points.getZ(i));
-    // Outside the mound the sheet sits just under the flat ground, out of sight.
-    points.setY(i, GROUND + (height > 0 ? height : -0.02));
-  }
-  sheet.computeVertexNormals();
-  kit.add(color, sheet);
+  kit.add(color, moundSurface(m, GROUND));
 }
 
 function beach(kit: Kit) {

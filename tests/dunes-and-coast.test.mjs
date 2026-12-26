@@ -146,3 +146,53 @@ for (const top of [0.3, 0.45, 0.55]) {
     assert.ok(c.position.x > 4, `stopped at ${c.position.x}`);
   });
 }
+
+const { PhysicsWorld } = await import('../src/game/physics/PhysicsWorld.ts');
+
+async function mounds() {
+  const phys = new PhysicsWorld();
+  await phys.init();
+  phys.buildStaticFromRoots([]);
+  phys.world.step();
+  return phys;
+}
+
+test('a ray straight down lands on the drawn surface of every mound', async () => {
+  const phys = await mounds();
+  for (const m of [...BEACH_DUNES, PARK_HILL]) {
+    for (const [dx, dz] of [[0, 0], [0.4, 0.2], [-0.5, -0.3]]) {
+      const x = m.x + dx * m.rx;
+      const z = m.z + dz * m.rz;
+      const hit = phys.castRay(new Vector3(x, 12, z), new Vector3(0, -1, 0), 20);
+      assert.ok(Math.abs(hit.point.y - 0.16 - terrainHeight(x, z)) < 0.05, `${x}, ${z}: ${hit.point.y}`);
+    }
+  }
+  phys.dispose();
+});
+
+test('a falling body rests on the park hill, not inside it', async () => {
+  const phys = await mounds();
+  const { x, z } = PARK_HILL;
+  const body = phys.world.createRigidBody(phys.R.RigidBodyDesc.dynamic().setTranslation(x, 8, z));
+  phys.world.createCollider(phys.R.ColliderDesc.cuboid(0.2, 0.15, 0.15), body);
+  for (let i = 0; i < 240; i++) phys.world.step();
+  const y = body.translation().y;
+  assert.ok(y > 0.16 + PARK_HILL.height - 0.05, `sank to ${y}`);
+  phys.dispose();
+});
+
+test('walking with the mound colliders in place still follows the hill both ways', async () => {
+  const phys = await mounds();
+  const z = PARK_HILL.z + 4;
+  for (const side of [-1, 1]) {
+    const c = walker(PARK_HILL.x + side * (PARK_HILL.rx + 1), z);
+    c.attachPhysics(phys);
+    for (let t = 0; t < 45; t += 1 / 60) {
+      c.update(1 / 60, nav, { ...still, forward: 1, run: true }, side * Math.PI / 2);
+      assert.ok(Math.abs(c.position.y - 0.16 - terrainHeight(c.position.x, c.position.z)) < 0.05, `left the ground at ${c.position.x}`);
+      if (side * (c.position.x - PARK_HILL.x) < -(PARK_HILL.rx + 1)) break;
+    }
+    assert.ok(side * (c.position.x - PARK_HILL.x) < -PARK_HILL.rx, `stopped at ${c.position.x}`);
+  }
+  phys.dispose();
+});

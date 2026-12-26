@@ -1,7 +1,9 @@
+import { PlaneGeometry } from 'three';
+
 /**
  * Ground height, in metres above the flat ground. Raised ground is a line of dunes on the
- * beach and a viewpoint hill in the west park; everywhere else is flat. Walking, the camera
- * and the drawn ground read this. Physics keeps its flat slabs, and cars are kept off it.
+ * beach and a viewpoint hill in the west park; everywhere else is flat. Walking, the camera,
+ * the drawn ground and the physics mound colliders read this; cars are kept off it.
  */
 export type Mound = { x: number; z: number; rx: number; rz: number; height: number };
 
@@ -28,6 +30,21 @@ export const terrainHeight = (x: number, z: number): number => {
   let height = 0;
   for (const m of MOUNDS) height = Math.max(height, moundHeight(m, x, z));
   return height;
+};
+
+/**
+ * One mound as a sheet over flat ground at `ground`. What is drawn and what physics collides
+ * with are both this mesh. Outside the mound it sits just under the flat ground, out of sight.
+ */
+export const moundSurface = (m: Mound, ground: number): PlaneGeometry => {
+  const sheet = new PlaneGeometry(m.rx * 2, m.rz * 2, 24, 16).rotateX(-Math.PI / 2).translate(m.x, 0, m.z);
+  const points = sheet.getAttribute('position');
+  for (let i = 0; i < points.count; i++) {
+    const height = moundHeight(m, points.getX(i), points.getZ(i));
+    points.setY(i, ground + (height > 0 ? height : -0.02));
+  }
+  sheet.computeVertexNormals();
+  return sheet;
 };
 
 /** True when a circle of radius `pad` touches the box round a mound. */

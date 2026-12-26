@@ -612,7 +612,7 @@ export class CharacterController {
       } else if (res.grounded && this.vy <= 0) {
         this.grounded = true;
       }
-      // The colliders are flat: raised ground is followed here, and the capsule moved with it.
+      // The capsule ignores mound colliders: raised ground is followed here, and the capsule moved with it.
       const floor = this.floorAt(this.position.x, this.position.z);
       // Only on or just off raised ground: on the flat, Rapier's step up onto kerbs must stand.
       const raised = floor > this.groundY || terrainHeight(fromX, fromZ) > 0;
@@ -699,9 +699,7 @@ export class CharacterController {
       rig.root.position.copy(this.position);
       rig.root.rotation.set(0, this.yaw, 0);
       rig.anim.update(dt);
-      // Foot IK casts onto the flat colliders, so it is left off on raised ground.
-      const flat = terrainHeight(this.position.x, this.position.z) === 0;
-      rig.footIK.update(dt, this.phys, rig.root, this.grounded && flat, this.speedNow, this.charPhys?.colliderHandle);
+      rig.footIK.update(dt, this.phys, rig.root, this.grounded, this.speedNow, this.charPhys?.colliderHandle);
       rig.secondary.update(dt, this.speedNow, this.vy, this.yawDelta);
       rig.facial.update(dt, this.position, this.yaw, gazeTarget);
     }

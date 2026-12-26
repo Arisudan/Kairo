@@ -66,11 +66,14 @@ export class CharacterPhysics {
       return { position: new Vector3(), grounded: true, hitWall: false };
     }
 
-    this.controller.computeColliderMovement(this.collider, {
-      x: desiredDelta.x,
-      y: desiredDelta.y,
-      z: desiredDelta.z,
-    });
+    // A capsule set on the height of a slope overlaps the mound's mesh a little, so it is left out.
+    this.controller.computeColliderMovement(
+      this.collider,
+      { x: desiredDelta.x, y: desiredDelta.y, z: desiredDelta.z },
+      undefined,
+      undefined,
+      (other) => !this.phys.isTerrain?.(other.handle),
+    );
 
     const corrected = this.controller.computedMovement();
     const t = this.body.translation();
