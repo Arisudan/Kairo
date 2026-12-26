@@ -1,9 +1,12 @@
 // Two minutes of simulated road traffic in the built game. Run `npm run build` first.
+// Following distance and stopping at signals and crosswalks are covered by
+// tests/vehicle-models.test.mjs, tests/vehicle-collisions.test.mjs and tests/traffic-signals.test.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
+import { overlap } from '../src/game/vehicles/footprint.ts';
 
 const PORT = 4324;
 const URL = `http://127.0.0.1:${PORT}/Kairo/`;
@@ -37,34 +40,43 @@ try {
   const read = () => page.evaluate(() => window.__KAIRO__.cars);
   const travelled = new Map();
   let previous = await read();
-  let closest = { distance: Infinity };
-  for (let second = 1; second <= SECONDS; second++) {
-    await page.evaluate(() => window.__KAIRO__.stepSimulation(20, 0.05));
+  const overlaps = new Map(); // pair -> first and worst moment their collision boxes intersect
+  const spun = new Set();
+  // Sampled every quarter second: head-on, two cars close at up to 12 m/s.
+  for (let tick = 1; tick <= SECONDS * 4; tick++) {
+    await page.evaluate(() => window.__KAIRO__.stepSimulation(5, 0.05));
     const cars = await read();
+    const time = tick / 4;
     cars.forEach((car, i) => {
       const step = Math.hypot(car.pos[0] - previous[i].pos[0], car.pos[1] - previous[i].pos[1]);
       travelled.set(car.id, (travelled.get(car.id) ?? 0) + step);
+      if (car.wheelSpin > previous[i].wheelSpin) spun.add(car.id);
       for (const other of cars.slice(i + 1)) {
-        const distance = Math.hypot(car.pos[0] - other.pos[0], car.pos[1] - other.pos[1]);
-        if (distance < closest.distance) closest = { distance: Number(distance.toFixed(2)), second, cars: [car.id, other.id] };
+        const depth = overlap(car.footprint, other.footprint);
+        if (depth <= 0.01) continue;
+        const pair = `${car.id} ${other.id}`;
+        const found = overlaps.get(pair) ?? { pair, firstSecond: time, worstDepth: 0, worstSecond: time };
+        if (depth > found.worstDepth) Object.assign(found, { worstDepth: Number(depth.toFixed(2)), worstSecond: time });
+        overlaps.set(pair, found);
       }
     });
     previous = cars;
-    if (second === 60) await page.screenshot({ path: path.join(OUT, 'traffic-60s.png') });
+    if (time === 60) await page.screenshot({ path: path.join(OUT, 'traffic-60s.png') });
   }
 
   const result = {
     simulatedSeconds: SECONDS,
     models: [...models].sort(),
     metresTravelled: Object.fromEntries([...travelled].map(([id, m]) => [id, Math.round(m)])),
-    closestCentres: closest,
+    wheelsTurned: spun.size,
+    overlaps: [...overlaps.values()],
     errors,
   };
   fs.writeFileSync(path.join(OUT, 'traffic-report.json'), `${JSON.stringify(result, null, 2)}\n`);
   console.log(JSON.stringify(result, null, 2));
   for (const [id, metres] of travelled) assert(metres > 50, `${id} travelled only ${metres.toFixed(1)} m`);
-  // Opposing lanes are 2.8 m apart and cars cut corners, so passing centres come to about 2 m.
-  assert(closest.distance > 2, `vehicles overlapped: ${JSON.stringify(closest)}`);
+  assert.equal(spun.size, travelled.size, 'every vehicle\'s wheels should turn');
+  assert.deepEqual([...overlaps.values()], [], 'vehicle collision boxes intersected');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
