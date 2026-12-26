@@ -59,8 +59,11 @@ test('a vehicle standing in the way is routed round without changing the grid', 
   assert.equal(nav.findPath(at(0, 5), at(0, 13)).length, 1);
 });
 
-test('a place across the sea is refused without searching this island for it', () => {
+test('a place across the sea is reached by way of the bridge, without a long wait', () => {
   const nav = fresh();
-  assert.equal(nav.findPath(at(0, 5), at(400, 90)).length, 0);
-  assert.equal(nav.chunkCount, 0);
+  const started = performance.now();
+  const path = nav.findPath(at(0, 5), at(365, 101.8));
+  assert.ok(performance.now() - started < 3000, 'the search took too long');
+  assert.ok(path.length > 1 && Math.hypot(path.at(-1).x - 365, path.at(-1).z - 101.8) < 1, 'no route');
+  assert.ok(path.some((p) => p.x > 200 && p.z < -38), 'did not go by the bridge');
 });

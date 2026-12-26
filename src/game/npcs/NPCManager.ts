@@ -61,6 +61,17 @@ export class NPCManager {
     }
   }
 
+  /** Adds further people who reuse the characters already loaded. */
+  addResidents(defs: NPCDef[]) {
+    for (const def of defs) {
+      const bundle = this.loadedBundles.get(def.archetype);
+      if (!bundle || this.npcs.some((resident) => resident.def.id === def.id)) continue;
+      const npc = new NPCController(def, bundle.scene, bundle.animations);
+      this.npcs.push(npc);
+      this.group.add(npc.group);
+    }
+  }
+
   /**
    * Deterministic Gate A fixture: isolates two opposing walkers on the same
    * narrow corridor (`z = 6`, `x = -1.5` <-> `10.5`) with social pauses disabled.
@@ -150,6 +161,9 @@ export class NPCManager {
     }
   }
 
+  /** Where residents must wait for a walk signal. */
+  holds: NPCController['holds'] = null;
+
   update(dt: number, nav: NavigationManager, playerPos: Vector3, vehicles: VehicleSample[] = []) {
     if (this.socialEnabled) {
       this.social.update(dt, this.npcs);
@@ -158,6 +172,7 @@ export class NPCManager {
     const before = this.npcs.map((n) => ({ x: n.position.x, z: n.position.z }));
     this.npcs.forEach((npc, i) => {
       const dist = Math.hypot(playerPos.x - npc.position.x, playerPos.z - npc.position.z);
+      npc.holds = this.holds;
       npc.update(dt, nav, before.filter((_, j) => j !== i), dist, playerPos, vehicles);
     });
   }

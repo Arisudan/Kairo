@@ -1,0 +1,175 @@
+/**
+ * What makes the airfield read as an airport: name boards and signs, the live departures
+ * board, runway numbers, the service vehicles and the baggage carousel's bags.
+ */
+import {
+  BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  PlaneGeometry, SRGBColorSpace,
+} from 'three';
+import { CAROUSEL, DESK, RUNWAY, SECURITY, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import type { FlightState } from './AirportOps.ts';
+
+const GROUND = 0.17;
+
+/** Lines of lettering on a panel `width` by `height` metres. Without a DOM it is a plain panel. */
+function board(width: number, height: number, lines: string[], background = '#16323a', colour = '#ffffff') {
+  const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+  const material = new MeshBasicMaterial({ color: canvas ? 0xffffff : 0x16323a, toneMapped: false });
+  const mesh = new Mesh(new PlaneGeometry(width, height), material);
+  if (!canvas) return { mesh, write: (_: string[]) => {} };
+  const perMetre = Math.min(128, 1024 / width);
+  canvas.width = Math.round(width * perMetre);
+  canvas.height = Math.round(height * perMetre);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  material.map = texture;
+  const write = (text: string[]) => {
+    const pen = canvas.getContext('2d')!;
+    pen.fillStyle = background;
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.fillStyle = colour;
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    const row = canvas.height / text.length;
+    text.forEach((line, i) => {
+      let size = row * 0.72;
+      pen.font = `700 ${size}px sans-serif`;
+      const wide = pen.measureText(line).width;
+      if (wide > canvas.width * 0.92) pen.font = `700 ${(size *= (canvas.width * 0.92) / wide)}px sans-serif`;
+      pen.fillText(line, canvas.width / 2, row * (i + 0.5));
+    });
+    texture.needsUpdate = true;
+  };
+  write(lines);
+  return { mesh, write };
+}
+
+const paint = (color: number) => new MeshStandardMaterial({ color, roughness: 0.6 });
+function block(to: Group, material: MeshStandardMaterial, x: number, y: number, z: number, w: number, h: number, d: number) {
+  const mesh = new Mesh(new BoxGeometry(w, h, d), material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  to.add(mesh);
+  return mesh;
+}
+
+/** A small airside vehicle, nose towards +Z. */
+function serviceVehicle(body: number, length: number, load?: number) {
+  const g = new Group();
+  const dark = paint(0x23262a);
+  block(g, paint(body), 0, 0.75, 0, 2, 0.7, length);
+  block(g, paint(0x35586b), 0, 1.5, length / 2 - 0.8, 1.7, 0.8, 1.2);
+  if (load !== undefined) block(g, paint(load), 0, 1.45, -0.6, 1.8, 0.7, length - 2);
+  const wheel = new CylinderGeometry(0.38, 0.38, 0.3, 10).rotateZ(Math.PI / 2);
+  for (const x of [-1, 1]) for (const z of [-length / 2 + 0.6, length / 2 - 0.6]) {
+    const w = new Mesh(wheel, dark);
+    w.position.set(x, 0.4, z);
+    g.add(w);
+  }
+  return g;
+}
+
+const STATUS: Record<FlightState['phase'], string> = {
+  gate: 'BOARDING', pushback: 'PUSHING BACK', 'taxi-out': 'TAXIING', takeoff: 'DEPARTED',
+  away: 'EN ROUTE', landing: 'LANDING', 'taxi-in': 'ARRIVING',
+};
+
+export class AirportDressing {
+  readonly group = new Group();
+  /** Hidden with the terminal roof when the player is inside. */
+  readonly roofSigns = new Group();
+  private readonly departures;
+  private readonly tug = serviceVehicle(0xf0b429, 3.4);
+  private readonly bags = new Group();
+  private shown = '';
+  private time = 0;
+
+  constructor() {
+    this.group.name = 'AirportDressing';
+    const hang = (to: Group, sign: ReturnType<typeof board>, x: number, y: number, z: number, turn = 0) => {
+      sign.mesh.position.set(x, y, z);
+      sign.mesh.rotation.y = turn;
+      to.add(sign.mesh);
+    };
+    const post = paint(0x33373d);
+    const mid = (TERMINAL.minX + TERMINAL.maxX) / 2;
+    // The name, on the terminal front, on its airside face and on a tall board by the road.
+    hang(this.roofSigns, board(34, 4, ['✈  KAIRO AIRPORT']), mid, 6.8, TERMINAL.maxZ + 0.05);
+    hang(this.roofSigns, board(34, 4, ['✈  KAIRO AIRPORT']), mid, 6.8, TERMINAL.minZ - 0.05, Math.PI);
+    block(this.roofSigns, post, mid, 6.8, TERMINAL.maxZ - 0.1, 34.4, 4.4, 0.2);
+    block(this.roofSigns, post, mid, 6.8, TERMINAL.minZ + 0.1, 34.4, 4.4, 0.2);
+    for (const x of [24.5, 37.5]) block(this.group, post, x, 2.7, -135.6, 0.3, 5.2, 0.3);
+    for (const [z, turn] of [[-135.75, Math.PI], [-135.45, 0]]) {
+      hang(this.group, board(14, 3, ['✈ KAIRO AIRPORT', 'Departures · Arrivals']), 31, 4.6, z, turn);
+    }
+    block(this.group, post, 31, 4.6, -135.6, 14.2, 3.2, 0.2);
+    // Way-finding inside.
+    const inside = (text: string, width: number, x: number, z: number) => {
+      hang(this.group, board(width, 0.55, [text], '#f0b429', '#16323a'), x, 2.45, z);
+      for (const dx of [-width / 2 + 0.1, width / 2 - 0.1]) block(this.group, post, x + dx, 1.2, z - 0.03, 0.06, 2, 0.06);
+    };
+    inside('CHECK-IN', 3.4, DESK.maxX + 2.6, DESK.maxZ + 0.2);
+    inside('SECURITY  →  GATE C', 5, 11, SECURITY.z + 0.3);
+    inside('BAGGAGE CLAIM', 4.4, CAROUSEL.x, CAROUSEL.z + 3.6);
+    hang(this.group, board(3.2, 0.7, ['GATE C'], '#2c6e7a'), STANDS[2] + 4.3, 2.55, TERMINAL.minZ + 0.62);
+    hang(this.group, board(3.2, 0.7, ['GATE B'], '#2c6e7a'), STANDS[1] + 4.3, 2.55, TERMINAL.minZ + 0.62);
+    // Gate letters that pilots and passengers see from the apron.
+    STANDS.forEach((x, i) => {
+      block(this.group, post, x - 9, 1.6, STAND_Z + 17, 0.2, 3, 0.2);
+      hang(this.group, board(2.2, 2.2, ['ABC'[i]], '#16323a', '#ffc53d'), x - 9, 3.9, STAND_Z + 17.02);
+    });
+    this.departures = board(9, 2.6, ['DEPARTURES']);
+    hang(this.group, this.departures, (DESK.minX + DESK.maxX) / 2, 3.9, DESK.minZ - 2.4);
+    // Runway numbers.
+    const runwayMid = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
+    for (const [text, x, turn] of [['09', RUNWAY.minX + 36, -Math.PI / 2], ['27', RUNWAY.maxX - 36, Math.PI / 2]] as const) {
+      const number = board(12, 8, [text], '#3c3f44', '#f0e9d6');
+      number.mesh.position.set(x, 0.192, runwayMid);
+      number.mesh.rotation.set(-Math.PI / 2, 0, turn);
+      this.group.add(number.mesh);
+    }
+    // Parked ground equipment: a baggage train, a fuel bowser, passenger steps and the tug.
+    const park = (vehicle: Group, x: number, z: number, turn = 0) => {
+      vehicle.position.set(x, GROUND, z);
+      vehicle.rotation.y = turn;
+      this.group.add(vehicle);
+    };
+    park(serviceVehicle(0x2c6e7a, 3), STANDS[0] + 14, STAND_Z + 6, Math.PI / 2);
+    for (let i = 1; i <= 3; i++) park(serviceVehicle(0x7a8699, 2.4, [0xc4452f, 0xd99b26, 0x6b8f4e][i - 1]), STANDS[0] + 14 - i * 3, STAND_Z + 6, Math.PI / 2);
+    park(serviceVehicle(0xf5f5f0, 6, 0xc9ced1), STANDS[2] + 22, STAND_Z - 2);
+    const steps = serviceVehicle(0xf0e9d6, 4);
+    for (let i = 0; i < 6; i++) block(steps, paint(0xc9ced1), 0, 1.1 + i * 0.35, -1.8 + i * 0.55, 1.4, 0.12, 0.55);
+    park(steps, STANDS[1] - 18, STAND_Z + 8, Math.PI / 2);
+    park(this.tug, STANDS[2] - 7, STAND_Z + 20, Math.PI);
+    // Bags on the carousel, shown once a flight has landed.
+    for (let i = 0; i < 5; i++) block(this.bags, paint([0xc4452f, 0x2c6e7a, 0xd99b26, 0x33373d, 0x6b8f4e][i]), 0, 0.95, 0, 0.7, 0.4, 0.45);
+    this.group.add(this.bags);
+    this.bags.visible = false;
+  }
+
+  /** `service` is the passenger flight while there is one; `scheduled` the other aircraft. */
+  update(dt: number, scheduled: FlightState, service: FlightState | null, serviceTo: string | null, bagWaiting: boolean) {
+    this.time += dt;
+    // The tug pushes whichever aircraft is leaving its stand, then drives back.
+    const pushing = service?.phase === 'pushback' ? service : scheduled.phase === 'pushback' ? scheduled : null;
+    if (pushing) {
+      this.tug.position.set(pushing.x + Math.sin(pushing.yaw) * 18, GROUND, pushing.z + Math.cos(pushing.yaw) * 18);
+      this.tug.rotation.y = pushing.yaw + Math.PI;
+    } else this.tug.position.set(STANDS[2] - 7, GROUND, STAND_Z + 20);
+    this.bags.visible = bagWaiting;
+    if (bagWaiting) {
+      this.bags.children.forEach((bag, i) => {
+        const a = this.time * 0.5 + (i * Math.PI * 2) / 5;
+        bag.position.set(CAROUSEL.x + Math.cos(a) * 3, 0.95, CAROUSEL.z + Math.sin(a) * 1.6);
+        bag.rotation.y = -a;
+      });
+    }
+    const island = service ? STATUS[serviceTo === 'contributor_island' ? service.phase : 'taxi-in'] : 'CHECK-IN OPEN';
+    const other = STATUS[scheduled.phase];
+    const key = `${island}|${other}`;
+    if (key !== this.shown) {
+      this.shown = key;
+      this.departures.write(['DEPARTURES', `KA 101  Contributor Island  C  ${island}`, `KA 204  Sightseeing tour  B  ${other}`]);
+    }
+  }
+}

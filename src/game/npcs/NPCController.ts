@@ -21,6 +21,8 @@ export class NPCController {
   private anim: AnimationManager;
   private facial = new FacialAnimationManager();
   private waitingForTraffic = false;
+  /** Set by the manager: true when the next step would be into a crossing against the signal. */
+  holds: ((from: Point, to: Point) => boolean) | null = null;
   private secondary = new SecondaryMotionManager();
   private behaviour = new NPCBehaviourManager();
 
@@ -229,7 +231,10 @@ export class NPCController {
             const facing = alignment(this.yaw, desiredYaw);
             this.pace = approachSpeed(this.pace, this.def.walkSpeed, dt, 4, 6);
             // Never step past the waypoint: distant residents update with a large dt.
-            const speed = Math.min(this.pace * facing, dist / dt);
+            const ahead = { x: this.position.x + ux * 0.7, z: this.position.z + uz * 0.7 };
+            const held = this.holds?.(this.position, ahead) ?? false;
+            if (held) this.pace = 0;
+            const speed = held ? 0 : Math.min(this.pace * facing, dist / dt);
             // Travel along the body, not the steering vector, so a turn never skates.
             const hx = Math.sin(this.yaw);
             const hz = Math.cos(this.yaw);
@@ -256,7 +261,7 @@ export class NPCController {
             this.speedNow = moved > 0.001 ? speed : 0;
 
             // Turning on the spot is not being stuck.
-            if (facing > 0.5 && moved < speed * dt * 0.15) {
+            if (!held && facing > 0.5 && moved < speed * dt * 0.15) {
               this.stuckTimer += dt;
               if (this.stuckTimer > 1.2) {
                 this.stuckTimer = 0;

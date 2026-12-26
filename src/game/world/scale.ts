@@ -30,7 +30,7 @@ export const CHARACTER_MODEL_SCALE: Readonly<Record<string, number>> = {
 export const CHARACTER_STRIDE = 1.34;
 
 /** Load-time factor of each vehicle model. */
-export const VEHICLE_MODEL_SCALE = { sedan: 3.26, hatchback: 3.26, taxi: 3.55, van: 3.23 } as const;
+export const VEHICLE_MODEL_SCALE = { sedan: 3.26, hatchback: 3.26, taxi: 3.55, van: 3.23, schoolbus: 1, police: 1, sports: 1, coupe: 1 } as const;
 
 /** Allowed relative error when a measured model is compared with a single-value target. */
 export const SCALE_TOLERANCE = 0.1;
@@ -51,6 +51,8 @@ export const VEHICLE_LENGTH_M: Readonly<Record<string, number>> = {
   'vehicles/sedan.glb': 4.5,
   'vehicles/taxi.glb': 4.4,
   'vehicles/van.glb': 5.0,
+  'vehicles/schoolbus.glb': 7.5,
+  'vehicles/police.glb': 4.6,
 };
 
 export const BUILDING_M = {

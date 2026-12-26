@@ -30,27 +30,27 @@ export type Placement = {
 };
 
 export const NORTH_QUARTER_BUILDINGS: Placement[] = [
-  { root: 'BLD_CoastalResidential2', x: -10, z: -54, width: 12.2, front: 4.1, back: 4.1 },
-  { root: 'BLD_CivicTownHall', x: 15, z: -58.9, width: 23, front: 9.8, back: 6.6 },
-  { root: 'BLD_CoastalResidential3', x: 37, z: -54, width: 14.2, front: 4.6, back: 4.6 },
-  { root: 'BLD_HarbourWarehouseTerminal', x: 61, z: -56, width: 24.2, front: 7.1, back: 7.1 },
-  { root: 'BLD_MarketFrontage', x: -4, z: -31, turned: true, width: 15, front: 4, back: 4 },
-  { root: 'BLD_ResearchRoboticsLab', x: 38, z: -31, turned: true, width: 20.2, front: 5.6, back: 5.6 },
+  { root: 'BLD_CoastalResidential2', x: -10, z: -55.8, width: 12.2, front: 4.1, back: 4.1 },
+  { root: 'BLD_CivicTownHall', x: 15, z: -61.3, width: 23, front: 9.8, back: 6.6 },
+  { root: 'BLD_CoastalResidential3', x: 37, z: -56.4, width: 14.2, front: 4.6, back: 4.6 },
+  { root: 'BLD_HarbourWarehouseTerminal', x: 61, z: -58.6, width: 24.2, front: 7.1, back: 7.1 },
+  { root: 'BLD_MarketFrontage', x: -4, z: -30.2, turned: true, width: 15, front: 4, back: 4 },
+  { root: 'BLD_ResearchRoboticsLab', x: 38, z: -29, turned: true, width: 20.2, front: 5.6, back: 5.6 },
 ];
 
 /** East-west street, and the side street that carries the city's cross road up to it. */
 export const NORTH_QUARTER_STREETS = [
-  { minX: -16, maxX: 72, minZ: -46, maxZ: -40.3 },
-  { minX: 12.3, maxX: 18, minZ: -40.3, maxZ: -17.3 },
+  { minX: -16, maxX: 72, minZ: -48.25, maxZ: -38.05 },
+  { minX: 12.3, maxX: 18, minZ: -38.05, maxZ: -17.3 },
 ];
 
 /** Sidewalks beside the two streets; 2.4 m is the width of the coastal street kit. */
 export const NORTH_QUARTER_SIDEWALKS = [
-  { minX: -16, maxX: 72, minZ: -48.4, maxZ: -46 },
-  { minX: -16, maxX: 12.3, minZ: -40.3, maxZ: -37.9 },
-  { minX: 18, maxX: 72, minZ: -40.3, maxZ: -37.9 },
-  { minX: 9.9, maxX: 12.3, minZ: -37.9, maxZ: -17.3 },
-  { minX: 18, maxX: 20.4, minZ: -37.9, maxZ: -17.3 },
+  { minX: -16, maxX: 72, minZ: -50.65, maxZ: -48.25 },
+  { minX: -16, maxX: 12.3, minZ: -38.05, maxZ: -35.65 },
+  { minX: 18, maxX: 72, minZ: -38.05, maxZ: -35.65 },
+  { minX: 9.9, maxX: 12.3, minZ: -35.65, maxZ: -17.3 },
+  { minX: 18, maxX: 20.4, minZ: -35.65, maxZ: -17.3 },
 ];
 
 /**
@@ -58,18 +58,18 @@ export const NORTH_QUARTER_SIDEWALKS = [
  * for walking. `back` is the direction from a bench's seat to its backrest.
  */
 export const NORTH_QUARTER_FURNITURE: { kind: 'bench' | 'planter'; x: number; z: number; back?: -1 | 1 }[] = [
-  ...[-10, 26, 44, 62].map((x) => ({ kind: 'planter' as const, x, z: -46.45 })),
-  ...[-2, 36, 55].map((x) => ({ kind: 'bench' as const, x, z: -46.5, back: -1 as const })),
-  ...[-9, 27, 47, 65].map((x) => ({ kind: 'planter' as const, x, z: -39.85 })),
-  ...[1, 33, 53].map((x) => ({ kind: 'bench' as const, x, z: -39.8, back: 1 as const })),
+  ...[-10, 26, 44, 62].map((x) => ({ kind: 'planter' as const, x, z: -48.7 })),
+  ...[-2, 36, 55].map((x) => ({ kind: 'bench' as const, x, z: -48.75, back: -1 as const })),
+  ...[-9, 27, 47, 65].map((x) => ({ kind: 'planter' as const, x, z: -37.6 })),
+  ...[1, 33, 53].map((x) => ({ kind: 'bench' as const, x, z: -37.55, back: 1 as const })),
 ];
 
 const FURNITURE_SIZE = { bench: { width: 1.65, depth: 0.6, height: 1.05 }, planter: { width: 1.3, depth: 0.8, height: 0.8 } };
 
 /** Zebra crossings, as the striped areas of road they cover. */
 export const NORTH_QUARTER_CROSSINGS = [
-  { minX: 6, maxX: 8.4, minZ: -46, maxZ: -40.3, alongX: true },
-  { minX: 12.3, maxX: 18, minZ: -37.4, maxZ: -35, alongX: false },
+  // The crossings of the main street are drawn with their signals, in `traffic/SignalLights.ts`.
+  { minX: 12.3, maxX: 18, minZ: -35.15, maxZ: -32.75, alongX: false },
 ];
 
 /** One mesh per material, so the street dressing costs a handful of draw calls. */
@@ -97,7 +97,7 @@ function buildStreetDressing(): Group {
     block(concrete, (s.minX + s.maxX) / 2, 0.18, (s.minZ + s.maxZ) / 2, s.maxX - s.minX, 0.05, s.maxZ - s.minZ);
   }
   // Kerbs along the street edges, open where the side street joins.
-  for (const [minX, maxX, z] of [[-16, 72, -46], [-16, 12.3, -40.3], [18, 72, -40.3]]) {
+  for (const [minX, maxX, z] of [[-16, 72, -48.25], [-16, 12.3, -38.05], [18, 72, -38.05]]) {
     block(kerb, (minX + maxX) / 2, 0.19, z, maxX - minX, 0.08, 0.16);
   }
   for (const x of [12.3, 18]) block(kerb, x, 0.19, -28.8, 0.16, 0.08, 23);
@@ -174,8 +174,12 @@ export function buildNorthQuarter(scene: Object3D, kit: Object3D): {
   group.add(box(paint(0x8a8378, 0.9), minX - 0.5, maxX + 0.5, -0.8, 0.1, minZ - 0.5, maxZ));
   group.add(box(paving, minX, maxX, 0.1, 0.155, minZ, maxZ));
   for (const s of NORTH_QUARTER_STREETS) group.add(box(asphalt, s.minX, s.maxX, 0.155, 0.19, s.minZ, s.maxZ));
-  for (let x = -14; x < 70; x += 6) group.add(box(marking, x, x + 2.4, 0.19, 0.2, -43.3, -43));
-  for (let z = -38; z < -19; z += 6) group.add(box(marking, 15, 15.3, 0.19, 0.2, z, z + 2.4));
+  const white = paint(0xf0e9d6, 0.7);
+  for (const z of [-43.37, -42.93]) group.add(box(marking, -16, 72, 0.19, 0.2, z - 0.07, z + 0.07));
+  for (let x = -14; x < 70; x += 6) {
+    for (const z of [-45.7, -40.6]) group.add(box(white, x, x + 2.4, 0.19, 0.2, z - 0.07, z + 0.07));
+  }
+  for (let z = -33; z < -19; z += 6) group.add(box(marking, 15, 15.3, 0.19, 0.2, z, z + 2.4));
   group.add(box(paint(0x739c58), -17, -13, 0.155, 0.18, -38, -20));
   group.add(box(paint(0x739c58), 56, 76, 0.155, 0.18, -38, -20));
 
@@ -201,7 +205,7 @@ export function buildNorthQuarter(scene: Object3D, kit: Object3D): {
   const lamp = paint(0xffe6a8, 0.4);
   const poleGeo = new CylinderGeometry(0.08, 0.11, 6, 8);
   const lampGeo = new BoxGeometry(0.5, 0.22, 0.5);
-  for (const [z, offset] of [[-39.6, 0], [-46.45, 9]]) {
+  for (const [z, offset] of [[-37.6, 0], [-48.65, 9]]) {
     for (let x = -14 + offset; x <= 70; x += 18) {
       if (x > 10 && x < 20) continue; // keep the junction clear
       const pole = new Mesh(poleGeo, post);
