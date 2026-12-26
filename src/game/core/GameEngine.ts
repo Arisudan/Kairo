@@ -1411,6 +1411,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         { throttle: input.forward, steer: input.right, brake: input.jump },
         nav,
         physWorld,
+        trafficMgr,
       );
       if (carPos) {
         charCtrl.position.copy(carPos);
