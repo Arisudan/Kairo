@@ -145,3 +145,19 @@ test('each crossing walker walks over a zebra', () => {
       `${p.name} crosses away from the zebra`);
   }
 });
+
+test('police priority does not clear a fault', () => {
+  const system = new signals.IntersectionSystem(JUNCTIONS);
+  system.override(0, signals.MODES.FAULT);
+  system.override(0, signals.MODES.PRIORITY, 0);
+  system.step(0.05);
+  assert.equal(system.state[signals.MODE], signals.MODES.FAULT);
+});
+
+test('a road with no approach is never given priority', () => {
+  const j = JUNCTIONS.findIndex((x) => x.id === 'airport_crossing');
+  const system = new signals.IntersectionSystem(JUNCTIONS);
+  system.override(j, signals.MODES.PRIORITY, 1);
+  system.step(0.05);
+  assert.equal(system.state[j * STRIDE + signals.MODE], signals.MODES.AUTO);
+});

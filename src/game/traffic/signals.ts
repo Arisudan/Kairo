@@ -80,6 +80,9 @@ export class IntersectionSystem {
 
   /** `PRIORITY` gives `group` the green as soon as that is safe; `FAULT` flashes red all round. */
   override(junction: number, mode: number, group: Group = 0) {
+    // A failed signal stays failed, and a road with no approach cannot be given the green.
+    if (mode === MODES.PRIORITY && (this.wanted[junction] === MODES.FAULT
+      || !this.junctions[junction].approaches.some((a) => groupOf(a) === group))) return;
     this.wanted[junction] = mode;
     this.priority[junction] = group;
     if (mode === MODES.FAULT) this.state[junction * STRIDE + MODE] = mode;
