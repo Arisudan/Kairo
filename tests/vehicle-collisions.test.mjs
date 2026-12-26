@@ -66,3 +66,40 @@ test('traffic stops behind a car left across its lane, and it drives off once th
   run(5, (dt) => traffic.update(dt, phys, new Vector3(500, 0, 500)));
   assert.equal(left.parked, false);
 });
+
+const parkedFor = (traffic, c, seconds = 25) => {
+  const far = new Vector3(500, 0, 500);
+  run(seconds, (dt) => { c.blocking = c.parked; traffic.update(dt, phys, far); });
+};
+const east = { waypoints: [new Vector3(100, 0, 0), new Vector3(100, 0, 200)], speed: 5 };
+
+test('a car left in another lane joins the nearest one, not the one it came from', () => {
+  const traffic = new TrafficManager();
+  const left = car('left', 95, 50, { parked: true });
+  traffic.cars.push(left, car('there', 100, 150, { lane: east }));
+  parkedFor(traffic, left);
+  assert.equal(left.parked, false);
+  assert.equal(left.lane, east);
+  assert.equal(left.speed, east.speed);
+  assert.ok(Math.abs(left.position.x - 100) < 1, `not on the lane: ${left.position.x}`);
+});
+
+test('a car with no safe way to a lane stays parked', () => {
+  for (const [x, solid] of [[50, () => false], [5, (px) => px < 3]]) {
+    const traffic = new TrafficManager();
+    traffic.solid = solid;
+    const left = car('left', x, 50, { parked: true });
+    traffic.cars.push(left);
+    parkedFor(traffic, left);
+    assert.equal(left.parked, true);
+    assert.equal(left.position.x, x);
+  }
+});
+
+test('a car does not rejoin through another vehicle', () => {
+  const traffic = new TrafficManager();
+  const left = car('left', 6, 50, { parked: true });
+  traffic.cars.push(left, car('wall', 3, 50, { parked: true }));
+  parkedFor(traffic, left);
+  assert.equal(left.parked, true);
+});

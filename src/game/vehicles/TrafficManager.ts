@@ -45,6 +45,8 @@ const PICK_UP = 3.5;
 /** A car left in the road this long, with someone waiting, drives off once the player is this far away. */
 const ABANDONED_AFTER = 20;
 const OUT_OF_SIGHT = 40;
+/** A car in the road is at most this far from a lane; further off, it stays where it was left. */
+const MAX_REJOIN = 10;
 
 export function footprintOf(c: Pick<TrafficCar, 'kind' | 'position' | 'yaw'>): Footprint {
   const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
@@ -84,6 +86,8 @@ export type TrafficCar = {
   occupiedByPlayer: boolean;
   /** Left by the player: stays where it is instead of driving cross-country back to its lane. */
   parked?: boolean;
+  /** Where an abandoned car steers to get back onto a lane, before it carries on to `wpIdx`. */
+  join?: Vector3;
   /** Set while a driver is held up behind this parked car, and how long that has gone on. */
   blocking?: boolean;
   blockedFor?: number;
@@ -171,6 +175,8 @@ export class TrafficManager {
   private time = 0;
   /** The signal bytes; without them nobody stops. */
   signals: Uint8Array | null = null;
+  /** True where a car of this half width cannot drive: buildings, raised ground, water. */
+  solid: (x: number, z: number, halfWidth: number) => boolean = () => false;
 
   init(phys: PhysicsWorld) {
     const specs: { id: string; color: number; kind: TrafficCar['kind']; lane: RoadLane; wpIdx: number }[] = [
@@ -266,20 +272,45 @@ export class TrafficManager {
     });
   }
 
-  /** Back onto its lane, at the first waypoint ahead of it. */
-  private rejoin(c: TrafficCar) {
-    const points = c.lane.waypoints;
-    let best = 0;
-    for (let i = 1; i < points.length; i++) {
-      if (points[i].distanceToSquared(c.position) < points[best].distanceToSquared(c.position)) best = i;
+  /** True when nothing stands on the straight line from `car` to `to`. */
+  private clearTo(car: TrafficCar, to: Vector3): boolean {
+    const { x, z } = car.position;
+    const yaw = Math.atan2(to.x - x, to.z - z);
+    const steps = Math.ceil(Math.hypot(to.x - x, to.z - z));
+    for (let i = 1; i <= steps; i++) {
+      const pose = { ...footprintOf(car), x: x + ((to.x - x) * i) / steps, z: z + ((to.z - z) * i) / steps, yaw };
+      if (this.solid(pose.x, pose.z, pose.halfWidth) || this.collides(car, pose)) return false;
     }
-    const next = points[(best + 1) % points.length];
-    const passed = (c.position.x - points[best].x) * (next.x - points[best].x)
-      + (c.position.z - points[best].z) * (next.z - points[best].z) > 0;
-    c.wpIdx = passed ? (best + 1) % points.length : best;
+    return true;
+  }
+
+  /**
+   * Onto the nearest lane it can safely reach, which need not be the one it was taken from.
+   * With none in reach it stays parked. Long vehicles only go back to their own lane.
+   */
+  private rejoin(c: TrafficCar) {
+    const lanes = extraLength(c.kind) > 0 ? [c.lane] : [...new Set(this.cars.map((o) => o.lane))];
+    const found: { lane: RoadLane; wpIdx: number; point: Vector3; distance: number }[] = [];
+    for (const lane of lanes) {
+      lane.waypoints.forEach((to, wpIdx) => {
+        const from = lane.waypoints.at(wpIdx - 1)!;
+        const dx = to.x - from.x;
+        const dz = to.z - from.z;
+        const t = Math.max(0, Math.min(1, ((c.position.x - from.x) * dx + (c.position.z - from.z) * dz) / (dx * dx + dz * dz || 1)));
+        const point = from.clone().lerp(to, t);
+        const distance = Math.hypot(point.x - c.position.x, point.z - c.position.z);
+        if (distance <= MAX_REJOIN) found.push({ lane, wpIdx, point, distance });
+      });
+    }
+    const best = found.sort((a, b) => a.distance - b.distance).find((f) => this.clearTo(c, f.point));
+    c.blockedFor = 0; // with no way back, look again after as long
+    if (!best) return;
+    c.lane = best.lane;
+    c.wpIdx = best.wpIdx;
+    c.join = best.point;
+    c.speed = best.lane.speed;
     c.parked = false;
     c.pace = 0;
-    c.blockedFor = 0;
   }
 
   /** Metres a driver can go before closing up to a vehicle in front, going the same way. */
@@ -350,13 +381,14 @@ export class TrafficManager {
         samples.push({ id: c.id, x: c.position.x, z: c.position.z, vx: c.vx, vz: c.vz });
         continue;
       }
-      const target = c.lane.waypoints[c.wpIdx];
+      const target = c.join ?? c.lane.waypoints[c.wpIdx];
       const dx = target.x - c.position.x;
       const dz = target.z - c.position.z;
       const dist = Math.hypot(dx, dz);
 
       if (dist < 0.8) {
-        c.wpIdx = (c.wpIdx + 1) % c.lane.waypoints.length;
+        if (c.join) c.join = undefined;
+        else c.wpIdx = (c.wpIdx + 1) % c.lane.waypoints.length;
       } else {
         const dirX = dx / dist;
         const dirZ = dz / dist;
