@@ -1,0 +1,28 @@
+{
+  "simulatedSeconds": 120,
+  "models": [
+    "sedan",
+    "taxi",
+    "van"
+  ],
+  "metresTravelled": {
+    "car_taxi": 687,
+    "car_sedan": 687,
+    "car_van": 554,
+    "car_schoolbus": 608,
+    "car_police": 468,
+    "car_bridge_sports": 910,
+    "car_bridge_coupe": 736,
+    "car_bridge_sedan": 958,
+    "car_bridge_van": 827
+  },
+  "closestCentres": {
+    "distance": 2.05,
+    "second": 39,
+    "cars": [
+      "car_taxi",
+      "car_sedan"
+    ]
+  },
+  "errors": []
+}
