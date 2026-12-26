@@ -65,6 +65,8 @@ import { SaveManager } from '../save/SaveManager';
 import { RideManager } from '../transport/RideManager';
 import { Airfield, airSpotAt } from '../transport/Airfield';
 import { Railway } from '../transport/Railway';
+import { Crowd } from '../crowd/Crowd';
+import { buildCrowdGrid } from '../crowd/grid';
 import { Scenery } from '../world/Scenery';
 import { SignalClient } from '../traffic/SignalClient';
 import { CROSSINGS, SignalLights } from '../traffic/SignalLights';
@@ -110,6 +112,8 @@ function createWaterTexture(): CanvasTexture {
   return tex;
 }
 
+const GREETINGS = ['Morning!', 'Lovely day for it.', 'Trains are on time, for once.', 'Seen the view from the metro?', 'Busy shift today.', 'Mind how you go.', 'The island line is worth a ride.', 'Hello there!'];
+
 export async function startGame(canvas: HTMLCanvasElement, data: WorldData, baseUrl = '/Kairo') {
   const coarse = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -130,6 +134,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const transport = new TransportManager();
   const rides = new RideManager();
   const railway = new Railway();
+  const crowd = new Crowd();
   const aboard = () => rides.active || airfield.flying || railway.riding;
   const ferryBoat = new Ferry();
   const airfield = new Airfield();
@@ -363,6 +368,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   void ferryBoat.load(loader, cleanBase);
   scene.add(airfield.group);
   scene.add(railway.group);
+  scene.add(crowd.group);
   scene.add(signalLights.group);
   scene.add(scenery.group);
   void airfield.load(loader, cleanBase);
@@ -1154,6 +1160,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       else bus.emit('toast', { message: `Next train in about ${Math.ceil(railway.service(station)!.seconds / 10) * 10} seconds.` });
       return;
     }
+    const passerby = !nearestNpc && !vehicleCtrl.isDriving ? crowd.nearest(charCtrl.position.x, charCtrl.position.z) : null;
+    if (passerby) {
+      charCtrl.triggerInteract();
+      crowd.greet(charCtrl.position.x, charCtrl.position.z);
+      bus.emit('toast', { message: GREETINGS[passerby.variant % GREETINGS.length]! });
+      return;
+    }
     if (nearestNpc) {
       charCtrl.triggerInteract();
       openNpcDialogue(nearestNpc);
@@ -1451,6 +1464,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     } else {
       charCtrl.update(dt, nav, input, camMgr.adventureYaw, nearestNpc?.position ?? null);
     }
+    crowd.update(dt, {
+      x: charCtrl.position.x, z: charCtrl.position.z, hour: clock.timeOfDay, signals: signals.state,
+      crossingClosed: railway.sim.crossings.get('road')!.closed,
+      vehicles: Float32Array.from(allVehicles.flatMap((v) => [v.x, v.z, v.vx, v.vz])),
+    });
     const npcT0 = performance.now();
     npcMgr.update(dt, nav, charCtrl.position, allVehicles);
     const npcUpdateMs = Number((performance.now() - npcT0).toFixed(2));
@@ -1632,6 +1650,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get flight() { return airfield.flight && { ...airfield.flight }; },
         get signals() { return JUNCTIONS.map((j, i) => ({ id: j.id, state: [...signals.state.subarray(i * 4, i * 4 + 4)] })); },
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },
+        get crowd() { return { count: crowd.count }; },
         get passengerFlight() { return airfield.ride && { ...airfield.ride }; },
         get isRiding() { return rides.active; },
         get rideView() { return camMgr.rideView; },
@@ -1837,6 +1856,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
               });
               npcMgr.addResidents([...PASSENGERS, ...CROSSERS]);
               void scenery.load(loader, cleanBase);
+              crowd.start(buildCrowdGrid(nav.getObstacles()));
               document.dispatchEvent(new CustomEvent('kairo:residents-ready'));
               bus.emit('toast', { message: 'Residents have joined the township' });
             } catch (error) {
