@@ -1,0 +1,281 @@
+/**
+ * Every train as pure, deterministic logic: where it is, when its doors are open, what it
+ * waits for. `data/railPlan.ts` lays the lines out and `Railway.ts` draws them.
+ *
+ * A train's position `s` is the middle of the train, in metres along its line.
+ */
+
+export type Point = readonly [x: number, z: number, y?: number];
+
+export type Path = {
+  points: readonly Point[];
+  closed: boolean;
+  /** Metres from the first point to each point, and once right round for a closed line. */
+  lengths: number[];
+  total: number;
+};
+
+export function path(points: readonly Point[], closed = false): Path {
+  const lengths = [0];
+  for (let i = 1; i < points.length + (closed ? 1 : 0); i++) {
+    const [ax, az] = points[i - 1]!;
+    const [bx, bz] = points[i % points.length]!;
+    lengths.push(lengths[i - 1]! + Math.hypot(bx - ax, bz - az));
+  }
+  return { points, closed, lengths, total: lengths[lengths.length - 1]! };
+}
+
+/** The point and heading `s` metres along a line, written into `out`. */
+export function along(line: Path, s: number, out = { x: 0, y: 0, z: 0, yaw: 0 }) {
+  const at = line.closed ? ((s % line.total) + line.total) % line.total : Math.min(line.total, Math.max(0, s));
+  let i = 1;
+  while (i < line.lengths.length - 1 && line.lengths[i]! < at) i++;
+  const [ax, az, ay = 0] = line.points[i - 1]!;
+  const [bx, bz, by = 0] = line.points[i % line.points.length]!;
+  const t = (at - line.lengths[i - 1]!) / (line.lengths[i]! - line.lengths[i - 1]!);
+  out.x = ax + (bx - ax) * t;
+  out.z = az + (bz - az) * t;
+  out.y = ay + (by - ay) * t;
+  out.yaw = Math.atan2(bx - ax, bz - az);
+  return out;
+}
+
+export type Stop = {
+  id: string;
+  name: string;
+  /** Where the middle of the train stands. */
+  s: number;
+  dwell: number;
+};
+
+export type TrainPlan = {
+  id: string;
+  name: string;
+  line: Path;
+  stops: readonly Stop[];
+  length: number;
+  speed: number;
+  /** The stop it starts at. */
+  start: number;
+  /** Trains sharing a block are out one at a time: it is taken on leaving stop 0 and freed on return. */
+  block?: string;
+  /** Road crossings on the line, as metres along it. */
+  crossings?: readonly { id: string; from: number; to: number }[];
+};
+
+export type TrainPhase = 'opening' | 'dwell' | 'closing' | 'running';
+
+export type Train = {
+  plan: TrainPlan;
+  s: number;
+  speed: number;
+  phase: TrainPhase;
+  /** The stop it stands at, or is running to. */
+  stop: number;
+  /** +1 up the line, -1 back down it. */
+  dir: 1 | -1;
+  /** +1 to go on through the list of stops, -1 to come back through it. */
+  order: 1 | -1;
+  /** 0 shut, 1 open. */
+  doors: number;
+  timer: number;
+  /** Waiting at a platform for the line ahead, or stopped short of something. */
+  held: boolean;
+};
+
+export type RailInput = {
+  /** Someone on a ground-level track: their line point, or null. */
+  person?: { x: number; z: number } | null;
+  /** True while a vehicle is on the named crossing. */
+  fouled?: (crossing: string) => boolean;
+};
+
+export const PICK_UP = 1.2;
+export const BRAKE = 1.4;
+export const DOOR_TIME = 2;
+/** The barriers start down this long before a train can reach the road. */
+export const WARNING = 7;
+const BARRIER_TIME = 3;
+/** Room kept behind the train ahead on a shared line. */
+const HEADWAY = 12;
+
+export class RailSim {
+  readonly trains: Train[];
+  /** 0 raised, 1 down; and whether road traffic must stop. */
+  readonly crossings = new Map<string, { barrier: number; closed: boolean }>();
+  private readonly blocks = new Map<string, Train>();
+
+  constructor(plans: readonly TrainPlan[]) {
+    this.trains = plans.map((plan) => ({
+      plan, s: plan.stops[plan.start]!.s, speed: 0, phase: 'dwell', stop: plan.start,
+      dir: 1, order: 1,
+      doors: 1, timer: 0, held: false,
+    }));
+    for (const plan of plans) for (const c of plan.crossings ?? []) this.crossings.set(c.id, { barrier: 0, closed: false });
+  }
+
+  step(dt: number, input: RailInput = {}) {
+    const wanted = new Set<string>();
+    for (const train of this.trains) {
+      train.held = false;
+      train.timer += dt;
+      if (train.phase === 'opening') {
+        train.doors = Math.min(1, train.timer / DOOR_TIME);
+        if (train.timer >= DOOR_TIME) this.to(train, 'dwell');
+      } else if (train.phase === 'dwell') {
+        if (train.timer >= train.plan.stops[train.stop]!.dwell) {
+          if (this.clear(train)) this.to(train, 'closing');
+          else train.held = true;
+        }
+      } else if (train.phase === 'closing') {
+        train.doors = Math.max(0, 1 - train.timer / DOOR_TIME);
+        if (train.timer >= DOOR_TIME) this.depart(train);
+      } else this.drive(train, dt, input);
+      this.ask(train, wanted);
+    }
+    for (const [id, crossing] of this.crossings) {
+      crossing.closed = wanted.has(id);
+      crossing.barrier = Math.min(1, Math.max(0, crossing.barrier + ((crossing.closed ? 1 : -1) * dt) / BARRIER_TIME));
+    }
+  }
+
+  /** Lets a train's doors shut sooner, as when the last passenger is aboard. */
+  hurry(train: Train) {
+    if (train.phase === 'dwell') train.timer = Math.max(train.timer, train.plan.stops[train.stop]!.dwell - 3);
+  }
+
+  /** Seconds, roughly, until the train next stands at stop `index`; 0 while it does. */
+  eta(train: Train, index: number): number {
+    if (train.stop === index && train.phase !== 'running') return 0;
+    const { stops, line, speed } = train.plan;
+    let { stop, order } = train;
+    let from = train.s;
+    let seconds = train.phase === 'running' ? 0 : Math.max(0, stops[stop]!.dwell - train.timer) + DOOR_TIME;
+    for (let hops = 0; hops < stops.length * 2 + 1; hops++) {
+      if (train.phase !== 'running' || hops > 0) {
+        ({ stop, order } = this.following(train.plan, stop, order));
+      }
+      const gap = line.closed ? (stops[stop]!.s - from + line.total) % line.total : Math.abs(stops[stop]!.s - from);
+      seconds += gap / speed + speed / (2 * PICK_UP) + speed / (2 * BRAKE);
+      if (stop === index) break;
+      seconds += stops[stop]!.dwell + DOOR_TIME * 2;
+      from = stops[stop]!.s;
+    }
+    return seconds;
+  }
+
+  /** The stop a train standing at one will run to next. */
+  upNext(train: Train) {
+    return this.following(train.plan, train.stop, train.order).stop;
+  }
+
+  private to(train: Train, phase: TrainPhase) {
+    train.phase = phase;
+    train.timer = 0;
+  }
+
+  /** May it set off? Only the block can say no. */
+  private clear(train: Train) {
+    const { block } = train.plan;
+    if (!block || train.stop !== 0) return true;
+    const owner = this.blocks.get(block);
+    if (owner && owner !== train) return false;
+    this.blocks.set(block, train);
+    return true;
+  }
+
+  /** The stop after this one; a line that is not a ring is run there and back. */
+  private following({ line, stops }: TrainPlan, stop: number, order: 1 | -1) {
+    if (!line.closed && (stop + order < 0 || stop + order >= stops.length)) order = order === 1 ? -1 : 1;
+    return { stop: (stop + order + stops.length) % stops.length, order };
+  }
+
+  /** The way along the line to stop `index`; a ring is only run forwards. */
+  private heading({ plan, s }: Train, index: number): 1 | -1 {
+    return plan.line.closed || plan.stops[index]!.s >= s ? 1 : -1;
+  }
+
+  private depart(train: Train) {
+    const next = this.following(train.plan, train.stop, train.order);
+    train.dir = this.heading(train, next.stop);
+    train.stop = next.stop;
+    train.order = next.order;
+    this.to(train, 'running');
+  }
+
+  /** Metres from `s` onwards to `to`, the way the train is heading. */
+  private gap(train: Train, from: number, to: number) {
+    const { line } = train.plan;
+    if (!line.closed) return (to - from) * train.dir;
+    const gap = (to - from + line.total) % line.total;
+    return gap > line.total - 1 ? gap - line.total : gap;
+  }
+
+  private drive(train: Train, dt: number, { person, fouled }: RailInput) {
+    const { plan } = train;
+    const half = plan.length / 2;
+    const toStop = Math.max(0, this.gap(train, train.s, plan.stops[train.stop]!.s));
+    let room = toStop;
+    // Stop short of a crossing until its barriers are down and nothing is on it.
+    for (const c of plan.crossings ?? []) {
+      const edge = train.dir === 1 ? c.from : c.to;
+      const short = this.gap(train, train.s, edge) - half - 6;
+      const state = this.crossings.get(c.id)!;
+      if (short > -1 && short < room && (state.barrier < 1 || fouled?.(c.id))) room = Math.max(0, short);
+    }
+    // Keep behind the train ahead on the same line.
+    for (const other of this.trains) {
+      if (other === train || other.plan.line !== plan.line) continue;
+      const ahead = this.gap(train, train.s, other.s);
+      if (ahead <= 0) continue;
+      room = Math.min(room, Math.max(0, ahead - half - other.plan.length / 2 - HEADWAY));
+    }
+    let emergency = false;
+    if (person) {
+      const at = along(plan.line, train.s);
+      // Far enough to matter, then checked against the line itself, bends and all.
+      if (Math.hypot(person.x - at.x, person.z - at.z) < half + 50) {
+        for (let d = half - 1; d <= half + 45; d += 1) {
+          const probe = along(plan.line, train.s + d * train.dir);
+          // Only a track at ground level can have someone on it.
+          if (probe.y < 1 && Math.hypot(person.x - probe.x, person.z - probe.z) < 1.9) {
+            room = Math.min(room, Math.max(0, d - half - 3));
+            emergency = true;
+            break;
+          }
+        }
+      }
+    }
+    train.held = room < toStop - 0.5 && train.speed < 0.5;
+    const top = Math.min(plan.speed, Math.sqrt(2 * BRAKE * room));
+    train.speed = top > train.speed
+      ? Math.min(top, train.speed + PICK_UP * dt)
+      : Math.max(top, train.speed - BRAKE * (emergency ? 4 : 1.6) * dt);
+    train.s += Math.min(train.speed * dt, room) * train.dir;
+    if (plan.line.closed) train.s = (train.s + plan.line.total) % plan.line.total;
+    if (toStop - train.speed * dt < 0.3 && room === toStop) {
+      train.s = plan.stops[train.stop]!.s;
+      train.speed = 0;
+      this.to(train, 'opening');
+      if (plan.block && train.stop === 0 && this.blocks.get(plan.block) === train) this.blocks.delete(plan.block);
+    }
+  }
+
+  /** Marks the crossings this train needs shut. */
+  private ask(train: Train, wanted: Set<string>) {
+    const { plan } = train;
+    if (!plan.crossings || (train.phase === 'dwell' && train.timer < plan.stops[train.stop]!.dwell - 3)) return;
+    if (train.phase === 'opening') return;
+    const half = plan.length / 2;
+    const next = train.phase === 'running' ? train.stop : this.following(plan, train.stop, train.order).stop;
+    const outbound = train.phase === 'running' ? train.dir : this.heading(train, next);
+    const target = plan.stops[next]!.s;
+    const reach = half + Math.max(plan.speed, 8) * WARNING;
+    for (const c of plan.crossings) {
+      const near = outbound === 1 ? c.from - train.s : train.s - c.to;
+      const past = outbound === 1 ? train.s - half > c.to : train.s + half < c.from;
+      const onTheWay = outbound === 1 ? target + half > c.from : target - half < c.to;
+      if (!past && onTheWay && near < reach) wanted.add(c.id);
+    }
+  }
+}

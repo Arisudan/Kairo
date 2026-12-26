@@ -43,7 +43,7 @@ const GAP = 3;
 /** The road over the railway, treated as something with a stop line each side. */
 const RAIL_CROSSING: Junction = {
   id: 'level_crossing',
-  box: { minX: -42.25, maxX: -32.05, minZ: -115, maxZ: -109 },
+  box: { minX: -42.25, maxX: -32.05, minZ: -131, maxZ: -109 },
   approaches: ['north', 'south'],
   timing: { green: 0, yellow: 0, allRed: 0, walk: 0 },
 };

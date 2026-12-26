@@ -1,0 +1,120 @@
+/**
+ * The rail network, in metres. Three platforms at KAIRO Central for the long trains (one west
+ * into the tunnel, two over the sea to Contributor Island) and an elevated metro round the city.
+ * The trains, the track drawn and the tests all read this.
+ */
+import { along, path, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
+
+export const LONG_LENGTH = 51;
+export const METRO_LENGTH = 26;
+export const METRO_HEIGHT = 12;
+export const TRACKS_Z = [-112, -120, -128];
+export const WEST_TUNNEL = -113;
+/** The level crossing: the road it carries over the three lines. */
+export const CROSSING = { minX: -42.25, maxX: -32.05, minZ: -131, maxZ: -109 };
+/**
+ * True when a vehicle is past a stop line and not yet clear. The lines stand 6.2 m outside the
+ * outermost rails, at z -105.8 and -134.2.
+ */
+export const fouls = (x: number, z: number, halfLength: number) =>
+  x > CROSSING.minX && x < CROSSING.maxX && z + halfLength > -133.5 && z - halfLength < -106.5;
+
+/** The island platform, made ground beside the road bridge. */
+export const ISLAND_PLATFORM = { minX: 327.2, maxX: 337.2, minZ: 22, maxZ: 80 };
+
+/** Platforms along Central's tracks; the first is the station's own. */
+export const PLATFORMS = [
+  { minX: -16, maxX: 56, minZ: -108.4, maxZ: -101 },
+  { minX: -10, maxX: 52, minZ: -118.2, maxZ: -114 },
+  { minX: -10, maxX: 52, minZ: -126.2, maxZ: -122 },
+];
+/** Where a passenger presses E for each long-distance platform. */
+export const PLATFORM_SPOTS = [{ x: 14, z: -107 }, { x: 14, z: -116 }, { x: 14, z: -124 }];
+export const ISLAND_SPOT = { x: 331, z: 50 };
+
+const CENTRAL_X = 20;
+const SEA: Point[] = [
+  [250, -120, 0], [286, -118, 3.5], [308, -112, 6], [320, -100, 7], [325, -84, 7], [325, -55, 7], [325, -30, 7],
+  [325, -8, 4], [325, 16, 0], [325, 80, 0],
+];
+
+const west = path([[-175, TRACKS_Z[0]!], [50, TRACKS_Z[0]!]]);
+const express = path([[-10, TRACKS_Z[1]!], ...SEA]);
+const local = path([[-10, TRACKS_Z[2]!], [75, TRACKS_Z[2]!], [112, TRACKS_Z[1]!], ...SEA]);
+
+const stop = (line: Path, id: string, name: string, x: number, z: number, dwell: number): Stop =>
+  ({ id, name, s: nearest(line, x, z), dwell });
+
+/** Metres along a line to the point on it nearest `x`, `z`. */
+export function nearest(line: Path, x: number, z: number): number {
+  let best = 0;
+  let far = Infinity;
+  const at = { x: 0, y: 0, z: 0, yaw: 0 };
+  for (let s = 0; s <= line.total; s += 0.5) {
+    along(line, s, at);
+    const d = Math.hypot(at.x - x, at.z - z);
+    if (d < far) {
+      far = d;
+      best = s;
+    }
+  }
+  return best;
+}
+
+const islandStop = (line: Path) => stop(line, 'island', 'Contributor Island', 325, 50, 20);
+
+export const LONG_TRAINS: TrainPlan[] = [
+  {
+    id: 'west', name: 'West Line', line: west, length: LONG_LENGTH, speed: 16, start: 0,
+    stops: [stop(west, 'central-1', 'KAIRO Central, platform 1', CENTRAL_X, TRACKS_Z[0]!, 25),
+      stop(west, 'tunnel', 'the western towns', -145, TRACKS_Z[0]!, 30)],
+    crossings: [{ id: 'road', from: CROSSING.minX + 175, to: CROSSING.maxX + 175 }],
+  },
+  {
+    id: 'express', name: 'Island Express', line: express, length: LONG_LENGTH, speed: 22, start: 0, block: 'sea',
+    stops: [stop(express, 'central-2', 'KAIRO Central, platform 2', CENTRAL_X, TRACKS_Z[1]!, 22), islandStop(express)],
+  },
+  {
+    id: 'local', name: 'Island Local', line: local, length: LONG_LENGTH, speed: 15, start: 0, block: 'sea',
+    stops: [stop(local, 'central-3', 'KAIRO Central, platform 3', CENTRAL_X, TRACKS_Z[2]!, 40), islandStop(local)],
+  },
+];
+
+/** The metro's middle line, in the order the outer track runs it. */
+const RING: Point[] = [
+  [14, -78], [70, -78], [105, -72], [132, -55], [148, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
+  [-90, 38], [-108, 8], [-118, -30], [-145, -55], [-158, -92], [-142, -128], [-108, -143], [-62, -143],
+  [-44, -136], [-32, -118], [-28, -92], [-14, -79],
+];
+
+/** The metro's stops, and where on the ground a passenger gets on and off. */
+export const METRO_STOPS = [
+  { id: 'central', name: 'Central', at: [14, -78], entrance: { x: 14, z: -73 } },
+  { id: 'port', name: 'Port', at: [140, -45], entrance: { x: 135, z: -41 } },
+  { id: 'beach', name: 'Beach', at: [30, 46], entrance: { x: 30, z: 40 } },
+  { id: 'hospital', name: 'Hospital', at: [-108, 8], entrance: { x: -102, z: 8 } },
+  { id: 'park', name: 'West Park', at: [-150, -70], entrance: { x: -144, z: -70 } },
+  { id: 'airport', name: 'Airport', at: [-75, -143], entrance: { x: -75, z: -155 } },
+] as const;
+
+/** The ring moved sideways, for one of its two tracks. */
+function offset(points: readonly Point[], by: number): Point[] {
+  return points.map(([x, z], i) => {
+    const [ax, az] = points[(i + points.length - 1) % points.length]!;
+    const [bx, bz] = points[(i + 1) % points.length]!;
+    const d = Math.hypot(bx - ax, bz - az);
+    return [x + ((bz - az) / d) * by, z - ((bx - ax) / d) * by, METRO_HEIGHT];
+  });
+}
+
+export const METRO_LINES = [path(offset(RING, 1.9), true), path(offset(RING, -1.9).reverse(), true)];
+const WAYS = ['Outer ring', 'Inner ring'];
+
+export const METRO_TRAINS: TrainPlan[] = METRO_LINES.flatMap((line, way) => {
+  const stops = METRO_STOPS.map((m) => stop(line, m.id, m.name, m.at[0], m.at[1], 10)).sort((a, b) => a.s - b.s);
+  return [0, Math.floor(stops.length / 2)].map((start, n) => ({
+    id: `metro-${way}-${n}`, name: `Metro ${WAYS[way]}`, line, stops, length: METRO_LENGTH, speed: 17, start,
+  }));
+});
+
+export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS];

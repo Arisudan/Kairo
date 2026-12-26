@@ -1,116 +1,109 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { CROSSING, fouls, HOME_SIGNAL, PLATFORM_STOP, TRAIN_LENGTH, RailOps } from '../src/game/transport/RailOps.ts';
 
-/** Runs the line for `seconds`, calling `see` with each state. */
-function run(ops, seconds, input, see) {
-  let state;
+registerHooks({
+  resolve: (spec, context, next) => {
+    try { return next(spec, context); } catch (error) {
+      if (spec.startsWith('.')) return next(`${spec}.ts`, context);
+      throw error;
+    }
+  },
+});
+const { along, RailSim } = await import('../src/game/transport/RailSim.ts');
+const plan = await import('../src/data/railPlan.ts');
+const { CROSSING, fouls } = plan;
+const { TrafficManager, VEHICLES } = await import('../src/game/vehicles/TrafficManager.ts');
+const { Vector3 } = await import('three');
+
+/** Runs the network for `seconds`, calling `see` after every step. */
+function run(sim, seconds, input = {}, see) {
   for (let t = 0; t < seconds; t += 0.05) {
-    state = ops.update(0.05, typeof input === 'function' ? input(state) : input);
-    see?.(state, t);
+    sim.step(0.05, input);
+    see?.(t);
   }
-  return state;
 }
+const train = (sim, id) => sim.trains.find((t) => t.plan.id === id);
 
-test('the train leaves, comes round and stops at the platform with its doors open', () => {
-  const seen = [];
-  run(new RailOps(), 200, {}, (s) => { if (seen.at(-1) !== s.phase) seen.push(s.phase); });
-  assert.deepEqual(seen.slice(0, 7), ['dwell', 'closing', 'departing', 'away', 'approaching', 'opening', 'dwell']);
-});
-
-test('the doors are only ever open while the train stands at the platform', () => {
-  run(new RailOps(), 300, {}, (s) => {
-    if (s.doors > 0) assert.ok(s.speed === 0 && s.front === PLATFORM_STOP, `doors ${s.doors} in ${s.phase}`);
+test('every train reaches every one of its stops and opens its doors there', () => {
+  const sim = new RailSim(plan.RAIL_PLANS);
+  const seen = new Map(sim.trains.map((t) => [t.plan.id, new Set()]));
+  run(sim, 900, {}, () => {
+    for (const t of sim.trains) {
+      if (t.phase === 'dwell') seen.get(t.plan.id).add(t.stop);
+      if (t.doors > 0) assert.ok(t.speed === 0 && Math.abs(t.s - t.plan.stops[t.stop].s) < 0.01, `${t.plan.id} has its doors open on the move`);
+    }
   });
+  for (const t of sim.trains) assert.equal(seen.get(t.plan.id).size, t.plan.stops.length, `${t.plan.id} missed a stop`);
 });
 
-test('the barriers are down whenever the train is on the crossing', () => {
-  run(new RailOps(), 300, {}, (s) => {
-    const onIt = s.phase === 'approaching' && s.front > CROSSING.minX && s.front - TRAIN_LENGTH < CROSSING.maxX;
-    if (onIt) assert.equal(s.barrier, 1, `raised with the train at ${s.front.toFixed(1)}`);
+test('only one train is out on the sea line at a time, and they take turns', () => {
+  const sim = new RailSim(plan.RAIL_PLANS);
+  const trips = { express: 0, local: 0 };
+  const out = {};
+  run(sim, 900, {}, () => {
+    const away = ['express', 'local'].filter((id) => {
+      const t = train(sim, id);
+      return !(t.stop === 0 && t.phase !== 'running') && !(t.phase === 'closing' && t.stop === 0);
+    });
+    assert.ok(away.length <= 1, `${away.join(' and ')} are both out`);
+    for (const id of ['express', 'local']) {
+      if (away.includes(id) && !out[id]) trips[id]++;
+      out[id] = away.includes(id);
+    }
   });
+  assert.ok(trips.express >= 2 && trips.local >= 2, JSON.stringify(trips));
 });
 
-test('a vehicle on the crossing holds the train at the home signal until it has gone', () => {
-  const ops = new RailOps();
-  const state = run(ops, 200, { crossingBusy: true });
-  assert.equal(state.phase, 'approaching');
-  assert.ok(Math.abs(state.front - HOME_SIGNAL) < 1 && state.speed < 0.5, `front ${state.front}`);
-  assert.ok(!state.homeGreen);
-  assert.equal(run(ops, 30, {}).front, PLATFORM_STOP);
-});
-
-test('the train stops short of someone on the line', () => {
-  const ops = new RailOps();
-  run(ops, 200, { personX: 90 }, (s) => assert.ok(s.front < 90, `ran over them at ${s.front.toFixed(1)}`));
-  const state = ops.update(0.05, { personX: 90 });
-  assert.equal(state.phase, 'departing');
-  assert.ok(state.held && state.speed < 0.1);
-});
-
-test('the arrival time counts down to the train standing there', () => {
-  const ops = new RailOps();
-  let due = null;
-  run(ops, 200, {}, (s, t) => {
-    if (s.phase === 'away' && due === null) due = t + s.eta;
-    if (due !== null && due !== Infinity && s.phase === 'opening') { assert.ok(Math.abs(t - due) < 6, `out by ${(t - due).toFixed(1)} s`); due = Infinity; }
-  });
-  assert.equal(due, Infinity);
-});
-
-test('a passenger is carried round and back to the platform without a long wait', () => {
-  const ops = new RailOps();
-  ops.hurry();
-  const seen = [];
-  let took = 0;
-  for (; took < 120; took += 0.05) {
-    const s = ops.update(0.05, { express: true });
-    if (seen.at(-1) !== s.phase) seen.push(s.phase);
-    if (seen.includes('departing') && s.phase === 'dwell') break;
-  }
-  assert.ok(took < 60, `the round took ${took.toFixed(0)} s`);
-});
-
-test('road traffic never meets the train on the level crossing', async () => {
-  const { registerHooks } = await import('node:module');
-  registerHooks({
-    resolve: (spec, context, next) => {
-      try { return next(spec, context); } catch (error) {
-        if (spec.startsWith('.')) return next(`${spec}.ts`, context);
-        throw error;
+test('metro trains on one track never run into each other', () => {
+  const sim = new RailSim(plan.RAIL_PLANS);
+  run(sim, 900, {}, () => {
+    for (const a of sim.trains) {
+      for (const b of sim.trains) {
+        if (a === b || a.plan.line !== b.plan.line) continue;
+        const gap = (b.s - a.s + a.plan.line.total) % a.plan.line.total;
+        assert.ok(gap > plan.METRO_LENGTH + 2, `${a.plan.id} is ${gap.toFixed(1)} m behind ${b.plan.id}`);
       }
-    },
+    }
   });
-  const { TrafficManager, VEHICLES } = await import('../src/game/vehicles/TrafficManager.ts');
-  const { Vector3 } = await import('three');
-  const phys = { syncKinematicVehicle() {} };
+});
+
+test('the west train stops short of someone on its line', () => {
+  const sim = new RailSim(plan.RAIL_PLANS);
+  const person = { x: -90, z: -112 };
+  const t = train(sim, 'west');
+  run(sim, 200, { person }, () => {
+    const at = along(t.plan.line, t.s);
+    assert.ok(at.x - plan.LONG_LENGTH / 2 > person.x - 1, `ran over them: rear at ${(at.x - plan.LONG_LENGTH / 2).toFixed(1)}`);
+  });
+  assert.ok(t.held);
+});
+
+test('road traffic never meets a train on the level crossing', () => {
   const traffic = new TrafficManager();
+  const phys = { syncKinematicVehicle() {} };
   traffic.init(phys);
-  const rail = new RailOps();
+  const sim = new RailSim(plan.RAIL_PLANS);
+  const west = train(sim, 'west');
   const far = new Vector3(900, 0, 900);
-  let trains = 0;
   let crossed = 0;
-  let longestHold = 0;
-  let hold = 0;
-  let last = '';
-  for (let t = 0; t < 1200; t += 0.05) {
-    const onIt = traffic.cars.filter((c) => fouls(c.position.x, c.position.z, VEHICLES[c.kind].halfExtents[2]));
-    const s = rail.update(0.05, { crossingBusy: onIt.length > 0 });
-    traffic.crossingClosed = s.crossingClosed;
+  let passes = 0;
+  let there = false;
+  run(sim, 1200, { fouled: () => traffic.cars.some((c) => fouls(c.position.x, c.position.z, VEHICLES[c.kind].halfExtents[2])) }, (t) => {
+    traffic.crossingClosed = sim.crossings.get('road').closed;
     traffic.update(0.05, phys, far);
-    if (s.phase === 'approaching' && last !== 'approaching') trains++;
-    last = s.phase;
-    hold = s.phase === 'approaching' && s.speed < 0.1 ? hold + 0.05 : 0;
-    longestHold = Math.max(longestHold, hold);
-    crossed += onIt.length;
-    const trainThere = s.phase === 'approaching' && s.front > CROSSING.minX && s.front - TRAIN_LENGTH < CROSSING.maxX;
-    if (!trainThere) continue;
+    crossed += traffic.cars.filter((c) => fouls(c.position.x, c.position.z, 0)).length;
+    const x = along(west.plan.line, west.s).x;
+    const onIt = x + plan.LONG_LENGTH / 2 > CROSSING.minX && x - plan.LONG_LENGTH / 2 < CROSSING.maxX;
+    if (onIt && !there) passes++;
+    there = onIt;
+    if (!onIt) return;
+    assert.equal(sim.crossings.get('road').barrier, 1, 'barriers up under the train');
     for (const c of traffic.cars) {
       const half = VEHICLES[c.kind].halfExtents[2];
       assert.ok(!(c.position.x > CROSSING.minX && c.position.x < CROSSING.maxX && Math.abs(c.position.z + 112) < 1.4 + half),
         `${c.id} on the line at ${t.toFixed(0)} s`);
     }
-  }
-  assert.ok(trains >= 6 && crossed > 0, `${trains} trains, ${crossed} car steps on the crossing`);
-  assert.ok(longestHold < 20, `a train was held ${longestHold.toFixed(0)} s`);
+  });
+  assert.ok(passes >= 6 && crossed > 0, `${passes} trains, ${crossed} car steps on the crossing`);
 });

@@ -47,3 +47,10 @@ and a scheduled aircraft flying its round (`data/airportPlan.ts`, `transport/Air
 terminal (check-in, security, gate C, passengers) and a flight to an airstrip on Contributor Island and back, four-lane main road with signalled junctions (`traffic/`),
 a road bridge to the island, a village district and licensed props, 4A-4C buildings, 5 transport, 6 greenery, 7 crowds, 8 beach,
 9 characters, 10 polish, 11 Mathikettan Solai. Not audited against the code yet.
+
+## Rail network, 26 December 2026
+
+- `data/railPlan.ts` + `transport/RailSim.ts` + `transport/Railway.ts`: three long-distance platforms at KAIRO Central
+  (West Line into the tunnel, Island Express and Island Local over the sea, one at a time on the shared block),
+  an elevated double-track metro with six stops and four trains, and an interlocked level crossing.
+- Trains are built in code. The linked metro, bench and commuter-train models are not licensed for reuse.
