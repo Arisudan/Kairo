@@ -28,6 +28,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 | Asset / Pack | Source URL | Creator / Org | License | Commercial & Redistribution | Usage in Project |
 |---|---|---|---|---|---|
+| **School bus and police car** (`public/models/vehicles/schoolbus.glb`, `police.glb`) | Authored in-repo (`blender/scripts/build_town_vehicles.py`) | Project Author | Project License (MIT / Original) | Full rights | Traffic on the port, town and airport route; original low-poly models with their own drawn lettering, no real make, no third-party meshes, fonts or textures |
 | **Sedan and taxi** (`public/models/vehicles/sedan.glb`, `taxi.glb`) | Authored in-repo (`blender/scripts/build_traffic_sedan_taxi.py`) | Project Author | Project License (MIT / Original) | Full rights | Road traffic; original low-poly models, no third-party meshes or textures |
 | **Van** (`public/models/vehicles/van.glb`) | Authored in-repo (`blender/scripts/build_traffic_van.py`) | Project Author | Project License (MIT / Original) | Full rights | Road traffic; original low-poly model, no third-party meshes or textures |
 

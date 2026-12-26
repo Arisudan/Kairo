@@ -35,5 +35,6 @@ Read this before a task and update it after. Section numbers refer to it.
   with a gangway: the passenger still crosses the gap between pier and door in mid-air.
 
 ## Later phases
-3 roads and vehicles, 4A-4C buildings, 5 transport, 6 greenery, 7 crowds, 8 beach,
+3 roads and vehicles (started: a school bus and a police car drive port - town - airport on
+`TOWN_ROUTE`, both can be driven), 4A-4C buildings, 5 transport, 6 greenery, 7 crowds, 8 beach,
 9 characters, 10 polish, 11 Mathikettan Solai. Not audited against the code yet.

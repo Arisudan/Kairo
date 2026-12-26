@@ -267,7 +267,7 @@ try {
   assert(debugBuilds.idle === 0, `Debug API was built during ordinary frames: ${debugBuilds.idle}`);
   assert(debugBuilds.total <= 1 && debugBuilds.same, `Debug API was rebuilt on a later read: ${JSON.stringify(debugBuilds)}`);
   // The three placeholder cars are 18 meshes; the authored models replace them with more.
-  await page.waitForFunction(() => window.__KAIRO__.meshCounts.traffic > 18, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__KAIRO__.meshCounts.traffic > 30, null, { timeout: 30000 });
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
 
   // A first render is only "first playable" if player input already moves the explorer.

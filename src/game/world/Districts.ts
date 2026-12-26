@@ -48,6 +48,15 @@ export const DISTRICT_ROADS: Land[] = [
   { minX: -34.3, maxX: 44, minZ: -146, maxZ: -140.3 }, // airport forecourt
 ];
 
+/** Plain asphalt without a centre line: turning areas for the bus, and widened inner corners. */
+export const ROAD_PADS: Land[] = [
+  { minX: 97.5, maxX: 118, minZ: -40.3, maxZ: -26 }, // port
+  { minX: 97.5, maxX: 118, minZ: -48.5, maxZ: -46 },
+  { minX: 44, maxX: 63.5, minZ: -151, maxZ: -130.5 }, // airport
+  { minX: -34.3, maxX: -29.5, minZ: -50.8, maxZ: -46 },
+  { minX: -34.3, maxX: -29.5, minZ: -140.3, maxZ: -135.5 },
+];
+
 /** Solid things, as footprints with a height. The walker, cars and camera stay outside them. */
 export type Solid = { name: string; minX: number; maxX: number; minZ: number; maxZ: number; height: number };
 
@@ -472,12 +481,14 @@ export function buildDistricts(scene: Object3D): {
   for (const district of DISTRICTS) {
     const kit = new Kit();
     district.build(kit);
-    for (const r of DISTRICT_ROADS) {
+    for (const r of [...DISTRICT_ROADS, ...ROAD_PADS]) {
       // Each road is drawn by the district its middle lies in.
       const x = (r.minX + r.maxX) / 2;
       const z = (r.minZ + r.maxZ) / 2;
       const owner = z < RAILWAY_LAND.minZ ? 'AirportDistrict' : z < -70 ? 'RailwayDistrict' : x > 0 ? 'PortDistrict' : 'HospitalDistrict';
-      if (owner === district.name) road(kit, r);
+      if (owner !== district.name) continue;
+      if (ROAD_PADS.includes(r)) kit.flat(0x4a4d52, r, 0.185);
+      else road(kit, r);
     }
     const part = new Group();
     part.name = district.name;

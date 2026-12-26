@@ -64,7 +64,7 @@ import { SaveManager } from '../save/SaveManager';
 import { RideManager } from '../transport/RideManager';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
-import { TrafficManager } from '../vehicles/TrafficManager';
+import { TrafficManager, VEHICLES } from '../vehicles/TrafficManager';
 import { VehicleController } from '../vehicles/VehicleController';
 import { EnvironmentManager } from '../world/EnvironmentManager';
 import { batchStaticCityMeshes } from '../world/StaticMeshBatcher';
@@ -435,7 +435,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         if (nearCar && charCtrl.ragdollState === 'inactive') {
           vehicleCtrl.enter(nearCar);
           charCtrl.setDriving(true);
-          bus.emit('toast', { message: `Driving ${nearCar.kind} (W/S/A/D, F to exit)` });
+          bus.emit('toast', { message: `Driving ${VEHICLES[nearCar.kind].name} (W/S/A/D, F to exit)` });
         }
       }
     }
@@ -1377,7 +1377,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         promptEl.textContent = 'Driving — Press F to exit vehicle';
         promptEl.classList.add('on');
       } else if (nearCar && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press F — Drive ${nearCar.kind}`;
+        promptEl.textContent = `Press F — Drive ${VEHICLES[nearCar.kind].name}`;
         promptEl.classList.add('on');
       } else if (ferry?.to && !card?.classList.contains('on')) {
         promptEl.textContent = `Press E — Ferry to ${getIslandConfig(ferry.to).name}`;

@@ -1,9 +1,8 @@
-import { VEHICLE_MODEL_SCALE } from '../world/scale.ts';
 import { Vector3 } from 'three';
 import type { EventBus } from '../core/EventBus';
 import type { NavigationManager } from '../navigation/NavigationManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
-import { TRAFFIC_HALF_EXTENTS, type TrafficCar } from './TrafficManager';
+import { syncVehicleBody, VEHICLES, type TrafficCar } from './TrafficManager';
 
 export type DrivingInput = {
   throttle: number; // -1..1
@@ -84,10 +83,10 @@ export class VehicleController {
     car.position.x = rx;
     car.position.z = rz;
 
-    for (const w of car.wheels) w.rotation.x += (this.speed * dt * 5.0) / VEHICLE_MODEL_SCALE[car.kind];
+    for (const w of car.wheels) w.rotation.x += (this.speed * dt) / VEHICLES[car.kind].wheelRadius;
     car.group.position.copy(car.position);
     car.group.rotation.y = car.yaw;
-    phys.syncKinematicVehicle(car.id, car.position.x, car.position.y + 0.9, car.position.z, car.yaw, TRAFFIC_HALF_EXTENTS);
+    syncVehicleBody(phys, car);
 
     return car.position.clone();
   }

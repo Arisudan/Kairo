@@ -4,14 +4,43 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { AABB2D } from '../navigation/NavigationManager';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
-import { CITY_ROAD_LANES, type RoadLane } from './RoadNetwork';
+import { CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
 
-/** Half width, height and length of a traffic car's collision box; its length runs along z. */
-export const TRAFFIC_HALF_EXTENTS: [number, number, number] = [1.1, 0.8, 2.2];
+export type VehicleKind = 'sedan' | 'hatchback' | 'van' | 'taxi' | 'schoolbus' | 'police';
+
+type VehicleSpec = {
+  name: string;
+  /** Half width, height and length of the collision box, in metres; its length runs along z. */
+  halfExtents: [number, number, number];
+  wheelRadius: number;
+};
+
+const CAR: [number, number, number] = [1.1, 0.8, 2.2];
+
+export const VEHICLES: Readonly<Record<VehicleKind, VehicleSpec>> = {
+  sedan: { name: 'sedan', halfExtents: CAR, wheelRadius: 0.39 },
+  hatchback: { name: 'hatchback', halfExtents: CAR, wheelRadius: 0.39 },
+  taxi: { name: 'taxi', halfExtents: CAR, wheelRadius: 0.43 },
+  van: { name: 'van', halfExtents: CAR, wheelRadius: 0.39 },
+  schoolbus: { name: 'school bus', halfExtents: [1.2, 1.35, 3.75], wheelRadius: 0.42 },
+  police: { name: 'police car', halfExtents: CAR, wheelRadius: 0.33 },
+};
+
+/** How much further a vehicle's nose is from its middle than a car's. */
+const extraLength = (kind: VehicleKind) => VEHICLES[kind].halfExtents[2] - CAR[2];
+
+/** Clear road a driver keeps in front of the bumper. */
+const GAP = 3;
+
+/** Moves a vehicle's collision box to where the vehicle is. */
+export function syncVehicleBody(phys: PhysicsWorld, c: Pick<TrafficCar, 'id' | 'kind' | 'position' | 'yaw'>) {
+  const { halfExtents } = VEHICLES[c.kind];
+  phys.syncKinematicVehicle(c.id, c.position.x, c.position.y + halfExtents[1] + 0.1, c.position.z, c.yaw, halfExtents);
+}
 
 export type TrafficCar = {
   id: string;
-  kind: 'sedan' | 'hatchback' | 'van' | 'taxi';
+  kind: VehicleKind;
   group: Group;
   wheels: Object3D[];
   lane: RoadLane;
@@ -24,6 +53,8 @@ export type TrafficCar = {
   occupiedByPlayer: boolean;
   /** Left by the player: stays where it is instead of driving cross-country back to its lane. */
   parked?: boolean;
+  /** The flashing halves of a light bar. */
+  beacons?: MeshStandardMaterial[];
 };
 
 export function createStylizedCarMesh(colorHex: number, kind: TrafficCar['kind']): { group: Group; wheels: Mesh[] } {
@@ -31,6 +62,26 @@ export function createStylizedCarMesh(colorHex: number, kind: TrafficCar['kind']
   const bodyMat = new MeshStandardMaterial({ color: colorHex, roughness: 0.38, metalness: 0.15 });
   const glassMat = new MeshStandardMaterial({ color: '#2b3e4f', roughness: 0.15, metalness: 0.3 });
   const wheelMat = new MeshStandardMaterial({ color: '#202226', roughness: 0.85 });
+
+  if (kind === 'schoolbus' || kind === 'police') {
+    // These are modelled in metres, so their boxes are too.
+    const { halfExtents: [w, , l], wheelRadius } = VEHICLES[kind];
+    const top = kind === 'schoolbus' ? 2.6 : 1.45;
+    const body = new Mesh(new BoxGeometry(w * 1.9, top * 0.45, l * 1.95), bodyMat);
+    body.position.y = wheelRadius + top * 0.2;
+    const cabin = new Mesh(new BoxGeometry(w * 1.75, top * 0.42, l * (kind === 'schoolbus' ? 1.9 : 1)), glassMat);
+    cabin.position.y = top * 0.79;
+    g.add(body, cabin);
+    const round = new CylinderGeometry(wheelRadius, wheelRadius, 0.25, 12).rotateZ(Math.PI / 2);
+    const wheels = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => {
+      const wheel = new Mesh(round, wheelMat);
+      wheel.position.set(sx * w * 0.85, wheelRadius, sz * l * 0.62);
+      return wheel;
+    });
+    g.add(...wheels);
+    g.traverse((o) => { o.castShadow = true; });
+    return { group: g, wheels };
+  }
 
   const len = kind === 'van' ? 1.55 : kind === 'sedan' ? 1.38 : 1.24;
   const chassis = new Mesh(new BoxGeometry(0.68, 0.28, len), bodyMat);
@@ -59,12 +110,17 @@ export function createStylizedCarMesh(colorHex: number, kind: TrafficCar['kind']
 }
 
 /** Replace a car's placeholder boxes with its authored model; `wheels` keeps the FL, FR, RL, RR order. */
-export function applyCarModel(car: Pick<TrafficCar, 'group' | 'wheels'>, model: Object3D) {
+export function applyCarModel(car: Pick<TrafficCar, 'group' | 'wheels' | 'beacons'>, model: Object3D) {
   const wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'].map((name) => model.getObjectByName(name));
   if (wheels.some((w) => !w)) throw new Error('vehicle model is missing a wheel');
+  const beacons: MeshStandardMaterial[] = [];
   model.traverse((o) => {
-    if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+    if (!(o instanceof Mesh)) return;
+    const material = o.material as MeshStandardMaterial;
+    o.castShadow = o.receiveShadow = !material.transparent;
+    if (material.name.startsWith('Beacon_')) beacons.push(material);
   });
+  if (beacons.length) car.beacons = beacons;
   car.group.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     o.geometry.dispose();
@@ -78,36 +134,45 @@ export function applyCarModel(car: Pick<TrafficCar, 'group' | 'wheels'>, model: 
 export class TrafficManager {
   readonly group = new Group();
   readonly cars: TrafficCar[] = [];
+  private time = 0;
 
   init(phys: PhysicsWorld) {
-    const specs: { id: string; color: number; kind: TrafficCar['kind']; laneIdx: number; wpIdx: number }[] = [
-      { id: 'car_taxi', color: 0xe6b832, kind: 'taxi', laneIdx: 0, wpIdx: 0 },
-      { id: 'car_sedan', color: 0x3b729c, kind: 'sedan', laneIdx: 0, wpIdx: 2 },
-      { id: 'car_van', color: 0xd96b43, kind: 'van', laneIdx: 1, wpIdx: 0 },
+    const specs: { id: string; color: number; kind: TrafficCar['kind']; lane: RoadLane; wpIdx: number }[] = [
+      { id: 'car_taxi', color: 0xe6b832, kind: 'taxi', lane: CITY_ROAD_LANES[0], wpIdx: 0 },
+      { id: 'car_sedan', color: 0x3b729c, kind: 'sedan', lane: CITY_ROAD_LANES[0], wpIdx: 2 },
+      { id: 'car_van', color: 0xd96b43, kind: 'van', lane: CITY_ROAD_LANES[1], wpIdx: 0 },
+      // Half the route apart: one starts by the port, the other by the airport.
+      { id: 'car_schoolbus', color: 0xf0b429, kind: 'schoolbus', lane: TOWN_ROUTE, wpIdx: TOWN_ROUTE.waypoints.length - 1 },
+      { id: 'car_police', color: 0xf5f5f0, kind: 'police', lane: TOWN_ROUTE, wpIdx: Math.floor(TOWN_ROUTE.waypoints.length / 2) },
     ];
 
     for (const s of specs) {
-      const lane = CITY_ROAD_LANES[s.laneIdx];
+      const { lane } = s;
       const start = lane.waypoints[s.wpIdx].clone();
+      const wpIdx = (s.wpIdx + 1) % lane.waypoints.length;
+      const next = lane.waypoints[wpIdx];
+      const yaw = Math.atan2(next.x - start.x, next.z - start.z);
       const { group, wheels } = createStylizedCarMesh(s.color, s.kind);
       group.position.copy(start);
+      group.rotation.y = yaw;
       group.scale.setScalar(VEHICLE_MODEL_SCALE[s.kind]);
       this.group.add(group);
-      this.cars.push({
+      const car: TrafficCar = {
         id: s.id,
         kind: s.kind,
         group,
         wheels,
         lane,
-        wpIdx: (s.wpIdx + 1) % lane.waypoints.length,
+        wpIdx,
         position: start,
-        yaw: 0,
+        yaw,
         speed: lane.speed,
         vx: 0,
         vz: 0,
         occupiedByPlayer: false,
-      });
-      phys.syncKinematicVehicle(s.id, start.x, start.y + 0.9, start.z, 0, TRAFFIC_HALF_EXTENTS);
+      };
+      this.cars.push(car);
+      syncVehicleBody(phys, car);
     }
   }
 
@@ -127,7 +192,7 @@ export class TrafficManager {
     let bestD = maxDist;
     for (const c of this.cars) {
       if (c.occupiedByPlayer) continue;
-      const d = Math.hypot(pos.x - c.position.x, pos.z - c.position.z);
+      const d = Math.hypot(pos.x - c.position.x, pos.z - c.position.z) - extraLength(c.kind);
       if (d < bestD) {
         bestD = d;
         best = c;
@@ -138,8 +203,8 @@ export class TrafficManager {
 
   /** Ground footprint of every car nobody is driving, as walkers have to get round it. */
   boxes(): AABB2D[] {
-    const [halfWidth, , halfLength] = TRAFFIC_HALF_EXTENTS;
     return this.cars.filter((c) => !c.occupiedByPlayer).map((c) => {
+      const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
       const cos = Math.abs(Math.cos(c.yaw));
       const sin = Math.abs(Math.sin(c.yaw));
       const x = cos * halfWidth + sin * halfLength;
@@ -148,9 +213,26 @@ export class TrafficManager {
     });
   }
 
+  /** Another vehicle close in front on the same lane and going the same way. */
+  private queued(c: TrafficCar): boolean {
+    const dirX = Math.sin(c.yaw);
+    const dirZ = Math.cos(c.yaw);
+    return this.cars.some((o) => {
+      if (o === c || o.lane !== c.lane || o.occupiedByPlayer || o.parked) return false;
+      if (Math.cos(o.yaw - c.yaw) < 0.5) return false;
+      const dx = o.position.x - c.position.x;
+      const dz = o.position.z - c.position.z;
+      const ahead = dx * dirX + dz * dirZ;
+      return ahead > 0 && Math.abs(dx * dirZ - dz * dirX) < 2
+        && ahead < VEHICLES[c.kind].halfExtents[2] + VEHICLES[o.kind].halfExtents[2] + GAP;
+    });
+  }
+
   update(dt: number, phys: PhysicsWorld, playerPos: Vector3): VehicleSample[] {
     const samples: VehicleSample[] = [];
+    this.time += dt;
     for (const c of this.cars) {
+      c.beacons?.forEach((m, i) => { m.emissiveIntensity = Math.floor(this.time * 3) % 2 === i % 2 ? 2.5 : 0.15; });
       if (c.occupiedByPlayer || c.parked) {
         samples.push({ id: c.id, x: c.position.x, z: c.position.z, vx: c.vx, vz: c.vz });
         continue;
@@ -169,8 +251,8 @@ export class TrafficManager {
         const pdx = playerPos.x - c.position.x;
         const pdz = playerPos.z - c.position.z;
         const pDist = Math.hypot(pdx, pdz);
-        const ahead = pDist < 5.5 && (pdx * dirX + pdz * dirZ) > 1;
-        const spd = ahead ? 0 : c.speed;
+        const ahead = pDist < 5.5 + extraLength(c.kind) && (pdx * dirX + pdz * dirZ) > 1;
+        const spd = ahead || this.queued(c) ? 0 : c.speed;
 
         c.vx = dirX * spd;
         c.vz = dirZ * spd;
@@ -180,12 +262,12 @@ export class TrafficManager {
         const desiredYaw = Math.atan2(dirX, dirZ);
         const diff = Math.atan2(Math.sin(desiredYaw - c.yaw), Math.cos(desiredYaw - c.yaw));
         c.yaw += diff * (1 - Math.exp(-8 * dt));
-        for (const w of c.wheels) w.rotation.x += (spd * dt * 5.0) / VEHICLE_MODEL_SCALE[c.kind];
+        for (const w of c.wheels) w.rotation.x += (spd * dt) / VEHICLES[c.kind].wheelRadius;
       }
 
       c.group.position.copy(c.position);
       c.group.rotation.y = c.yaw;
-      phys.syncKinematicVehicle(c.id, c.position.x, c.position.y + 0.9, c.position.z, c.yaw, TRAFFIC_HALF_EXTENTS);
+      syncVehicleBody(phys, c);
       samples.push({ id: c.id, x: c.position.x, z: c.position.z, vx: c.vx, vz: c.vz });
     }
     return samples;
