@@ -75,6 +75,7 @@ import { Ferry } from '../transport/Ferry';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
 import { TrafficManager, VEHICLES } from '../vehicles/TrafficManager';
+import { isOnRaisedGround } from '../world/terrain';
 import { VehicleController } from '../vehicles/VehicleController';
 import { EnvironmentManager } from '../world/EnvironmentManager';
 import { batchStaticCityMeshes } from '../world/StaticMeshBatcher';
@@ -351,6 +352,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
   envMgr.registerWorldObjects(quarter ? [...loadedRoots, quarter.group] : loadedRoots);
   batchStaticCityMeshes(loadedRoots);
+  trafficMgr.solid = (x, z, halfWidth) => nav.isPointBlocked(x, z, halfWidth) || isOnRaisedGround(x, z, halfWidth);
   trafficMgr.init(physWorld);
   void trafficMgr.loadModels(loader, cleanBase); // not awaited: the placeholders drive until the models arrive
   scene.add(trafficMgr.group);
