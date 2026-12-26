@@ -21,7 +21,7 @@ export const CHECK_IN = { x: -9, z: -157 };
 export const GATE = { x: STANDS[2] + 4.3, z: -176 };
 export const BENCHES = [{ x: 22, z: -171.5 }, { x: 34, z: -171.5 }, { x: 44, z: -169.5 }, { x: -18, z: -172 }];
 
-/** Contributor Island's airstrip, on made ground north of the village. */
+/** Contributor Island's airstrip, on made ground north of the island. */
 export const ISLAND_STRIP = { minX: 352, maxX: 500, minZ: 20, maxZ: 42 };
 export const ISLAND_APRON = { minX: 370, maxX: 414, minZ: 42, maxZ: 81.6 };
 export const ISLAND_STAND = { x: 392, z: 62 };

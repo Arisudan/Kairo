@@ -31,7 +31,6 @@ The school bus and police car (`public/models/vehicles/schoolbus.glb`, `police.g
 
 The following models are used under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/), modified as noted in `ASSET_SOURCES_AND_LICENSES.md`:
 
-- "Slum Area Village Lowpoly" by 00amza (https://sketchfab.com/3d-models/slum-area-village-lowpoly-b6877a2e54b844c5b96bc5eab80f2512)
 - "Traffic Props" by Blender3D (https://sketchfab.com/3d-models/traffic-props-e551613ced47452c8bcbbb79311243db)
 - "Gravel Rally tree pack (27 trees, 3 seasons)" by deni_spa (https://sketchfab.com/3d-models/gravel-rally-tree-pack-27-trees-3-seasons-65da19fc1a4449a988f8dbaf2513ae59)
 - "SPY-HYPERSPORT" by Amvall (https://sketchfab.com/3d-models/spy-hypersport-158b48d550144451a59731720f63650a)

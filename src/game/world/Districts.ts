@@ -27,8 +27,8 @@ import {
   APRON, BENCHES, CAROUSEL, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
   STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
 } from '../../data/airportPlan.ts';
-import { BRIDGE, VILLAGE_LAND } from './land.ts';
-import { PARKED_BIKES, TREES, VILLAGE_SOLIDS } from '../../data/sceneryPlan.ts';
+import { BRIDGE, WEST_PARK_LAND } from './land.ts';
+import { PARKED_BIKES, TREES } from '../../data/sceneryPlan.ts';
 import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportManager.ts';
 
 /**
@@ -50,7 +50,7 @@ import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from 
 
 /** Roads, as the areas they cover. */
 export const DISTRICT_ROADS: Land[] = [
-  { minX: -119, maxX: -16, minZ: -48.25, maxZ: -38.05 }, // west, past the hospital to the village
+  { minX: -119, maxX: -16, minZ: -48.25, maxZ: -38.05 }, // west, past the hospital to the west park
   { minX: 72, maxX: 170, minZ: -48.25, maxZ: -38.05 }, // east, through the port to the bridge
   { minX: -42.25, maxX: -32.05, minZ: -148.25, maxZ: -48.25 }, // north, over the level crossing
   { minX: -32.05, maxX: 44, minZ: -148.25, maxZ: -138.05 }, // airport forecourt
@@ -473,8 +473,7 @@ function bridge(kit: Kit) {
 
 /** Ground and collision for the licensed props; `Scenery.ts` draws them once they load. */
 function scenery(kit: Kit) {
-  ground(kit, VILLAGE_LAND, 0x9c8f78);
-  for (const r of VILLAGE_SOLIDS) kit.solid('BLD_Village', r.minX, r.maxX, r.minZ, r.maxZ, 2.6);
+  ground(kit, WEST_PARK_LAND, 0x6f9a52);
   for (const [x, z] of Object.values(TREES).flat()) kit.solid('PROP_Tree', x - 0.3, x + 0.3, z - 0.3, z + 0.3, 3);
   for (const [x, z] of PARKED_BIKES) kit.solid('PROP_Bike', x - 0.5, x + 0.5, z - 0.5, z + 0.5, 1.2);
 }
