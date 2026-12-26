@@ -21,6 +21,7 @@ import {
   shorePoint,
   type Land,
 } from './land.ts';
+import { APRON, CONNECTORS, HANGARS, RUNWAY, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER } from '../../data/airportPlan.ts';
 import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportManager.ts';
 
 /**
@@ -32,7 +33,7 @@ import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportMan
 export const LANDMARKS = [
   { id: 'hospital', x: -72, z: -37 },
   { id: 'station', x: 14, z: -101 },
-  { id: 'airport', x: 22, z: -146 },
+  { id: 'airport', x: 18, z: -146 },
   { id: 'beach', x: 10, z: 40 },
   { id: 'harbourfront', x: 87, z: 8 },
   { id: 'port', x: 122, z: -37 },
@@ -44,7 +45,7 @@ import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from 
 export const DISTRICT_ROADS: Land[] = [
   { minX: -105, maxX: -16, minZ: -46, maxZ: -40.3 }, // west, past the hospital
   { minX: 72, maxX: 160, minZ: -46, maxZ: -40.3 }, // east, into the port
-  { minX: -40, maxX: -34.3, minZ: -172, maxZ: -46 }, // north, over the level crossing
+  { minX: -40, maxX: -34.3, minZ: -146, maxZ: -46 }, // north, over the level crossing
   { minX: -34.3, maxX: 44, minZ: -146, maxZ: -140.3 }, // airport forecourt
 ];
 
@@ -276,49 +277,111 @@ function railway(kit: Kit) {
   }
 }
 
-function plane(kit: Kit, x: number, z: number, accent: number) {
-  kit.add(0xf5f5f0, new CylinderGeometry(1.7, 1.7, 18, 12).rotateX(Math.PI / 2).translate(x, 3, z));
-  kit.add(0xf5f5f0, new ConeGeometry(1.7, 3.6, 12).rotateX(Math.PI / 2).translate(x, 3, z + 10.8));
-  kit.add(0xf5f5f0, new ConeGeometry(1.7, 5, 12).rotateX(-Math.PI / 2).translate(x, 3, z - 11.5));
-  kit.box(0xd5d9dc, x - 11, x + 11, 2.4, 2.75, z - 1.5, z + 2);
-  kit.box(accent, x - 4.5, x + 4.5, 3.4, 3.65, z - 12.5, z - 10.5);
-  kit.box(accent, x - 0.2, x + 0.2, 3.5, 8, z - 12.8, z - 10.2);
-  for (let w = -6; w < 8; w += 1.6) kit.box(0x35586b, x - 1.73, x + 1.73, 3.3, 3.9, z + w, z + w + 0.7);
-  for (const [dx, dz] of [[-2, 0], [2, 0], [0, 8]]) kit.post(0x33373d, x + dx, z + dz, GROUND, 1.6, 0.25);
-  for (const dx of [-5.5, 5.5]) kit.add(0x7a8699, new CylinderGeometry(0.8, 0.8, 3, 10).rotateX(Math.PI / 2).translate(x + dx, 1.7, z + 0.5));
-  kit.solid('PROP_Plane', x - 2, x + 2, z - 13, z + 12, 3.5);
+function airfield(kit: Kit) {
+  const white = 0xf0e9d6, yellow = 0xe6b832, tar = 0x3c3f44, concrete = 0x9a9ca0;
+  kit.flat(tar, RUNWAY, 0.18);
+  kit.flat(concrete, TAXIWAY, 0.17);
+  for (const link of CONNECTORS) kit.flat(concrete, link, 0.172);
+  kit.flat(concrete, APRON, 0.168);
+  const mid = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
+  // Centre line, edge lines, the bars at each threshold and the touchdown zones.
+  for (let x = RUNWAY.minX + 45; x < RUNWAY.maxX - 45; x += 24) kit.box(white, x, x + 12, 0.18, 0.19, mid - 0.45, mid + 0.45);
+  for (const z of [RUNWAY.minZ + 1, RUNWAY.maxZ - 1.6]) kit.box(white, RUNWAY.minX + 2, RUNWAY.maxX - 2, 0.18, 0.19, z, z + 0.6);
+  for (let z = RUNWAY.minZ + 3; z < RUNWAY.maxZ - 3; z += 3) {
+    kit.box(white, RUNWAY.minX + 5, RUNWAY.minX + 25, 0.18, 0.19, z, z + 1.5);
+    kit.box(white, RUNWAY.maxX - 25, RUNWAY.maxX - 5, 0.18, 0.19, z, z + 1.5);
+  }
+  for (const x of [RUNWAY.minX + 70, RUNWAY.maxX - 90]) {
+    for (const side of [-7, 4]) kit.box(white, x, x + 20, 0.18, 0.19, mid + side, mid + side + 3);
+  }
+  // Lights down both edges, with coloured ones at the ends.
+  for (let x = RUNWAY.minX; x <= RUNWAY.maxX; x += 25) {
+    const color = x === RUNWAY.minX ? 0xc4452f : x + 25 > RUNWAY.maxX ? 0x4fbf6a : 0xffe6a8;
+    for (const z of [RUNWAY.minZ - 1.2, RUNWAY.maxZ + 1.2]) kit.post(color, x, z, GROUND, 0.5, 0.18, 6);
+  }
+  // Yellow guide lines: along the taxiway, up each link and into each stand.
+  const lane = (TAXIWAY.minZ + TAXIWAY.maxZ) / 2;
+  kit.box(yellow, TAXIWAY.minX + 2, TAXIWAY.maxX - 2, 0.17, 0.182, lane - 0.2, lane + 0.2);
+  for (const link of CONNECTORS) {
+    const x = (link.minX + link.maxX) / 2;
+    kit.box(yellow, x - 0.2, x + 0.2, 0.17, 0.184, mid, lane);
+  }
+  for (const x of STANDS) {
+    kit.box(yellow, x - 0.2, x + 0.2, 0.168, 0.182, lane, STAND_Z + 14);
+    kit.box(yellow, x - 3, x + 3, 0.168, 0.182, STAND_Z + 14, STAND_Z + 14.6);
+  }
+}
+
+/** A boarding bridge from the terminal wall to the side of a parked aircraft's nose. */
+function jetBridge(kit: Kit, stand: number, wall: number) {
+  const x = stand + 3;
+  const end = STAND_Z + 9;
+  kit.box(0xd5d9dc, x, x + 2.6, 3.4, 6, end, wall);
+  kit.box(0x35586b, x + 2.55, x + 2.65, 4.3, 5.3, end + 2, wall - 1);
+  kit.box(0x2b2f33, x - 0.9, x, 3.4, 5.7, end, end + 2.4);
+  for (const z of [end + 3, end + 16]) {
+    kit.post(0x55606a, x + 1.3, z, GROUND, 3.4, 0.25);
+    kit.box(0x2b2f33, x + 0.3, x + 2.3, GROUND, 0.8, z - 0.5, z + 0.5);
+    kit.solid('PROP_JetBridge', x + 0.3, x + 2.3, z - 0.6, z + 0.6, 3.4);
+  }
 }
 
 function airport(kit: Kit) {
   ground(kit, AIRPORT_LAND, 0x8fa872);
-  // Forecourt, apron, taxiway and runway.
+  airfield(kit);
+  // Forecourt, where passengers arrive.
   kit.flat(0xc4beb2, { minX: -45, maxX: 70, minZ: -172, maxZ: -135 }, 0.165);
-  kit.flat(0x9a9ca0, { minX: -100, maxX: 110, minZ: -204, maxZ: -172 }, 0.17);
-  kit.flat(0x9a9ca0, { minX: 80, maxX: 96, minZ: -214, maxZ: -204 }, 0.17);
-  kit.flat(0x3c3f44, { minX: -108, maxX: 163, minZ: -234, maxZ: -214 }, 0.18);
-  for (let x = -90; x < 150; x += 12) kit.box(0xf0e9d6, x, x + 6, 0.18, 0.19, -224.3, -223.7);
-  for (let z = -232; z <= -217; z += 3) {
-    kit.box(0xf0e9d6, -105, -97, 0.18, 0.19, z, z + 1.4);
-    kit.box(0xf0e9d6, 152, 160, 0.18, 0.19, z, z + 1.4);
+  kit.building('BLD_AirportTerminal', 0xe9e4da, 0x2c6e7a, TERMINAL.minX, TERMINAL.maxX, TERMINAL.minZ, TERMINAL.maxZ, 2);
+  kit.door(8, TERMINAL.maxZ, 1, 6);
+  kit.door(30, TERMINAL.maxZ, 1, 4);
+  // A low gate pier reaches along to the outer stand.
+  kit.building('BLD_GatePier', 0xe9e4da, 0x2c6e7a, STANDS[0], TERMINAL.minX - 0.5, TERMINAL.minZ, -168, 1);
+  for (const x of STANDS) {
+    kit.door(x + 4.3, TERMINAL.minZ, -1);
+    jetBridge(kit, x, TERMINAL.minZ);
   }
-  kit.building('BLD_AirportTerminal', 0xe9e4da, 0x2c6e7a, -10, 46, -168, -152, 2);
-  kit.door(18, -152, 1, 6);
-  kit.door(18, -168, -1, 6);
+  // The aircraft parked at the outer gates.
+  for (const at of [STANDS[0], STANDS[2]]) kit.solid('PROP_Plane', at - 2, at + 2, STAND_Z - 16, STAND_Z + 16, 3.5);
   // Control tower.
-  kit.post(0xd9d4c8, 62, -160, GROUND, 18, 2.2, 14);
-  kit.add(0x35586b, new CylinderGeometry(4, 3, 3.4, 14).translate(62, 19.7, -160));
-  kit.add(0xc4452f, new ConeGeometry(4.4, 1.6, 14).translate(62, 22.2, -160));
-  kit.solid('BLD_ControlTower', 59.8, 64.2, -162.2, -157.8, 18);
-  kit.building('BLD_Hangar', 0x8e9aa3, 0x55606a, -92, -64, -168, -146, 3);
-  kit.box(0x55606a, -88, -68, GROUND, 7.5, -168.15, -168);
-  plane(kit, -36, -188, 0xc4452f);
-  plane(kit, 8, -188, 0x2c6e7a);
-  plane(kit, 52, -188, 0xd99b26);
-  // Windsock and fuel tank.
-  kit.post(0x33373d, 110, -208, GROUND, 6, 0.1);
-  kit.add(0xe07b2a, new ConeGeometry(0.5, 2.6, 8).rotateZ(-Math.PI / 2).translate(111.4, 5.8, -208));
-  kit.add(0xd9d4c8, new CylinderGeometry(3, 3, 9, 14).rotateZ(Math.PI / 2).translate(100, 3.2, -156));
-  kit.solid('PROP_FuelTank', 95.5, 104.5, -159, -153, 6);
+  const { x, z } = TOWER;
+  kit.post(0xd9d4c8, x, z, GROUND, 24, 2.4, 14);
+  kit.add(0x35586b, new CylinderGeometry(4.4, 3.2, 3.6, 14).translate(x, 25.8, z));
+  kit.add(0xc4452f, new ConeGeometry(4.8, 1.8, 14).translate(x, 28.5, z));
+  kit.post(0x33373d, x, z, 29, 33, 0.12);
+  kit.solid('BLD_ControlTower', x - 2.4, x + 2.4, z - 2.4, z + 2.4, 24);
+  // Hangars, open to the apron.
+  for (const at of HANGARS) {
+    for (const side of [at, at + 39]) {
+      kit.box(0x8e9aa3, side, side + 1, GROUND, 11, -190, -160);
+      kit.solid('BLD_Hangar', side, side + 1, -190, -160, 11);
+    }
+    kit.box(0x8e9aa3, at, at + 40, GROUND, 11, -161, -160);
+    kit.solid('BLD_HangarBack', at, at + 40, -161, -160, 11);
+    kit.box(0x55606a, at - 0.5, at + 40.5, 11, 12, -190.5, -159.5);
+  }
+  // Fire station with its two tenders, and the fuel farm.
+  kit.building('BLD_FireStation', 0xc4452f, 0x55606a, 114, 138, -184, -168, 2);
+  for (const bay of [120, 128]) kit.door(bay, -184, -1, 4);
+  for (const at of [118, 127]) {
+    kit.box(0xc4452f, at, at + 3, 0.9, 3, -196, -188);
+    kit.box(0x35586b, at + 0.1, at + 2.9, 2, 2.8, -196.1, -194);
+    for (const wz of [-194.5, -189.5]) kit.box(0x1f2124, at - 0.1, at + 3.1, GROUND, 1.1, wz - 0.6, wz + 0.6);
+    kit.solid('PROP_FireTender', at, at + 3, -196, -188, 3);
+  }
+  for (const at of [158, 172, 186]) {
+    kit.post(0xd9d4c8, at, -180, GROUND, 7, 5, 16);
+    kit.post(0xe07b2a, at, -180, 7, 7.4, 5.1, 16);
+    kit.solid('PROP_FuelTank', at - 5, at + 5, -185, -175, 7);
+  }
+  // Perimeter fence between the roadside and the airfield.
+  for (const [from, to] of [[-298, -172], [204, 248]]) {
+    for (let fx = from; fx <= to; fx += 4) kit.post(0x55606a, fx, -150, GROUND, 2.2, 0.08, 5);
+    for (const y of [1.1, 1.9]) kit.box(0x8e9aa3, from, to, y, y + 0.08, -150.04, -149.96);
+    kit.solid('PROP_Fence', from, to, -150.2, -149.8, 2.2);
+  }
+  // Windsock.
+  kit.post(0x33373d, 150, -282, GROUND, 6, 0.1);
+  kit.add(0xe07b2a, new ConeGeometry(0.5, 2.6, 8).rotateZ(-Math.PI / 2).translate(151.4, 5.8, -282));
 }
 
 /** The surface of one mound: a flat sheet lifted to the height walking uses. */

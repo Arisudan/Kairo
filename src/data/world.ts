@@ -28,7 +28,7 @@ export const pins: Pin[] = [
   pin('hello', 5, 'Harbour District', 'Harbour Post', 'The gateway between KAIRO Central and Contributor Island.', ['Ferry', 'Harbour']),
   pin('hospital', 6, 'Hospital District', 'KAIRO General Hospital', 'Four floors, an ambulance bay, a pharmacy and a recovery garden. Interiors are not built yet.', ['Healthcare']),
   pin('station', 6, 'Railway District', 'Railway Station', 'A platform, a clock tower and a train in from the coast line. Trains do not run yet.', ['Transport']),
-  pin('airport', 6, 'Airport District', 'KAIRO Airport', 'Terminal, control tower, hangar and runway north of town. Planes do not fly yet.', ['Transport']),
+  pin('airport', 6, 'Airport District', 'KAIRO Airport', 'Terminal, control tower, hangar and runway north of town. Watch the flights come and go; boarding them comes later.', ['Transport']),
   pin('beach', 6, 'Beach District', 'South Beach', 'Sand, palms, huts and a lifeguard tower along the south shore.', ['Coast']),
   pin('harbourfront', 6, 'Harbour District', 'Harbour & Ferry', 'Piers and moorings. The ferry to Contributor Island leaves from the end of the first pier.', ['Ferry', 'Boats']),
   pin('port', 6, 'Harbour District', 'Cargo Port', 'Containers, gantry cranes, a warehouse and a lighthouse.', ['Freight']),

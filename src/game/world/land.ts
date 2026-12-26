@@ -16,7 +16,7 @@ export const QUARTER_LAND: Land = { minX: -18, maxX: 78, minZ: -70, maxZ: -17 };
 export const HOSPITAL_LAND: Land = { minX: -115, maxX: -18, minZ: -70, maxZ: 22.2 };
 export const BEACH_LAND: Land = { minX: -115, maxX: 55.8, minZ: 22.2, maxZ: 62 };
 export const RAILWAY_LAND: Land = { minX: -115, maxX: 170, minZ: -135, maxZ: -70 };
-export const AIRPORT_LAND: Land = { minX: -115, maxX: 170, minZ: -240, maxZ: -135 };
+export const AIRPORT_LAND: Land = { minX: -300, maxX: 250, minZ: -340, maxZ: -135 };
 export const PORT_LAND: Land = { minX: 78, maxX: 170, minZ: -70, maxZ: -12 };
 
 /** Timber and stone piers reaching south from the port; the first is the ferry's. */
@@ -55,7 +55,7 @@ const edgeOf = (l: Land, side: ShoreSide): number =>
 export const SHORES: Shore[] = COASTLINE.map((plan) => {
   const lands = plan.island === 'main_city' ? MAINLAND : [ISLAND_LAND];
   const edges = lands.map((l) => edgeOf(l, plan.side));
-  const outer = plan.side === 'west' || plan.side === 'north' ? Math.min(...edges) : Math.max(...edges);
+  const outer = plan.base ?? (plan.side === 'west' || plan.side === 'north' ? Math.min(...edges) : Math.max(...edges));
   return { ...plan, base: outer };
 });
 

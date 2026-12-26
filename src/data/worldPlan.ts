@@ -10,6 +10,8 @@ export type ShoreSide = 'north' | 'south' | 'east' | 'west';
 export type ShorePlan = {
   island: 'main_city' | 'contributor_island';
   side: ShoreSide;
+  /** The edge it grows from, where that is not the outermost land (the airfield sticks out further). */
+  base?: number;
   points: readonly (readonly [number, number])[];
 };
 
@@ -17,20 +19,21 @@ export const COASTLINE: readonly ShorePlan[] = [
   {
     island: 'main_city',
     side: 'west',
-    points: [[-240, 0], [-222, 11], [-201, 16], [-183, 7], [-160, 9], [-139, 20], [-118, 14], [-96, 4],
-      [-74, 8], [-52, 18], [-29, 13], [-8, 5], [14, 12], [33, 17], [50, 9], [62, 0]],
+    base: -115,
+    points: [[-135, 0], [-118, 14], [-96, 4], [-74, 8], [-52, 18], [-29, 13], [-8, 5], [14, 12],
+      [33, 17], [50, 9], [62, 0]],
   },
   {
     island: 'main_city',
     side: 'north',
-    points: [[-115, 0], [-96, 9], [-71, 17], [-48, 8], [-22, 5], [4, 13], [27, 21], [49, 12],
-      [70, 4], [95, 10], [121, 18], [146, 8], [170, 0]],
+    points: [[-300, 0], [-268, 7], [-226, 12], [-190, 5], [-141, 14], [-96, 9], [-71, 17], [-48, 8],
+      [-22, 5], [4, 13], [27, 21], [49, 12], [70, 4], [95, 10], [121, 18], [146, 8], [190, 13], [225, 6], [250, 0]],
   },
   {
     island: 'main_city',
     side: 'east',
-    points: [[-240, 0], [-221, 8], [-199, 15], [-176, 6], [-151, 11], [-124, 19], [-102, 9],
-      [-79, 5], [-55, 13], [-30, 9], [-12, 0]],
+    base: 170,
+    points: [[-135, 0], [-124, 14], [-102, 9], [-79, 5], [-55, 13], [-30, 9], [-12, 0]],
   },
   {
     island: 'main_city',

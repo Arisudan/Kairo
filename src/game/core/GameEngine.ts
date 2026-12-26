@@ -62,6 +62,7 @@ import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { SaveManager } from '../save/SaveManager';
 import { RideManager } from '../transport/RideManager';
+import { Airfield } from '../transport/Airfield';
 import { Ferry } from '../transport/Ferry';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
@@ -119,6 +120,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const transport = new TransportManager();
   const rides = new RideManager();
   const ferryBoat = new Ferry();
+  const airfield = new Airfield();
   let ferryDestination: 'main_city' | 'contributor_island' = 'contributor_island';
   ferryBoat.moor(save.data.islandId === 'contributor_island' ? 'contributor_island' : 'main_city'); // it waits wherever the player is
   const nav = new NavigationManager();
@@ -316,6 +318,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(trafficMgr.group);
   scene.add(ferryBoat.group);
   void ferryBoat.load(loader, cleanBase);
+  scene.add(airfield.group);
+  void airfield.load(loader, cleanBase);
   charCtrl.vehicleBoxes = () => (trafficPaused ? [] : trafficMgr.boxes());
   scene.add(charCtrl.group);
   scene.add(npcMgr.group);
@@ -361,7 +365,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     { id: 'contributor', name: 'Contributor Island', center: new Vector3(391.5, 1.0, 96.3), pillPos: new Vector3(391.5, 0.2, 108.6), zoom: 0.55 },
     { id: 'hospital', name: 'Hospital', center: new Vector3(-70, 1.0, -30), pillPos: new Vector3(-72, 0.2, -5), zoom: 0.3 },
     { id: 'station', name: 'Railway Station', center: new Vector3(14, 1.0, -102), pillPos: new Vector3(14, 0.2, -78), zoom: 0.3 },
-    { id: 'airport', name: 'Airport', center: new Vector3(15, 1.0, -185), pillPos: new Vector3(15, 0.2, -234), zoom: 0.16 },
+    { id: 'airport', name: 'Airport', center: new Vector3(15, 1.0, -185), pillPos: new Vector3(15, 0.2, -250), zoom: 0.11 },
     { id: 'beach', name: 'Beach', center: new Vector3(-20, 1.0, 44), pillPos: new Vector3(-20, 0.2, 60), zoom: 0.25 },
     { id: 'port', name: 'Port & Harbour', center: new Vector3(120, 1.0, -20), pillPos: new Vector3(130, 0.2, -70), zoom: 0.3 },
   ];
@@ -1264,6 +1268,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
+    airfield.update(dt, charCtrl.position);
     const ride = rides.update(dt);
     if (ride) {
       ferryBoat.place(ride.vehicle, ride.gangway);
@@ -1441,6 +1446,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get firstPerson() { return camMgr.firstPerson; },
         get character() { return charCtrl.gender; },
         get isDriving() { return vehicleCtrl.isDriving; },
+        get flight() { return airfield.flight && { ...airfield.flight }; },
         get isRiding() { return rides.active; },
         get rideView() { return camMgr.rideView; },
         cycleCamera: () => camMgr.cycleThirdPersonPreset(),
