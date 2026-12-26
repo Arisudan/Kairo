@@ -17,6 +17,20 @@ export type AABB2D = { minX: number; maxX: number; minZ: number; maxZ: number };
 /** Room left around a moving thing when a walk is routed round it: the walker's capsule and some slack. */
 const DETOUR_PAD = 0.4;
 
+const CELL = 0.5;
+/** A chunk is 128 x 128 cells: 64 m on a side. */
+const SHIFT = 7;
+const SPAN = 1 << SHIFT;
+const MASK = SPAN - 1;
+const AREA = SPAN * SPAN;
+/** A search node is its chunk's number above its place in the chunk. */
+const NODE_SHIFT = SHIFT * 2;
+/** Clearance the walking grid keeps from the sea and from obstacles: the walker's own radius. */
+const GRID_PAD = 0.28;
+
+/** One search's working values for the cells of one chunk. */
+type Page = { g: Float32Array; f: Float32Array; from: Int32Array; closed: Uint8Array };
+
 function isInside(boxes: AABB2D[], x: number, z: number): boolean {
   return boxes.some((o) =>
     x >= o.minX - DETOUR_PAD && x <= o.maxX + DETOUR_PAD && z >= o.minZ - DETOUR_PAD && z <= o.maxZ + DETOUR_PAD);
@@ -24,28 +38,32 @@ function isInside(boxes: AABB2D[], x: number, z: number): boolean {
 
 export class NavigationManager {
   private obstacles: AABB2D[] = [];
-  private readonly cellSize = 0.6;
-  // Cells stay on the lattice the city was tuned on (origin -18, -70) however far the land reaches.
-  private readonly minX = -18 - Math.ceil((-18 - WORLD_BOUNDS.minX) / 0.6) * 0.6;
-  private readonly minZ = -70 - Math.ceil((-70 - WORLD_BOUNDS.minZ) / 0.6) * 0.6;
+  private readonly minX = WORLD_BOUNDS.minX;
+  private readonly minZ = WORLD_BOUNDS.minZ;
   private readonly maxX = WORLD_BOUNDS.maxX;
   private readonly maxZ = WORLD_BOUNDS.maxZ;
-  private cols = 0;
-  private rows = 0;
-  private blocked: Uint8Array = new Uint8Array(0);
+  // Chunk edges fall on whole multiples of 64 m, outside the bounds where need be.
+  private readonly originX = Math.floor(WORLD_BOUNDS.minX / (SPAN * CELL)) * SPAN * CELL;
+  private readonly originZ = Math.floor(WORLD_BOUNDS.minZ / (SPAN * CELL)) * SPAN * CELL;
+  private readonly cols = Math.ceil((WORLD_BOUNDS.maxX - this.originX) / CELL);
+  private readonly rows = Math.ceil((WORLD_BOUNDS.maxZ - this.originZ) / CELL);
+  private readonly chunksAcross = Math.ceil(this.cols / SPAN);
+  /** Blocked cells by chunk, made the first time a walk comes to that part of the world. */
+  private chunks: (Uint8Array | undefined)[] = [];
+  private built = false;
 
   private cityObstacles: AABB2D[] = [];
   private buildingObstacles: AABB2D[] = [];
 
   buildFromRoots(roots: Object3D[]) {
     this.cityObstacles = this.collect(roots);
-    this.rebuildGrid();
+    this.resetGrid();
   }
 
   /** Replaces the obstacles of buildings made in code; the city's own stay as they are. */
   setBuildingRoots(roots: Object3D[]) {
     this.buildingObstacles = this.collect(roots);
-    this.rebuildGrid();
+    this.resetGrid();
   }
 
   private collect(roots: Object3D[]): AABB2D[] {
@@ -77,49 +95,70 @@ export class NavigationManager {
     return found;
   }
 
-  private rebuildGrid() {
+  private resetGrid() {
     this.obstacles = [...this.cityObstacles, ...this.buildingObstacles];
-    this.cols = Math.ceil((this.maxX - this.minX) / this.cellSize);
-    this.rows = Math.ceil((this.maxZ - this.minZ) / this.cellSize);
-    this.blocked = new Uint8Array(this.cols * this.rows);
+    this.chunks = [];
+    this.built = true;
+  }
 
-    // The world is mostly sea and open ground, so start with everything blocked, open the land
-    // and then block only the cells each obstacle covers. Sea outside every land box is never
-    // tested, and the inside of a rectangle needs no test: this runs during the first load.
-    const pad = 0.24;
-    this.blocked.fill(1);
-    for (const l of ALL_LAND) this.fillCells(this.blocked, l, -pad, 0);
-    const { cellSize: size, cols, minX, minZ } = this;
-    for (const l of [...ALL_LAND, ...SHORE_SLABS]) {
-      const [c0, c1, r0, r1] = this.cellRange(l, pad);
-      for (let r = r0; r <= r1; r++) {
-        const z = minZ + (r + 0.5) * size;
-        for (let c = c0; c <= c1; c++) {
-          if (this.blocked[r * cols + c] && isOnLand(minX + (c + 0.5) * size, z, pad)) this.blocked[r * cols + c] = 0;
-        }
-      }
-    }
-    for (const o of this.obstacles) this.markCells(this.blocked, o, pad);
+  /** How many chunks have been made since the obstacles last changed. */
+  get chunkCount(): number {
+    return this.chunks.filter(Boolean).length;
   }
 
   /** First and last column and row whose centres lie in `box` grown by `pad`. */
   private cellRange(box: AABB2D, pad: number): [number, number, number, number] {
-    const { cellSize: size, cols, rows, minX, minZ } = this;
+    const { cols, rows, originX, originZ } = this;
     return [
-      Math.max(0, Math.ceil((box.minX - pad - minX) / size - 0.5)),
-      Math.min(cols - 1, Math.floor((box.maxX + pad - minX) / size - 0.5)),
-      Math.max(0, Math.ceil((box.minZ - pad - minZ) / size - 0.5)),
-      Math.min(rows - 1, Math.floor((box.maxZ + pad - minZ) / size - 0.5)),
+      Math.max(0, Math.ceil((box.minX - pad - originX) / CELL - 0.5)),
+      Math.min(cols - 1, Math.floor((box.maxX + pad - originX) / CELL - 0.5)),
+      Math.max(0, Math.ceil((box.minZ - pad - originZ) / CELL - 0.5)),
+      Math.min(rows - 1, Math.floor((box.maxZ + pad - originZ) / CELL - 0.5)),
     ];
   }
 
-  private fillCells(grid: Uint8Array, box: AABB2D, pad: number, value: 0 | 1) {
+  /** Calls `visit` for each cell of one chunk that lies in `box` grown by `pad`. */
+  private eachCell(box: AABB2D, pad: number, cx: number, cz: number, visit: (i: number, c: number, r: number) => void) {
     const [c0, c1, r0, r1] = this.cellRange(box, pad);
-    for (let r = r0; r <= r1; r++) grid.fill(value, r * this.cols + c0, r * this.cols + Math.max(c0, c1 + 1));
+    const left = cx * SPAN;
+    const top = cz * SPAN;
+    for (let r = Math.max(r0, top); r <= Math.min(r1, top + MASK); r++) {
+      for (let c = Math.max(c0, left); c <= Math.min(c1, left + MASK); c++) visit(((r - top) << SHIFT) | (c - left), c, r);
+    }
   }
 
-  private markCells(grid: Uint8Array, o: AABB2D, pad: number) {
-    this.fillCells(grid, o, pad, 1);
+  private buildChunk(cx: number, cz: number): Uint8Array {
+    // The world is mostly sea and open ground, so start with everything blocked, open the land
+    // and then block only the cells each obstacle covers. Sea outside every land box is never
+    // tested, and the inside of a rectangle needs no test.
+    const grid = new Uint8Array(SPAN * SPAN).fill(1);
+    const { originX, originZ } = this;
+    for (const l of ALL_LAND) this.eachCell(l, -GRID_PAD, cx, cz, (i) => { grid[i] = 0; });
+    for (const l of [...ALL_LAND, ...SHORE_SLABS]) {
+      this.eachCell(l, GRID_PAD, cx, cz, (i, c, r) => {
+        if (grid[i] && isOnLand(originX + (c + 0.5) * CELL, originZ + (r + 0.5) * CELL, GRID_PAD)) grid[i] = 0;
+      });
+    }
+    for (const o of this.obstacles) this.eachCell(o, GRID_PAD, cx, cz, (i) => { grid[i] = 1; });
+    return grid;
+  }
+
+  private cellBlocked(c: number, r: number): boolean {
+    const cx = c >> SHIFT;
+    const cz = r >> SHIFT;
+    const key = cz * this.chunksAcross + cx;
+    const chunk = this.chunks[key] ??= this.buildChunk(cx, cz);
+    return chunk[((r & MASK) << SHIFT) | (c & MASK)] === 1;
+  }
+
+  /** The cells covered by things that are not part of the grid. */
+  private cellsUnder(boxes: AABB2D[]): Set<number> {
+    const cells = new Set<number>();
+    for (const o of boxes) {
+      const [c0, c1, r0, r1] = this.cellRange(o, DETOUR_PAD);
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.add(r * this.cols + c);
+    }
+    return cells;
   }
 
   getBounds(): AABB2D {
@@ -188,29 +227,24 @@ export class NavigationManager {
   }
 
   private toCell(x: number, z: number): [number, number] {
-    const c = Math.max(0, Math.min(this.cols - 1, Math.floor((x - this.minX) / this.cellSize)));
-    const r = Math.max(0, Math.min(this.rows - 1, Math.floor((z - this.minZ) / this.cellSize)));
+    const c = Math.max(0, Math.min(this.cols - 1, Math.floor((x - this.originX) / CELL)));
+    const r = Math.max(0, Math.min(this.rows - 1, Math.floor((z - this.originZ) / CELL)));
     return [c, r];
   }
 
   private toWorld(c: number, r: number): Vector3 {
-    return new Vector3(
-      this.minX + (c + 0.5) * this.cellSize,
-      0.16,
-      this.minZ + (r + 0.5) * this.cellSize,
-    );
+    return new Vector3(this.originX + (c + 0.5) * CELL, 0.16, this.originZ + (r + 0.5) * CELL);
   }
 
-  private findNearestWalkable(c: number, r: number, grid = this.blocked): [number, number] | null {
-    if (!grid[r * this.cols + c]) return [c, r];
-    for (let rad = 1; rad <= 12; rad++) {
+  private findNearestWalkable(c: number, r: number, extra?: Set<number>): [number, number] | null {
+    const free = (nc: number, nr: number) => !extra?.has(nr * this.cols + nc) && !this.cellBlocked(nc, nr);
+    if (free(c, r)) return [c, r];
+    for (let rad = 1; rad <= 15; rad++) { // 7.5 m
       for (let dr = -rad; dr <= rad; dr++) {
         for (let dc = -rad; dc <= rad; dc++) {
           const nc = c + dc;
           const nr = r + dr;
-          if (nc >= 0 && nc < this.cols && nr >= 0 && nr < this.rows && !grid[nr * this.cols + nc]) {
-            return [nc, nr];
-          }
+          if (nc >= 0 && nc < this.cols && nr >= 0 && nr < this.rows && free(nc, nr)) return [nc, nr];
         }
       }
     }
@@ -219,7 +253,7 @@ export class NavigationManager {
 
   /** True when both points resolve to one walkable cell, so findPath has nothing to add. */
   sharesCell(ax: number, az: number, bx: number, bz: number): boolean {
-    if (!this.cols || !this.rows) return false;
+    if (!this.built) return false;
     const a = this.findNearestWalkable(...this.toCell(ax, az));
     const b = this.findNearestWalkable(...this.toCell(bx, bz));
     return !!a && !!b && a[0] === b[0] && a[1] === b[1];
@@ -239,36 +273,50 @@ export class NavigationManager {
 
   /** `extra` holds things that are not part of the grid, such as vehicles standing right now. */
   findPath(from: Vector3, to: Vector3, extra: AABB2D[] = []): Vector3[] {
-    if (!this.cols || !this.rows) return [];
+    if (!this.built) return [];
     const startRaw = this.toCell(from.x, from.z);
     const goalRaw = this.toCell(to.x, to.z);
-    let grid = this.blocked;
-    if (extra.length) {
-      grid = grid.slice();
-      for (const o of extra) this.markCells(grid, o, DETOUR_PAD);
-    }
-    const start = this.findNearestWalkable(startRaw[0], startRaw[1], grid);
-    const goal = this.findNearestWalkable(goalRaw[0], goalRaw[1], grid);
+    const under = extra.length ? this.cellsUnder(extra) : undefined;
+    const start = this.findNearestWalkable(startRaw[0], startRaw[1], under);
+    const goal = this.findNearestWalkable(goalRaw[0], goalRaw[1], under);
     if (!start || !goal) return [];
 
-    const total = this.cols * this.rows;
-    const gScore = new Float32Array(total).fill(Infinity);
-    const fScore = new Float32Array(total).fill(Infinity);
-    const cameFrom = new Int32Array(total).fill(-1);
-    const closed = new Uint8Array(total);
+    const pages: (Page | undefined)[] = [];
+    const page = (node: number): Page => pages[node >>> NODE_SHIFT] ??= {
+      g: new Float32Array(AREA).fill(Infinity),
+      f: new Float32Array(AREA).fill(Infinity),
+      from: new Int32Array(AREA).fill(-1),
+      closed: new Uint8Array(AREA),
+    };
+    /** Steps over an 8-way grid to the goal: straight ones, and diagonals that save a part of one. */
+    const remaining = (c: number, r: number) => {
+      const dc = Math.abs(goal[0] - c);
+      const dr = Math.abs(goal[1] - r);
+      return Math.max(dc, dr) + 0.414 * Math.min(dc, dr);
+    };
+    const score = (node: number) => pages[node >>> NODE_SHIFT]!.f[node & (AREA - 1)];
+    const nodeAt = (c: number, r: number) =>
+      (((r >> SHIFT) * this.chunksAcross + (c >> SHIFT)) << NODE_SHIFT) | ((r & MASK) << SHIFT) | (c & MASK);
+    const cellOf = (node: number): [number, number] => {
+      const chunk = node >>> NODE_SHIFT;
+      return [
+        (chunk % this.chunksAcross) * SPAN + (node & MASK),
+        Math.floor(chunk / this.chunksAcross) * SPAN + ((node >> SHIFT) & MASK),
+      ];
+    };
 
-    const idx = (c: number, r: number) => r * this.cols + c;
-    const sIdx = idx(start[0], start[1]);
-    const gIdx = idx(goal[0], goal[1]);
+    const sIdx = nodeAt(start[0], start[1]);
+    const gIdx = nodeAt(goal[0], goal[1]);
 
-    gScore[sIdx] = 0;
-    fScore[sIdx] = Math.hypot(goal[0] - start[0], goal[1] - start[1]);
+    const first = page(sIdx);
+    first.g[sIdx & (AREA - 1)] = 0;
+    first.f[sIdx & (AREA - 1)] = remaining(start[0], start[1]);
     const open: number[] = [sIdx];
     const push = (node: number) => {
       let i = open.push(node) - 1;
       while (i > 0) {
         const parent = (i - 1) >> 1;
-        if (fScore[open[parent]] <= fScore[node]) break;
+        if (score(open[parent]) <= score(node)) break;
         open[i] = open[parent];
         i = parent;
       }
@@ -282,15 +330,14 @@ export class NavigationManager {
       for (;;) {
         let child = i * 2 + 1;
         if (child >= open.length) break;
-        if (child + 1 < open.length && fScore[open[child + 1]] < fScore[open[child]]) child++;
-        if (fScore[open[child]] >= fScore[last]) break;
+        if (child + 1 < open.length && score(open[child + 1]) < score(open[child])) child++;
+        if (score(open[child]) >= score(last)) break;
         open[i] = open[child];
         i = child;
       }
       open[i] = last;
       return top;
     };
-
 
     const dirs = [
       [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
@@ -299,15 +346,15 @@ export class NavigationManager {
 
     while (open.length > 0) {
       const cur = pop();
-      if (closed[cur]) continue; // an older, costlier entry
+      const here = page(cur);
+      const i = cur & (AREA - 1);
+      if (here.closed[i]) continue; // an older, costlier entry
       if (cur === gIdx) {
         const path: Vector3[] = [];
         let k = cur;
         while (k !== -1 && k !== sIdx) {
-          const r = Math.floor(k / this.cols);
-          const c = k % this.cols;
-          path.push(this.toWorld(c, r));
-          k = cameFrom[k];
+          path.push(this.toWorld(...cellOf(k)));
+          k = page(k).from[k & (AREA - 1)];
         }
         path.reverse();
         // End where the player asked, not at the centre of that cell, when the spot is clear.
@@ -317,24 +364,26 @@ export class NavigationManager {
         return smoothPath(from, path, (a, b) => this.isLineClear(a, b, extra));
       }
 
-      closed[cur] = 1;
-      const cr = Math.floor(cur / this.cols);
-      const cc = cur % this.cols;
+      here.closed[i] = 1;
+      const [cc, cr] = cellOf(cur);
 
       for (const [dc, dr, cost] of dirs) {
         const nc = cc + dc;
         const nr = cr + dr;
         if (nc < 0 || nc >= this.cols || nr < 0 || nr >= this.rows) continue;
-        const nIdx = idx(nc, nr);
-        if (closed[nIdx] || grid[nIdx]) continue;
+        const nIdx = nodeAt(nc, nr);
+        const next = page(nIdx);
+        const j = nIdx & (AREA - 1);
+        if (next.closed[j] || this.cellBlocked(nc, nr) || under?.has(nr * this.cols + nc)) continue;
         // Prevent diagonal corner-cutting
-        if (dc !== 0 && dr !== 0 && (grid[idx(cc + dc, cr)] || grid[idx(cc, cr + dr)])) continue;
+        if (dc !== 0 && dr !== 0 && (this.cellBlocked(cc + dc, cr) || this.cellBlocked(cc, cr + dr)
+          || under?.has(cr * this.cols + cc + dc) || under?.has((cr + dr) * this.cols + cc))) continue;
 
-        const tentative = gScore[cur] + cost;
-        if (tentative < gScore[nIdx]) {
-          cameFrom[nIdx] = cur;
-          gScore[nIdx] = tentative;
-          fScore[nIdx] = tentative + Math.hypot(goal[0] - nc, goal[1] - nr);
+        const tentative = here.g[i] + cost;
+        if (tentative < next.g[j]) {
+          next.from[j] = cur;
+          next.g[j] = tentative;
+          next.f[j] = tentative + remaining(nc, nr);
           push(nIdx);
         }
       }
