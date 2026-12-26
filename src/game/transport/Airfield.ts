@@ -2,7 +2,7 @@ import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 't
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BAGGAGE, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
 import { AirportDressing } from './AirportDressing.ts';
-import { AirportOps, TO_ISLAND, TO_MAINLAND, type FlightState } from './AirportOps.ts';
+import { AirportOps, FLIGHT_LEGS, Runway, TO_ISLAND, TO_MAINLAND, type FlightState } from './AirportOps.ts';
 
 const GROUND = 0.17;
 type IslandId = 'main_city' | 'contributor_island';
@@ -28,7 +28,8 @@ export const airSpotAt = (p: { x: number; z: number }, reach = 3): AirSpot | nul
  */
 export class Airfield {
   readonly group = new Group();
-  private readonly ops = new AirportOps();
+  readonly runway = new Runway();
+  private readonly ops = new AirportOps(FLIGHT_LEGS, true, this.runway);
   private readonly parked = new Group();
   private readonly flyer = new Group();
   private readonly service = new Group();
@@ -89,6 +90,7 @@ export class Airfield {
       this.bagAboard = false;
       this.calls.push('Your bag is on the carousel in the arrivals hall.');
     }
+    this.trip?.ops.skip();
     this.trip = null;
     this.ride = null;
     const at = island === 'main_city' ? { x: STANDS[2], z: STAND_Z } : ISLAND_STAND;
@@ -98,7 +100,7 @@ export class Airfield {
 
   depart(to: IslandId) {
     if (this.trip) return false;
-    this.trip = { to, ops: new AirportOps(to === 'contributor_island' ? TO_ISLAND : TO_MAINLAND, false) };
+    this.trip = { to, ops: new AirportOps(to === 'contributor_island' ? TO_ISLAND : TO_MAINLAND, false, this.runway) };
     this.bagAboard ||= this.checkedIn;
     this.checkedIn = false;
     return true;

@@ -66,6 +66,7 @@ import { RideManager } from '../transport/RideManager';
 import { Airfield, airSpotAt } from '../transport/Airfield';
 import { Railway } from '../transport/Railway';
 import { Crowd } from '../crowd/Crowd';
+import { AirsideWatch } from '../transport/airside';
 import { buildCrowdGrid } from '../crowd/grid';
 import { Scenery } from '../world/Scenery';
 import { SignalClient } from '../traffic/SignalClient';
@@ -135,6 +136,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const rides = new RideManager();
   const railway = new Railway();
   const crowd = new Crowd();
+  const airside = new AirsideWatch();
   const aboard = () => rides.active || airfield.flying || railway.riding;
   const ferryBoat = new Ferry();
   const airfield = new Airfield();
@@ -1469,6 +1471,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       crossingClosed: railway.sim.crossings.get('road')!.closed,
       vehicles: Float32Array.from(allVehicles.flatMap((v) => [v.x, v.z, v.vx, v.vz])),
     });
+    // Only walkers and drivers are watched, and only while they are playing as one.
+    const watched = aboard() || camMgr.currentMode !== 'adventure' ? null : charCtrl.position;
+    const security = airside.update(dt, watched);
+    if (security.say) bus.emit('toast', { message: security.say });
+    if (security.escort) {
+      if (vehicleCtrl.isDriving) {
+        vehicleCtrl.exit();
+        charCtrl.setDriving(false);
+      }
+      charCtrl.teleport(new Vector3(CHECK_IN.x + 6, 0.16, CHECK_IN.z));
+    }
     const npcT0 = performance.now();
     npcMgr.update(dt, nav, charCtrl.position, allVehicles);
     const npcUpdateMs = Number((performance.now() - npcT0).toFixed(2));

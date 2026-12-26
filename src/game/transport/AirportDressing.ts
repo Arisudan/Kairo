@@ -3,11 +3,12 @@
  * board, runway numbers, the service vehicles and the baggage carousel's bags.
  */
 import {
-  BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, SRGBColorSpace,
+  BoxGeometry, CanvasTexture, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, PlaneGeometry, SRGBColorSpace,
 } from 'three';
 import { CAROUSEL, DESK, RUNWAY, SECURITY, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
 import type { FlightState } from './AirportOps.ts';
+import { JOBS, serviceAt, turnaroundStage, type ServiceKind } from './Turnaround.ts';
 
 const GROUND = 0.17;
 
@@ -128,23 +129,61 @@ export class AirportDressing {
       number.mesh.rotation.set(-Math.PI / 2, 0, turn);
       this.group.add(number.mesh);
     }
-    // Parked ground equipment: a baggage train, a fuel bowser, passenger steps and the tug.
+    // The turnaround vehicles for gate B, and the pushback tug.
     const park = (vehicle: Group, x: number, z: number, turn = 0) => {
       vehicle.position.set(x, GROUND, z);
       vehicle.rotation.y = turn;
       this.group.add(vehicle);
     };
-    park(serviceVehicle(0x2c6e7a, 3), STANDS[0] + 14, STAND_Z + 6, Math.PI / 2);
-    for (let i = 1; i <= 3; i++) park(serviceVehicle(0x7a8699, 2.4, [0xc4452f, 0xd99b26, 0x6b8f4e][i - 1]), STANDS[0] + 14 - i * 3, STAND_Z + 6, Math.PI / 2);
-    park(serviceVehicle(0xf5f5f0, 6, 0xc9ced1), STANDS[2] + 22, STAND_Z - 2);
     const steps = serviceVehicle(0xf0e9d6, 4);
     for (let i = 0; i < 6; i++) block(steps, paint(0xc9ced1), 0, 1.1 + i * 0.35, -1.8 + i * 0.55, 1.4, 0.12, 0.55);
-    park(steps, STANDS[1] - 18, STAND_Z + 8, Math.PI / 2);
+    const baggage = serviceVehicle(0x2c6e7a, 3);
+    [0xc4452f, 0xd99b26, 0x6b8f4e].forEach((load, i) => {
+      const cart = serviceVehicle(0x7a8699, 2.4, load);
+      cart.position.z = -3 * (i + 1);
+      baggage.add(cart);
+    });
+    const vehicles: Record<ServiceKind, Group> = {
+      steps, baggage, fuel: serviceVehicle(0xf5f5f0, 6, 0xc9ced1), catering: serviceVehicle(0xd96b43, 4, 0xf5f5f0),
+    };
+    this.jobs = JOBS.map((job) => ({ job, vehicle: vehicles[job.kind] }));
+    for (const { job, vehicle } of this.jobs) park(vehicle, STANDS[1] + job.home[0], STAND_Z + job.home[1]);
+    this.addLights();
     park(this.tug, STANDS[2] - 7, STAND_Z + 20, Math.PI);
     // Bags on the carousel, shown once a flight has landed.
     for (let i = 0; i < 5; i++) block(this.bags, paint([0xc4452f, 0x2c6e7a, 0xd99b26, 0x33373d, 0x6b8f4e][i]), 0, 0.95, 0, 0.7, 0.4, 0.45);
     this.group.add(this.bags);
     this.bags.visible = false;
+  }
+
+  private jobs: { job: (typeof JOBS)[number]; vehicle: Group }[] = [];
+  private readonly approach: MeshBasicMaterial[] = [];
+
+  /** Runway edge lights, red at the ends, and the chain that leads an aircraft in from the east. */
+  private addLights() {
+    const bulb = new BoxGeometry(0.5, 0.3, 0.5);
+    const glow = (color: number) => new MeshBasicMaterial({ color, toneMapped: false });
+    const lights: [number, number, MeshBasicMaterial][] = [];
+    const white = glow(0xfff3c4);
+    const red = glow(0xff3b30);
+    for (let x = RUNWAY.minX; x <= RUNWAY.maxX; x += 20) {
+      for (const z of [RUNWAY.minZ - 0.8, RUNWAY.maxZ + 0.8]) lights.push([x, z, white]);
+    }
+    for (let z = RUNWAY.minZ + 2; z < RUNWAY.maxZ; z += 4) lights.push([RUNWAY.minX - 1, z, red], [RUNWAY.maxX + 1, z, red]);
+    const mid = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
+    for (let i = 0; i < 5; i++) {
+      const material = glow(0x444444);
+      this.approach.push(material);
+      for (const z of [mid - 3, mid, mid + 3]) lights.push([RUNWAY.maxX + 6 + i * 4.5, z, material]);
+    }
+    const byMaterial = new Map<MeshBasicMaterial, [number, number][]>();
+    for (const [x, z, material] of lights) byMaterial.set(material, [...(byMaterial.get(material) ?? []), [x, z]]);
+    const at = new Matrix4();
+    for (const [material, spots] of byMaterial) {
+      const mesh = new InstancedMesh(bulb, material, spots.length);
+      spots.forEach(([x, z], i) => mesh.setMatrixAt(i, at.makeTranslation(x, 0.3, z)));
+      this.group.add(mesh);
+    }
   }
 
   /** `service` is the passenger flight while there is one; `scheduled` the other aircraft. */
@@ -156,6 +195,15 @@ export class AirportDressing {
       this.tug.position.set(pushing.x + Math.sin(pushing.yaw) * 18, GROUND, pushing.z + Math.cos(pushing.yaw) * 18);
       this.tug.rotation.y = pushing.yaw + Math.PI;
     } else this.tug.position.set(STANDS[2] - 7, GROUND, STAND_Z + 20);
+    // Gate B: each vehicle drives up, does its work and backs away.
+    for (const { job, vehicle } of this.jobs) {
+      const pose = serviceAt(job, { x: STANDS[1], z: STAND_Z }, scheduled.atGate);
+      vehicle.position.set(pose.x, GROUND, pose.z);
+      vehicle.rotation.y = pose.yaw;
+    }
+    // The approach lights run towards the runway while something is coming in.
+    const landing = scheduled.phase === 'landing' || service?.phase === 'landing';
+    this.approach.forEach((m, i) => m.color.setHex(landing && Math.floor(this.time * 8) % 5 === 4 - i ? 0xffffff : 0x5a5540));
     this.bags.visible = bagWaiting;
     if (bagWaiting) {
       this.bags.children.forEach((bag, i) => {
@@ -165,7 +213,7 @@ export class AirportDressing {
       });
     }
     const island = service ? STATUS[serviceTo === 'contributor_island' ? service.phase : 'taxi-in'] : 'CHECK-IN OPEN';
-    const other = STATUS[scheduled.phase];
+    const other = scheduled.queued ? 'HOLDING' : scheduled.atGate !== null ? turnaroundStage(scheduled.atGate) : STATUS[scheduled.phase];
     const key = `${island}|${other}`;
     if (key !== this.shown) {
       this.shown = key;
