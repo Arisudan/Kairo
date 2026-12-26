@@ -1275,6 +1275,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         if (badge) badge.textContent = cfg.name;
         bus.emit('toast', { message: `Arrived at ${cfg.name}` });
         ferryBoat.moor(ferryDestination);
+        // Look back at the boat from the pier, so that its roof and funnel are never in the way.
+        if (!camMgr.firstPerson) {
+          camMgr.faceHeading(Math.atan2(ride.vehicle.x - ride.player.x, ride.vehicle.z - ride.player.z));
+        }
       } else {
         charCtrl.ride(dt, ride.player, ride.player.yaw, ride.seated);
       }
