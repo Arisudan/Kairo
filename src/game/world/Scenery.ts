@@ -1,7 +1,7 @@
 /** Loads the licensed props after the game is playable and sets them out. */
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { PARKED_BIKES, ROAD_PROPS, TREES, VILLAGE_AT } from '../../data/sceneryPlan.ts';
+import { PARKED_BIKES, ROAD_PROPS, TREES } from '../../data/sceneryPlan.ts';
 import { terrainHeight } from './terrain.ts';
 
 const GROUND = 0.16;
@@ -36,13 +36,6 @@ export class Scenery {
     this.group.name = 'Scenery';
     const model = async (name: string) => (await loader.loadAsync(`${base}/models/props/${name}.glb`)).scene;
     await Promise.all([
-      model('village').then((village) => {
-        village.position.set(VILLAGE_AT.x, GROUND, VILLAGE_AT.z);
-        village.traverse((o) => {
-          if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
-        });
-        this.group.add(village);
-      }),
       model('trees').then((pack) => {
         for (const [name, spots] of Object.entries(TREES)) {
           const tree = pack.getObjectByName(name);

@@ -4,8 +4,6 @@ Sources are not kept in the repo. Download each as GLB into KAIRO-downloads/<nam
 (see ASSET_SOURCES_AND_LICENSES.md for the links), then run from the repo root:
     blender -b --factory-startup -P blender/scripts/import_downloads.py -- <KAIRO-downloads folder>
 """
-import json
-import math
 import os
 import sys
 
@@ -93,61 +91,6 @@ def export(name, image_format="AUTO"):
     print(f"wrote {path} ({os.path.getsize(path)} bytes, {tris} triangles)")
 
 
-def village():
-    meshes = load("slum-village")
-    floor = bounds(meshes)[0].z
-    place(meshes)
-    # Its huts stand at zero; a few steps and tyres dip below, and are left under the ground.
-    for o in meshes:
-        o.data.transform(Matrix.Translation((0, 0, floor)))
-    whole = join(meshes, "Village")
-    shrink_images(512)
-    only_base_colour()
-    export("village", "JPEG")
-    # Footprints of what stands between shin and head height, on a 1 m grid, merged into strips.
-    mesh = whole.data
-    mesh.calc_loop_triangles()
-    solid = set()
-    for tri in mesh.loop_triangles:
-        a, b, c = (mesh.vertices[i].co for i in tri.vertices)
-        normal = (b - a).cross(c - a)
-        if normal.length == 0 or abs(normal.normalized().z) > 0.6:
-            continue  # floors, roofs and ramps can be walked over or under
-        if max(a.z, b.z, c.z) < 0.6 or min(a.z, b.z, c.z) > 2.0:
-            continue
-        steps = max(1, int(max((b - a).length, (c - a).length) / 0.3))
-        for i in range(steps + 1):
-            for j in range(steps + 1 - i):
-                p = a + (b - a) * (i / steps) + (c - a) * (j / steps)
-                if 0.6 <= p.z <= 2.0:
-                    # Blender's -Y is the game's +Z.
-                    solid.add((math.floor(p.x), math.floor(-p.y)))
-    rects, open_runs = [], {}
-    for z in sorted({z for _, z in solid}):
-        xs = sorted(x for x, zz in solid if zz == z)
-        runs = []
-        for x in xs:
-            if runs and x == runs[-1][1]:
-                runs[-1][1] = x + 1
-            else:
-                runs.append([x, x + 1])
-        now = {}
-        for x0, x1 in runs:
-            rect = open_runs.get((x0, x1))
-            if rect and rect[3] == z:
-                rect[3] = z + 1
-            else:
-                rect = [x0, x1, z, z + 1]
-                rects.append(rect)
-            now[(x0, x1)] = rect
-        open_runs = now
-    lo, hi = bounds([whole])
-    with open("src/data/villagePlan.json", "w") as handle:
-        json.dump({"halfX": round((hi.x - lo.x) / 2, 1), "halfZ": round((hi.y - lo.y) / 2, 1), "solids": rects}, handle,
-                  separators=(",", ":"))
-    print(f"village collision: {len(rects)} boxes over {len(solid)} cells")
-
-
 def roadworks():
     meshes = load("traffic-props")
     names = {"traffic_cone_tall": "Barrel", "jersey_barrier": "Barrier", "traffic_sign.002": "Fence",
@@ -200,7 +143,6 @@ def motorbike():
     export("motorbike", "JPEG")
 
 
-village()
 roadworks()
 trees()
 motorbike()

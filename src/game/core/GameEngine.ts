@@ -1277,7 +1277,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         ['3D Pipeline', 'Blender 4.2.9 LTS → glTF/GLB · procedural coastal township & Contributor Island'],
         ['Physics & Nav', 'Rapier3D rigid-body & capsule collision · A* grid navigation'],
         ['Contributor Data', 'Opt-in registry only (Seeded QA Sample included)'],
-        ['Models, CC BY 4.0 (modified)', 'Slum Area Village Lowpoly by 00amza · Traffic Props by Blender3D · Gravel Rally tree pack by deni_spa · SPY-HYPERSPORT by Amvall (all on Sketchfab)'],
+        ['Models, CC BY 4.0 (modified)', 'Traffic Props by Blender3D · Gravel Rally tree pack by deni_spa · SPY-HYPERSPORT by Amvall (all on Sketchfab)'],
       ],
     });
   });
