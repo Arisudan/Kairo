@@ -59,3 +59,23 @@ test('security warns on the runway and fetches anyone who stays', () => {
   assert.ok(escorted);
   assert.deepEqual(watch.update(0.1, { x: 0, z: -150 }), {});
 });
+
+test('two aircraft keep apart on the taxiway, whenever the passenger flight leaves', () => {
+  for (const legs of [TO_ISLAND, TO_MAINLAND]) {
+    for (let delay = 0; delay < 220; delay += 2) {
+      const runway = new Runway();
+      const tour = new AirportOps(FLIGHT_LEGS, true, runway);
+      for (let t = 0; t < delay; t += 0.1) tour.update(0.1);
+      const trip = new AirportOps(legs, false, runway);
+      let done = false;
+      for (let t = 0; t < 400 && !done; t += 0.1) {
+        const b = trip.update(0.1);
+        const a = tour.update(0.1, b);
+        done = b.done;
+        if (!a.visible || !b.visible || a.y > 2 || b.y > 2) continue;
+        assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 30, `too close ${t.toFixed(0)} s after leaving (delay ${delay})`);
+      }
+      assert.ok(done, `the passenger flight never arrived (delay ${delay})`);
+    }
+  }
+});

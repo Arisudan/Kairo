@@ -138,8 +138,11 @@ export class Airfield {
     // The scheduled aircraft gives way to the island service, or to the player on foot.
     this.flight = this.ops.update(dt, this.ride ?? person);
     pose(this.flyer, this.flight);
-    const call = this.ride && this.trip ? CALLS[this.ride.phase] : undefined;
-    const key = this.ride ? this.ride.phase : '';
+    const holding = this.ride?.queued && this.ride.phase === 'pushback';
+    const call = this.ride && this.trip
+      ? holding ? () => 'Holding at the gate for other traffic.' : CALLS[this.ride.phase]
+      : undefined;
+    const key = this.ride ? `${this.ride.phase}${holding ? ' holding' : ''}` : '';
     if (key !== this.called) {
       this.called = key;
       if (call) this.calls.push(call(this.trip!.to === 'main_city' ? 'KAIRO Airport' : 'Contributor Island'));

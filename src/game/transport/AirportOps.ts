@@ -124,7 +124,10 @@ export const TO_MAINLAND: readonly Leg[] = [
   },
 ];
 
-/** One aircraft at a time on the mainland runway. */
+/**
+ * Ground control: one aircraft at a time moves on the mainland field, from leaving its stand until
+ * it is airborne and gone, and from landing until it is parked. Their routes cross on the taxiway.
+ */
 export class Runway {
   private holder: object | null = null;
 
@@ -142,8 +145,8 @@ export class Runway {
   }
 }
 
-/** True for a part of a flight made on, or entering, the mainland runway. */
-const onRunway = (leg: Leg) => 'points' in leg && leg.phase !== 'pushback' && leg.points.some((p) => p[1] < TAXIWAY.minZ - 10);
+/** True for a part of a flight made on, or bound for, the mainland field. */
+const onField = (leg: Leg) => 'points' in leg && leg.points.some((p) => p[1] <= STAND_Z);
 
 const length = (a: Waypoint, b: Waypoint) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 /** An aircraft on the ground stops short of anyone this far ahead of its middle. */
@@ -184,6 +187,7 @@ export class AirportOps {
   update(dt: number, person?: { x: number; z: number }): FlightState {
     const leg = this.legs[this.leg];
     if (this.done) {
+      this.runway?.release(this);
       const end = (leg as Extract<Leg, { points: Waypoint[] }>).points.at(-1)!;
       return this.state(leg.phase, end[0], end[1], 0, 0, true, false);
     }
@@ -191,16 +195,16 @@ export class AirportOps {
       this.waited += dt;
       const before = this.legs[(this.leg + this.legs.length - 1) % this.legs.length];
       const at: Waypoint = 'points' in before ? before.points[before.points.length - 1] : [gate, STAND_Z, 0, 0];
+      // Parked or out of sight, the field is free; lined up on the runway, it is not.
+      if (leg.phase === 'away' || at[1] > TAXIWAY.maxZ) this.runway?.release(this);
       const state = this.state(leg.phase, at[0], at[1], at[2], 0, leg.phase !== 'away', false);
       if (this.waited >= leg.seconds) this.next();
       return state;
     }
 
-    // Off the runway three turns into the taxi back; until then it is still this aircraft's.
     let queued = false;
     if (this.runway) {
-      const needs = onRunway(leg) && !(leg.phase === 'taxi-in' && this.segment >= 3);
-      if (needs) queued = !this.runway.claim(this);
+      if (onField(leg)) queued = !this.runway.claim(this);
       else this.runway.release(this);
     }
 
