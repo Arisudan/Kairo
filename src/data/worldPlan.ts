@@ -43,7 +43,7 @@ export const COASTLINE: readonly ShorePlan[] = [
   },
   // The island keeps its west shore south of the pier clear, where the ferry comes in.
   { island: 'contributor_island', side: 'west', points: [[81.6, 0], [86, 4], [92, 5], [99.5, 0]] },
-  { island: 'contributor_island', side: 'north', points: [[373.2, 0], [380, 6], [388, 4], [397, 9], [405, 5], [411.6, 0]] },
+  // Its north side runs straight into the airstrip's apron.
   { island: 'contributor_island', side: 'east', points: [[81.6, 0], [87, 7], [95, 4], [103, 8], [111, 0]] },
   { island: 'contributor_island', side: 'south', points: [[373.2, 0], [381, 5], [390, 9], [399, 4], [406, 6], [411.6, 0]] },
 ];

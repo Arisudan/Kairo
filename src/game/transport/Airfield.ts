@@ -1,27 +1,87 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { STANDS, STAND_Z } from '../../data/airportPlan.ts';
-import { AirportOps, type FlightState } from './AirportOps.ts';
+import { CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import { AirportOps, TO_ISLAND, TO_MAINLAND, type FlightState } from './AirportOps.ts';
 
 const GROUND = 0.17;
+type IslandId = 'main_city' | 'contributor_island';
 
-/** The aircraft at KAIRO Airport: two parked at gates and one flying its round. */
+/** Where the player presses E: the desk and gate in the terminal, and beside the plane on the island. */
+export type AirSpot = 'check-in' | 'gate' | 'island';
+export const AIR_SPOTS: Record<AirSpot, { x: number; z: number }> = { 'check-in': CHECK_IN, gate: GATE, island: ISLAND_BOARD };
+
+export const airSpotAt = (p: { x: number; z: number }, reach = 3): AirSpot | null =>
+  (Object.keys(AIR_SPOTS) as AirSpot[]).find((id) => Math.hypot(p.x - AIR_SPOTS[id].x, p.z - AIR_SPOTS[id].z) < reach) ?? null;
+
+/**
+ * KAIRO Airport's aircraft: one parked at gate A, one flying its own round from gate B and the
+ * island service, which waits wherever the player is and carries them across.
+ */
 export class Airfield {
   readonly group = new Group();
   private readonly ops = new AirportOps();
-  private readonly planes: Group[] = [];
+  private readonly parked = new Group();
+  private readonly flyer = new Group();
+  private readonly service = new Group();
+  private readonly roof = new Group();
+  private trip: { to: IslandId; ops: AirportOps } | null = null;
   flight: FlightState | null = null;
+  /** The passenger's flight while there is one. */
+  ride: FlightState | null = null;
+  /** True once the player holds a boarding pass. */
+  checkedIn = false;
 
   constructor() {
     this.group.name = 'Airfield';
-    // Parked on the outer stands; the last one is the flyer, which starts at the middle gate.
-    for (const x of [STANDS[0], STANDS[2], STANDS[1]]) {
-      const plane = new Group();
-      plane.position.set(x, GROUND, STAND_Z);
+    for (const plane of [this.parked, this.flyer, this.service]) {
       plane.rotation.order = 'YXZ';
-      this.planes.push(plane);
       this.group.add(plane);
     }
+    this.parked.position.set(STANDS[0], GROUND, STAND_Z);
+    this.moor('main_city');
+    // The terminal's roof lifts away when the player is under it.
+    const { minX, maxX, minZ, maxZ } = TERMINAL;
+    const slab = (color: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+      const mesh = new Mesh(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0), new MeshStandardMaterial({ color, roughness: 0.85 }));
+      mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.roof.add(mesh);
+    };
+    slab(0x2c6e7a, minX - 0.4, maxX + 0.4, 4.3, 4.7, minZ - 0.4, maxZ + 0.4);
+    slab(0xe9e4da, minX, maxX, 2.2, 4.3, minZ, minZ + 0.5);
+    slab(0xe9e4da, minX, maxX, 2.2, 4.3, maxZ - 0.5, maxZ);
+    slab(0xe9e4da, minX, minX + 0.5, 2.2, 4.3, minZ + 0.5, maxZ - 0.5);
+    slab(0xe9e4da, maxX - 0.5, maxX, 2.2, 4.3, minZ + 0.5, maxZ - 0.5);
+    for (let x = minX + 2; x < maxX - 3; x += 4) slab(0x35586b, x, x + 2, 2.6, 3.6, maxZ - 0.5, maxZ + 0.06);
+    this.group.add(this.roof);
+  }
+
+  get flying() {
+    return this.trip !== null;
+  }
+
+  get destination(): IslandId | null {
+    return this.trip?.to ?? null;
+  }
+
+  /** Stands the island service at one end, ready to leave. */
+  moor(island: IslandId) {
+    this.trip = null;
+    this.ride = null;
+    const at = island === 'main_city' ? { x: STANDS[2], z: STAND_Z } : ISLAND_STAND;
+    this.service.position.set(at.x, GROUND, at.z);
+    this.service.rotation.set(0, 0, 0);
+  }
+
+  depart(to: IslandId) {
+    if (this.trip) return false;
+    this.trip = { to, ops: new AirportOps(to === 'contributor_island' ? TO_ISLAND : TO_MAINLAND, false) };
+    this.checkedIn = false;
+    return true;
+  }
+
+  skip() {
+    this.trip?.ops.skip();
   }
 
   /** If the model fails to load, plain stand-ins are used. */
@@ -36,18 +96,25 @@ export class Airfield {
     model.traverse((o) => {
       if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
     });
-    for (const plane of this.planes) plane.add(model.clone(true));
+    for (const plane of [this.parked, this.flyer, this.service]) plane.add(model.clone(true));
   }
 
-  update(dt: number, person?: { x: number; z: number }) {
-    const flight = this.ops.update(dt, person);
-    this.flight = flight;
-    const plane = this.planes[this.planes.length - 1];
-    plane.visible = flight.visible;
-    plane.position.set(flight.x, GROUND + flight.y, flight.z);
-    // The model's nose is +Z, so raising it is a negative turn about X.
-    plane.rotation.set(-flight.pitch, flight.yaw, 0);
-    const gear = plane.getObjectByName('Gear');
-    if (gear) gear.visible = flight.gearDown;
+  update(dt: number, person: { x: number; z: number }) {
+    this.roof.visible = !(person.x > TERMINAL.minX - 1 && person.x < TERMINAL.maxX + 1 &&
+      person.z > TERMINAL.minZ - 1 && person.z < TERMINAL.maxZ + 1);
+    this.ride = this.trip?.ops.update(dt) ?? null;
+    if (this.ride) pose(this.service, this.ride);
+    // The scheduled aircraft gives way to the island service, or to the player on foot.
+    this.flight = this.ops.update(dt, this.ride ?? person);
+    pose(this.flyer, this.flight);
   }
+}
+
+function pose(plane: Group, flight: FlightState) {
+  plane.visible = flight.visible;
+  plane.position.set(flight.x, GROUND + flight.y, flight.z);
+  // The model's nose is +Z, so raising it is a negative turn about X.
+  plane.rotation.set(-flight.pitch, flight.yaw, 0);
+  const gear = plane.getObjectByName('Gear');
+  if (gear) gear.visible = flight.gearDown;
 }

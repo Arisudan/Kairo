@@ -4,6 +4,8 @@ import { COASTLINE, type ShorePlan, type ShoreSide } from '../../data/worldPlan.
  * Where there is ground, in metres. Walking, driving, physics and the map all read this;
  * everything outside these rectangles and the shore around them is sea.
  */
+import { ISLAND_APRON, ISLAND_STRIP } from '../../data/airportPlan.ts';
+
 export type Land = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 /** How far Contributor Island was moved out to sea from where it first stood. */
@@ -42,7 +44,7 @@ export const ISLAND_JETTY: Land = {
 export const MAINLAND: Land[] = [
   CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, PORT_LAND, ...HARBOUR_PIERS,
 ];
-export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY];
+export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY, ISLAND_STRIP, ISLAND_APRON];
 export const ALL_LAND: Land[] = [...MAINLAND, ...ISLAND];
 
 /** A stretch of irregular coast: the straight edge it grows from and its profile. */
