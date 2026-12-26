@@ -4,6 +4,7 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { AABB2D } from '../navigation/NavigationManager';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import { overlap, reach, type Footprint } from './footprint';
 import { BRIDGE_ROUTE, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
 import { JUNCTIONS } from '../traffic/junctions';
 import {
@@ -41,6 +42,14 @@ const GAP = 3;
 /** Further than this from the player, drivers do not stop for signals. */
 const SIGNAL_RADIUS = 150;
 const PICK_UP = 3.5;
+/** A car left in the road this long, with someone waiting, drives off once the player is this far away. */
+const ABANDONED_AFTER = 20;
+const OUT_OF_SIGHT = 40;
+
+export function footprintOf(c: Pick<TrafficCar, 'kind' | 'position' | 'yaw'>): Footprint {
+  const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
+  return { x: c.position.x, z: c.position.z, yaw: c.yaw, halfWidth, halfLength };
+}
 
 /** Each lane's lengths and its stop lines, worked out once. */
 const plans = new Map<RoadLane, { lengths: number[]; links: LaneLink[] }>();
@@ -75,6 +84,9 @@ export type TrafficCar = {
   occupiedByPlayer: boolean;
   /** Left by the player: stays where it is instead of driving cross-country back to its lane. */
   parked?: boolean;
+  /** Set while a driver is held up behind this parked car, and how long that has gone on. */
+  blocking?: boolean;
+  blockedFor?: number;
   /** The flashing halves of a light bar. */
   beacons?: MeshStandardMaterial[];
 };
@@ -242,18 +254,54 @@ export class TrafficManager {
     });
   }
 
+  /** True when `car`, standing as `pose`, would drive further into another vehicle. */
+  collides(car: TrafficCar, pose: Footprint): boolean {
+    const now = footprintOf(car);
+    return this.cars.some((other) => {
+      if (other === car) return false;
+      const theirs = footprintOf(other);
+      const depth = overlap(pose, theirs);
+      // Cars already touching may still pull apart.
+      return depth > 0 && depth > overlap(now, theirs) + 1e-6;
+    });
+  }
+
+  /** Back onto its lane, at the first waypoint ahead of it. */
+  private rejoin(c: TrafficCar) {
+    const points = c.lane.waypoints;
+    let best = 0;
+    for (let i = 1; i < points.length; i++) {
+      if (points[i].distanceToSquared(c.position) < points[best].distanceToSquared(c.position)) best = i;
+    }
+    const next = points[(best + 1) % points.length];
+    const passed = (c.position.x - points[best].x) * (next.x - points[best].x)
+      + (c.position.z - points[best].z) * (next.z - points[best].z) > 0;
+    c.wpIdx = passed ? (best + 1) % points.length : best;
+    c.parked = false;
+    c.pace = 0;
+    c.blockedFor = 0;
+  }
+
   /** Metres a driver can go before closing up to a vehicle in front, going the same way. */
   private roomBehindLead(c: TrafficCar): number {
     const dirX = Math.sin(c.yaw);
     const dirZ = Math.cos(c.yaw);
     let room = Infinity;
+    const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
     for (const o of this.cars) {
-      if (o === c || o.occupiedByPlayer || o.parked || Math.cos(o.yaw - c.yaw) < 0.5) continue;
+      if (o === c) continue;
+      // The player's car is in the way however it stands, moving or left behind.
+      const obstacle = o.occupiedByPlayer || o.parked;
+      if (!obstacle && Math.cos(o.yaw - c.yaw) < 0.5) continue;
       const dx = o.position.x - c.position.x;
       const dz = o.position.z - c.position.z;
       const ahead = dx * dirX + dz * dirZ;
-      if (ahead <= 0 || Math.abs(dx * dirZ - dz * dirX) >= 1.8) continue;
-      room = Math.min(room, ahead - VEHICLES[c.kind].halfExtents[2] - VEHICLES[o.kind].halfExtents[2] - GAP);
+      const aside = Math.abs(dx * dirZ - dz * dirX);
+      const theirs = footprintOf(o);
+      if (ahead <= 0 || aside >= (obstacle ? halfWidth + reach(theirs, dirZ, -dirX) : 1.8)) continue;
+      const gap = ahead - halfLength - (obstacle ? reach(theirs, dirX, dirZ) : VEHICLES[o.kind].halfExtents[2]) - GAP;
+      if (o.parked && gap < 1) o.blocking = true;
+      room = Math.min(room, gap);
     }
     return room;
   }
@@ -292,6 +340,12 @@ export class TrafficManager {
     this.time += dt;
     for (const c of this.cars) {
       c.beacons?.forEach((m, i) => { m.emissiveIntensity = Math.floor(this.time * 3) % 2 === i % 2 ? 2.5 : 0.15; });
+      if (c.parked && !c.occupiedByPlayer) {
+        c.blockedFor = c.blocking ? (c.blockedFor ?? 0) + dt : 0;
+        c.blocking = false;
+        if (c.blockedFor > ABANDONED_AFTER
+          && Math.hypot(playerPos.x - c.position.x, playerPos.z - c.position.z) > OUT_OF_SIGHT) this.rejoin(c);
+      }
       if (c.occupiedByPlayer || c.parked) {
         samples.push({ id: c.id, x: c.position.x, z: c.position.z, vx: c.vx, vz: c.vz });
         continue;

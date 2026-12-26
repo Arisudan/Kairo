@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { EventBus } from '../core/EventBus';
 import type { NavigationManager } from '../navigation/NavigationManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
-import { syncVehicleBody, VEHICLES, type TrafficCar } from './TrafficManager';
+import { footprintOf, syncVehicleBody, VEHICLES, type TrafficCar } from './TrafficManager';
 
 export type DrivingInput = {
   throttle: number; // -1..1
@@ -49,7 +49,13 @@ export class VehicleController {
     return exitPos;
   }
 
-  update(dt: number, input: DrivingInput, nav: NavigationManager, phys: PhysicsWorld): Vector3 | null {
+  update(
+    dt: number,
+    input: DrivingInput,
+    nav: NavigationManager,
+    phys: PhysicsWorld,
+    traffic?: { collides(car: TrafficCar, pose: ReturnType<typeof footprintOf>): boolean },
+  ): Vector3 | null {
     const car = this.activeCar;
     if (!car) return null;
 
@@ -64,6 +70,7 @@ export class VehicleController {
       this.speed *= Math.exp(-2.8 * dt);
     }
 
+    const yawBefore = car.yaw;
     if (Math.abs(this.speed) > 0.15) {
       const steerSign = this.speed >= 0 ? 1 : -1;
       car.yaw -= input.steer * steerSign * 2.2 * dt;
@@ -80,8 +87,16 @@ export class VehicleController {
     if (Math.abs(rx - nx) > 0.02 || Math.abs(rz - nz) > 0.02) {
       this.speed *= 0.25;
     }
-    car.position.x = rx;
-    car.position.z = rz;
+    if (traffic?.collides(car, { ...footprintOf(car), x: rx, z: rz })) {
+      // Into another vehicle: stay put and bounce off it a little.
+      car.yaw = yawBefore;
+      this.speed *= -0.2;
+      car.vx = 0;
+      car.vz = 0;
+    } else {
+      car.position.x = rx;
+      car.position.z = rz;
+    }
 
     for (const w of car.wheels) w.rotation.x += (this.speed * dt) / VEHICLES[car.kind].wheelRadius;
     car.group.position.copy(car.position);
