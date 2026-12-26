@@ -28,7 +28,8 @@ Read this before a task and update it after. Section numbers refer to it.
       Remaining: the 25 m temple hill (needs the section 4 world size), river or canal, sea floor.
       NPCs, cars and map-click picking assume flat ground.
 - [ ] Chunk streaming (`world/WorldStreamer.ts`) and per-chunk colliders.
-- [ ] 64 m navigation chunks (the A* open list is already a binary heap).
+- [x] Navigation in 64 m chunks of 0.5 m cells, made the first time a walk comes to them
+      (`navigation/NavigationManager.ts`). Chunks are kept until the buildings change; there are few.
 - [ ] World sizes from section 4 (Central 900 x 640 m, island 520 x 360 m at x = 1260).
 
 ## Placeholders
