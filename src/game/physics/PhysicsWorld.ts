@@ -103,22 +103,6 @@ export class PhysicsWorld {
     this.buildingColliders = this.addBoxColliders(roots);
   }
 
-  private chunkColliders = new Map<string, RAPIER.Collider[]>();
-
-  /** Adds the colliders of one streamed chunk; adding a chunk again replaces them. */
-  addChunk(key: string, roots: Object3D[]) {
-    if (!this.ready) return;
-    this.removeChunk(key);
-    this.chunkColliders.set(key, this.addBoxColliders(roots));
-  }
-
-  removeChunk(key: string) {
-    for (const c of this.chunkColliders.get(key) ?? []) {
-      if (this.world.getCollider(c.handle)) this.world.removeCollider(c, false);
-    }
-    this.chunkColliders.delete(key);
-  }
-
   private addBoxColliders(roots: Object3D[]): RAPIER.Collider[] {
     const added: RAPIER.Collider[] = [];
     const box = new Box3();
@@ -208,7 +192,6 @@ export class PhysicsWorld {
       this.ready = false;
     }
     this.staticColliders = [];
-    this.chunkColliders.clear();
     this.vehicleBodies.clear();
   }
 }
