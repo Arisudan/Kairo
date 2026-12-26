@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { onVehicle, RideManager } from '../src/game/transport/RideManager.ts';
-import { ferryRoute, FERRY_DOOR, FERRY_PATH } from '../src/game/transport/TransportManager.ts';
+import { ferryBerth, ferryRoute, FERRY_DOOR, FERRY_GANGWAY, FERRY_PATH } from '../src/game/transport/TransportManager.ts';
 import { isOnLand } from '../src/game/world/land.ts';
 
 const sail = (route, each) => {
@@ -45,6 +45,55 @@ test('the passenger walks through a cabin doorway, on the pier side, and sits', 
     });
     assert.ok(nearest.every((d) => d < 0.15), `${to}: missed the doorway by ${nearest}`);
   }
+});
+
+test('the passenger always has the pier, the gangway or the deck underfoot', () => {
+  const { hinge, foot } = FERRY_GANGWAY;
+  for (const to of ['contributor_island', 'main_city']) {
+    sail(ferryRoute(to), ({ phase, player, vehicle, gangway }) => {
+      if (phase === 'riding') return;
+      const where = `${to}, ${phase}: ${player.x.toFixed(2)}, ${player.y.toFixed(2)}, ${player.z.toFixed(2)}`;
+      const dx = player.x - vehicle.x;
+      const dz = player.z - vehicle.z;
+      const out = gangway.side * (dx * Math.cos(vehicle.yaw) - dz * Math.sin(vehicle.yaw));
+      const along = dx * Math.sin(vehicle.yaw) + dz * Math.cos(vehicle.yaw);
+      if (out <= hinge.x + 1e-6) return assert.ok(Math.abs(player.y - hinge.y) < 1e-6, where);
+      if (out >= foot.x - 1e-6) {
+        assert.ok(isOnLand(player.x, player.z), where);
+        return assert.ok(Math.abs(player.y - foot.y) < 1e-6, where);
+      }
+      assert.equal(gangway.down, 1, `${where}: the gangway is still moving`);
+      assert.ok(Math.abs(along) < 0.1, where);
+      const slope = hinge.y + ((foot.y - hinge.y) * (out - hinge.x)) / (foot.x - hinge.x);
+      assert.ok(Math.abs(player.y - slope) < 1e-6, where);
+    });
+  }
+});
+
+test('the whole foot of the gangway rests on the pier, and the hull stays off the land', () => {
+  for (const island of ['main_city', 'contributor_island']) {
+    const { vehicle, gangway } = ferryBerth(island);
+    for (const z of [-0.65, 0.65]) {
+      const at = onVehicle(vehicle, { ...FERRY_GANGWAY.foot, x: gangway.side * FERRY_GANGWAY.foot.x, z });
+      assert.ok(isOnLand(at.x, at.z), `${island}: the gangway misses the pier at ${at.x}, ${at.z}`);
+    }
+    for (const x of [-3.5, 0, 3.5]) for (const z of x ? [-4, 0, 4] : [-9, 9]) {
+      const at = onVehicle(vehicle, { x, y: 0, z });
+      assert.ok(!isOnLand(at.x, at.z), `${island}: the hull touches land at ${at.x}, ${at.z}`);
+    }
+  }
+});
+
+test('the ferry waits for its gangway to fold before it moves off', () => {
+  let start;
+  let folded = false;
+  sail(ferryRoute('contributor_island'), ({ phase, vehicle, gangway }) => {
+    start ??= vehicle;
+    if (phase !== 'riding') return;
+    if (gangway.down > 0) assert.deepEqual([vehicle.x, vehicle.z], [start.x, start.z]);
+    else folded = true;
+  });
+  assert.ok(folded);
 });
 
 test('the ferry keeps to open water', () => {

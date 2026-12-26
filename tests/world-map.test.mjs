@@ -69,8 +69,8 @@ test('a reachable place gets a route with its walking distance', () => {
 
 test('the other island is only reached by ferry, and walking works once there', () => {
   for (const [from, place, pier, landing] of [
-    [{ x: 36, z: 12.9 }, plot, [87, 19], [365, 102.9]],
-    [{ x: 378, z: 102.9 }, bench, [365, 102.9], [87, 19]],
+    [{ x: 36, z: 12.9 }, plot, [87, 14], [365, 101.8]],
+    [{ x: 378, z: 102.9 }, bench, [365, 101.8], [87, 14]],
   ]) {
     const route = routeOn(navWith(), from, place);
     assert.equal(route.status, 'ferry');

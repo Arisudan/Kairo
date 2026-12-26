@@ -11,6 +11,8 @@ Read this before a task and update it after. Section numbers refer to it.
 - [x] Footbridge gone; districts laid out; Contributor Island offshore.
 - [x] Passenger ferry that carries the player both ways (`transport/RideManager.ts`).
 - [x] Boarding through a cabin door; seat, cabin and outside ride cameras (C or the Cam button).
+- [x] Double-ended ferry model with hinged gangways (`blender/scripts/build_ferry.py`, `transport/Ferry.ts`);
+      the passenger walks up the gangway and down the aisle to a bench.
 - [x] Map routes returned as legs (`walk -> ferry -> walk`) with waiting time (none: the boat
       is always at the pier). World menu island entries and Community start guidance to the pier;
       only the debug `travelToIsland` still teleports.
@@ -31,8 +33,7 @@ Read this before a task and update it after. Section numbers refer to it.
 
 ## Placeholders
 - The park viewpoint pavilion: four posts and a roof built in code.
-- `PLACEHOLDER_Ferry`: built from boxes (now a hollow cabin with doorways); needs a shaped Blender model,
-  with a gangway: the passenger still crosses the gap between pier and door in mid-air.
+- `PLACEHOLDER_Ferry`: boxes shown only until `vehicles/ferry.glb` loads (or if it fails).
 
 ## Later phases
 3 roads and vehicles (started: a school bus and a police car drive port - town - airport on

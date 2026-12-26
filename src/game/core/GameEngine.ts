@@ -1,7 +1,7 @@
 import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
-import { buildDistricts, buildFerry, LANDMARKS } from '../world/Districts.ts';
+import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import {
   AmbientLight,
   Box3,
@@ -62,6 +62,7 @@ import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { SaveManager } from '../save/SaveManager';
 import { RideManager } from '../transport/RideManager';
+import { Ferry } from '../transport/Ferry';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
 import { TrafficManager, VEHICLES } from '../vehicles/TrafficManager';
@@ -117,15 +118,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const missions = new MissionManager(save, gameState, bus);
   const transport = new TransportManager();
   const rides = new RideManager();
-  const ferryBoat = buildFerry();
+  const ferryBoat = new Ferry();
   let ferryDestination: 'main_city' | 'contributor_island' = 'contributor_island';
-  /** Moored beside the harbour pier until someone boards it. */
-  const mooredFerry = () => {
-    const [x, z] = ferryRoute('contributor_island').path[0];
-    ferryBoat.position.set(x, 0, z);
-    ferryBoat.rotation.y = 0;
-  };
-  mooredFerry();
+  ferryBoat.moor(save.data.islandId === 'contributor_island' ? 'contributor_island' : 'main_city'); // it waits wherever the player is
   const nav = new NavigationManager();
   const physWorld = new PhysicsWorld();
   const camMgr = new CameraManager();
@@ -319,7 +314,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   trafficMgr.init(physWorld);
   void trafficMgr.loadModels(loader, cleanBase); // not awaited: the placeholders drive until the models arrive
   scene.add(trafficMgr.group);
-  scene.add(ferryBoat);
+  scene.add(ferryBoat.group);
+  void ferryBoat.load(loader, cleanBase);
   charCtrl.vehicleBoxes = () => (trafficPaused ? [] : trafficMgr.boxes());
   scene.add(charCtrl.group);
   scene.add(npcMgr.group);
@@ -838,8 +834,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (rides.active) {
       rides.cancel();
       charCtrl.alight(charCtrl.position.clone());
-      mooredFerry();
     }
+    ferryBoat.moor(islandId);
     save.update({ islandId });
     const badge = $('w-island-name');
     if (badge) badge.textContent = cfg.name;
@@ -1270,8 +1266,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
     const ride = rides.update(dt);
     if (ride) {
-      ferryBoat.position.set(ride.vehicle.x, 0, ride.vehicle.z);
-      ferryBoat.rotation.y = ride.vehicle.yaw;
+      ferryBoat.place(ride.vehicle, ride.gangway);
       if (ride.finished) {
         const cfg = getIslandConfig(ferryDestination);
         charCtrl.alight(new Vector3(ride.player.x, ride.player.y, ride.player.z));
@@ -1279,8 +1274,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         const badge = $('w-island-name');
         if (badge) badge.textContent = cfg.name;
         bus.emit('toast', { message: `Arrived at ${cfg.name}` });
-        // The boat is waiting at the harbour for the next crossing.
-        if (ferryDestination === 'main_city') mooredFerry();
+        ferryBoat.moor(ferryDestination);
       } else {
         charCtrl.ride(dt, ride.player, ride.player.yaw, ride.seated);
       }

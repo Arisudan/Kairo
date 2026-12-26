@@ -31,6 +31,8 @@ The school bus and police car (`public/models/vehicles/schoolbus.glb`, `police.g
 
 The district architecture kit (`public/models/district_architecture.glb`) is original KAIRO work generated with Blender; it contains no third-party material.
 
+The passenger ferry (`public/models/vehicles/ferry.glb`) is original KAIRO work generated with Blender; it contains no third-party material.
+
 ## 5. Browser Runtime Dependencies
 
 - **@dimforge/rapier3d-compat** (https://github.com/dimforge/rapier.js) — **Apache-2.0 License**. Used for real-time WASM rigid-body physics, character collision capsules, ground/slope raycasting, and articulated 11-body ragdoll simulation.
