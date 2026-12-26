@@ -108,7 +108,7 @@ export class AirportDressing {
       hang(this.group, board(width, 0.55, [text], '#f0b429', '#16323a'), x, 2.45, z);
       for (const dx of [-width / 2 + 0.1, width / 2 - 0.1]) block(this.group, post, x + dx, 1.2, z - 0.03, 0.06, 2, 0.06);
     };
-    inside('CHECK-IN', 3.4, (DESK.minX + DESK.maxX) / 2 - 7, DESK.maxZ + 0.2);
+    inside('CHECK-IN', 3.4, DESK.maxX + 2.6, DESK.maxZ + 0.2);
     inside('SECURITY  →  GATE C', 5, 11, SECURITY.z + 0.3);
     inside('BAGGAGE CLAIM', 4.4, CAROUSEL.x, CAROUSEL.z + 3.6);
     hang(this.group, board(3.2, 0.7, ['GATE C'], '#2c6e7a'), STANDS[2] + 4.3, 2.55, TERMINAL.minZ + 0.62);
