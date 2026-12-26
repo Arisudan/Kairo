@@ -12,7 +12,7 @@ import type { FlightState } from './AirportOps.ts';
 const GROUND = 0.17;
 
 /** Lines of lettering on a panel `width` by `height` metres. Without a DOM it is a plain panel. */
-function board(width: number, height: number, lines: string[], background = '#16323a', colour = '#ffffff') {
+export function board(width: number, height: number, lines: string[], background = '#16323a', colour = '#ffffff') {
   const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
   const material = new MeshBasicMaterial({ color: canvas ? 0xffffff : 0x16323a, toneMapped: false });
   const mesh = new Mesh(new PlaneGeometry(width, height), material);

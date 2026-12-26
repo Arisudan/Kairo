@@ -273,23 +273,7 @@ function railway(kit: Kit) {
   // Clock tower.
   kit.building('BLD_StationClock', 0xc98d54, 0x8a3b2a, 32, 37, -92, -87, 4);
   kit.add(0xf5f1e6, new CylinderGeometry(1.4, 1.4, 0.15, 20).rotateX(Math.PI / 2).translate(34.5, 11.6, -87));
-  // Train: a locomotive and three carriages standing at the platform.
-  for (let i = 0; i < 4; i++) {
-    const x = -6 + i * 13;
-    const body = i === 3 ? 0xc4452f : 0x2c6e7a;
-    kit.box(0x2b2f33, x, x + 12, 0.35, 0.8, -113.3, -110.7);
-    kit.box(body, x, x + 12, 0.8, 3.4, -113.4, -110.6);
-    kit.box(0xf0e9d6, x + 0.2, x + 11.8, 3.4, 3.65, -113.2, -110.8);
-    for (let w = 1; w < 11; w += 2.4) kit.box(0x35586b, x + w, x + w + 1.4, 1.9, 2.8, -113.46, -110.54);
-    kit.solid('PROP_Train', x, x + 12, -113.4, -110.6, 3.6);
-  }
-  // Level crossing barriers, raised.
-  for (const x of [-43.1, -31.2]) {
-    for (const z of [-116.5, -107.5]) {
-      kit.post(0x33373d, x, z, GROUND, 1.3, 0.14);
-      kit.box(0xc4452f, x - 0.08, x + 0.08, 1.3, 4.6, z - 0.08, z + 0.08);
-    }
-  }
+  // The train, the barriers and the signals move, so `transport/Railway.ts` builds them.
 }
 
 function airfield(kit: Kit) {

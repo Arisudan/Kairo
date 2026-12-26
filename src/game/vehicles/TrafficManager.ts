@@ -9,7 +9,7 @@ import { planRightOfWay, TURN_RATE, type LaneSize, type Plan } from './rightOfWa
 import { BRIDGE_ROUTE, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
 import { JUNCTIONS } from '../traffic/junctions';
 import {
-  EW, HARD_BRAKE, laneLengths, linkLane, MODE, MODES, mustStop, SIGNAL, speedFor, STRIDE, type LaneLink,
+  EW, HARD_BRAKE, laneLengths, linkLane, MODE, MODES, mustStop, SIGNAL, speedFor, STRIDE, type Junction, type LaneLink,
 } from '../traffic/signals';
 
 export type VehicleKind = 'sedan' | 'hatchback' | 'van' | 'taxi' | 'schoolbus' | 'police' | 'sports' | 'coupe';
@@ -39,6 +39,20 @@ const extraLength = (kind: VehicleKind) => VEHICLES[kind].halfExtents[2] - CAR[2
 
 /** Clear road a driver keeps in front of the bumper. */
 const GAP = 3;
+
+/** The road over the railway, treated as something with a stop line each side. */
+const RAIL_CROSSING: Junction = {
+  id: 'level_crossing',
+  box: { minX: -42.25, maxX: -32.05, minZ: -115, maxZ: -109 },
+  approaches: ['north', 'south'],
+  timing: { green: 0, yellow: 0, allRed: 0, walk: 0 },
+};
+const railLinks = new Map<RoadLane, LaneLink[]>();
+function crossingLinks(lane: RoadLane): LaneLink[] {
+  let found = railLinks.get(lane);
+  if (!found) railLinks.set(lane, (found = linkLane(lane.waypoints, [RAIL_CROSSING])));
+  return found;
+}
 
 /** Further than this from the player, drivers do not stop for signals. */
 const SIGNAL_RADIUS = 150;
@@ -200,6 +214,8 @@ export class TrafficManager {
   private readonly queues = new Map<number, TrafficCar[]>();
   /** The signal bytes; without them nobody stops. */
   signals: Uint8Array | null = null;
+  /** True while the level crossing's barriers are down or coming down. */
+  crossingClosed = false;
   /** True where a car of this half width cannot drive: buildings, raised ground, water. */
   solid: (x: number, z: number, halfWidth: number) => boolean = () => false;
 
@@ -506,6 +522,22 @@ export class TrafficManager {
   }
 
   /** Metres to the nearest stop line the driver has to stop at. */
+  /** Metres to the stop line at a closed level crossing; a driver too near to stop carries on. */
+  private roomToCrossing(c: TrafficCar): number {
+    if (!this.crossingClosed) return Infinity;
+    const { lengths } = plan(c.lane);
+    const total = lengths[c.lane.waypoints.length];
+    const along = alongLane(c);
+    let room = Infinity;
+    for (const link of crossingLinks(c.lane)) {
+      let gap = (link.stopAt - along - VEHICLES[c.kind].halfExtents[2] + total * 2) % total;
+      if (gap > total - 8) gap -= total;
+      // The half metre of grace holds a driver who has crept onto the line.
+      if (gap <= 40 && ((c.pace ?? 0) ** 2) / (2 * HARD_BRAKE) <= gap + 0.5) room = Math.min(room, Math.max(0, gap));
+    }
+    return room;
+  }
+
   private roomToSignal(c: TrafficCar, dt: number): number {
     const state = this.signals;
     if (!state) return Infinity;
@@ -568,7 +600,7 @@ export class TrafficManager {
         const ahead = pDist < 5.5 + extraLength(c.kind) && (pdx * dirX + pdz * dirZ) > 1;
         const near = pDist < SIGNAL_RADIUS;
         const lead = this.roomBehindLead(c);
-        const stop = near ? this.roomToSignal(c, dt) : Infinity;
+        const stop = Math.min(near ? this.roomToSignal(c, dt) : Infinity, this.roomToCrossing(c));
         const yieldAt = c.join ? Infinity : this.giveWay(c, lead, stop);
         const room = Math.min(lead.room, stop, yieldAt);
         const wanted = ahead ? 0 : speedFor(room, c.speed);

@@ -64,6 +64,7 @@ import { colliderBoxes, PhysicsWorld } from '../physics/PhysicsWorld';
 import { SaveManager } from '../save/SaveManager';
 import { RideManager } from '../transport/RideManager';
 import { Airfield, airSpotAt } from '../transport/Airfield';
+import { PLATFORM_SPOT, Railway } from '../transport/Railway';
 import { Scenery } from '../world/Scenery';
 import { SignalClient } from '../traffic/SignalClient';
 import { CROSSINGS, SignalLights } from '../traffic/SignalLights';
@@ -128,7 +129,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const missions = new MissionManager(save, gameState, bus);
   const transport = new TransportManager();
   const rides = new RideManager();
-  const aboard = () => rides.active || airfield.flying;
+  const railway = new Railway();
+  const aboard = () => rides.active || airfield.flying || railway.riding;
   const ferryBoat = new Ferry();
   const airfield = new Airfield();
   const signals = new SignalClient();
@@ -360,10 +362,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(ferryBoat.group);
   void ferryBoat.load(loader, cleanBase);
   scene.add(airfield.group);
+  scene.add(railway.group);
   scene.add(signalLights.group);
   scene.add(scenery.group);
   void airfield.load(loader, cleanBase);
-  charCtrl.vehicleBoxes = () => (trafficPaused ? [] : trafficMgr.boxes());
+  charCtrl.vehicleBoxes = () => [...(trafficPaused ? [] : trafficMgr.boxes()), ...railway.boxes()];
   scene.add(charCtrl.group);
   scene.add(npcMgr.group);
 
@@ -1113,7 +1116,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     priorityJunction = wanted;
   }
 
+  const atPlatform = () => Math.hypot(charCtrl.position.x - PLATFORM_SPOT.x, charCtrl.position.z - PLATFORM_SPOT.z) < 4;
+
   function handleContextualInteract() {
+    if (railway.riding) {
+      railway.skip();
+      return;
+    }
     if (airfield.flying) {
       airfield.skip();
       return;
@@ -1139,6 +1148,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       } else {
         airfield.depart(spot === 'gate' ? 'contributor_island' : 'main_city');
       }
+      return;
+    }
+    if (!vehicleCtrl.isDriving && atPlatform()) {
+      if (railway.enter()) charCtrl.triggerInteract();
+      else bus.emit('toast', { message: `Next train in about ${Math.ceil(railway.state.eta / 10) * 10} seconds.` });
       return;
     }
     if (nearestNpc) {
@@ -1367,6 +1381,14 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     trafficMgr.signals = signals.state;
     npcMgr.holds = (from, to) => waitsAtKerb(CROSSINGS, signals.state, from, to);
     steerSignals();
+    // The player on the line, on foot or at the wheel, stops the train.
+    if (railway.update(dt, airfield.flying || rides.active ? null : charCtrl.position, trafficPaused ? [] : trafficMgr.cars)) {
+      charCtrl.alight(new Vector3(PLATFORM_SPOT.x, 0.16, PLATFORM_SPOT.z));
+      bus.emit('toast', { message: 'KAIRO Central. Mind the gap.' });
+    }
+    trafficMgr.crossingClosed = railway.state.crossingClosed;
+    const railCall = railway.announcement();
+    if (railCall) bus.emit('toast', { message: railCall });
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
@@ -1410,6 +1432,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         charCtrl.ride(dt, ride.player, ride.player.yaw, ride.seated);
       }
       charCtrl.updateInactivePartner(dt, nav);
+    } else if (railway.riding) {
+      const seat = railway.seat;
+      charCtrl.ride(dt, seat, seat.yaw, true);
+      charCtrl.updateInactivePartner(dt, nav);
     } else if (vehicleCtrl.isDriving) {
       const carPos = vehicleCtrl.update(
         dt,
@@ -1441,11 +1467,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         airfield.moor(here);
       }
     }
-    camMgr.setRide(inAir ?? (ride && !ride.finished ? ride.vehicle : null));
+    camMgr.setRide(inAir ?? (railway.riding ? { ...railway.seat, reach: 1.4 } : ride && !ride.finished ? ride.vehicle : null));
     const needsThirdPerson = vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive';
     const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders, needsThirdPerson);
     streamWorld();
-    charCtrl.setBodyHidden(airfield.flying || camMgr.isAtEyes(needsThirdPerson));
+    charCtrl.setBodyHidden(airfield.flying || railway.riding || camMgr.isAtEyes(needsThirdPerson));
     envMgr.update(dt, t, clock, lookPt);
     sun.target.position.copy(lookPt);
     sun.position.copy(lookPt).add(new Vector3(36, 52, 28));
@@ -1508,7 +1534,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const nearCar = camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving
         ? trafficMgr.getNearestAvailable(charCtrl.position, 4.5)
         : null;
-      if (airfield.flying) {
+      if (railway.riding) {
+        promptEl.textContent = 'On the KAIRO loop — Press E to skip';
+        promptEl.classList.add('on');
+      } else if (airfield.flying) {
         promptEl.textContent = `Flight to ${getIslandConfig(airfield.destination!).name} — Press E to skip`;
         promptEl.classList.add('on');
       } else if (rides.active) {
@@ -1527,6 +1556,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           : spot === 'check-in' ? (airfield.checkedIn ? 'Checked in — boarding at gate C' : 'Press E — Check in')
           : spot === 'island' ? 'Press E — Board the flight to KAIRO Central'
           : airfield.checkedIn ? 'Press E — Board the flight to Contributor Island' : 'Gate C — check in at the desk first';
+        promptEl.classList.add('on');
+      } else if (atPlatform() && !card?.classList.contains('on')) {
+        promptEl.textContent = railway.canBoard ? 'Press E — Board the train' : 'Wait for the next train';
         promptEl.classList.add('on');
       } else if (ferry?.to && !card?.classList.contains('on')) {
         promptEl.textContent = `Press E — Ferry to ${getIslandConfig(ferry.to).name}`;
@@ -1598,6 +1630,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get isDriving() { return vehicleCtrl.isDriving; },
         get flight() { return airfield.flight && { ...airfield.flight }; },
         get signals() { return JUNCTIONS.map((j, i) => ({ id: j.id, state: [...signals.state.subarray(i * 4, i * 4 + 4)] })); },
+        get rail() { return { ...railway.state, riding: railway.riding }; },
         get passengerFlight() { return airfield.ride && { ...airfield.ride }; },
         get isRiding() { return rides.active; },
         get rideView() { return camMgr.rideView; },
@@ -1759,7 +1792,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       // A game saved mid-crossing resumes at the pier it left from.
       // A game saved in the air resumes where the flight was boarded.
       const boarded = airfield.destination === 'contributor_island' ? GATE : ISLAND_BOARD;
-      const at = airfield.flying ? { x: boarded.x, y: 0.16, z: boarded.z } : rides.departure ?? charCtrl.position;
+      const at = airfield.flying ? { x: boarded.x, y: 0.16, z: boarded.z } : rides.departure ?? (railway.riding ? { x: PLATFORM_SPOT.x, y: 0.16, z: PLATFORM_SPOT.z } : charCtrl.position);
       save.update({
         position: [
           Number(at.x.toFixed(2)),
