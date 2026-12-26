@@ -27,7 +27,11 @@ Read this before a task and update it after. Section numbers refer to it.
       player's capsule ignores it and keeps following `terrainHeight`.
       Remaining: the 25 m temple hill (needs the section 4 world size), river or canal, sea floor.
       NPCs, cars and map-click picking assume flat ground.
-- [ ] Chunk streaming (`world/WorldStreamer.ts`) and per-chunk colliders.
+- [ ] Chunk streaming (`world/WorldStreamer.ts`) and per-chunk colliders. Done for the outer
+      districts: 128 m chunks load within 260 m and unload beyond 340 m, with their colliders and
+      plain building silhouettes beyond; the ground stays. Town View keeps all detail on screen.
+      Remaining: the city, Coastal Quarter and island models are not streamed, and navigation
+      still reads every district box.
 - [x] Navigation in 64 m chunks of 0.5 m cells, made the first time a walk comes to them
       (`navigation/NavigationManager.ts`). Chunks are kept until the buildings change; there are few.
 - [ ] World sizes from section 4 (Central 900 x 640 m, island 520 x 360 m at x = 1260).
