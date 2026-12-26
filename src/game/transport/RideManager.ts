@@ -9,8 +9,8 @@ export type RideRoute = {
   to: Point;
   /** The vehicle's path, from its berth at `from` to its berth at `to`. */
   path: [number, number][];
-  /** The doorway the passenger walks through, relative to the vehicle; `x` is mirrored to face the pier. */
-  door: Point;
+  /** The way aboard from the pier to the seat, relative to the vehicle; `x` is mirrored to face the pier. */
+  boarding: Point[];
   /** Where the passenger sits, relative to the vehicle. */
   seat: Point;
   speed: number;
@@ -18,18 +18,24 @@ export type RideRoute = {
 
 export type RidePhase = 'idle' | 'boarding' | 'riding' | 'arriving';
 
+/** The gangway in use: which side of the vehicle, and how far down it is (0 folded, 1 on the pier). */
+export type Gangway = { side: -1 | 1; down: number };
+
 export type RideState = {
   phase: RidePhase;
   vehicle: { x: number; z: number; yaw: number };
   player: Point & { yaw: number };
   seated: boolean;
+  gangway: Gangway;
   /** True on the one update where the passenger steps off. */
   finished: boolean;
 };
 
 const WALK_MPS = 4;
 const MIN_STEP_SEC = 1.2;
-const MAX_STEP_SEC = 3;
+const MAX_STEP_SEC = 5;
+/** The vehicle waits this long for its gangway to fold before it moves off. */
+const GANGWAY_SEC = 1.2;
 const EASE_M = 20;
 
 export class RideManager {
@@ -75,7 +81,7 @@ export class RideManager {
     const route = this.route;
     if (!route) return null;
     this.time += dt;
-    if (this.phase === 'riding') {
+    if (this.phase === 'riding' && this.time > GANGWAY_SEC) {
       const left = this.length - this.travelled;
       const ease = Math.min(1, 0.15 + Math.min(this.travelled, left) / EASE_M);
       this.travelled = Math.min(this.length, this.travelled + route.speed * ease * dt);
@@ -90,19 +96,22 @@ export class RideManager {
     let player = { ...seat, yaw: vehicle.yaw };
     let seated = true;
     let finished = false;
+    const gangway = berth(route, this.phase !== 'arriving').gangway;
+    if (this.phase === 'riding') gangway.down = Math.max(0, 1 - this.time / GANGWAY_SEC);
+    if (this.phase === 'arriving') gangway.down = Math.min(1, this.time / GANGWAY_SEC);
 
     if (this.phase === 'boarding' || this.phase === 'arriving') {
       const boarding = this.phase === 'boarding';
-      // Whichever doorway faces the pier.
-      const dock = boarding ? route.from : route.to;
-      const localX = (dock.x - vehicle.x) * Math.cos(vehicle.yaw) - (dock.z - vehicle.z) * Math.sin(vehicle.yaw);
-      const door = onVehicle(vehicle, { ...route.door, x: Math.sign(localX || 1) * route.door.x });
-      const walk = boarding ? [route.from, door, seat] : [seat, door, route.to];
-      const first = distance(walk[0], walk[1]);
-      const total = first + distance(walk[1], walk[2]);
+      const aboard = route.boarding.map((p) => onVehicle(vehicle, { ...p, x: gangway.side * p.x }));
+      const walk = boarding ? [route.from, ...aboard, seat] : [seat, ...aboard.reverse(), route.to];
+      const spans = walk.slice(1).map((p, i) => distance(walk[i], p));
+      const total = spans.reduce((sum, d) => sum + d, 0);
       const k = Math.min(1, this.time / Math.min(MAX_STEP_SEC, Math.max(MIN_STEP_SEC, total / WALK_MPS)));
-      const along = k * total;
-      const [a, b, part] = along <= first ? [walk[0], walk[1], along / first] : [walk[1], walk[2], (along - first) / (total - first)];
+      let along = k * total;
+      let i = 0;
+      while (i < spans.length - 1 && along > spans[i]) along -= spans[i++];
+      const [a, b] = [walk[i], walk[i + 1]];
+      const part = Math.min(1, along / spans[i]);
       player = {
         x: a.x + (b.x - a.x) * part,
         y: a.y + (b.y - a.y) * part,
@@ -112,6 +121,7 @@ export class RideManager {
       seated = false;
       if (k === 1 && boarding) {
         this.phase = 'riding';
+        this.time = 0;
         player.yaw = vehicle.yaw;
         seated = true;
       } else if (k === 1) {
@@ -119,11 +129,19 @@ export class RideManager {
         this.cancel();
       }
     }
-    return { phase: this.phase, vehicle, player, seated, finished };
+    return { phase: this.phase, vehicle, player, seated, gangway, finished };
   }
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+
+/** The vehicle at one end of its route, with its gangway down on the side facing the pier. */
+export function berth(route: RideRoute, departing: boolean): { vehicle: RideState['vehicle']; gangway: Gangway } {
+  const vehicle = pointOnPath(route.path, departing ? 0 : Infinity);
+  const dock = departing ? route.from : route.to;
+  const localX = (dock.x - vehicle.x) * Math.cos(vehicle.yaw) - (dock.z - vehicle.z) * Math.sin(vehicle.yaw);
+  return { vehicle, gangway: { side: localX < 0 ? -1 : 1, down: 1 } };
+}
 
 /** A point given relative to the vehicle, in world coordinates. */
 export function onVehicle(vehicle: { x: number; z: number; yaw: number }, local: Point): Point {

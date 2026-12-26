@@ -21,7 +21,7 @@ import {
   shorePoint,
   type Land,
 } from './land.ts';
-import { FERRY_DOOR, FERRY_SEAT } from '../transport/TransportManager.ts';
+import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportManager.ts';
 
 /**
  * The outer districts: hospital, railway station, airport, beach, port and harbour.
@@ -507,7 +507,7 @@ export function buildDistricts(scene: Object3D): {
   return { group, solids, collisionRoots: [collision], cameraRoots };
 }
 
-/** The ferry, built around its own origin so it can sail; its length runs along z. */
+/** Boxes standing in for the ferry until its model loads; its length runs along z. */
 export function buildFerry(): Group {
   const kit = new Kit();
   kit.box(0xf5f5f0, -3.5, 3.5, -0.4, 1.4, -9, 9);
@@ -527,11 +527,22 @@ export function buildFerry(): Group {
     kit.box(0x2c6e7a, -2.35, 2.35, 3.5, 3.8, minZ, maxZ);
   }
   kit.box(0xf5f5f0, -2.6, 2.6, 3.8, 3.95, -5.1, 5.1);
-  // Benches: one along the middle for the passenger, two against the back wall.
-  for (const z of [FERRY_SEAT.z - 0.25, -3.6]) kit.box(0x35586b, -1.3, 1.3, 1.4, 1.85, z - 0.25, z + 0.25);
+  // Benches: the passenger's and one like it.
+  for (const z of [FERRY_SEAT.z, -FERRY_SEAT.z]) kit.box(0x35586b, -1.3, 1.3, 1.4, 1.85, z - 0.25, z + 0.25);
   kit.post(0xc4452f, 0, -3, 3.95, 5.9, 0.6, 10);
   const group = new Group();
   group.name = 'PLACEHOLDER_Ferry';
   group.add(...kit.meshes());
+  const { hinge, foot } = FERRY_GANGWAY;
+  const length = Math.hypot(foot.x - hinge.x, hinge.y - foot.y);
+  for (const [name, side] of [['Left', -1], ['Right', 1]] as const) {
+    const ramp = new Kit();
+    ramp.box(0xb88b5a, side < 0 ? -length : 0, side < 0 ? 0 : length, -0.08, 0, -0.6, 0.6);
+    const gangway = new Group();
+    gangway.name = `Ferry_Gangway_${name}`;
+    gangway.position.set(side * hinge.x, hinge.y, hinge.z);
+    gangway.add(...ramp.meshes());
+    group.add(gangway);
+  }
   return group;
 }

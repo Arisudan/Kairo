@@ -332,12 +332,15 @@ export class CharacterController {
     this.charPhys?.setEnabled(false);
     this.clearPath();
     this.sitting = false;
+    const speed = Math.min(4, Math.hypot(pos.x - this.position.x, pos.z - this.position.z) / Math.max(dt, 1e-3));
     this.position.set(pos.x, pos.y, pos.z);
     this.yaw = yaw;
     this.speedNow = 0;
     this.vy = 0;
     this.grounded = true;
-    this.playClip(seated ? 'Player_Sit' : 'Player_Idle', 0.2, 1.0);
+    const step = gait(speed / CHARACTER_STRIDE);
+    if (seated) this.playClip('Player_Sit', 0.2, 1.0);
+    else this.playClip(step.clip, 0.2, step.timeScale);
     this.rigs[this.currentGender]?.anim.update(dt);
     this.syncRigTransforms();
   }
