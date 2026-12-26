@@ -22,7 +22,8 @@ const CABIN_VIEW = { x: -1.9, y: 3.0, z: -4.4 };
 
 export type RideView = 'outside' | 'seat' | 'cabin';
 export const RIDE_VIEWS: RideView[] = ['outside', 'seat', 'cabin'];
-type Vehicle = { x: number; z: number; yaw: number };
+/** `reach` marks an aircraft: only the outside view, from that many times further off. */
+type Vehicle = { x: number; z: number; yaw: number; y?: number; reach?: number };
 
 export class CameraManager {
   readonly ortho: OrthographicCamera;
@@ -127,7 +128,8 @@ export class CameraManager {
 
   /** The view in use while riding, or null on foot. */
   get rideView(): RideView | null {
-    return this.vehicle ? RIDE_VIEWS[this.rideViewIdx] : null;
+    if (!this.vehicle) return null;
+    return this.vehicle.reach ? 'outside' : RIDE_VIEWS[this.rideViewIdx];
   }
 
   /** Called every frame with the vehicle carrying the player, or null when nothing does. */
@@ -155,6 +157,7 @@ export class CameraManager {
 
   /** Near, middle, far, first person, and round again. */
   cycleThirdPersonPreset() {
+    if (this.vehicle?.reach) return;
     if (this.vehicle) {
       // Outside, seat, cabin, and round again.
       this.rideViewIdx = (this.rideViewIdx + 1) % RIDE_VIEWS.length;
@@ -304,11 +307,12 @@ export class CameraManager {
   private updateRide(vehicle: Vehicle, view: RideView, playerPos: Vector3): Vector3 {
     if (view === 'outside') {
       // Orbit the whole boat, rigidly, so that it never outruns the camera.
-      this.tpLookAt.set(vehicle.x, 2.5, vehicle.z);
-      const horiz = Math.cos(this.tpPitch) * this.rideDist;
+      const dist = this.rideDist * (vehicle.reach ?? 1);
+      this.tpLookAt.set(vehicle.x, 2.5 + (vehicle.y ?? 0), vehicle.z);
+      const horiz = Math.cos(this.tpPitch) * dist;
       this.persp.position.set(
         vehicle.x + Math.sin(this.tpYaw) * horiz,
-        this.tpLookAt.y + Math.sin(this.tpPitch) * this.rideDist,
+        this.tpLookAt.y + Math.sin(this.tpPitch) * dist,
         vehicle.z + Math.cos(this.tpYaw) * horiz,
       );
       this.persp.lookAt(this.tpLookAt);

@@ -27,6 +27,17 @@ This project uses open-source Blender tools and assets during offline 3D charact
 - **Software**: Blender 4.2.9 LTS (`rigify` built-in extension)
 - **License**: GNU General Public License v2.0 or later (GPLv2+ / GPLv3).
 
+The school bus and police car (`public/models/vehicles/schoolbus.glb`, `police.glb`) are original KAIRO work generated with Blender; they contain no third-party material.
+
+The following models are used under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/), modified as noted in `ASSET_SOURCES_AND_LICENSES.md`:
+
+- "Slum Area Village Lowpoly" by 00amza (https://sketchfab.com/3d-models/slum-area-village-lowpoly-b6877a2e54b844c5b96bc5eab80f2512)
+- "Traffic Props" by Blender3D (https://sketchfab.com/3d-models/traffic-props-e551613ced47452c8bcbbb79311243db)
+- "Gravel Rally tree pack (27 trees, 3 seasons)" by deni_spa (https://sketchfab.com/3d-models/gravel-rally-tree-pack-27-trees-3-seasons-65da19fc1a4449a988f8dbaf2513ae59)
+- "SPY-HYPERSPORT" by Amvall (https://sketchfab.com/3d-models/spy-hypersport-158b48d550144451a59731720f63650a)
+
+The airliner (`public/models/vehicles/airliner.glb`) is original KAIRO work generated with Blender; it contains no third-party material.
+
 The district architecture kit (`public/models/district_architecture.glb`) is original KAIRO work generated with Blender; it contains no third-party material.
 
 The passenger ferry (`public/models/vehicles/ferry.glb`) is original KAIRO work generated with Blender; it contains no third-party material.

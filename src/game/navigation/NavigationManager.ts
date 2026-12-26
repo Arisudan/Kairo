@@ -1,6 +1,5 @@
 import { worldY } from '../world/scale.ts';
 import { ALL_LAND, isOnLand, SHORE_SLABS, WORLD_BOUNDS } from '../world/land.ts';
-import { islandAt } from '../map/mapModel.ts';
 import { isOnRaisedGround } from '../world/terrain.ts';
 import { smoothPath, type Point } from '../characters/locomotion';
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
@@ -275,8 +274,6 @@ export class NavigationManager {
   /** `extra` holds things that are not part of the grid, such as vehicles standing right now. */
   findPath(from: Vector3, to: Vector3, extra: AABB2D[] = []): Vector3[] {
     if (!this.built) return [];
-    // Open sea lies between the islands: searching would only walk all over this one to find that out.
-    if (islandAt(from.x) !== islandAt(to.x)) return [];
     const startRaw = this.toCell(from.x, from.z);
     const goalRaw = this.toCell(to.x, to.z);
     const under = extra.length ? this.cellsUnder(extra) : undefined;

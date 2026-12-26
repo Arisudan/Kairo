@@ -1,0 +1,220 @@
+/**
+ * The scheduled aircraft's round: at the gate, pushed back, taxiing out, taking off,
+ * away, landing and taxiing in. Positions only; `Airfield.ts` draws it.
+ */
+import { CONNECTORS, ISLAND_STAND, RUNWAY, STANDS, STAND_Z, TAXIWAY } from '../../data/airportPlan.ts';
+
+export type FlightPhase = 'gate' | 'pushback' | 'taxi-out' | 'takeoff' | 'away' | 'landing' | 'taxi-in';
+
+/** `y` is height above the ground; `speed` is in metres a second. */
+type Waypoint = [x: number, z: number, y: number, speed: number];
+
+type Leg = { phase: FlightPhase; seconds: number } | { phase: FlightPhase; points: Waypoint[]; reverse?: boolean };
+
+export type FlightState = {
+  phase: FlightPhase;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  gearDown: boolean;
+  visible: boolean;
+  /** Waiting on the ground for someone in the way. */
+  held: boolean;
+  /** A one-way flight has reached its stand. */
+  done: boolean;
+};
+
+const gate = STANDS[1];
+const taxi = (TAXIWAY.minZ + TAXIWAY.maxZ) / 2;
+const run = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
+const [west, middle, east] = CONNECTORS.map((c) => (c.minX + c.maxX) / 2);
+
+export const FLIGHT_LEGS: readonly Leg[] = [
+  { phase: 'gate', seconds: 40 },
+  {
+    phase: 'pushback',
+    reverse: true,
+    points: [[gate, STAND_Z, 0, 1.5], [gate, taxi + 15, 0, 3], [gate - 5, taxi + 5, 0, 3], [gate - 17, taxi, 0, 1.5]],
+  },
+  {
+    phase: 'taxi-out',
+    points: [[gate - 17, taxi, 0, 2], [gate + 10, taxi, 0, 10], [east - 14, taxi, 0, 8], [east - 4, taxi - 5, 0, 5],
+      [east, taxi - 14, 0, 6], [east, run + 12, 0, 6], [east - 5, run + 3, 0, 4], [east - 15, run, 0, 2]],
+  },
+  { phase: 'gate', seconds: 4 },
+  {
+    phase: 'takeoff',
+    points: [[east - 15, run, 0, 2], [east - 90, run, 0, 35], [-60, run, 0, 55], [-220, run, 9, 62],
+      [-400, run, 38, 65], [-580, run, 75, 68]],
+  },
+  { phase: 'away', seconds: 20 },
+  {
+    phase: 'landing',
+    points: [[580, run, 62, 60], [360, run, 28, 55], [220, run, 6, 48], [175, run, 0, 45], [20, run, 0, 26],
+      [-150, run, 0, 12], [west + 18, run, 0, 6]],
+  },
+  {
+    phase: 'taxi-in',
+    points: [[west + 18, run, 0, 5], [west + 5, run + 3, 0, 4], [west, run + 13, 0, 5], [west, taxi - 12, 0, 7],
+      [west + 6, taxi - 4, 0, 5], [west + 18, taxi, 0, 10], [gate - 18, taxi, 0, 7], [gate - 5, taxi + 5, 0, 4],
+      [gate, taxi + 15, 0, 4], [gate, STAND_Z, 0, 0.8]],
+  },
+];
+
+/** The island service: from gate C to the island airstrip. */
+export const TO_ISLAND: readonly Leg[] = [
+  {
+    phase: 'pushback',
+    reverse: true,
+    points: [[STANDS[2], STAND_Z, 0, 1.5], [STANDS[2], taxi + 15, 0, 4], [STANDS[2] - 5, taxi + 5, 0, 4], [STANDS[2] - 17, taxi, 0, 2]],
+  },
+  {
+    phase: 'taxi-out',
+    points: [[STANDS[2] - 17, taxi, 0, 3], [STANDS[2] + 10, taxi, 0, 14], [east - 14, taxi, 0, 10], [east - 4, taxi - 5, 0, 7],
+      [east, taxi - 14, 0, 9], [east, run + 12, 0, 9], [east - 5, run + 3, 0, 5], [east - 15, run, 0, 3]],
+  },
+  {
+    phase: 'takeoff',
+    points: [[east - 15, run, 0, 3], [east - 90, run, 0, 35], [-60, run, 0, 55], [-220, run, 9, 62], [-400, run, 38, 65],
+      [-470, -200, 60, 70], [-360, -60, 72, 70], [-100, 10, 70, 70], [180, 30, 40, 65]],
+  },
+  {
+    phase: 'landing',
+    points: [[180, 30, 40, 60], [290, 30, 13, 50], [360, 30, 0, 45], [435, 30, 0, 18], [470, 30, 0, 6]],
+  },
+  {
+    phase: 'taxi-in',
+    points: [[470, 30, 0, 5], [478, 34, 0, 4], [473, 40, 0, 4], [455, 41, 0, 9], [405, 41, 0, 7], [ISLAND_STAND.x, 49, 0, 4],
+      [ISLAND_STAND.x, ISLAND_STAND.z, 0, 1]],
+  },
+];
+
+/** And back again, over the sea to land from the east. */
+export const TO_MAINLAND: readonly Leg[] = [
+  {
+    phase: 'pushback',
+    reverse: true,
+    points: [[ISLAND_STAND.x, ISLAND_STAND.z, 0, 1.5], [ISLAND_STAND.x, 40, 0, 4], [387, 32, 0, 4], [374, 30, 0, 2]],
+  },
+  // Back along the strip to its east end, to take off westward.
+  {
+    phase: 'taxi-out',
+    points: [[374, 30, 0, 3], [470, 30, 0, 14], [484, 34, 0, 5], [479, 39, 0, 4], [470, 36, 0, 4], [460, 30, 0, 4]],
+  },
+  {
+    phase: 'takeoff',
+    points: [[460, 30, 0, 4], [420, 30, 0, 30], [370, 30, 0, 48], [290, 30, 12, 55], [170, 20, 38, 62],
+      [200, -60, 60, 70], [380, -130, 70, 70], [520, -240, 62, 68], [500, run, 52, 60]],
+  },
+  {
+    phase: 'landing',
+    points: [[500, run, 52, 60], [360, run, 28, 55], [220, run, 6, 48], [175, run, 0, 45], [60, run, 0, 22], [middle + 18, run, 0, 6]],
+  },
+  {
+    phase: 'taxi-in',
+    points: [[middle + 18, run, 0, 5], [middle + 5, run + 3, 0, 4], [middle, run + 13, 0, 7], [middle, taxi - 12, 0, 8],
+      [middle + 6, taxi - 4, 0, 6], [middle + 18, taxi, 0, 12], [STANDS[2] - 18, taxi, 0, 8], [STANDS[2] - 5, taxi + 5, 0, 5],
+      [STANDS[2], taxi + 15, 0, 4], [STANDS[2], STAND_Z, 0, 1]],
+  },
+];
+
+const length = (a: Waypoint, b: Waypoint) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+/** An aircraft on the ground stops short of anyone this far ahead of its middle. */
+const LOOK_AHEAD = 30;
+
+export class AirportOps {
+  private leg = 0;
+  private segment = 0;
+  private along = 0;
+  private waited = 0;
+  private yaw = 0;
+  private done = false;
+  private readonly legs: readonly Leg[];
+  private readonly loop: boolean;
+
+  /** `loop` false flies the legs once and then reports `done`. */
+  constructor(legs: readonly Leg[] = FLIGHT_LEGS, loop = true) {
+    this.legs = legs;
+    this.loop = loop;
+  }
+
+  /** Jumps a one-way flight to its stand. */
+  skip() {
+    if (this.loop) return;
+    this.leg = this.legs.length - 1;
+    const last = this.legs[this.leg];
+    if (!('points' in last)) return;
+    this.segment = last.points.length - 2;
+    this.along = length(last.points[this.segment], last.points[this.segment + 1]);
+    this.yaw = 0;
+  }
+
+  /** Seconds are game seconds; `person` is where the player is on the ground. */
+  update(dt: number, person?: { x: number; z: number }): FlightState {
+    const leg = this.legs[this.leg];
+    if (this.done) {
+      const end = (leg as Extract<Leg, { points: Waypoint[] }>).points.at(-1)!;
+      return this.state(leg.phase, end[0], end[1], 0, 0, true, false);
+    }
+    if ('seconds' in leg) {
+      this.waited += dt;
+      const before = this.legs[(this.leg + this.legs.length - 1) % this.legs.length];
+      const at: Waypoint = 'points' in before ? before.points[before.points.length - 1] : [gate, STAND_Z, 0, 0];
+      const state = this.state(leg.phase, at[0], at[1], at[2], 0, leg.phase !== 'away', false);
+      if (this.waited >= leg.seconds) this.next();
+      return state;
+    }
+
+    const a = leg.points[this.segment];
+    const b = leg.points[this.segment + 1];
+    const span = length(a, b);
+    const t = this.along / span;
+    const x = a[0] + (b[0] - a[0]) * t;
+    const z = a[1] + (b[1] - a[1]) * t;
+    const y = a[2] + (b[2] - a[2]) * t;
+    const heading = Math.atan2(b[0] - a[0], b[1] - a[1]) + (leg.reverse ? Math.PI : 0);
+    const turn = Math.atan2(Math.sin(heading - this.yaw), Math.cos(heading - this.yaw));
+    this.yaw += turn * (1 - Math.exp(-4 * dt));
+
+    let held = false;
+    if (person && y < 1) {
+      const way = Math.atan2(b[0] - a[0], b[1] - a[1]);
+      const dx = person.x - x;
+      const dz = person.z - z;
+      const ahead = dx * Math.sin(way) + dz * Math.cos(way);
+      held = ahead > 0 && ahead < LOOK_AHEAD && Math.abs(dx * Math.cos(way) - dz * Math.sin(way)) < 8;
+    }
+    if (!held) {
+      this.along += (a[3] + (b[3] - a[3]) * t) * dt;
+      while (this.along >= length(leg.points[this.segment], leg.points[this.segment + 1])) {
+        this.along -= length(leg.points[this.segment], leg.points[this.segment + 1]);
+        this.segment++;
+        if (this.segment === leg.points.length - 1) {
+          if (!this.loop && this.leg === this.legs.length - 1) {
+            this.done = true;
+            this.segment--;
+            this.along = 0;
+          } else this.next();
+          break;
+        }
+      }
+    }
+    const pitch = Math.atan2(b[2] - a[2], span) + (leg.phase === 'landing' && y > 0.5 ? 0.16 : 0);
+    return this.state(leg.phase, x, z, y, pitch, true, held);
+  }
+
+  private next() {
+    this.leg = (this.leg + 1) % this.legs.length;
+    this.segment = 0;
+    this.along = 0;
+    this.waited = 0;
+    // Coming back from away it appears already lined up with the runway.
+    if (this.loop && this.legs[this.leg].phase === 'landing') this.yaw = -Math.PI / 2;
+  }
+
+  private state(phase: FlightPhase, x: number, z: number, y: number, pitch: number, visible: boolean, held: boolean): FlightState {
+    return { phase, x, y, z, yaw: this.yaw, pitch, gearDown: y < 14, visible, held, done: this.done };
+  }
+}

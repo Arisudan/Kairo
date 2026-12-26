@@ -4,6 +4,8 @@ import { COASTLINE, type ShorePlan, type ShoreSide } from '../../data/worldPlan.
  * Where there is ground, in metres. Walking, driving, physics and the map all read this;
  * everything outside these rectangles and the shore around them is sea.
  */
+import { ISLAND_APRON, ISLAND_STRIP } from '../../data/airportPlan.ts';
+
 export type Land = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 /** How far Contributor Island was moved out to sea from where it first stood. */
@@ -16,7 +18,9 @@ export const QUARTER_LAND: Land = { minX: -18, maxX: 78, minZ: -70, maxZ: -17 };
 export const HOSPITAL_LAND: Land = { minX: -115, maxX: -18, minZ: -70, maxZ: 22.2 };
 export const BEACH_LAND: Land = { minX: -115, maxX: 55.8, minZ: 22.2, maxZ: 62 };
 export const RAILWAY_LAND: Land = { minX: -115, maxX: 170, minZ: -135, maxZ: -70 };
-export const AIRPORT_LAND: Land = { minX: -115, maxX: 170, minZ: -240, maxZ: -135 };
+export const AIRPORT_LAND: Land = { minX: -300, maxX: 250, minZ: -340, maxZ: -135 };
+/** The hillside village west of the hospital. */
+export const VILLAGE_LAND: Land = { minX: -227, maxX: -115, minZ: -126, maxZ: -14 };
 export const PORT_LAND: Land = { minX: 78, maxX: 170, minZ: -70, maxZ: -12 };
 
 /** Timber and stone piers reaching south from the port; the first is the ferry's. */
@@ -40,10 +44,19 @@ export const ISLAND_JETTY: Land = {
 };
 
 export const MAINLAND: Land[] = [
-  CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, PORT_LAND, ...HARBOUR_PIERS,
+  CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, PORT_LAND, VILLAGE_LAND, ...HARBOUR_PIERS,
 ];
-export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY];
-export const ALL_LAND: Land[] = [...MAINLAND, ...ISLAND];
+export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY, ISLAND_STRIP, ISLAND_APRON];
+/**
+ * The road bridge from the port to Contributor Island: out east, south, then in to the west
+ * shore. It is walked and driven on like land but takes no part in the coastline.
+ */
+export const BRIDGE: Land[] = [
+  { minX: 170, maxX: 347.4, minZ: -48.25, maxZ: -38.05 },
+  { minX: 337.2, maxX: 347.4, minZ: -38.05, maxZ: 95.4 },
+  { minX: 347.4, maxX: 373.2, minZ: 85.2, maxZ: 95.4 },
+];
+export const ALL_LAND: Land[] = [...MAINLAND, ...ISLAND, ...BRIDGE];
 
 /** A stretch of irregular coast: the straight edge it grows from and its profile. */
 export type Shore = ShorePlan & { base: number };
@@ -55,7 +68,7 @@ const edgeOf = (l: Land, side: ShoreSide): number =>
 export const SHORES: Shore[] = COASTLINE.map((plan) => {
   const lands = plan.island === 'main_city' ? MAINLAND : [ISLAND_LAND];
   const edges = lands.map((l) => edgeOf(l, plan.side));
-  const outer = plan.side === 'west' || plan.side === 'north' ? Math.min(...edges) : Math.max(...edges);
+  const outer = plan.base ?? (plan.side === 'west' || plan.side === 'north' ? Math.min(...edges) : Math.max(...edges));
   return { ...plan, base: outer };
 });
 

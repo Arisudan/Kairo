@@ -35,13 +35,18 @@ test('every new district can be walked to from the town', () => {
   }
 });
 
-test('the island is far out to sea, with no way across on foot', () => {
+test('the island is far out to sea, and the bridge is the only way across on foot', () => {
   const nearest = Math.min(...land.ISLAND.map((i) => Math.min(...land.MAINLAND.map((m) =>
     Math.hypot(Math.max(0, i.minX - m.maxX, m.minX - i.maxX), Math.max(0, i.minZ - m.maxZ, m.minZ - i.maxZ))))));
   assert.ok(nearest > 180, `only ${nearest} m of sea`);
   const [x, , z] = getIslandConfig('contributor_island').spawn;
   assert.ok(!nav.isPointBlocked(x, z), 'the island spawn is on land');
-  assert.equal(reaches(x, z), false);
+  assert.ok(reaches(x, z), 'the bridge does not reach the island');
+  const walled = new NavigationManager();
+  walled.buildFromRoots(built.collisionRoots);
+  const gate = [{ minX: 250, maxX: 252, minZ: -60, maxZ: -30 }];
+  const end = walled.findPath(town, new Vector3(x, 0.16, z), gate).at(-1);
+  assert.ok(!end || Math.hypot(end.x - x, end.z - z) > 2, 'there is a second way across');
 });
 
 test('both ferry terminals and the island spawn stand on open ground', () => {
