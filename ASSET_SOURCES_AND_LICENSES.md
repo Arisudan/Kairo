@@ -30,6 +30,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 |---|---|---|---|---|---|
 | **Sedan and taxi** (`public/models/vehicles/sedan.glb`, `taxi.glb`) | Authored in-repo (`blender/scripts/build_traffic_sedan_taxi.py`) | Project Author | Project License (MIT / Original) | Full rights | Road traffic; original low-poly models, no third-party meshes or textures |
 | **Van** (`public/models/vehicles/van.glb`) | Authored in-repo (`blender/scripts/build_traffic_van.py`) | Project Author | Project License (MIT / Original) | Full rights | Road traffic; original low-poly model, no third-party meshes or textures |
+| **Passenger ferry** (`public/models/vehicles/ferry.glb`) | Authored in-repo (`blender/scripts/build_ferry.py`) | Project Author | Project License (MIT / Original) | Full rights | Ferry between the islands; original low-poly model with its own drawn lettering, no third-party meshes, fonts or textures |
 
 ## 1c. Buildings
 
