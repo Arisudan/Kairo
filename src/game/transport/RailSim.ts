@@ -194,13 +194,19 @@ export class RailSim {
     train.timer = 0;
   }
 
-  /** May it set off? Only the block can say no. */
-  clear(train: Train) {
+  /** Is the way out free? Only the block can say no. Asking takes nothing. */
+  open(train: Train) {
     const { block } = train.plan;
     if (!block || train.stop !== 0) return true;
     const owner = this.blocks.get(block);
-    if (owner && owner !== train) return false;
-    this.blocks.set(block, train);
+    return !owner || owner === train;
+  }
+
+  /** May it set off? If so, the block is now this train's. */
+  clear(train: Train) {
+    if (!this.open(train)) return false;
+    const { block } = train.plan;
+    if (block && train.stop === 0) this.blocks.set(block, train);
     return true;
   }
 

@@ -85,7 +85,7 @@ export class CabDrive {
 
   /** Metres to the signal against the train, or null when the road is clear. */
   get signal(): number | null {
-    if (!this.underWay) return this.standing >= STATION_STOP && this.sim.clear(this.train) ? null : 0;
+    if (!this.underWay) return this.standing >= STATION_STOP && this.sim.open(this.train) ? null : 0;
     const room = this.sim.stopSignal(this.train, this.fouled);
     return room < this.distance ? room : null;
   }
@@ -142,7 +142,8 @@ export class CabDrive {
   /** Hands the train back to the timetable. */
   leave() {
     this.train.manual = undefined;
-    this.sim.to(this.train, 'dwell');
+    // Left between stops, it runs on to the next one.
+    this.sim.to(this.train, this.underWay ? 'running' : 'dwell');
   }
 
   /** The next thing to tell the driver, or null. */

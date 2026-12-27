@@ -970,6 +970,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       charCtrl.alight(charCtrl.position.clone());
     }
     if (airfield.flying) charCtrl.alight(charCtrl.position.clone());
+    if (railway.riding) {
+      railway.quit();
+      charCtrl.alight(charCtrl.position.clone());
+    }
     airfield.moor(islandId);
     ferryBoat.moor(islandId);
     save.update({ islandId });
