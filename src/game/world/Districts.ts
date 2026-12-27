@@ -24,6 +24,7 @@ import {
   type Land,
 } from './land.ts';
 import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
+import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
 import { chunkKey, type Chunk } from './WorldStreamer.ts';
 import {
   APRON, BENCHES, CAROUSEL, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
@@ -618,9 +619,9 @@ function cargoPort(kit: Kit) {
   for (const way of CARGO_ROAD) ground(kit, way, 0x55585e);
   // Parapets along both edges of the causeway, open at the corner.
   const parapet = (minX: number, maxX: number, minZ: number, maxZ: number) => {
-    kit.box(0xd8cfc0, minX, maxX, GROUND, 1.1, minZ, maxZ);
     kit.solid('PROP_Parapet', minX, maxX, minZ, maxZ, 1.1);
   };
+  // (The modular deck laid over the causeway brings its own guardrails.)
   parapet(north!.minX, north!.minX + 0.4, north!.minZ, north!.maxZ);
   parapet(north!.maxX - 0.4, north!.maxX, east!.maxZ, north!.maxZ);
   parapet(north!.minX, east!.maxX, east!.minZ, east!.minZ + 0.4);
@@ -646,6 +647,16 @@ function cargoPort(kit: Kit) {
   kit.box(0xc4452f, 409.9, 505.1, -0.8, 0.3, SHIP_Z - 9.05, SHIP_Z + 9.05);
   kit.box(0xf0e9d6, 490, 503, 1.6, 10, SHIP_Z - 7, SHIP_Z + 7);
   for (let i = 0; i < 6; i++) kit.box(colors[i % colors.length]!, 414 + i * 12, 424 + i * 12, 1.6, 2.6, SHIP_Z - 8, SHIP_Z + 8);
+}
+
+/** The ground of the underground station; its model arrives by itself (`ImportedDressing.ts`). */
+function underground(kit: Kit) {
+  ground(kit, HALL_LAND, 0x55514c);
+  for (const w of STATION_WALLS) kit.solid('PROP_StationWall', w.minX, w.maxX, w.minZ, w.maxZ, 3);
+  // The way in, from the airport road.
+  for (const z of [-169, -161.5]) kit.post(0x1f4e79, -61, z, GROUND, 4.2, 0.2);
+  kit.box(0x1f4e79, -61.2, -60.8, 3.4, 4.4, -169.2, -161.3);
+  kit.box(0xf2c318, -60.79, -60.75, 3.6, 4.2, -168, -162.5);
 }
 
 /** The piers of the harbour, the ferry and the boats moored between them. */
@@ -712,6 +723,7 @@ const DISTRICTS: District[] = [
   { name: 'BeachDistrict', build: beach },
   { name: 'PortDistrict', build: port },
   { name: 'CargoPort', build: cargoPort },
+  { name: 'Underground', build: underground },
   { name: 'Harbour', build: harbour },
 ];
 

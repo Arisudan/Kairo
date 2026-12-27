@@ -4,7 +4,7 @@
  */
 import {
   Box3, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry,
-  type Object3D,
+  type Object3D, InstancedMesh, Matrix4, Quaternion, Vector3,
 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
@@ -75,7 +75,7 @@ class Parts {
 }
 
 /** Track along a line, with a deck under it and pillars where it leaves the ground. */
-function lay(parts: Parts, line: Path, from = 0, to = line.total) {
+function lay(parts: Parts, flat: Parts, line: Path, from = 0, to = line.total) {
   const a = { x: 0, y: 0, z: 0, yaw: 0 };
   const b = { ...a };
   for (let s = from, step = 4; s < to; s += step) {
@@ -94,19 +94,28 @@ function lay(parts: Parts, line: Path, from = 0, to = line.total) {
     const sx = Math.cos(yaw);
     const sz = -Math.sin(yaw);
     const raised = y > 0.3;
+    // Track on the ground gives way to the modelled one when it loads; the crossing keeps its rails.
+    const out = raised || overCrossing(x, z) ? parts : flat;
     // Bed or deck, then the two rails.
     if (x < CAUSEWAY_FROM) parts.box(0x8d8478, x, -0.35, z, 5.4, 0.94, length, yaw);
     if (raised) parts.box(0x9a9ca0, x, y - 0.25, z, 3.4, 0.5, length, yaw, pitch);
-    else parts.box(0x6f6a61, x, GROUND - 0.02, z, 3.4, 0.04, length, yaw);
-    for (const side of [-0.9, 0.9]) parts.box(0x55595e, x + sx * side, y + 0.24, z + sz * side, 0.14, 0.1, length, yaw, pitch);
+    else out.box(0x6f6a61, x, GROUND - 0.02, z, 3.4, 0.04, length, yaw);
+    for (const side of [-0.9, 0.9]) out.box(0x55595e, x + sx * side, y + 0.24, z + sz * side, 0.14, 0.1, length, yaw, pitch);
     for (let t = 0.2; t < 1; t += far ? 0.17 : 0.35) {
       const px = a.x + (b.x - a.x) * t;
       const pz = a.z + (b.z - a.z) * t;
       if (!raised && px > CROSSING.minX && px < CROSSING.maxX && pz > CROSSING.minZ && pz < CROSSING.maxZ) continue;
-      parts.box(0x5a4330, px, a.y + (b.y - a.y) * t + 0.15, pz, 2.9, 0.08, 0.4, yaw);
+      out.box(0x5a4330, px, a.y + (b.y - a.y) * t + 0.15, pz, 2.9, 0.08, 0.4, yaw);
     }
   }
 }
+
+const overCrossing = (x: number, z: number, pad = 0) =>
+  x > CROSSING.minX - pad && x < CROSSING.maxX + pad && z > CROSSING.minZ && z < CROSSING.maxZ;
+/** The length of one piece of the modelled track. */
+const TRACK_PIECE = 9.49;
+/** How many pieces share one draw. */
+const TRACK_STRETCH = 24;
 
 /** True where a pillar would stand in a road. */
 const onRoad = (x: number, z: number) => [...DISTRICT_ROADS, ...ROAD_PADS]
@@ -243,14 +252,56 @@ export class Railway {
     this.draw();
   }
 
+  /** The plain track on the ground, until the modelled one replaces it. */
+  private readonly plainTrack = new Group();
+
   private buildTracks() {
     const parts = new Parts();
-    for (const plan of [...LONG_TRAINS, ...GOODS_TRAINS]) lay(parts, plan.line);
-    for (const line of METRO_LINES) lay(parts, line);
+    const flat = new Parts();
+    for (const plan of [...LONG_TRAINS, ...GOODS_TRAINS]) lay(parts, flat, plan.line);
+    for (const line of METRO_LINES) lay(parts, flat, line);
     // One row of piers carries both metro tracks.
     pillars(parts, this.solids, METRO_SPINE, 7);
     pillars(parts, this.solids, LONG_TRAINS[1]!.line, 3);
     parts.into(this.group, false);
+    this.group.add(flat.into(this.plainTrack, false));
+  }
+
+  /** Lays the modelled track, with its overhead wire and poles, along every line on the ground. */
+  private async loadTrack(loader: Pick<GLTFLoader, 'loadAsync'>, base: string) {
+    const scene = (await loader.loadAsync(`${base}/models/rail/track.glb`)).scene;
+    const beds: Matrix4[] = [];
+    const wires: Matrix4[] = [];
+    const poles: Matrix4[] = [];
+    const up = new Vector3(0, 1, 0);
+    const one = new Vector3(1, 1, 1);
+    for (const plan of [...LONG_TRAINS, ...GOODS_TRAINS]) {
+      // No wire in the port: the cranes lift across it.
+      const wired = !plan.id.startsWith('goods');
+      for (let s = TRACK_PIECE / 2, n = 0; s < plan.line.total; s += TRACK_PIECE, n++) {
+        const at = along(plan.line, s);
+        if (at.y > 0.3 || overCrossing(at.x, at.z, TRACK_PIECE / 2)) continue;
+        const place = new Matrix4().compose(new Vector3(at.x, GROUND, at.z), new Quaternion().setFromAxisAngle(up, at.yaw), one);
+        beds.push(place);
+        if (!wired) continue;
+        wires.push(place);
+        const x = at.x + Math.cos(at.yaw) * -3.4;
+        const z = at.z - Math.sin(at.yaw) * -3.4;
+        if (n % 4 === 0 && !taken(x, z)) poles.push(place);
+      }
+    }
+    for (const [name, places] of [['Track', beds], ['Wire', wires], ['Pole', poles]] as const) {
+      const part = scene.getObjectByName(name) as Mesh;
+      // In stretches, so that track out of sight is not drawn.
+      for (let first = 0; first < places.length; first += TRACK_STRETCH) {
+        const stretch = places.slice(first, first + TRACK_STRETCH);
+        const mesh = new InstancedMesh(part.geometry, part.material, stretch.length);
+        stretch.forEach((m, i) => mesh.setMatrixAt(i, m));
+        mesh.receiveShadow = true;
+        this.group.add(mesh);
+      }
+    }
+    this.group.remove(this.plainTrack);
   }
 
   private sign(text: string[], x: number, y: number, z: number, turn: number, width: number, height: number, colour = '#8a3b2a', ink?: string) {
@@ -422,6 +473,7 @@ export class Railway {
 
   /** Swaps the plain carriages for the modelled ones; if a model will not load, they stay. */
   async load(loader: Pick<GLTFLoader, 'loadAsync'>, base: string) {
+    void this.loadTrack(loader, base).catch((error) => console.warn('KAIRO: keeping the plain track', error));
     const files = new Map<string, Promise<Object3D>>();
     const model = (name: string) => {
       if (!files.has(name)) files.set(name, loader.loadAsync(`${base}/models/trains/train-${name}.glb`).then((g) => g.scene));

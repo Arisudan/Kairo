@@ -57,6 +57,7 @@ import { WorldMap } from '../map/WorldMap';
 import { MissionManager } from '../missions/MissionManager';
 import { DeliveryManager } from '../economy/DeliveryManager';
 import { RampDuty, RAMP_JOBS } from '../economy/RampDuty';
+import { ImportedDressing } from '../world/ImportedDressing';
 import { DeliveryBeacon } from '../world/DeliveryBeacon';
 import { DeliveryTracker } from '../ui/DeliveryTracker';
 import { NavigationManager } from '../navigation/NavigationManager';
@@ -399,6 +400,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(signalLights.group);
   scene.add(scenery.group);
   void airfield.load(loader, cleanBase);
+  const dressing = new ImportedDressing();
+  scene.add(dressing.group);
   charCtrl.vehicleBoxes = () => [...(trafficPaused ? [] : trafficMgr.boxes()), ...railway.boxes()];
   scene.add(charCtrl.group);
   scene.add(npcMgr.group);
@@ -1492,6 +1495,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const arrivals = airfield.arrivals;
     airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null, clock.timeOfDay, envMgr.weather);
     ramp.update(airfield.stands);
+    dressing.update(charCtrl.position);
     airfield.showMarks(ramp.open(airfield.stands, charCtrl.position).slice(0, 3));
     // A new load is kept the moment it lands, so a reload neither loses nor repeats one.
     if (airfield.arrivals !== arrivals) save.update({ freight: { arrivals: airfield.arrivals, waiting: true } });
@@ -2001,6 +2005,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
               void scenery.load(loader, cleanBase);
               // The modelled trains can wait too: plain carriages run until they arrive.
               void railway.load(loader, cleanBase);
+              void dressing.load(loader, cleanBase);
               crowd.useRigs(npcMgr.bundles);
               crowd.start(buildCrowdGrid(nav.getObstacles()));
               document.dispatchEvent(new CustomEvent('kairo:residents-ready'));

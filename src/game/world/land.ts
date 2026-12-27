@@ -7,6 +7,7 @@ import { COASTLINE, type ShorePlan, type ShoreSide } from '../../data/worldPlan.
 import { ISLAND_APRON, ISLAND_STRIP } from '../../data/airportPlan.ts';
 import { CARGO_LAND, CARGO_ROAD } from '../../data/portPlan.ts';
 import { HALTS } from '../../data/railPlan.ts';
+import { HALL_LAND } from '../../data/undergroundPlan.ts';
 
 export type Land = { minX: number; maxX: number; minZ: number; maxZ: number };
 
@@ -51,7 +52,7 @@ export const ISLAND_JETTY: Land = {
 export const HALT_LAND: Land[] = HALTS.map((h) => h.platform);
 
 export const MAINLAND: Land[] = [
-  CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, AIRPORT_LINK, CARGO_LAND, ...CARGO_ROAD, PORT_LAND, WEST_PARK_LAND, ...HARBOUR_PIERS,
+  CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, AIRPORT_LINK, CARGO_LAND, ...CARGO_ROAD, HALL_LAND, PORT_LAND, WEST_PARK_LAND, ...HARBOUR_PIERS,
 ];
 export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY, ISLAND_STRIP, ISLAND_APRON];
 /**
