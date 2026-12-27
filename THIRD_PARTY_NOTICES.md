@@ -50,6 +50,8 @@ The passenger ferry (`public/models/vehicles/ferry.glb`) is original KAIRO work 
 
 The outer districts (`src/game/world/Districts.ts`) add no third-party assets. The same applies to the airport and its run-time textures (`src/game/airport/`).
 
+The airport's travellers (`public/models/npcs/travellers.glb`) derive from the MPFB2 characters in section 1.
+
 ## Title menu backgrounds
 
 `public/entry/menu-*.webp` are Blender Cycles renders of the project's own 3D world and add no third-party material.

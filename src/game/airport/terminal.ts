@@ -1,13 +1,11 @@
 /**
  * The terminal: three glazed halls under curved roofs with timber undersides, carried on forked
- * white columns, with a departure hall inside. The walls stay up to `SILL`; everything above that
+ * white columns, with a glass dome over the middle one. `concourse.ts` fits out the inside. The walls stay up to `SILL`; everything above that
  * goes in `upper`, which lifts away when the camera looks down on an explorer inside.
  */
 import { Group } from 'three';
-import {
-  AIRSIDE_COLUMNS, BENCHES, CAROUSEL, DESK, HALL_COLUMNS, HALL_TREES, LANDSIDE_COLUMNS, SCREENS, SECURITY, SHOPS, STANDS, TERMINAL,
-} from '../../data/airportPlan.ts';
-import { Parts, random, type P3 } from './build.ts';
+import { AIRSIDE_COLUMNS, ATRIUM, LANDSIDE_COLUMNS, STANDS, TERMINAL } from '../../data/airportPlan.ts';
+import { Parts, random, type Look, type P3 } from './build.ts';
 import { hallAt, HALF, MID_Z, reach, ROOFS, roofTop, roofUnder, type Hall } from './roofline.ts';
 import type { Surfaces } from './surfaces.ts';
 
@@ -16,8 +14,6 @@ const GROUND = 0.17;
 const SILL = 2.2;
 /** The solid band between the ground floor and the tall glass above it. */
 const BAND = [4.5, 5.6] as const;
-/** The gallery's floor, and how far it reaches in from the airside wall. */
-export const GALLERY = { y: 5.4, depth: 9 };
 /** Metres between mullions. */
 const BAY = 3.2;
 /** The two ways in from the road: middle and width. */
@@ -29,6 +25,69 @@ const steps = (from: number, to: number, most: number) => {
   return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
 };
 
+/** The square cut in the middle hall's roof, which the oval of the atrium sits in. */
+const CUT = { x0: ATRIUM.x - ATRIUM.rx - 1.5, x1: ATRIUM.x + ATRIUM.rx + 1.5, z0: ATRIUM.z - ATRIUM.rz - 1.5, z1: ATRIUM.z + ATRIUM.rz + 1.5 };
+const inCut = (x: number, z: number) => x > CUT.x0 && x < CUT.x1 && z > CUT.z0 && z < CUT.z1;
+
+/** A curved surface over the hall with the atrium left out of it, facing up or down. */
+function pierced(parts: Parts, look: Look, xs: readonly number[], z0: (x: number) => number, z1: (x: number) => number, at: (x: number, z: number) => P3, up: boolean) {
+  const sheet = (columns: readonly number[], from: (x: number) => number, to: (x: number) => number, n: number) =>
+    parts.sheet(look, columns.map((x) => Array.from({ length: n + 1 }, (_, i) => at(x, from(x) + ((to(x) - from(x)) * i) / n))), up);
+  const band = (a: number, b: number) => [a, ...xs.filter((x) => x > a + 0.5 && x < b - 0.5), b];
+  sheet(band(xs[0]!, CUT.x0), z0, z1, 12);
+  sheet(band(CUT.x1, xs[xs.length - 1]!), z0, z1, 12);
+  sheet(band(CUT.x0, CUT.x1), z0, () => CUT.z0, 4);
+  sheet(band(CUT.x0, CUT.x1), () => CUT.z1, z1, 4);
+  // From the square in to the oval, with a spoke at each corner of the square.
+  const [hx, hz] = [ATRIUM.rx + 1.5, ATRIUM.rz + 1.5];
+  const corner = Math.atan2(hz, hx);
+  const spokes = [...steps(0, Math.PI * 2, 0.131), corner, Math.PI - corner, Math.PI + corner, Math.PI * 2 - corner].sort((a, b) => a - b);
+  const outer = spokes.map((a) => {
+    const k = Math.min(hx / Math.max(1e-6, Math.abs(Math.cos(a))), hz / Math.max(1e-6, Math.abs(Math.sin(a))));
+    return at(ATRIUM.x + Math.cos(a) * k, ATRIUM.z + Math.sin(a) * k);
+  });
+  parts.sheet(look, [outer, spokes.map((a) => at(...rim(a)))], !up);
+}
+
+/** A point on the oval; `grow` is metres outside it. */
+const rim = (a: number, grow = 0): [number, number] => [ATRIUM.x + Math.cos(a) * (ATRIUM.rx + grow), ATRIUM.z + Math.sin(a) * (ATRIUM.rz + grow)];
+
+/** The lining of the opening, a white kerb round it, and a glass dome on a lattice of white bars. */
+function dome(s: Surfaces, hall: Hall, parts: Parts) {
+  const { look } = s;
+  const around = steps(0, Math.PI * 2, 0.131);
+  const ring = (grow: number, y: (x: number, z: number) => number) => around.map((a): P3 => {
+    const [x, z] = rim(a, grow);
+    return [x, y(x, z), z];
+  });
+  const kerb = roofTop(hall, ATRIUM.x, ATRIUM.z) + 0.75;
+  parts.sheet(look.white, [ring(0, (x, z) => roofUnder(hall, x, z) - 0.25), ring(0, () => kerb)], true);
+  parts.sheet(look.white, [ring(0.7, (x, z) => roofTop(hall, x, z) - 0.1), ring(0.7, () => kerb)]);
+  parts.sheet(look.white, [ring(0.7, () => kerb), ring(0, () => kerb)]);
+  parts.sheet(look.white, [ring(0.35, (x, z) => roofUnder(hall, x, z) - 0.25), ring(0, (x, z) => roofUnder(hall, x, z) - 0.25)], true);
+  parts.sheet(look.white, [ring(0.35, (x, z) => roofUnder(hall, x, z) - 0.25), ring(0.35, (x, z) => roofUnder(hall, x, z) + 0.1)]);
+  parts.sheet(look.lamp, [ring(-0.02, (x, z) => roofUnder(hall, x, z) + 0.12), ring(-0.02, (x, z) => roofUnder(hall, x, z) + 0.3)], true);
+  const RINGS = 4;
+  const at = (i: number, k: number): P3 => {
+    // Each ring is turned half a step, which makes the panes diamonds.
+    const [a, t] = [((i + k * 0.5) / 20) * Math.PI * 2, (k / RINGS) * (Math.PI / 2) * 0.94];
+    return [ATRIUM.x + Math.cos(a) * ATRIUM.rx * Math.cos(t), kerb + Math.sin(t) * 4.2, ATRIUM.z + Math.sin(a) * ATRIUM.rz * Math.cos(t)];
+  };
+  for (let k = 0; k < RINGS; k++) for (let i = 0; i < 20; i++) {
+    const [a, b, c, d] = [at(i, k), at(i + 1, k), at(i, k + 1), at(i - 1, k + 1)];
+    parts.quad(look.glass, a, b, c, c);
+    parts.quad(look.glass, a, c, d, d);
+    parts.strut(look.white, a, c, 0.16, 0.2);
+    parts.strut(look.white, b, c, 0.16, 0.2);
+    parts.strut(look.white, a, b, 0.14, 0.16);
+  }
+  const top: P3 = [ATRIUM.x, kerb + 4.25, ATRIUM.z];
+  for (let i = 0; i < 20; i++) {
+    parts.quad(look.glass, at(i, RINGS), at(i + 1, RINGS), top, top);
+    if (i % 2 === 0) parts.strut(look.white, at(i, RINGS), top, 0.12, 0.14);
+  }
+}
+
 /** One hall's roof shell: metal above, a white edge, timber under the canopies, a pale vault inside. */
 export function shell(s: Surfaces, hall: Hall, to: Group, detail: boolean) {
   const { look } = s;
@@ -36,7 +95,9 @@ export function shell(s: Surfaces, hall: Hall, to: Group, detail: boolean) {
   const xs = steps(hall.roof0, hall.roof1, detail ? 3.4 : 9);
   const zs = [...steps(-1, 1, detail ? 0.16 : 0.5)];
   const edge = (x: number) => HALF + reach(hall, x);
-  parts.sheet(look.roof, xs.map((x) => zs.map((v): P3 => [x, roofTop(hall, x, MID_Z + v * edge(x)), MID_Z + v * edge(x)])), true);
+  const open = hall.id === 'centre';
+  if (open) pierced(parts, look.roof, xs, (x) => MID_Z - edge(x), (x) => MID_Z + edge(x), (x, z) => [x, roofTop(hall, x, z), z], true);
+  else parts.sheet(look.roof, xs.map((x) => zs.map((v): P3 => [x, roofTop(hall, x, MID_Z + v * edge(x)), MID_Z + v * edge(x)])), true);
   // Under the canopies, then inside, meeting at the glass.
   const under = (x: number, z: number): P3 => [x, roofUnder(hall, x, z), z];
   const inside = xs.filter((x) => x > hall.minX && x < hall.maxX);
@@ -49,7 +110,10 @@ export function shell(s: Surfaces, hall: Hall, to: Group, detail: boolean) {
   for (const [from, to] of [[hall.roof0, hall.minX], [hall.maxX, hall.roof1]] as const) {
     parts.sheet(look.soffit, steps(from, to, 3).map((x) => steps(minZ, maxZ, 8).map((z) => under(x, z))));
   }
-  parts.sheet(look.ceiling, within.map((x) => steps(minZ, maxZ, 5).map((z) => under(x, z))));
+  if (open) {
+    pierced(parts, look.ceiling, within, () => minZ, () => maxZ, under, false);
+    dome(s, hall, parts);
+  } else parts.sheet(look.ceiling, within.map((x) => steps(minZ, maxZ, 5).map((z) => under(x, z))));
   // The white edge, all the way round, standing a little proud of the roof.
   for (const side of [-1, 1]) {
     for (let i = 1; i < xs.length; i++) {
@@ -79,6 +143,7 @@ export function shell(s: Surfaces, hall: Hall, to: Group, detail: boolean) {
     const to = hall.maxX - 14;
     for (const z of [-641, -627, -613]) {
       for (let x = from; x + 7 <= to; x += 9.2) {
+        if (open && x + 7.4 > CUT.x0 && x - 0.4 < CUT.x1 && z + 3.8 > CUT.z0 && z - 3.8 < CUT.z1) continue;
         const y = (px: number, pz: number, lift: number): P3 => [px, roofTop(hall, px, pz) + lift, pz];
         for (const [look2, grow, lift] of [[look.pale, 0.35, 0.16], [look.skylight, 0, 0.24]] as const) {
           const [x0, x1, z0, z1] = [x - grow, x + 7 + grow, z - 3.4 - grow, z + 3.4 + grow];
@@ -90,6 +155,7 @@ export function shell(s: Surfaces, hall: Hall, to: Group, detail: boolean) {
     // Plant on the lee side of the crown.
     for (let x = from + 6; x < to; x += 26) {
       const y = roofTop(hall, x, -620);
+      if (open && inCut(x + 1.8, -620)) continue;
       parts.box(look.pale, x, x + 3.6, y - 0.3, y + 1.3, -621.4, -619);
       parts.box(look.steel, x + 0.4, x + 1.6, y + 1.3, y + 1.45, -620.9, -619.6);
       parts.box(look.steel, x + 2, x + 3.2, y + 1.3, y + 1.45, -620.9, -619.6);
@@ -102,13 +168,24 @@ export function shell(s: Surfaces, hall: Hall, to: Group, detail: boolean) {
         parts.quad(look.lamp, [x, y, z], [x + 1, y, z], [x + 1, y, z + 0.18], [x, y, z + 0.18]);
       }
     }
+    const clear = (x: number, z: number) => !open || !inCut(x, z);
     for (let x = Math.ceil((hall.minX + 4) / 8) * 8; x < hall.maxX - 2; x += 8) {
-      const run = steps(minZ + 0.6, maxZ - 0.6, 6);
+      const run = steps(minZ + 0.6, maxZ - 0.6, 3);
       for (let i = 1; i < run.length; i++) {
         const [a, b] = [run[i - 1]!, run[i]!];
+        if (!clear(x, a) || !clear(x, b)) continue;
         const y = (z: number, drop: number) => roofUnder(hall, x, z) - drop;
-        parts.strut(look.white, [x, y(a, 0.2), a], [x, y(b, 0.2), b], 0.34, 0.42);
-        parts.quad(look.lamp, [x + 1.4, y(a, 0.05), a], [x + 1.75, y(a, 0.05), a], [x + 1.75, y(b, 0.05), b], [x + 1.4, y(b, 0.05), b]);
+        parts.strut(look.timber, [x, y(a, 0.18), a], [x, y(b, 0.18), b], 0.26, 0.4);
+        parts.quad(look.lamp, [x + 0.7, y(a, 0.05), a], [x + 0.98, y(a, 0.05), a], [x + 0.98, y(b, 0.05), b], [x + 0.7, y(b, 0.05), b]);
+      }
+    }
+    for (const [z0, swing] of [[-649.5, 3.4], [-612.5, -3.4]] as const) {
+      const line = (x: number) => z0 + swing * Math.sin(((x - hall.minX) / (hall.maxX - hall.minX)) * Math.PI);
+      const run = steps(hall.minX + 1, hall.maxX - 1, 3);
+      for (let i = 1; i < run.length; i++) {
+        const [p, q] = [run[i - 1]!, run[i]!];
+        const c = (x: number, dz: number): P3 => [x, roofUnder(hall, x, line(x)) - 0.12, line(x) + dz];
+        parts.quad(look.lamp, c(p, -0.16), c(q, -0.16), c(q, 0.16), c(p, 0.16));
       }
     }
   }
@@ -280,105 +357,3 @@ function name(s: Surfaces, parts: Parts) {
   plate([-1.75, -0.6], [-1.2, -0.4], [-1.75, 0.35], [-2.05, 0.3]);
 }
 
-/** The departure hall. What it holds is solid at the same places in `Districts.ts`. */
-export function interior(s: Surfaces, base: Group, upper: Group) {
-  const { look } = s;
-  const low = new Parts();
-  const high = new Parts();
-  const ground = 0.19;
-  low.flat(look.floor, minX, maxX, minZ, maxZ, ground);
-  // Carpet under the gate lounges, and a darker stone line leading along the hall.
-  for (const [x0, x1] of [[-108, -46], [-30, -14], [16, 34], [68, 184]] as const) low.flat(look.carpet, x0, x1, -649.4, -642.4, ground + 0.002);
-  for (const line of [-631.4, -622.6]) low.flat(look.inlay, minX + 2, maxX - 2, line - 0.12, line + 0.12, ground + 0.002);
-  // Security: a glass screen with one way through, under an arch.
-  const { z, gap } = SECURITY;
-  for (const [x0, x1] of [[minX + 0.5, gap.minX], [gap.maxX, maxX - 0.5]] as const) {
-    low.quad(look.glass, [x0, ground, z], [x1, ground, z], [x1, 2, z], [x0, 2, z]);
-    low.box(look.frame, x0, x1, 2, 2.08, z - 0.05, z + 0.05);
-    for (const x of steps(x0, x1, 4)) low.box(look.frame, x - 0.04, x + 0.04, ground, 2, z - 0.05, z + 0.05);
-  }
-  for (const x of [gap.minX, gap.maxX - 0.3]) low.box(look.white, x, x + 0.3, ground, 2.7, z - 0.5, z + 0.5);
-  low.box(look.white, gap.minX, gap.maxX, 2.7, 3.05, z - 0.5, z + 0.5);
-  low.quad({ material: s.lamp }, [gap.minX + 0.4, 2.78, z + 0.51], [gap.maxX - 0.4, 2.78, z + 0.51], [gap.maxX - 0.4, 2.95, z + 0.51], [gap.minX + 0.4, 2.95, z + 0.51]);
-  // Check-in: a white counter with a timber front, screens, scales and the belt behind.
-  low.box(look.wood, DESK.minX, DESK.maxX, ground, 1.12, DESK.minZ, DESK.maxZ);
-  low.box(look.white, DESK.minX - 0.12, DESK.maxX + 0.12, 1.12, 1.24, DESK.minZ - 0.12, DESK.maxZ + 0.12);
-  for (let x = DESK.minX + 0.9; x < DESK.maxX; x += 2.8) {
-    low.box(look.dark, x, x + 0.7, 1.4, 1.85, DESK.minZ + 0.3, DESK.minZ + 0.36);
-    low.box(look.steel, x + 0.3, x + 0.4, 1.24, 1.4, DESK.minZ + 0.3, DESK.minZ + 0.36);
-  }
-  low.box(look.dark, DESK.minX, DESK.maxX, ground, 0.6, DESK.minZ - 2.2, DESK.minZ - 1.4);
-  // The frame of the departures board; `AirportDressing` letters it.
-  low.box(look.dark, DESK.minX + 0.4, DESK.maxX - 0.4, 2.1, 5.7, DESK.minZ - 2.62, DESK.minZ - 2.45);
-  for (const x of [DESK.minX + 0.6, DESK.maxX - 0.8]) low.box(look.steel, x, x + 0.2, ground, 2.1, DESK.minZ - 2.6, DESK.minZ - 2.46);
-  // Baggage carousel.
-  low.box(look.frame, CAROUSEL.x - 3.8, CAROUSEL.x + 3.8, ground, 0.62, CAROUSEL.z - 2.2, CAROUSEL.z + 2.2);
-  low.box(look.dark, CAROUSEL.x - 3.6, CAROUSEL.x + 3.6, 0.62, 0.72, CAROUSEL.z - 2, CAROUSEL.z + 2);
-  low.box(look.frame, CAROUSEL.x - 2.2, CAROUSEL.x + 2.2, 0.72, 1.2, CAROUSEL.z - 0.7, CAROUSEL.z + 0.7);
-  // Seats: black shells on a steel beam.
-  for (const b of BENCHES) {
-    low.box(look.steel, b.x - 2.4, b.x + 2.4, 0.42, 0.5, b.z - 0.08, b.z + 0.08);
-    for (const x of [b.x - 1.9, b.x + 1.8]) low.box(look.steel, x, x + 0.1, ground, 0.45, b.z - 0.35, b.z + 0.35);
-    for (let x = b.x - 2.4; x < b.x + 2; x += 0.98) {
-      low.box(look.seat, x + 0.06, x + 0.84, 0.5, 0.6, b.z - 0.42, b.z + 0.42);
-      low.strut(look.seat, [x + 0.45, 0.58, b.z - 0.4], [x + 0.45, 1.3, b.z - 0.62], 0.78, 0.08);
-      low.box(look.frame, x + 0.86, x + 0.92, 0.6, 0.86, b.z - 0.36, b.z + 0.36);
-    }
-  }
-  for (const [x, at] of [[-24, -603], [14, -611], [52, -603], [28, -624], [-60, -630], [120, -630]] as const) low.post(look.steel, x, at, ground, 1.1, 0.35, 12);
-  // Shops: lit windows on both sides, under a white fascia.
-  for (const shop of SHOPS) {
-    for (const [at, dir] of [[shop.minZ, -1], [shop.maxZ - 0.35, 1]] as const) {
-      const [a, b] = dir > 0 ? [shop.minX, shop.maxX] : [shop.maxX, shop.minX];
-      // Eight windows to a repeat, each five metres wide.
-      const span = Math.abs(b - a) / 40;
-      low.quad(look.shops, [a, ground, at], [b, ground, at], [b, 3.6, at], [a, 3.6, at], [[0, 0], [span, 0], [span, 1], [0, 1]]);
-    }
-    for (const x of [shop.minX, shop.maxX - 0.2]) low.box(look.white, x, x + 0.2, ground, 3.6, shop.minZ, shop.maxZ - 0.35);
-    low.box(look.white, shop.minX - 0.3, shop.maxX + 0.3, 3.6, 4, shop.minZ - 0.5, shop.maxZ);
-  }
-  // Round columns that spread into the vault.
-  for (const x of HALL_COLUMNS.xs) {
-    const hall = hallAt(x);
-    const top = roofUnder(hall, x, HALL_COLUMNS.z) + 0.1;
-    low.lathe(look.white, x, HALL_COLUMNS.z, [[0.62, ground], [0.62, 0.35], [0.46, 0.4], [0.44, SILL]], 18);
-    high.lathe(look.white, x, HALL_COLUMNS.z, [[0.44, SILL], [0.46, top - 4], [0.7, top - 2], [1.5, top - 0.5], [2.4, top]], 18);
-  }
-  // The gallery along the airfield side: a timber-edged floor with a glass rail, seats and lamps.
-  const inner = minZ + GALLERY.depth;
-  const y = GALLERY.y;
-  high.box(look.white, minX + 0.4, maxX - 0.4, y - 0.65, y, minZ + 0.45, inner);
-  high.box(look.wood, minX + 0.4, maxX - 0.4, y - 0.7, y + 0.06, inner, inner + 0.12);
-  high.quad(look.glass, [minX + 0.4, y, inner], [maxX - 0.4, y, inner], [maxX - 0.4, y + 1.05, inner], [minX + 0.4, y + 1.05, inner]);
-  high.box(look.frame, minX + 0.4, maxX - 0.4, y + 1.05, y + 1.12, inner - 0.04, inner + 0.04);
-  for (let x = minX + 4; x < maxX - 4; x += 6.4) {
-    high.quad(look.lamp, [x, y - 0.67, minZ + 3], [x + 2.4, y - 0.67, minZ + 3], [x + 2.4, y - 0.67, minZ + 3.3], [x, y - 0.67, minZ + 3.3]);
-    high.quad(look.lamp, [x, y - 0.67, minZ + 6.6], [x + 2.4, y - 0.67, minZ + 6.6], [x + 2.4, y - 0.67, minZ + 6.9], [x, y - 0.67, minZ + 6.9]);
-    high.box(look.seat, x, x + 3, y + 0.4, y + 0.55, minZ + 2.2, minZ + 2.9);
-    high.box(look.seat, x, x + 3, y + 0.55, y + 1.1, minZ + 2.9, minZ + 3);
-    if (Math.round((x - minX) / 6.4) % 3 === 1) {
-      high.box(look.wood, x + 3.8, x + 5.6, y, y + 1.05, minZ + 4.6, minZ + 5.2);
-      high.post(look.steel, x + 4.7, minZ + 6.4, y, y + 0.75, 0.05, 6);
-      high.lathe(look.white, x + 4.7, minZ + 6.4, [[0.5, y + 0.72], [0.5, y + 0.78], [0.001, y + 0.78]], 14);
-    }
-  }
-  for (const x of steps(minX + 8, maxX - 8, 16)) high.post(look.white, x, inner - 0.6, 0.2, y - 0.6, 0.22, 10);
-  // Way-finding hung from the vault, black on yellow.
-  for (const [x, word] of [[-56, 'GATE D'], [-26, 'GATE A'], [40, 'GATE C'], [88, 'GATE E'], [136, 'GATE F']] as const) {
-    high.box(look.dark, x - 0.12, x + 0.12, 4.9, 5.8, -645.6, -641.6);
-    for (const dz of [-645, -642.2]) high.box(look.steel, x - 0.02, x + 0.02, 5.8, roofUnder(hallAt(x), x, dz), dz, dz + 0.04);
-    s.write(high, word, [x + 0.14, 5.35, -643.6], [0, 0, -1], [0, 1, 0], 0.7, 0xffc53d);
-    s.write(high, word, [x - 0.14, 5.35, -643.6], [0, 0, 1], [0, 1, 0], 0.7, 0xffc53d);
-  }
-  // Frames for the flight screens; `AirportDressing` puts the timetable on them.
-  for (const x of SCREENS.xs) {
-    const [z0, z1] = [SCREENS.z - SCREENS.width / 2 - 0.1, SCREENS.z + SCREENS.width / 2 + 0.1];
-    high.box(look.dark, x - 0.12, x + 0.12, SCREENS.y - SCREENS.height / 2 - 0.1, SCREENS.y + SCREENS.height / 2 + 0.1, z0, z1);
-    for (const dz of [z0 + 0.6, z1 - 0.66]) high.box(look.steel, x - 0.03, x + 0.03, SCREENS.y, roofUnder(hallAt(x), x, dz), dz, dz + 0.06);
-  }
-  for (const x of HALL_TREES.xs) {
-    low.lathe(look.planter, x, HALL_TREES.z, [[0.85, ground], [1.1, 0.85], [0.95, 0.85], [0.001, 0.8]], 16);
-  }
-  low.build(base, 'Hall_');
-  high.build(upper, 'Gallery_');
-}

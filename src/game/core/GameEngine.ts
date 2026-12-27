@@ -88,6 +88,7 @@ import { JUNCTIONS } from '../traffic/junctions';
 import { MODES, waitsAtKerb } from '../traffic/signals';
 import { CROSSERS, PASSENGERS } from '../npcs/Passengers';
 import { CHECK_IN, GATE, ISLAND_BOARD } from '../../data/airportPlan';
+import { indoors } from '../airport/AirportScene.ts';
 import { Ferry } from '../transport/Ferry';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
@@ -222,6 +223,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const cabHud = new CabHUD();
   const crowd = new Crowd();
   const airside = new AirsideWatch();
+  let wasInHall = false;
   const aboard = () => rides.active || airfield.flying || railway.riding;
   const ferryBoat = new Ferry();
   const airfield = new Airfield(coarse);
@@ -1644,6 +1646,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (document.pointerLockElement && (worldMap.isOpen || $('w-card')?.classList.contains('on'))) document.exitPointerLock();
     // Aiming turns the explorer to face the way the camera looks.
     if (camMgr.aiming && !needsThirdPerson && !aboard()) charCtrl.yaw = camMgr.lookHeading;
+    const inHall = indoors({ x: charCtrl.position.x, z: charCtrl.position.z });
+    if (inHall && !wasInHall && camMgr.currentMode === 'adventure') camMgr.level();
+    wasInHall = inHall;
     const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders, needsThirdPerson);
     streamWorld();
     charCtrl.setBodyHidden(airfield.flying || railway.riding || camMgr.isAtEyes(needsThirdPerson));
@@ -2068,6 +2073,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
               // The modelled trains can wait too: plain carriages run until they arrive.
               void railway.load(loader, cleanBase);
               void dressing.load(loader, cleanBase);
+              airfield.airport.populate = async () => (await loader.loadAsync(`${cleanBase}/models/npcs/travellers.glb`)).scene;
               crowd.useRigs(npcMgr.bundles);
               crowd.start(buildCrowdGrid(nav.getObstacles()));
               document.dispatchEvent(new CustomEvent('kairo:residents-ready'));

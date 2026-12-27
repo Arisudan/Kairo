@@ -23,6 +23,8 @@ const CABIN_VIEW = { x: -1.9, y: 3.0, z: -4.4 };
 /** How far the view tips: looking up from the ground, and down from above. */
 export const PITCH_MIN = (-75 * Math.PI) / 180;
 export const PITCH_MAX = (80 * Math.PI) / 180;
+/** Nearly level, so that a great hall is seen rather than its floor. */
+const HALL_PITCH = 0.06;
 /** How quickly the view takes up where the mouse has put it. */
 const TURN_RATE = 30;
 /** The boom shortens at once for a wall, and lengthens gently once it has passed. */
@@ -90,6 +92,8 @@ export class CameraManager {
   // Adventure Mode (Third-Person Perspective) state
   private tpYaw = Math.PI * 0.25;
   private tpPitch = 0.42;
+  /** Seconds left of levelling the view, on coming in under a high roof. */
+  private levelling = 0;
   private tpPresets = [5.5, 8.0, 12.0];
   private tpPresetIdx = 1;
   private fp = false;
@@ -277,6 +281,12 @@ export class CameraManager {
       return;
     }
     this.tpPitch = clamp(this.tpPitch + dy * 0.005, PITCH_MIN, PITCH_MAX);
+    this.levelling = 0;
+  }
+
+  /** Raises the view to level over a second or two, unless the mouse is moved. */
+  level() {
+    if (this.tpPitch > HALL_PITCH) this.levelling = 2;
   }
 
   zoomBy(factor: number) {
@@ -407,6 +417,10 @@ export class CameraManager {
     this.last = (this.last ?? new Vector3()).copy(playerPos);
     const ease = 1 - Math.exp(-TURN_RATE * dt);
     this.yawNow += (this.tpYaw - this.yawNow) * ease;
+    if (this.levelling > 0) {
+      this.levelling -= dt;
+      this.tpPitch += (HALL_PITCH - this.tpPitch) * Math.min(1, dt * 2.5);
+    }
     this.pitchNow += (this.tpPitch - this.pitchNow) * ease;
     this.eyesPitch += (this.fpPitch - this.eyesPitch) * ease;
   }

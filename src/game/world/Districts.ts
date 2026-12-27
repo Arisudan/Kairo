@@ -30,6 +30,7 @@ import {
   AIRSIDE_COLUMNS, APRON, BENCHES, bridgeAt, BRIDGE_FEET, CAR_PARK, CAROUSEL, COLUMN_FOOT, CONNECTORS, DESK, HALL_COLUMNS, HALL_TREES, HANGARS,
   ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, LAWN_TREES, MASTS, PARKED_STANDS, PARKED_VEHICLES, RUNWAY,
   SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
+  CHECK_IN_ROW, CHECK_IN_ROWS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
 import { PARKED_BIKES, TREES } from '../../data/sceneryPlan.ts';
@@ -318,12 +319,29 @@ function terminal(kit: Kit) {
   kit.solid('PROP_CheckIn', DESK.minX, DESK.maxX, DESK.minZ, DESK.maxZ, 1.3);
   kit.solid('PROP_BaggageBelt', DESK.minX, DESK.maxX, DESK.minZ - 2.2, DESK.minZ - 1.4, 0.6);
   kit.solid('PROP_Carousel', CAROUSEL.x - 3.8, CAROUSEL.x + 3.8, CAROUSEL.z - 2.2, CAROUSEL.z + 2.2, 0.7);
-  for (const b of BENCHES) kit.solid('PROP_Bench', b.x - 2.5, b.x + 2.5, b.z - 0.6, b.z + 0.5, 1.2);
+  // Those before the shops and in the lounges stand back to back.
+  for (const b of BENCHES) kit.solid('PROP_Bench', b.x - 2.5, b.x + 2.5, b.z - (b.z < -625 ? 1.75 : 0.6), b.z + 0.5, 1.2);
+  for (const x of WINDOW_SEATS.xs) kit.solid('PROP_Bench', x - 2.5, x + 2.5, WINDOW_SEATS.z - 0.5, WINDOW_SEATS.z + 0.6, 1.2);
+  for (const { x, z: at } of GATE_DESKS) kit.solid('PROP_GateDesk', x - 0.9, x + 0.9, at - 0.4, at + 0.4, 1.2);
+  for (const row of CHECK_IN_ROWS) {
+    const { counter, wall, every } = CHECK_IN_ROW;
+    const end = row.minX + row.count * every;
+    kit.solid('PROP_CheckIn', row.minX, end, counter.minZ, counter.maxZ, 1.3);
+    kit.solid('PROP_CheckInWall', row.minX, end, wall.minZ, wall.maxZ, 4.2);
+  }
+  // Deeper than the belt itself: at a low frame rate one step would carry someone over anything thinner.
+  for (const q of queues()) kit.solid('PROP_QueueBelt', q.minX, q.maxX, q.maxZ - 0.25, q.maxZ + 0.25, 1);
+  for (const [x, at] of TABLES) kit.solid('PROP_Table', x - 0.45, x + 0.45, at - 0.45, at + 0.45, 0.8);
+  for (const x of PALMS.xs) kit.solid('PROP_Planter', x - 1, x + 1, PALMS.z - 1, PALMS.z + 1, 1);
+  kit.solid('PROP_Planter', GARDEN.x - GARDEN.rx, GARDEN.x + GARDEN.rx, GARDEN.z - GARDEN.rz, GARDEN.z + GARDEN.rz, 1);
+  for (const e of ESCALATORS) kit.solid('PROP_Escalator', e.x0 - 1.4, e.x1 + 1.6, e.z0, e.z1, 4.5);
+  kit.solid('PROP_Lift', LIFT.minX, LIFT.maxX, LIFT.minZ, LIFT.maxZ, 6);
+  for (const x of MEZZANINE_POSTS.xs) kit.solid('PROP_HallColumn', x - 0.3, x + 0.3, MEZZANINE_POSTS.z - 0.3, MEZZANINE_POSTS.z + 0.3, 4.5);
   for (const [x, at] of [[-24, -603], [14, -611], [52, -603], [28, -624], [-60, -630], [120, -630]]) {
     kit.solid('PROP_Bin', x - 0.4, x + 0.4, at - 0.4, at + 0.4, 1.1);
   }
   for (const shop of SHOPS) kit.solid('PROP_Shop', shop.minX, shop.maxX, shop.minZ, shop.maxZ, 4);
-  for (const x of HALL_COLUMNS.xs) kit.solid('PROP_HallColumn', x - 0.5, x + 0.5, HALL_COLUMNS.z - 0.5, HALL_COLUMNS.z + 0.5, 6);
+  for (const x of HALL_COLUMNS.xs) kit.solid('PROP_HallColumn', x - HALL_COLUMN_FOOT, x + HALL_COLUMN_FOOT, HALL_COLUMNS.z - HALL_COLUMN_FOOT, HALL_COLUMNS.z + HALL_COLUMN_FOOT, 6);
   for (const x of HALL_TREES.xs) kit.solid('PROP_Planter', x - 1.1, x + 1.1, HALL_TREES.z - 1.1, HALL_TREES.z + 1.1, 1);
   // Outside: the feet of the forked columns, and the planters along the kerb.
   for (const row of [AIRSIDE_COLUMNS, LANDSIDE_COLUMNS]) {

@@ -19,6 +19,7 @@ const { Bridges, RETRACT } = await import('../src/game/airport/bridges.ts');
 const { surfaces } = await import('../src/game/airport/surfaces.ts');
 const { hallAt, HALF, MID_Z, reach, ROOFS, roofTop, roofUnder } = await import('../src/game/airport/roofline.ts');
 const { buildDistricts } = await import('../src/game/world/Districts.ts');
+const { cast, onRoute, ROUTES } = await import('../src/game/airport/Travellers.ts');
 const plan = await import('../src/data/airportPlan.ts');
 
 /** The exported airliner's description, which holds where its forward left door is. */
@@ -106,6 +107,25 @@ test('everything the airport stands on the ground is solid, and the ways through
   for (const x of [8, 30]) for (let z = -596.5; z > -606; z -= 0.5) assert.equal(inside(x, z), undefined, `the door at ${x} is blocked at ${z}`);
   const lane = (plan.SERVICE_ROAD.minZ + plan.SERVICE_ROAD.maxZ) / 2;
   for (let x = plan.SERVICE_ROAD.minX; x < plan.SERVICE_ROAD.maxX; x += 0.5) for (const z of [lane - 2.4, lane, lane + 1]) assert.equal(inside(x, z), undefined, `the service road is blocked at ${x},${z}`);
+});
+
+test('travellers stand, sit and walk clear of everything solid, and phones have fewer', () => {
+  const { solids } = buildDistricts(new Group());
+  const inside = (x, z) => solids.find((s) => x > s.minX - 0.15 && x < s.maxX + 0.15 && z > s.minZ - 0.15 && z < s.maxZ + 0.15);
+  const people = cast(false);
+  assert.ok(people.length > 120 && people.length < 260, `${people.length} people`);
+  assert.ok(cast(true).length < people.length / 2);
+  for (const p of people) {
+    if (p.pose === 'sit') assert.equal(inside(p.x, p.z)?.name ?? 'PROP_Bench', 'PROP_Bench');
+    if (p.pose === 'stand') assert.equal(inside(p.x, p.z), undefined, `someone stands inside ${inside(p.x, p.z)?.name} at ${p.x},${p.z}`);
+  }
+  ROUTES.forEach((route, i) => {
+    if (route.y > 1) return;
+    for (let along = 0; along < 700; along += 0.4) {
+      const { x, z } = onRoute(i, along);
+      assert.equal(inside(x, z), undefined, `route ${i} goes through ${inside(x, z)?.name} at ${x},${z}`);
+    }
+  });
 });
 
 test('nothing is made until someone comes near, and then one part a frame', () => {

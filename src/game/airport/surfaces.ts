@@ -121,6 +121,56 @@ const timber = (size: number) => draw(size, size, (pen) => {
   }
 });
 
+/** Timber slats with dark gaps between, running along the hall. */
+const slats = (size: number) => draw(size, size, (pen) => {
+  const next = random(59);
+  const count = 14;
+  const pitch = size / count;
+  pen.fillStyle = '#2a170b';
+  pen.fillRect(0, 0, size, size);
+  for (let i = 0; i < count; i++) {
+    const shade = 0.86 + next() * 0.26;
+    const y = i * pitch;
+    const round = pen.createLinearGradient(0, y, 0, y + pitch * 0.68);
+    const tone = (k: number) => `rgb(${(202 * shade * k) | 0},${(138 * shade * k) | 0},${(80 * shade * k) | 0})`;
+    round.addColorStop(0, tone(0.72));
+    round.addColorStop(0.35, tone(1.06));
+    round.addColorStop(1, tone(0.8));
+    pen.fillStyle = round;
+    pen.fillRect(0, y, size, pitch * 0.68);
+    for (let k = 0; k < 9; k++) {
+      pen.fillStyle = `rgba(86,48,20,${0.05 + next() * 0.12})`;
+      pen.fillRect(next() * size, y + next() * pitch * 0.6, size * (0.1 + next() * 0.5), 1);
+    }
+    // The joint between one length and the next.
+    pen.fillStyle = 'rgba(40,22,10,0.6)';
+    pen.fillRect(next() * size, y, 1.5, pitch * 0.68);
+  }
+});
+
+/** What polished stone sees inside the hall: a warm lit ceiling, daylight along both sides. */
+const hallView = () => {
+  const texture = draw(512, 256, (pen, w, h) => {
+    const up = pen.createLinearGradient(0, 0, 0, h);
+    for (const [at, colour] of [[0, '#c99a68'], [0.3, '#b98755'], [0.41, '#d8c3a4'], [0.5, '#d9d6cf'], [0.52, '#a19b92'], [1, '#6f6a64']] as const) up.addColorStop(at, colour);
+    pen.fillStyle = up;
+    pen.fillRect(0, 0, w, h);
+    // The glass, north and south, and the lines of light overhead.
+    for (const x of [w * 0.25, w * 0.75]) {
+      const day = pen.createLinearGradient(x - w * 0.17, 0, x + w * 0.17, 0);
+      day.addColorStop(0, 'rgba(206,226,240,0)');
+      day.addColorStop(0.5, 'rgba(222,236,246,1)');
+      day.addColorStop(1, 'rgba(206,226,240,0)');
+      pen.fillStyle = day;
+      pen.fillRect(x - w * 0.17, h * 0.27, w * 0.34, h * 0.23);
+    }
+    pen.fillStyle = '#fff3d6';
+    for (let i = 0; i < 7; i++) pen.fillRect(0, h * (0.05 + i * 0.05), w, 2.5);
+  });
+  if (texture) texture.mapping = EquirectangularReflectionMapping;
+  return texture;
+};
+
 const polished = (size: number) => draw(size, size, (pen) => {
   pen.fillStyle = '#d9d6cf';
   pen.fillRect(0, 0, size, size);
@@ -231,7 +281,7 @@ const leaves = () => draw(128, 128, (pen) => {
 
 /** One sheet of words, so that every painted number and lit letter is a single draw. */
 class Lettering {
-  private readonly places = new Map<string, { u0: number; u1: number; v0: number; v1: number; ratio: number }>();
+  readonly places = new Map<string, { u0: number; u1: number; v0: number; v1: number; ratio: number }>();
   readonly texture: CanvasTexture | null;
 
   constructor(words: string[], size: number) {
@@ -262,6 +312,14 @@ const WORDS = [
   'HANGAR 2', 'HANGAR 3', 'SLOW 20', 'FUEL', 'AIR CARGO', 'BAGGAGE',
 ];
 
+/** Signs inside the terminal, on a sheet of their own. */
+const SIGNS = [
+  '← Gates A  B  D', 'Gates C  E  F →', '↑ Gates E  F', '↑ Gates A  B  D', '↑ Security', '← Check-in A', 'Check-in C →', '↑ Shops & Cafés', 'Check-in', 'All gates →', '← All gates',
+  'Food hall ↗', 'Upper lounge ↗', 'Lift', 'DUTY FREE', 'CAFÉ', 'BOOKS', 'FASHION', 'PHARMACY', 'WATCHES', 'NEWS', 'GIFTS', 'BAKERY', 'TRAVEL', 'SUSHI', 'JUICE BAR', 'TECH',
+  'SKY LOUNGE', 'FOOD HALL', 'BOARDING', 'Information',
+  ...Array.from({ length: 14 }, (_, i) => `A${String(i + 1).padStart(2, '0')}`), ...Array.from({ length: 9 }, (_, i) => `C${String(i + 1).padStart(2, '0')}`),
+];
+
 export type Surfaces = ReturnType<typeof surfaces>;
 
 /** `low` is for phones: smaller textures, and no reflections. */
@@ -290,30 +348,46 @@ export function surfaces(low: boolean) {
   const matt = standard('Matt', { vertexColors: true, roughness: 0.9 });
   const roof = standard('Roof', { map: seams(size), color: 0xc3c9cd, roughness: 0.42, metalness: low ? 0.1 : 0.45, metres: 6, casts: true, shine: true });
   const soffit = standard('Timber', { map: timber(size), color: drawable ? 0xe6d6c8 : 0xb27a48, roughness: 0.62, metres: 3.2, emissive: 0x7a5433, emissiveIntensity: 0.55 });
-  const ceiling = standard('Ceiling', { color: 0xf1efe9, roughness: 0.8, emissive: 0xfff3e2, emissiveIntensity: 0.34 });
+  const ceiling = standard('Ceiling', { map: slats(size), color: drawable ? 0xffffff : 0xb27a48, roughness: 0.6, metres: 2.4, emissive: 0xffe2c0, emissiveIntensity: 0.5 });
+  // Lit through its own picture, so that the gaps between the slats stay dark.
+  if (ceiling.map) ceiling.emissiveMap = ceiling.map;
   const glass = standard('Glass', { color: low ? 0x4f7f8d : 0x3c6473, roughness: low ? 0.3 : 0.04, metalness: low ? 0 : 0.85, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide, shine: true });
   const skylight = standard('Skylight', { color: 0x31495a, roughness: 0.12, metalness: low ? 0.2 : 0.7, shine: true });
   const slab = standard('Concrete', { map: concrete(size * 2), roughness: 0.93, metres: 24, ...layer(1) });
   const tar = standard('Asphalt', { map: asphalt(size * 2), vertexColors: true, roughness: 0.95, metres: 14, ...layer(2) });
   const marking = standard('Marking', { vertexColors: true, roughness: 0.8, ...layer(4) });
-  const floor = standard('Floor', { map: polished(size), color: low ? 0xe4e6e6 : 0xa9adb0, roughness: 0.22, metalness: 0.05, metres: 3, shine: true, ...layer(1) });
+  const floor = standard('Floor', { map: polished(size), color: low ? 0xe4e6e6 : 0xa9adb0, roughness: 0.22, metalness: 0.05, metres: 3, ...layer(1) });
+  if (env) floor.envMap = hallView();
   const shopfront = standard('Shops', { map: shops(low ? 256 : 384), roughness: 0.6, emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0 });
   if (shopfront.map) shopfront.emissiveMap = shopfront.map;
   const lamp = standard('Lamp', { color: 0xfff4dc, emissive: 0xffe3b0, emissiveIntensity: 1 });
+  /** Screens and lit walls: their own colour, unshaded. */
+  const glow = new MeshBasicMaterial({ vertexColors: true });
+  glow.name = 'Glow';
   const leaf = standard('Leaves', { map: leaves(), color: drawable ? 0xffffff : 0x5f8f3f, alphaTest: 0.45, side: DoubleSide, roughness: 0.9, casts: true });
   const lettering = new Lettering(WORDS, low ? 1024 : 2048);
   const letters = new MeshBasicMaterial({ map: lettering.texture, vertexColors: true, transparent: true, alphaTest: 0.08, depthWrite: false, ...layer(6) });
   letters.name = 'Lettering';
+  const signSheet = new Lettering(SIGNS, low ? 512 : 1024);
+  const signs = letters.clone();
+  signs.map = signSheet.texture;
+  signs.name = 'Signs';
+  signs.userData.order = 2;
   // Read through nothing: lettering goes on after the glass behind it.
   letters.userData.order = 2;
   glass.userData.order = 1;
   const shadow = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, alphaMap: blur(), depthWrite: false, ...layer(5) });
   shadow.name = 'SoftShadow';
-  lit.push({ material: lamp, day: 0.9, night: 2.4 }, { material: shopfront, day: 0.6, night: 1.05 }, { material: ceiling, day: 0.34, night: 0.85 }, { material: soffit, day: 0.55, night: 0.3 });
+  lit.push({ material: lamp, day: 0.9, night: 2.4 }, { material: shopfront, day: 0.6, night: 1.05 }, { material: ceiling, day: 0.5, night: 0.62 }, { material: soffit, day: 0.55, night: 0.3 });
 
+  let [indoors, daylight] = [false, 1];
+  const clear = () => {
+    glass.opacity = indoors ? 0.1 : 0.26 + 0.3 * daylight;
+    glass.color.setHex(low ? 0x4f7f8d : indoors ? 0x9fb9c2 : 0x3c6473);
+  };
   const of = (material: Material, color?: number): Look => ({ material, color });
   return {
-    paint, matt, roof, soffit, ceiling, glass, skylight, slab, tar, marking, floor, shopfront, lamp, leaf, letters, shadow,
+    paint, matt, roof, soffit, ceiling, glass, skylight, slab, tar, marking, floor, shopfront, lamp, leaf, letters, shadow, glow,
     /** The sky that glass and metal reflect, or null on phones. */
     env, reflective,
     /** The colours in use, each drawn with one of the materials above. */
@@ -322,22 +396,31 @@ export function surfaces(low: boolean) {
       glass: of(glass), roof: of(roof), soffit: of(soffit), ceiling: of(ceiling), skylight: of(skylight), lamp: of(lamp), slab: of(slab), floor: of(floor),
       asphalt: of(tar, 0xffffff), taxiway: of(tar, 0xd8d6d0), runway: of(tar, 0x9b9da0), shops: of(shopfront), leaf: of(leaf), shadow: of(shadow),
       mark: of(marking, 0xf2f0e8), yellow: of(marking, 0xe9b010), red: of(marking, 0xc23a2c), black: of(marking, 0x1d1f21), rubber: of(marking, 0x3a3b3d),
-      soil: of(matt, 0x4a3a2c), bark: of(matt, 0x6d5138), hedge: of(matt, 0x4c7a38), planter: of(matt, 0xb9b8b2), seat: of(matt, 0x24282c), wood: of(matt, 0xa87850), carpet: of(marking, 0x53636f), inlay: of(marking, 0x8d979d),
+      soil: of(matt, 0x4a3a2c), bark: of(matt, 0x6d5138), hedge: of(matt, 0x4c7a38), planter: of(matt, 0xb9b8b2), seat: of(matt, 0x3f4549), wood: of(matt, 0xa87850), carpet: of(marking, 0x82868a), inlay: of(marking, 0x8f8a80),
+      stone: of(paint, 0xd8d3c8), timber: of(paint, 0xa9713f), brass: of(paint, 0xb08d57), screen: of(paint, 0x1c4f9c), palm: of(matt, 0x3f7a34), palmLight: of(matt, 0x6a9c46),
     },
     /** Lettering laid from `origin` along `right`, `height` tall along `up`, centred. */
     write(parts: Parts, word: string, origin: P3, right: P3, up: P3, height: number, color = 0xffffff, stretch = 1) {
-      const { u0, u1, v0, v1, ratio } = lettering.of(word);
+      const onSigns = SIGNS.includes(word);
+      const { u0, u1, v0, v1, ratio } = (onSigns ? signSheet : lettering).of(word);
       const half = (height * ratio * stretch) / 2;
       const corner = (s: number, t: number): P3 =>
         [0, 1, 2].map((i) => origin[i]! + right[i]! * half * s + up[i]! * (height / 2) * t) as unknown as P3;
-      parts.quad({ material: letters, color }, corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+      parts.quad({ material: onSigns ? signs : letters, color }, corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+    },
+    /** From inside, daylight comes through the glass; from outside it mostly shows the sky. */
+    within(inside: boolean) {
+      if (inside === indoors) return;
+      indoors = inside;
+      clear();
     },
     /** Dims the reflections after dark and turns the lights up. */
     setHour(hour: number) {
       const day = Math.max(0, Math.min(1, 2.2 - Math.abs(hour - 12.75) / 3.6));
       for (const material of reflective) material.envMapIntensity = 0.12 + 0.88 * day;
       // After dark the lit hall shows through the glass instead of the sky showing in it.
-      glass.opacity = 0.26 + 0.3 * day;
+      daylight = day;
+      clear();
       for (const { material, day: d, night } of lit) material.emissiveIntensity = night + (d - night) * day;
     },
   };

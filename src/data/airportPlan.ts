@@ -45,7 +45,8 @@ export const AIRSIDE_COLUMNS = { z: TERMINAL.minZ - 2.8, xs: [-113, -65, -17.5, 
 export const LANDSIDE_COLUMNS = { z: TERMINAL.maxZ + 2.2, xs: [-113, -82, -51, -19.5, 19.5, 67.5, 97.5, 128, 160, 193] };
 /** Half the width of a forked column's foot. */
 export const COLUMN_FOOT = 0.75;
-/** Round columns down the middle of the departure hall. */
+/** Forked columns down the middle of the departure hall, and half the width of their feet. */
+export const HALL_COLUMN_FOOT = 0.7;
 export const HALL_COLUMNS = { z: -634, xs: [-104, -72, -40, -8, 24, 56, 88, 120, 152, 184] };
 /** Shops backing on to the security screen, clear of the queue and its benches. */
 export const SHOPS = [{ minX: -114, maxX: -34 }, { minX: 62, maxX: 194 }].map((s) => ({ ...s, minZ: -619.5, maxZ: -613.4 }));
@@ -99,6 +100,42 @@ export const RAMP_POST = { x: -18, z: -672 };
 
 /** Flight screens hung in the departure hall, readable from both ways along it, above the follow camera. */
 export const SCREENS = { z: -637, y: 5.7, width: 4.6, height: 1.42, xs: [-88, -56, -24, 8, 40, 72, 104, 136, 168] };
+
+/** The opening in the middle hall's roof, under a glass dome: an oval, and the garden beneath it. */
+export const ATRIUM = { x: 40, z: -631, rx: 14.5, rz: 11 };
+export const GARDEN = { x: 40, z: -629, rx: 6, rz: 2.4 };
+
+/** The upper floor: a gallery along the airfield side and another over the shops, both swelling out round the atrium. */
+export const UPPER = { y: 5.4, minX: TERMINAL.minX + 0.4, maxX: TERMINAL.maxX - 0.4 };
+const swell = (x: number) => 2.6 * Math.exp(-(((x - ATRIUM.x) / 26) ** 2));
+export const galleryEdge = (x: number) => -651 + swell(x);
+export const mezzanineEdge = (x: number) => -621.5 - swell(x);
+export const MEZZANINE_BACK = -612.6;
+export const MEZZANINE_POSTS = { z: -620.6, xs: [-112, -96, -80, -64, -48, -32, 0, 112, 128, 144, 160, 176, 192] };
+
+/** Pairs of escalators, rising along x from the hall floor to an upper floor. */
+export const ESCALATORS = [
+  { x0: 66, x1: 77.4, z0: -624.9, z1: -622.1 },
+  { x0: -16, x1: -4.6, z0: -650.6, z1: -647.8 },
+];
+export const LIFT = { minX: 59, maxX: 62.4, minZ: -626.4, maxZ: -623 };
+
+/** Check-in rows either side of the ways in: a counter every `EVERY` metres before a timber wall. */
+export const CHECK_IN_ROWS = [{ letter: 'A', minX: -106, count: 14 }, { letter: 'C', minX: 58, count: 9 }];
+export const CHECK_IN_ROW = { every: 4.6, counter: { minZ: -608.9, maxZ: -607.9 }, wall: { minZ: -612.1, maxZ: -611.5 } };
+/** One queue to every two counters, held by a belt across its head. */
+export const queues = () => CHECK_IN_ROWS.flatMap((r) =>
+  Array.from({ length: Math.floor(r.count / 2) }, (_, i) => ({ minX: r.minX + (i * 2 + 0.15) * CHECK_IN_ROW.every, maxX: r.minX + (i * 2 + 1.75) * CHECK_IN_ROW.every, minZ: -606.4, maxZ: -604 })));
+
+/** Where each gate's door is along the glass, and its desk beside it. */
+export const gateDoor = (stand: number) => stand + 4.3;
+export const GATE_DESKS = STANDS.map((x) => ({ x: gateDoor(x) + 3.6, z: -655.4 }));
+/** Rows of seats along the glass, looking out at the aircraft. */
+export const WINDOW_SEATS = { z: -655.6, xs: [-111, -101, -74, -64, -54, -24, -14, 0, 20, 30, 40, 68, 78, 88, 112, 122, 132, 156, 166, 176, 187] };
+/** Café tables between the benches before the shops. */
+export const TABLES: [x: number, z: number][] = [-84, -80, -76, -72, 109, 113, 117, 121].flatMap((x): [number, number][] => [[x, -623.4]]);
+/** Palms in stone tubs, between the forked columns. */
+export const PALMS = { z: -630.6, xs: [-96, -64, -32, 0, 72, 104, 136, 168] };
 
 /** Ground equipment left standing about the stands. `half` is what it covers, across x and along z. */
 export const PARKED_VEHICLES: { kind: 'baggage' | 'fuel' | 'catering' | 'loader' | 'power' | 'tractor' | 'tug'; x: number; z: number; yaw: number; half: [number, number] }[] = [

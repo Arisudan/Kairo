@@ -4,20 +4,24 @@
  * only from close to, and all of it goes once the haze would hide it.
  */
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
-import { PARKED_VEHICLES, TERMINAL, TOWER } from '../../data/airportPlan.ts';
+import { MEZZANINE_BACK, PARKED_VEHICLES, TERMINAL, TOWER, UPPER } from '../../data/airportPlan.ts';
 import { markings, paving } from './airfieldGround.ts';
 import { Bridges } from './bridges.ts';
 import { Parts } from './build.ts';
 import { hangars, services, tower, trees } from './landmarks.ts';
 import { hallAt, ROOFS, roofUnder } from './roofline.ts';
 import { surfaces, type Surfaces } from './surfaces.ts';
-import { GALLERY, interior, shell, walls } from './terminal.ts';
+import { concourse } from './concourse.ts';
+import { shell, walls } from './terminal.ts';
+import { Travellers } from './Travellers.ts';
 import { shape } from './vehicles.ts';
 
 /** Metres from the airport at which building starts, and at which each layer is no longer drawn. */
 export const BUILD_WITHIN = 540;
 const DRAW_WITHIN = 1000;
 const DETAIL_WITHIN = 420;
+/** People are drawn from this near the terminal: beyond it the glass hides them. */
+const PEOPLE_WITHIN = 90;
 
 type Place = { x: number; y?: number; z: number };
 
@@ -41,6 +45,9 @@ export class AirportScene {
   private bridges: Bridges | null = null;
   private queue: (() => void)[];
   private hour = -1;
+  private people: Travellers | null = null;
+  /** Fetches the travellers' models; asked for once, when the building is finished. */
+  populate: (() => Promise<Object3D>) | null = null;
 
   /** `low` is for phones. `ready` is called with the materials, to dress what moves. */
   constructor(private readonly low = false, ready: (s: Surfaces) => void = () => {}) {
@@ -53,7 +60,7 @@ export class AirportScene {
       () => void s(),
       ...ROOFS.map((hall) => () => shell(s(), hall, this.upper, true)),
       ...ROOFS.map((hall) => () => walls(s(), hall, this.group, this.upper)),
-      () => interior(s(), this.detail, this.upper),
+      () => concourse(s(), this.detail, this.upper),
       () => paving(s(), this.group),
       () => markings(s(), this.detail),
       () => { this.bridges = new Bridges(s()); this.group.add(this.bridges.group); },
@@ -91,6 +98,15 @@ export class AirportScene {
     return this;
   }
 
+  private fetchPeople() {
+    const fetch = this.populate;
+    this.populate = null;
+    fetch?.().then((models) => {
+      this.people = new Travellers(models, this.low);
+      this.detail.add(this.people.group);
+    }).catch((error) => console.warn('KAIRO: the travellers did not load', error));
+  }
+
   /** `docked` says, for gates A to C, whether an aircraft is standing there. */
   update(dt: number, person: Place, eye: Place, docked: readonly boolean[], hour: number) {
     const distance = Math.min(away(eye), away(person));
@@ -103,6 +119,13 @@ export class AirportScene {
     // Someone inside, watched from outside.
     this.upper.visible = !(indoors({ x: person.x, z: person.z }, 1) && !indoors(eye, 0.2));
     this.bridges?.update(dt, docked);
+    if (this.populate && this.built) this.fetchPeople();
+    if (this.people) {
+      const seen = away(eye) < PEOPLE_WITHIN;
+      this.people.group.visible = seen;
+      if (seen) this.people.update(dt, eye, person);
+    }
+    this.surfaces?.within(indoors(eye, 0.2));
     if (this.surfaces && Math.abs(hour - this.hour) > 0.04) this.surfaces.setHour((this.hour = hour));
   }
 }
@@ -123,7 +146,8 @@ function cameraWalls(): Mesh[] {
     block('TerminalSouth', minX, maxX, 0, 13, maxZ - 0.2, maxZ + 0.2),
     block('TerminalWest', minX - 0.2, minX + 0.2, 0, 11, minZ, maxZ),
     block('TerminalEast', maxX - 0.2, maxX + 0.2, 0, 11, minZ, maxZ),
-    block('Gallery', minX, maxX, GALLERY.y - 0.7, GALLERY.y + 0.1, minZ, minZ + GALLERY.depth),
+    block('Gallery', minX, maxX, UPPER.y - 0.7, UPPER.y + 0.1, minZ, minZ + 9),
+    block('Mezzanine', minX, maxX, UPPER.y - 0.7, UPPER.y + 0.1, -621.5, MEZZANINE_BACK),
     block('TowerShaft', TOWER.x - 2.4, TOWER.x + 2.4, 0, 33, TOWER.z - 2.4, TOWER.z + 2.4),
   ];
 }

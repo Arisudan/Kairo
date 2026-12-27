@@ -75,3 +75,5 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 The hospital, railway station, airport, beach, port and harbour are original geometry generated in `src/game/world/Districts.ts`. No third-party models or textures.
 
 The airport's buildings, boarding bridges, paving, ground vehicles, signs and trees are original geometry generated in `src/game/airport/`. Every texture (concrete, asphalt, roof seams, timber, polished floor, shopfronts, sky reflection, soft shadow, leaves, lettering) is drawn on a canvas at run time in `src/game/airport/surfaces.ts`. The shop names are invented. The owner's Concept 5 image was used as direction only and is not in the repository.
+
+The airport's travellers (`public/models/npcs/travellers.glb`) are light copies of KAIRO's own resident characters (section 1, CC0 MPFB2 base), made by `blender/scripts/build_travellers.py`. Their luggage, and the interior's timber, stone, signs and furniture, are generated in `src/game/airport/`.
