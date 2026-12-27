@@ -549,6 +549,13 @@ export class Railway {
     if (this.ride) this.ride.off = true;
   }
 
+  /** Gets the player off at once, wherever the train is: they are travelling elsewhere. */
+  quit() {
+    this.cab?.leave();
+    this.cab = null;
+    this.ride = null;
+  }
+
   /** The next announcement not yet heard, or null. */
   announcement(): string | null {
     return this.calls.shift() ?? null;

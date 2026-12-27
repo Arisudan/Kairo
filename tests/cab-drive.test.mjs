@@ -136,3 +136,30 @@ test('the West Line: halts in order, curves slowed for, signals that clear only 
   assert.ok(top > 18, `only reached ${top}`);
   assert.ok(red > 0, 'no signal was ever against it');
 });
+
+test('waiting in the cab does not keep the other island train off the line', () => {
+  const { sim, drive } = cab('express');
+  run(sim, 10, () => drive.signal);
+  assert.equal(drive.signal, null);
+  assert.ok(sim.clear(sim.trains.find((t) => t.plan.id === 'local')), 'looking at the signal took the line');
+  assert.equal(drive.signal, 0);
+});
+
+test('a train left between stops runs on to the next one', () => {
+  const { sim, train, drive } = cab('express');
+  drive.doors();
+  run(sim, 10);
+  set(drive, 2);
+  run(sim, 5);
+  const next = train.stop;
+  const from = train.s;
+  drive.leave();
+  assert.equal(train.phase, 'running');
+  run(sim, 2);
+  assert.notEqual(train.s, from);
+  run(sim, 300, () => {
+    if (train.phase !== 'running') train.timer = 0;
+  });
+  assert.equal(train.stop, next);
+  assert.equal(train.s, train.plan.stops[next].s);
+});
