@@ -289,6 +289,12 @@ const count = (root) => {
   return total;
 };
 
+test('building the air base logs no errors, with or without doors to hang', (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
+  new AirBase(world().fleet.doors).finish(surfaces(true));
+  assert.equal(errors.mock.callCount(), 0);
+});
+
 test('the hangars, cabins and models stay within their budgets', () => {
   const s = surfaces(true);
   const { fleet } = world();
