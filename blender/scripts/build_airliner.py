@@ -167,14 +167,39 @@ for side in (0, 1):
         patch(-7.54, -5.76, 180 + 16, 180 + 40, BELLY, PAINT, 0.02, 0, 1, 4)
 
 
+# The name, drawn here as strokes on a grid one unit high, so that no font is involved.
+ARC = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(-90, 91, 18)]
+LETTERS = {
+    "K": (0.68, [[(0, 0), (0, 1)], [(0.6, 1), (0.04, 0.42)], [(0.2, 0.58), (0.62, 0)]]),
+    "A": (0.84, [[(0, 0), (0.38, 1)], [(0.38, 1), (0.76, 0)], [(0.14, 0.3), (0.62, 0.3)]]),
+    "I": (0.22, [[(0, 0), (0, 1)]]),
+    "R": (0.72, [[(0, 0), (0, 1)], [(0, 1), (0.34, 1)], [(0, 0.48), (0.34, 0.48)], [(0.34 + 0.26 * c, 0.74 + 0.26 * n) for c, n in ARC], [(0.28, 0.48), (0.6, 0)]]),
+    "O": (0.96, [[(0.44 + 0.44 * math.cos(math.radians(a)), 0.5 + 0.5 * math.sin(math.radians(a))) for a in range(0, 361, 15)]]),
+}
+
+
 def title(text, size, y, z, side):
     """Lettering pressed on to the side of the fuselage, reading from the nose on the left side."""
-    curve = bpy.data.curves.new("Title", "FONT")
-    curve.body, curve.size, curve.align_x = text, size, "CENTER"
-    curve.resolution_u = 2
-    obj = bpy.data.objects.new("Title", curve)
-    bpy.context.scene.collection.objects.link(obj)
-    mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    width, gap = 0.15, 0.16
+    span = sum(LETTERS[c][0] for c in text) + gap * (len(text) - 1)
+    mesh = bpy.data.meshes.new("Title")
+    points, quads, at = [], [], -span / 2
+    for c in text:
+        for stroke in LETTERS[c][1]:
+            # Mitred joints, so a curve is one unbroken band.
+            normals = []
+            for i in range(len(stroke)):
+                (x0, y0), (x1, y1) = stroke[max(0, i - 1)], stroke[min(len(stroke) - 1, i + 1)]
+                length = math.hypot(x1 - x0, y1 - y0)
+                normals.append((-(y1 - y0) / length, (x1 - x0) / length))
+            if stroke[0] == stroke[-1] or math.dist(stroke[0], stroke[-1]) < 1e-6:
+                normals[0] = normals[-1] = (1.0, 0.0) if normals[0][0] > 0 else (-1.0, 0.0)
+            first = len(points)
+            for (px, py), (nx, ny) in zip(stroke, normals):
+                points += [((at + px + nx * width / 2) * size, (py + ny * width / 2) * size, 0), ((at + px - nx * width / 2) * size, (py - ny * width / 2) * size, 0)]
+            quads += [(first + 2 * i, first + 2 * i + 1, first + 2 * i + 3, first + 2 * i + 2) for i in range(len(stroke) - 1)]
+        at += LETTERS[c][0] + gap
+    mesh.from_pydata(points, [], quads)
     # Sliced into narrow bands, so that it bends with the fuselage instead of cutting through it.
     flat = bmesh.new()
     flat.from_mesh(mesh)
@@ -191,11 +216,11 @@ def title(text, size, y, z, side):
             ring.append((side * (math.sqrt(max(0, R * R - (h - AXIS) ** 2)) + 0.024), y + side * v.x, h))
         polygons.append(ring)
     outward_from_axis(faces(polygons, NAVY, smooth=False))
-    bpy.data.objects.remove(obj)
+    bpy.data.meshes.remove(mesh)
 
 
 for side in (1, -1):
-    title("KAIRO", 1.15, -6.9, AXIS + 0.82, side)
+    title("KAIRO", 0.8, -6.9, AXIS + 0.82, side)
 
 # Wing-root fairing.
 loft([[(x * k, y, z) for x, z in ((-1.7, 1.75), (-1.35, 1.32), (1.35, 1.32), (1.7, 1.75), (1.75, 2.6), (-1.75, 2.6))] for y, k in ((-4.9, 0.55), (-3.4, 1.02), (2.6, 1.02), (4.6, 0.5))], BELLY)

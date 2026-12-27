@@ -1,0 +1,158 @@
+{
+ "before": {
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "longestApproachFrameMsPerRun": [
+   77,
+   58,
+   38
+  ],
+  "views": {
+   "overview": {
+    "drawCalls": 1299,
+    "triangles": 378118,
+    "textures": 79,
+    "softwareRenderMs": 324
+   },
+   "front": {
+    "drawCalls": 362,
+    "triangles": 216108,
+    "textures": 145,
+    "softwareRenderMs": 344
+   },
+   "elevated": {
+    "drawCalls": 558,
+    "triangles": 236082,
+    "textures": 171,
+    "softwareRenderMs": 483
+   },
+   "gate": {
+    "drawCalls": 517,
+    "triangles": 316318,
+    "textures": 403,
+    "softwareRenderMs": 377
+   },
+   "bridge": {
+    "drawCalls": 423,
+    "triangles": 205884,
+    "textures": 73,
+    "softwareRenderMs": 269
+   },
+   "apron": {
+    "drawCalls": 556,
+    "triangles": 275450,
+    "textures": 166,
+    "softwareRenderMs": 383
+   },
+   "interior": {
+    "drawCalls": 560,
+    "triangles": 478500,
+    "textures": 406,
+    "softwareRenderMs": 429
+   },
+   "runway": {
+    "drawCalls": 592,
+    "triangles": 527370,
+    "textures": 458,
+    "softwareRenderMs": 439
+   },
+   "played-gate": {
+    "drawCalls": 347,
+    "triangles": 222278,
+    "textures": 63
+   },
+   "played-forecourt": {
+    "drawCalls": 400,
+    "triangles": 226600,
+    "textures": 72
+   },
+   "played-hall": {
+    "drawCalls": 568,
+    "triangles": 792606,
+    "textures": 214
+   },
+   "played-apron": {
+    "drawCalls": 610,
+    "triangles": 760598,
+    "textures": 237
+   }
+  }
+ },
+ "after": {
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "longestApproachFrameMsPerRun": [
+   538,
+   273,
+   258
+  ],
+  "views": {
+   "overview": {
+    "drawCalls": 1110,
+    "triangles": 596108,
+    "textures": 76,
+    "softwareRenderMs": 712
+   },
+   "front": {
+    "drawCalls": 307,
+    "triangles": 377130,
+    "textures": 76,
+    "softwareRenderMs": 501
+   },
+   "elevated": {
+    "drawCalls": 380,
+    "triangles": 448760,
+    "textures": 76,
+    "softwareRenderMs": 491
+   },
+   "gate": {
+    "drawCalls": 404,
+    "triangles": 525450,
+    "textures": 146,
+    "softwareRenderMs": 594
+   },
+   "bridge": {
+    "drawCalls": 310,
+    "triangles": 402604,
+    "textures": 66,
+    "softwareRenderMs": 557
+   },
+   "apron": {
+    "drawCalls": 409,
+    "triangles": 493594,
+    "textures": 67,
+    "softwareRenderMs": 500
+   },
+   "interior": {
+    "drawCalls": 566,
+    "triangles": 669988,
+    "textures": 208,
+    "softwareRenderMs": 662
+   },
+   "runway": {
+    "drawCalls": 453,
+    "triangles": 669658,
+    "textures": 231,
+    "softwareRenderMs": 347
+   },
+   "played-gate": {
+    "drawCalls": 263,
+    "triangles": 414298,
+    "textures": 76
+   },
+   "played-forecourt": {
+    "drawCalls": 549,
+    "triangles": 975790,
+    "textures": 236
+   },
+   "played-hall": {
+    "drawCalls": 582,
+    "triangles": 980670,
+    "textures": 242
+   },
+   "played-apron": {
+    "drawCalls": 517,
+    "triangles": 946726,
+    "textures": 245
+   }
+  }
+ }
+}

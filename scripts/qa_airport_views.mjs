@@ -46,7 +46,18 @@ for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !==
 }
 if ((await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure') throw new Error('Adventure Mode did not start');
 await page.waitForLoadState('networkidle').catch(() => {});
-const metrics = { kind, renderer: await page.evaluate(() => window.__KAIRO__.glRenderer), views: {} };
+/** The longest frames of the first approach, while the airport is being put together. */
+const approach = await page.evaluate(() => {
+  const k = window.__KAIRO__;
+  k.stepSimulation(4, 0.05);
+  k.teleportPlayer(20, -584);
+  return Array.from({ length: 24 }, () => {
+    const start = performance.now();
+    k.stepSimulation(1, 0.05);
+    return Math.round(performance.now() - start);
+  });
+});
+const metrics = { kind, approachFrameMs: approach, renderer: await page.evaluate(() => window.__KAIRO__.glRenderer), views: {} };
 /** The frame is read back in the same task that drew it, as the canvas is not kept afterwards. */
 const save = (name, data) => fs.writeFileSync(path.join(out, `${kind}-${name}.jpg`), Buffer.from(data.split(',')[1], 'base64'));
 const settle = ([x, z]) => page.evaluate(async ([px, pz]) => {
@@ -61,8 +72,18 @@ const settle = ([x, z]) => page.evaluate(async ([px, pz]) => {
 for (const [name, view] of Object.entries(FREE).filter(([n]) => wanted(n))) {
   await settle(view.player);
   const { data, ...cost } = await page.evaluate((v) => {
-    const cost = window.__KAIRO__.viewFrom(v.from, v.to);
-    return { ...cost, data: document.querySelector('#world canvas, canvas').toDataURL('image/jpeg', 0.86) };
+    // Drawn several times: the first may still be compiling shaders. The middle time is kept.
+    const times = [];
+    let cost;
+    for (let i = 0; i < 4; i++) {
+      const start = performance.now();
+      cost = window.__KAIRO__.viewFrom(v.from, v.to);
+      // Reading a pixel back waits for the frame to be finished.
+      const gl = document.querySelector('#world canvas, canvas').getContext('webgl2');
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      if (i) times.push(performance.now() - start);
+    }
+    return { ...cost, softwareRenderMs: Math.round(times.sort((a, b) => a - b)[1]), data: document.querySelector('#world canvas, canvas').toDataURL('image/jpeg', 0.86) };
   }, view);
   save(name, data);
   metrics.views[name] = cost;
@@ -78,5 +99,5 @@ for (const [name, view] of Object.entries(PLAYED).filter(([n]) => wanted(n))) {
 }
 metrics.errors = errors;
 fs.writeFileSync(path.join(out, `metrics-${kind}.json`), `${JSON.stringify(metrics, null, 2)}\n`);
-console.log(JSON.stringify(metrics, null, 1));
+console.log(JSON.stringify(metrics));
 await browser.close();

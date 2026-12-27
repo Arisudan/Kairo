@@ -1,18 +1,29 @@
-// Walks the player into everything solid at the gate C bay, in a real browser.
-// Run `npm run build && npm run preview`, then: node scripts/qa_airport_bay.mjs [url]
+// Walks the player into everything solid at the airport, in a real browser, and along what must stay open.
+// Run `npm run build && npm run preview`, then: node scripts/qa_airport_walk.mjs [url]
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:4321/Kairo/';
 /** Each walk heads straight for `to`; `stops` says whether something there must block it. */
 const WALKS = [
-  { name: 'open service road', from: [38, -668], to: [48, -668], stops: false },
-  { name: 'glazed wall, from the apron', from: [45, -665], to: [45, -652], stops: true },
-  { name: 'glazed wall, from the lounge', from: [45, -652], to: [45, -665], stops: true },
-  { name: 'bay column', from: [62, -665], to: [62, -656], stops: true },
-  { name: 'gate portal post', from: [58.2, -663], to: [58.2, -656], stops: true },
-  { name: 'jet bridge rotunda', from: [63, -672.5], to: [53, -672.5], stops: true },
-  { name: 'jet bridge drive column', from: [60, -681], to: [49, -681], stops: true },
+  { name: 'service road', from: [34, -668], to: [48, -668], stops: false },
+  { name: 'in at the departures doors', from: [8, -594], to: [8, -604], stops: false },
+  { name: 'through security', from: [19, -609], to: [19, -618], stops: false },
+  { name: 'across the hall to gate C', from: [30, -640], to: [53, -656], stops: false },
+  { name: 'out along the kerb', from: [66, -590], to: [86, -590], stops: false },
+  { name: 'glass, from the apron', from: [45, -664.5], to: [45, -652], stops: true },
+  { name: 'glass, from the lounge', from: [45, -652], to: [45, -665], stops: true },
+  { name: 'glass, from the road', from: [60, -599.2], to: [60, -606], stops: true },
+  { name: 'airside column', from: [72.5, -667], to: [72.5, -661.4], stops: true },
+  { name: 'landside column', from: [67.5, -593], to: [67.5, -599], stops: true },
+  { name: 'hall column', from: [56, -629], to: [56, -638], stops: true },
+  { name: 'shop', from: [90, -624], to: [90, -616], stops: true },
+  { name: 'rotunda, gate C', from: [63, -672.5], to: [53, -672.5], stops: true },
+  { name: 'bridge wheels, gate A', from: [-30, -681], to: [-41, -681], stops: true },
+  { name: 'bridge steps, gate B', from: [15.5, -682], to: [7.5, -682], stops: true },
+  { name: 'parked aircraft, gate E', from: [103, -700], to: [90, -700], stops: true },
+  { name: 'control tower', from: [276, -618], to: [264, -618], stops: true },
+  { name: 'hangar wall', from: [-376, -620], to: [-364, -620], stops: true },
 ];
 
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
@@ -22,8 +33,10 @@ const page = await context.newPage();
 await page.goto(url);
 await page.locator('#entry-play').click();
 await page.waitForFunction(() => window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready'), null, { timeout: 180000 });
-await page.locator('#w-mode-adv').click({ force: true });
-await page.waitForTimeout(3000);
+for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure'; i++) {
+  await page.locator('#w-mode-adv').click({ force: true });
+  await page.waitForTimeout(500);
+}
 const step = (steps) => page.evaluate((n) => { window.__KAIRO__.stepSimulation(n, 0.05); }, steps);
 let failed = 0;
 for (const walk of WALKS) {

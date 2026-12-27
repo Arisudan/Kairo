@@ -97,8 +97,8 @@ export const CARGO_DESK = { x: 48, z: -594 };
 /** Where the player signs on to work the ramp, on the apron between gates A and B. */
 export const RAMP_POST = { x: -18, z: -672 };
 
-/** Flight screens hung in the departure hall, readable from both ways along it. */
-export const SCREENS = { z: -637, y: 3.5, width: 4.6, height: 1.42, xs: [-88, -56, -24, 8, 40, 72, 104, 136, 168] };
+/** Flight screens hung in the departure hall, readable from both ways along it, above the follow camera. */
+export const SCREENS = { z: -637, y: 5.7, width: 4.6, height: 1.42, xs: [-88, -56, -24, 8, 40, 72, 104, 136, 168] };
 
 /** Ground equipment left standing about the stands. `half` is what it covers, across x and along z. */
 export const PARKED_VEHICLES: { kind: 'baggage' | 'fuel' | 'catering' | 'loader' | 'power' | 'tractor' | 'tug'; x: number; z: number; yaw: number; half: [number, number] }[] = [

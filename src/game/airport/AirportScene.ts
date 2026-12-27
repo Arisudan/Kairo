@@ -76,16 +76,28 @@ export class AirportScene {
     parts.build(this.detail, 'Standing_');
   }
 
+  /** On phones only the roofs, bridges and vehicles throw shadows, not every bar of the glazing. */
+  private lighten() {
+    if (!this.low) return;
+    this.group.traverse((o) => {
+      if (/^(Facade|Walls|Gallery|Hall|Services|Hangar)_/.test(o.name)) o.castShadow = false;
+    });
+  }
+
   /** Builds whatever is left at once, for tests. */
   finish() {
     for (const step of this.queue.splice(0)) step();
+    this.lighten();
     return this;
   }
 
   /** `docked` says, for gates A to C, whether an aircraft is standing there. */
   update(dt: number, person: Place, eye: Place, docked: readonly boolean[], hour: number) {
     const distance = Math.min(away(eye), away(person));
-    if (this.queue.length && distance < BUILD_WITHIN) this.queue.shift()!();
+    if (this.queue.length && distance < BUILD_WITHIN) {
+      this.queue.shift()!();
+      if (!this.queue.length) this.lighten();
+    }
     this.group.visible = distance < DRAW_WITHIN;
     this.detail.visible = distance < DETAIL_WITHIN;
     // Someone inside, watched from outside.

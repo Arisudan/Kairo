@@ -365,10 +365,10 @@ export function interior(s: Surfaces, base: Group, upper: Group) {
   for (const x of steps(minX + 8, maxX - 8, 16)) high.post(look.white, x, inner - 0.6, 0.2, y - 0.6, 0.22, 10);
   // Way-finding hung from the vault, black on yellow.
   for (const [x, word] of [[-56, 'GATE D'], [-26, 'GATE A'], [40, 'GATE C'], [88, 'GATE E'], [136, 'GATE F']] as const) {
-    high.box(look.dark, x - 0.12, x + 0.12, 3.9, 4.8, -645.6, -641.6);
-    for (const dz of [-645, -642.2]) high.box(look.steel, x - 0.02, x + 0.02, 4.8, roofUnder(hallAt(x), x, dz), dz, dz + 0.04);
-    s.write(high, word, [x + 0.14, 4.35, -643.6], [0, 0, -1], [0, 1, 0], 0.7, 0xffc53d);
-    s.write(high, word, [x - 0.14, 4.35, -643.6], [0, 0, 1], [0, 1, 0], 0.7, 0xffc53d);
+    high.box(look.dark, x - 0.12, x + 0.12, 4.9, 5.8, -645.6, -641.6);
+    for (const dz of [-645, -642.2]) high.box(look.steel, x - 0.02, x + 0.02, 5.8, roofUnder(hallAt(x), x, dz), dz, dz + 0.04);
+    s.write(high, word, [x + 0.14, 5.35, -643.6], [0, 0, -1], [0, 1, 0], 0.7, 0xffc53d);
+    s.write(high, word, [x - 0.14, 5.35, -643.6], [0, 0, 1], [0, 1, 0], 0.7, 0xffc53d);
   }
   // Frames for the flight screens; `AirportDressing` puts the timetable on them.
   for (const x of SCREENS.xs) {

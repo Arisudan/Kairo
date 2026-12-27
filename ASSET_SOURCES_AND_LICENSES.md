@@ -28,7 +28,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 | Asset / Pack | Source URL | Creator / Org | License | Commercial & Redistribution | Usage in Project |
 |---|---|---|---|---|---|
-| **Airliner** (`public/models/vehicles/airliner.glb`) | Authored in-repo (`blender/scripts/build_airliner.py`) | Project Author | Project License (MIT / Original) | Full rights | Aircraft at KAIRO Airport; original low-poly model and livery, no real airline or make, no third-party meshes or textures |
+| **Airliner** (`public/models/vehicles/airliner.glb`) | Authored in-repo (`blender/scripts/build_airliner.py`) | Project Author | Project License (MIT / Original) | Full rights | Aircraft at KAIRO Airport; original model in the project's own white and blue livery, not a copy of a manufacturer's design. Lettering uses Blender's built-in font |
 | **Trains** (`public/models/trains/`) | [Kenney Train Kit](https://kenney.nl/assets/train-kit), from [OpenGameArt](https://opengameart.org/content/train-kit) | Kenney | CC0 1.0 | Permitted without restriction | Eight electric carriages, a diesel locomotive, a flatbed wagon and colour map, unmodified; scaled when loaded |
 | **Railway track** (`public/models/rail/track.glb`) | [Sketchfab](https://sketchfab.com/3d-models/d28410e9954a4221b630b0f9ab3f2fb8) | nayanpachori19 | CC BY 4.0 | Credit required, changes noted | Grass removed, cut to a quarter length, resized textures |
 | **Bridge road** (`public/models/rail/road.glb`) | [Sketchfab](https://sketchfab.com/3d-models/c1904cc6c65d4059a7a30eac9151350e) | Mexnikt | CC BY 4.0 | Credit required, changes noted | Straight piece and guardrails, resized textures |
@@ -74,4 +74,4 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 The hospital, railway station, airport, beach, port and harbour are original geometry generated in `src/game/world/Districts.ts`. No third-party models or textures.
 
-The terminal bay, jet bridge and paving at gate C are original geometry generated in `src/game/transport/TerminalBay.ts`. Its textures (concrete, asphalt, wall panel, roof seam, sky reflection, soft shadow) are drawn on a canvas by that file at run time; no image files are shipped.
+The airport's buildings, boarding bridges, paving, ground vehicles, signs and trees are original geometry generated in `src/game/airport/`. Every texture (concrete, asphalt, roof seams, timber, polished floor, shopfronts, sky reflection, soft shadow, leaves, lettering) is drawn on a canvas at run time in `src/game/airport/surfaces.ts`. The shop names are invented. The owner's Concept 5 image was used as direction only and is not in the repository.
