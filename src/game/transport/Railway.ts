@@ -3,11 +3,10 @@
  * does; `data/railPlan.ts` says where the lines and stops are.
  */
 import {
-  Box3, BoxGeometry, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry,
+  Box3, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry,
   type Object3D,
 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   CAUSEWAY_FROM, CROSSING, fouls, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_STOPS,
   PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS,
@@ -22,18 +21,35 @@ const GROUND = 0.17;
 export type AABB = { minX: number; maxX: number; minZ: number; maxZ: number };
 type Spot = { x: number; z: number };
 
-/** Gathers boxes by colour, so that a whole stretch of line is a handful of meshes. */
+const UNIT = new BoxGeometry(1, 1, 1);
+type Buffers = { position: number[]; normal: number[]; index: number[] };
+
+/**
+ * Gathers boxes by colour, so that a whole stretch of line is a handful of meshes. The corners are
+ * written straight into shared arrays: a geometry object for every sleeper made the town slow to load.
+ */
 class Parts {
-  private readonly byColour = new Map<number, BufferGeometry[]>();
+  private readonly byColour = new Map<number, Buffers>();
 
   /** A box `w` wide, `h` high and `d` long, centred at x, y, z and turned to `yaw`. */
   box(colour: number, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0, pitch = 0) {
-    const geometry = new BoxGeometry(w, h, d);
-    if (pitch) geometry.rotateX(-pitch);
-    geometry.rotateY(yaw).translate(x, y, z);
-    let list = this.byColour.get(colour);
-    if (!list) this.byColour.set(colour, (list = []));
-    list.push(geometry);
+    let out = this.byColour.get(colour);
+    if (!out) this.byColour.set(colour, (out = { position: [], normal: [], index: [] }));
+    const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(-pitch), cp = Math.cos(-pitch);
+    const first = out.position.length / 3;
+    const put = (to: number[], px: number, py: number, pz: number, ox: number, oy: number, oz: number) => {
+      // Pitched about x, then turned about y.
+      const ty = py * cp - pz * sp;
+      const tz = py * sp + pz * cp;
+      to.push(px * cy + tz * sy + ox, ty + oy, tz * cy - px * sy + oz);
+    };
+    const from = UNIT.getAttribute('position').array;
+    const facing = UNIT.getAttribute('normal').array;
+    for (let i = 0; i < from.length; i += 3) {
+      put(out.position, from[i]! * w, from[i + 1]! * h, from[i + 2]! * d, x, y, z);
+      put(out.normal, facing[i]!, facing[i + 1]!, facing[i + 2]!, 0, 0, 0);
+    }
+    for (const i of UNIT.index!.array) out.index.push(first + i);
   }
 
   /** The same, given as the span it covers. */
@@ -42,12 +58,15 @@ class Parts {
   }
 
   into(group: Group, shadows = true) {
-    for (const [colour, list] of this.byColour) {
-      const mesh = new Mesh(mergeGeometries(list)!, new MeshStandardMaterial({ color: colour, roughness: 0.7, metalness: 0.05 }));
+    for (const [colour, { position, normal, index }] of this.byColour) {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
+      geometry.setAttribute('normal', new Float32BufferAttribute(normal, 3));
+      geometry.setIndex(index);
+      const mesh = new Mesh(geometry, new MeshStandardMaterial({ color: colour, roughness: 0.7, metalness: 0.05 }));
       mesh.castShadow = shadows;
       mesh.receiveShadow = true;
       group.add(mesh);
-      for (const geometry of list) geometry.dispose();
     }
     return group;
   }
