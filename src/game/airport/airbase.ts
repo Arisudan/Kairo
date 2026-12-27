@@ -331,7 +331,8 @@ export class AirBase {
       made.group.visible = false;
       made.build = [(s) => draw(s, made.group, made.detail), (s) => {
         own.forEach((door, i) => made.doors.push(leaves(s, door, i % 2 === 1)));
-        made.group.add(...made.doors.map((d) => d.group));
+        // The island pad has no doors, and `add()` with nothing logs an error.
+        if (made.doors.length) made.group.add(...made.doors.map((d) => d.group));
       }];
       this.group.add(made.group);
       return made;
