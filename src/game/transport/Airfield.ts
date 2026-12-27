@@ -4,7 +4,8 @@ import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, STANDS
 import { CARGO_RUNS } from '../../data/deliveryRuns.ts';
 import { AirportDressing } from './AirportDressing.ts';
 import { Dispatch } from './Dispatch.ts';
-import { AirportOps, FLIGHT_LEGS, Runway, TO_ISLAND, TO_MAINLAND, type FlightState } from './AirportOps.ts';
+import { listing, type Listing } from './FlightBoard.ts';
+import { AirportOps, FLIGHT_LEGS, roundTrip, Runway, TO_ISLAND, TO_MAINLAND, type FlightState } from './AirportOps.ts';
 
 const GROUND = 0.17;
 type IslandId = 'main_city' | 'contributor_island';
@@ -25,19 +26,22 @@ export const airSpotAt = (p: { x: number; z: number }, reach = 3): AirSpot | nul
   (Object.keys(AIR_SPOTS) as AirSpot[]).find((id) => Math.hypot(p.x - AIR_SPOTS[id].x, p.z - AIR_SPOTS[id].z) < reach) ?? null;
 
 /**
- * KAIRO Airport's aircraft: one parked at gate A, one flying its own round from gate B and the
- * island service, which waits wherever the player is and carries them across.
+ * KAIRO Airport's aircraft: two flying their own rounds from gates A and B, and the island
+ * service at gate C, which waits wherever the player is and carries them across.
  */
 export class Airfield {
   readonly group = new Group();
   readonly runway = new Runway();
   private readonly ops = new AirportOps(FLIGHT_LEGS, true, this.runway);
-  private readonly parked = new Group();
+  private readonly shuttle = new AirportOps(roundTrip(STANDS[0]), true, this.runway);
+  private readonly other = new Group();
   private readonly flyer = new Group();
   private readonly service = new Group();
   private readonly roof = new Group();
   private trip: { to: IslandId; ops: AirportOps } | null = null;
   flight: FlightState | null = null;
+  /** The gate A aircraft. */
+  second: FlightState | null = null;
   /** The passenger's flight while there is one. */
   ride: FlightState | null = null;
   /** True once the player holds a boarding pass. */
@@ -49,7 +53,7 @@ export class Airfield {
   freightWaiting = true;
   /** How many loads have come in, which also says what the latest one is. */
   arrivals = 0;
-  private parkedAtGate = true;
+  private parkedAtGate = [true, true];
   readonly dispatch = new Dispatch();
   private readonly dressing = new AirportDressing();
   private called = '';
@@ -57,11 +61,10 @@ export class Airfield {
 
   constructor() {
     this.group.name = 'Airfield';
-    for (const plane of [this.parked, this.flyer, this.service]) {
+    for (const plane of [this.other, this.flyer, this.service]) {
       plane.rotation.order = 'YXZ';
       this.group.add(plane);
     }
-    this.parked.position.set(STANDS[0], GROUND, STAND_Z);
     this.moor('main_city');
     // The terminal's roof lifts away when the player is under it.
     const { minX, maxX, minZ, maxZ } = TERMINAL;
@@ -126,6 +129,19 @@ export class Airfield {
     return true;
   }
 
+  /** The three flights, for the board. */
+  listings(): Listing[] {
+    const waiting: FlightState = {
+      phase: 'gate', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, gearDown: true, visible: true, held: false, done: false, atGate: null, queued: false,
+    };
+    const island = this.trip?.to === 'main_city' ? 'KAIRO Central' : 'Contributor Island';
+    return [
+      { code: 'KA 101', to: island, gate: 'C', state: this.ride ?? waiting, untilPushback: this.ride ? null : 0, untilParked: this.trip?.ops.untilParked ?? 0 },
+      { code: 'KA 204', to: 'Coast tour', gate: 'B', state: this.flight ?? waiting, untilPushback: this.ops.untilPushback, untilParked: this.ops.untilParked },
+      { code: 'KA 317', to: 'Sea loop', gate: 'A', state: this.second ?? waiting, untilPushback: this.shuttle.untilPushback, untilParked: this.shuttle.untilParked },
+    ];
+  }
+
   /** The next announcement not yet heard, or null. */
   announcement(): string | null {
     return this.calls.shift() ?? null;
@@ -147,10 +163,11 @@ export class Airfield {
     model.traverse((o) => {
       if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
     });
-    for (const plane of [this.parked, this.flyer, this.service]) plane.add(model.clone(true));
+    for (const plane of [this.other, this.flyer, this.service]) plane.add(model.clone(true));
   }
 
-  update(dt: number, person: { x: number; z: number }, intruder: { x: number; z: number } | null = null) {
+  update(dt: number, person: { x: number; z: number }, intruder: { x: number; z: number } | null = null, hour = 12) {
+    this.runway.update(dt);
     this.roof.visible = !(person.x > TERMINAL.minX - 1 && person.x < TERMINAL.maxX + 1 &&
       person.z > TERMINAL.minZ - 1 && person.z < TERMINAL.maxZ + 1);
     this.ride = this.trip?.ops.update(dt) ?? null;
@@ -158,15 +175,21 @@ export class Airfield {
     // The scheduled aircraft gives way to the island service, or to the player on foot.
     this.flight = this.ops.update(dt, this.ride ?? person);
     pose(this.flyer, this.flight);
+    this.second = this.shuttle.update(dt, this.ride ?? person);
+    pose(this.other, this.second);
     const atGate = this.flight.atGate !== null;
-    if (atGate && !this.parkedAtGate) {
-      this.arrivals++;
-      this.freightWaiting = true;
-    }
-    this.parkedAtGate = atGate;
+    // Either scheduled flight coming in brings freight.
+    [this.flight, this.second].forEach((state, i) => {
+      const parked = state.atGate !== null;
+      if (parked && !this.parkedAtGate[i]) {
+        this.arrivals++;
+        this.freightWaiting = true;
+      }
+      this.parkedAtGate[i] = parked;
+    });
     this.dispatch.update(dt, this.flight, intruder);
     // Nothing else moves while the crews are round an aircraft.
-    if (this.dispatch.emergency && atGate) this.runway.claim(this.dispatch);
+    if (this.dispatch.emergency && atGate) this.runway.claim(this.dispatch, true);
     else this.runway.release(this.dispatch);
     const radio = this.dispatch.announcement();
     if (radio) this.calls.push(radio);
@@ -179,7 +202,8 @@ export class Airfield {
       this.called = key;
       if (call) this.calls.push(call(this.trip!.to === 'main_city' ? 'KAIRO Airport' : 'Contributor Island'));
     }
-    this.dressing.update(dt, this.flight, this.ride, this.destination, this.bagWaiting);
+    this.dressing.update(dt, this.flight, this.ride, this.bagWaiting, this.second);
+    this.dressing.showBoard(this.listings().map((flight) => listing(flight, hour)));
     this.dressing.showCrews(this.dispatch.poses, this.dispatch.emergency);
     this.dressing.showFreight(this.freightWaiting);
   }

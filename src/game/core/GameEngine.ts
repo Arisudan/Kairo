@@ -1418,7 +1418,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
     const arrivals = airfield.arrivals;
-    airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null);
+    airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null, clock.timeOfDay);
     // A new load is kept the moment it lands, so a reload neither loses nor repeats one.
     if (airfield.arrivals !== arrivals) save.update({ freight: { arrivals: airfield.arrivals, waiting: true } });
     const flight = airfield.ride;
@@ -1700,6 +1700,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get character() { return charCtrl.gender; },
         get isDriving() { return vehicleCtrl.isDriving; },
         get flight() { return airfield.flight && { ...airfield.flight }; },
+        get flightBoard() { return airfield.listings(); },
         get crews() { return { emergency: airfield.dispatch.emergency, ...structuredClone(airfield.dispatch.poses) }; },
         get signals() { return JUNCTIONS.map((j, i) => ({ id: j.id, state: [...signals.state.subarray(i * 4, i * 4 + 4)] })); },
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },

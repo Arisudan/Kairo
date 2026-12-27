@@ -9,7 +9,8 @@ import {
 import { CARGO_DESK, CAROUSEL, CREW_BASE, DESK, RUNWAY, SECURITY, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
 import type { FlightState } from './AirportOps.ts';
 import type { CrewKind, CrewPose } from './Dispatch.ts';
-import { JOBS, serviceAt, turnaroundStage, type ServiceKind } from './Turnaround.ts';
+import type { Row } from './FlightBoard.ts';
+import { JOBS, serviceAt, type ServiceKind } from './Turnaround.ts';
 
 const GROUND = 0.17;
 
@@ -72,11 +73,6 @@ function serviceVehicle(body: number, length: number, load?: number) {
   return g;
 }
 
-const STATUS: Record<FlightState['phase'], string> = {
-  gate: 'BOARDING', pushback: 'PUSHING BACK', 'taxi-out': 'TAXIING', takeoff: 'DEPARTED',
-  away: 'EN ROUTE', landing: 'LANDING', 'taxi-in': 'ARRIVING',
-};
-
 export class AirportDressing {
   readonly group = new Group();
   /** Hidden with the terminal roof when the player is inside. */
@@ -124,7 +120,7 @@ export class AirportDressing {
       block(this.group, post, x - 9, 1.6, STAND_Z + 17, 0.2, 3, 0.2);
       hang(this.group, board(2.2, 2.2, ['ABC'[i]], '#16323a', '#ffc53d'), x - 9, 3.9, STAND_Z + 17.02);
     });
-    this.departures = board(9, 2.6, ['DEPARTURES']);
+    this.departures = board(11, 3.4, ['DEPARTURES']);
     hang(this.group, this.departures, (DESK.minX + DESK.maxX) / 2, 3.9, DESK.minZ - 2.4);
     // Runway numbers.
     const runwayMid = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
@@ -140,6 +136,7 @@ export class AirportDressing {
       vehicle.rotation.y = turn;
       this.group.add(vehicle);
     };
+    for (const stand of [STANDS[1]!, STANDS[0]!]) {
     const steps = serviceVehicle(0xf0e9d6, 4);
     for (let i = 0; i < 6; i++) block(steps, paint(0xc9ced1), 0, 1.1 + i * 0.35, -1.8 + i * 0.55, 1.4, 0.12, 0.55);
     const baggage = serviceVehicle(0x2c6e7a, 3);
@@ -151,8 +148,11 @@ export class AirportDressing {
     const vehicles: Record<ServiceKind, Group> = {
       steps, baggage, fuel: serviceVehicle(0xf5f5f0, 6, 0xc9ced1), catering: serviceVehicle(0xd96b43, 4, 0xf5f5f0),
     };
-    this.jobs = JOBS.map((job) => ({ job, vehicle: vehicles[job.kind] }));
-    for (const { job, vehicle } of this.jobs) park(vehicle, STANDS[1] + job.home[0], STAND_Z + job.home[1]);
+    for (const job of JOBS) {
+      this.jobs.push({ job, vehicle: vehicles[job.kind], stand });
+      park(vehicles[job.kind], stand + job.home[0], STAND_Z + job.home[1]);
+    }
+    }
     this.addLights();
     // The rescue crews, their station board and their beacons.
     for (const kind of Object.keys(this.crews) as CrewKind[]) {
@@ -185,7 +185,7 @@ export class AirportDressing {
     this.bags.visible = false;
   }
 
-  private jobs: { job: (typeof JOBS)[number]; vehicle: Group }[] = [];
+  private jobs: { job: (typeof JOBS)[number]; vehicle: Group; stand: number }[] = [];
   private readonly approach: MeshBasicMaterial[] = [];
 
   /** Runway edge lights, red at the ends, and the chain that leads an aircraft in from the east. */
@@ -231,23 +231,31 @@ export class AirportDressing {
     this.crates.visible = waiting;
   }
 
-  /** `service` is the passenger flight while there is one; `scheduled` the other aircraft. */
-  update(dt: number, scheduled: FlightState, service: FlightState | null, serviceTo: string | null, bagWaiting: boolean) {
+  showBoard(rows: Row[]) {
+    const lines = ['DEPARTURES', ...rows.map((r) => `${r.time}  ${r.code}  ${r.to}  ${r.gate}  ${r.status}`)];
+    const key = lines.join('|');
+    if (key === this.shown) return;
+    this.shown = key;
+    this.departures.write(lines);
+  }
+
+  /** `service` is the passenger flight while there is one; the others are the scheduled aircraft. */
+  update(dt: number, scheduled: FlightState, service: FlightState | null, bagWaiting: boolean, second: FlightState) {
     this.time += dt;
     // The tug pushes whichever aircraft is leaving its stand, then drives back.
-    const pushing = service?.phase === 'pushback' ? service : scheduled.phase === 'pushback' ? scheduled : null;
+    const pushing = [service, scheduled, second].find((f) => f?.phase === 'pushback' && !f.queued) ?? null;
     if (pushing) {
       this.tug.position.set(pushing.x + Math.sin(pushing.yaw) * 18, GROUND, pushing.z + Math.cos(pushing.yaw) * 18);
       this.tug.rotation.y = pushing.yaw + Math.PI;
     } else this.tug.position.set(STANDS[2] - 7, GROUND, STAND_Z + 20);
-    // Gate B: each vehicle drives up, does its work and backs away.
-    for (const { job, vehicle } of this.jobs) {
-      const pose = serviceAt(job, { x: STANDS[1], z: STAND_Z }, scheduled.atGate);
+    // Gates A and B: each vehicle drives up, does its work and backs away.
+    for (const { job, vehicle, stand } of this.jobs) {
+      const pose = serviceAt(job, { x: stand, z: STAND_Z }, stand === STANDS[1] ? scheduled.atGate : second.atGate);
       vehicle.position.set(pose.x, GROUND, pose.z);
       vehicle.rotation.y = pose.yaw;
     }
     // The approach lights run towards the runway while something is coming in.
-    const landing = scheduled.phase === 'landing' || service?.phase === 'landing';
+    const landing = [service, scheduled, second].some((f) => f?.phase === 'landing' && !f.queued);
     this.approach.forEach((m, i) => m.color.setHex(landing && Math.floor(this.time * 8) % 5 === 4 - i ? 0xffffff : 0x5a5540));
     this.bags.visible = bagWaiting;
     if (bagWaiting) {
@@ -256,13 +264,6 @@ export class AirportDressing {
         bag.position.set(CAROUSEL.x + Math.cos(a) * 3, 0.95, CAROUSEL.z + Math.sin(a) * 1.6);
         bag.rotation.y = -a;
       });
-    }
-    const island = service ? STATUS[serviceTo === 'contributor_island' ? service.phase : 'taxi-in'] : 'CHECK-IN OPEN';
-    const other = scheduled.queued ? 'HOLDING' : scheduled.atGate !== null ? turnaroundStage(scheduled.atGate) : STATUS[scheduled.phase];
-    const key = `${island}|${other}`;
-    if (key !== this.shown) {
-      this.shown = key;
-      this.departures.write(['DEPARTURES', `KA 101  Contributor Island  C  ${island}`, `KA 204  Sightseeing tour  B  ${other}`]);
     }
   }
 }

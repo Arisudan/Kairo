@@ -30,12 +30,12 @@ export type FlightState = {
   queued: boolean;
 };
 
-const gate = STANDS[1];
 const taxi = (TAXIWAY.minZ + TAXIWAY.maxZ) / 2;
 const run = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
 const [west, middle, east] = CONNECTORS.map((c) => (c.minX + c.maxX) / 2);
 
-export const FLIGHT_LEGS: readonly Leg[] = [
+/** A scheduled aircraft's round from the stand at `gate` and back to it. */
+export const roundTrip = (gate: number): readonly Leg[] => [
   { phase: 'gate', seconds: 40 },
   {
     phase: 'pushback',
@@ -66,6 +66,8 @@ export const FLIGHT_LEGS: readonly Leg[] = [
       [gate, taxi + 15, 0, 4], [gate, STAND_Z, 0, 0.8]],
   },
 ];
+
+export const FLIGHT_LEGS = roundTrip(STANDS[1]);
 
 /** The island service: from gate C to the island airstrip. */
 export const TO_ISLAND: readonly Leg[] = [
@@ -130,14 +132,30 @@ export const TO_MAINLAND: readonly Leg[] = [
  */
 export class Runway {
   private holder: object | null = null;
+  /** Who is waiting, in the order they asked. */
+  private queue: object[] = [];
+  /** Seconds to leave clear between one movement and the next: longer in bad weather. */
+  gap = 0;
+  private clear = 0;
 
-  claim(who: object) {
-    this.holder ??= who;
-    return this.holder === who;
+  /** Call until it answers true. `urgent` goes to the head of the queue. */
+  claim(who: object, urgent = false) {
+    if (this.holder === who) return true;
+    if (!this.queue.includes(who)) this.queue[urgent ? 'unshift' : 'push'](who);
+    if (this.holder || this.queue[0] !== who || (this.clear > 0 && !urgent)) return false;
+    this.holder = this.queue.shift()!;
+    return true;
   }
 
   release(who: object) {
-    if (this.holder === who) this.holder = null;
+    this.queue = this.queue.filter((other) => other !== who);
+    if (this.holder !== who) return;
+    this.holder = null;
+    this.clear = this.gap;
+  }
+
+  update(dt: number) {
+    this.clear = Math.max(0, this.clear - dt);
   }
 
   get busy() {
@@ -171,6 +189,33 @@ export class AirportOps {
     this.loop = loop;
   }
 
+  /** Seconds until it next leaves its stand, or null when it is not at one. */
+  get untilPushback(): number | null {
+    const leg = this.legs[this.leg]!;
+    const stood = 'seconds' in leg && this.legs[(this.leg + 1) % this.legs.length]!.phase === 'pushback';
+    return stood ? Math.max(0, leg.seconds - this.waited) : null;
+  }
+
+  /** About how many seconds until it is next parked at its stand. */
+  get untilParked(): number {
+    if (this.untilPushback !== null) return 0;
+    let total = 0;
+    for (let n = 0; n < this.legs.length; n++) {
+      const at = (this.leg + n) % this.legs.length;
+      const leg = this.legs[at]!;
+      if (n > 0 && this.legs[(at + 1) % this.legs.length]!.phase === 'pushback') break;
+      if ('seconds' in leg) {
+        total += leg.seconds - (n === 0 ? this.waited : 0);
+        continue;
+      }
+      for (let i = n === 0 ? this.segment : 0; i < leg.points.length - 1; i++) {
+        const [from, to] = [leg.points[i]!, leg.points[i + 1]!];
+        total += (length(from, to) - (n === 0 && i === this.segment ? this.along : 0)) / ((from[3] + to[3]) / 2);
+      }
+    }
+    return total;
+  }
+
   /** Jumps a one-way flight to its stand. */
   skip() {
     if (this.loop) return;
@@ -194,7 +239,7 @@ export class AirportOps {
     if ('seconds' in leg) {
       this.waited += dt;
       const before = this.legs[(this.leg + this.legs.length - 1) % this.legs.length];
-      const at: Waypoint = 'points' in before ? before.points[before.points.length - 1] : [gate, STAND_Z, 0, 0];
+      const at: Waypoint = 'points' in before ? before.points[before.points.length - 1] : [STANDS[1], STAND_Z, 0, 0];
       // Parked or out of sight, the field is free; lined up on the runway, it is not.
       if (leg.phase === 'away' || at[1] > TAXIWAY.maxZ) this.runway?.release(this);
       const state = this.state(leg.phase, at[0], at[1], at[2], 0, leg.phase !== 'away', false);
