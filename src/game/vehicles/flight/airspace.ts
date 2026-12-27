@@ -18,7 +18,7 @@ const PAVED: Rect[] = [RUNWAY, TAXIWAY, APRON, ...CONNECTORS, AIR_WING.apron, AI
 const holds = (r: Rect, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 
 /** Beyond here a pilot is turned back. */
-export const LIMITS = { minX: -1700, maxX: 1500, minZ: -1650, maxZ: 900, top: 420 };
+export const LIMITS = { minX: -2300, maxX: 2300, minZ: -2000, maxZ: 1300, top: 420 };
 
 export function groundAt(x: number, z: number) {
   if (isOnLand(x, z, 0)) {

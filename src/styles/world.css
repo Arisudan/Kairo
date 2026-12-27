@@ -820,3 +820,5 @@ html:not(.js) .entry-screen { display: none; }
   #w-flight b { font-size: 16px; }
   #w-flight .v-keys { display: none; }
 }
+/* Aboard an aircraft the map's pins and the purse make way for the view and the strip. */
+.in-craft .map-pin, .in-craft #w-game-hud { display: none !important; }

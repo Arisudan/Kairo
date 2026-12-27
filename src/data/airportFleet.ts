@@ -23,6 +23,8 @@ export type WingHandling = {
   wheelbase: number;
   /** Radians, and radians a second. */
   bank: number;
+  /** How many times quicker it turns than its bank would have it. */
+  agile: number;
   rollRate: number;
   pitchRate: number;
   climb: number;
@@ -76,10 +78,10 @@ export type CraftSpec = {
 };
 
 const airliner = (h: Partial<WingHandling> & Pick<WingHandling, 'stall' | 'wheelbase'>): WingHandling => ({
-  kind: 'wing', top: 92, power: 4.4, brakes: 4.2, taxi: 12, bank: 0.6, rollRate: 0.38, pitchRate: 0.13, climb: 0.27, pull: 1.6, spool: 2.6, sink: 5, ...h,
+  kind: 'wing', top: 92, power: 4.4, brakes: 4.2, taxi: 12, bank: 0.6, agile: 1.9, rollRate: 0.38, pitchRate: 0.13, climb: 0.27, pull: 1.6, spool: 2.6, sink: 5, ...h,
 });
 const jet = (h: Partial<WingHandling> & Pick<WingHandling, 'wheelbase'>): WingHandling => ({
-  kind: 'wing', stall: 44, top: 170, power: 11, brakes: 6.5, taxi: 14, bank: 1.25, rollRate: 2.2, pitchRate: 0.62, climb: 1.05, pull: 6, spool: 1, sink: 7, ...h,
+  kind: 'wing', stall: 44, top: 170, power: 11, brakes: 6.5, taxi: 14, bank: 1.25, agile: 1, rollRate: 2.2, pitchRate: 0.62, climb: 1.05, pull: 6, spool: 1, sink: 7, ...h,
 });
 const fuselage = (hw: number, length: number, y0: number, y1: number): Hull => ({ x: 0, z: 0, hw, hl: length / 2, y0, y1 });
 const wings = (z: number, span: number, hl: number, y0: number, y1: number): Hull => ({ x: 0, z, hw: span / 2, hl, y0, y1 });

@@ -114,7 +114,7 @@ export class Instruments {
 }
 
 const TRIM = 0xb9c0c5;
-const CLOTH: Record<string, number> = { a350: 0x7c1f2e, b787: 0x24365f, a320neo: 0x24478f, b737: 0x1c6d75, atr72: 0x33557d };
+const CLOTH: Record<string, number> = { a350: 0x7c1f2e, b787: 0x24365f, a320neo: 0x3b5478, b737: 0x1c6d75, atr72: 0x33557d };
 
 /** A seat facing the nose: cushion, back and head rest. */
 function seat(s: Surfaces, parts: Parts, x: number, floor: number, z: number, cloth: number, wide = 0.46) {
@@ -131,7 +131,7 @@ function seat(s: Surfaces, parts: Parts, x: number, floor: number, z: number, cl
 function airlinerCabin(s: Surfaces, spec: CraftSpec, to: Group) {
   const { r, axis } = spec.body!;
   const eye = spec.passenger!;
-  const floor = spec.door.y;
+  const floor = eye.y - 1.2;
   const parts = new Parts();
   const inner = r - 0.1;
   const wall: Look = { material: s.paint, color: 0xe4e5e2 };
@@ -222,15 +222,15 @@ function deck(s: Surfaces, spec: CraftSpec, live: Instruments, to: Group) {
       parts.box(grey, Math.min(side * 0.42, side * 0.5), Math.max(side * 0.42, side * 0.5), ey - 0.6, ey - 0.3, ez - 0.6, panel + 0.2);
       for (let i = 0; i < 5; i++) parts.box(i % 2 ? look.steel : { material: s.lamp, color: 0x7dffa0 }, side * 0.33 - 0.03, side * 0.33 + 0.03, ey - 0.5, ey - 0.485, ez - 0.2 + i * 0.14, ez - 0.13 + i * 0.14);
     }
-    parts.box(dark, -0.44, 0.44, ey - 0.9, ey - 0.24, panel, panel + 0.12);
-    parts.box(dark, -0.46, 0.46, ey - 0.25, ey - 0.21, panel - 0.12, panel + 0.5);
-    picture(-0.36, 0.36, ey - 0.6, ey - 0.27, panel - 0.004, 0, 1);
+    parts.box(dark, -0.44, 0.44, ey - 0.9, ey - 0.11, panel, panel + 0.12);
+    parts.box(dark, -0.45, 0.45, ey - 0.12, ey - 0.1, panel - 0.03, panel + 0.22);
+    picture(-0.36, 0.36, ey - 0.42, ey - 0.13, panel - 0.004, 0, 1);
     // The head-up glass and its frame, and the canopy's arch.
-    for (const x of [-0.13, 0.13]) parts.strut(look.dark, [x, ey - 0.21, panel + 0.1], [x, ey + 0.05, panel + 0.16], 0.014, 0.03);
-    parts.strut(look.dark, [-0.13, ey + 0.05, panel + 0.16], [0.13, ey + 0.05, panel + 0.16], 0.014, 0.02);
+    for (const x of [-0.13, 0.13]) parts.strut(look.dark, [x, ey - 0.1, panel + 0.1], [x, ey + 0.12, panel + 0.16], 0.01, 0.03);
+    parts.strut(look.dark, [-0.13, ey + 0.12, panel + 0.16], [0.13, ey + 0.12, panel + 0.16], 0.01, 0.02);
     for (let i = 0; i < 12; i++) {
       const p = (k: number): P3 => [Math.cos((k / 12) * Math.PI) * 0.5, ey - 0.3 + Math.sin((k / 12) * Math.PI) * 0.66, panel + 0.28];
-      parts.strut(look.dark, p(i), p(i + 1), 0.045, 0.05);
+      parts.strut(look.dark, p(i), p(i + 1), 0.03, 0.05);
     }
     parts.post(dark, 0, ez + 0.32, ey - 1, ey - 0.62, 0.025, 8);
     parts.box(dark, -0.03, 0.03, ey - 0.64, ey - 0.5, ez + 0.29, ez + 0.35);

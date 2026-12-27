@@ -8,6 +8,7 @@ propellers (turning about their own origin), and Far (a few hundred triangles fo
 import math
 
 import bpy  # first: with the `bpy` module, bmesh comes from it
+from mathutils.bvhtree import BVHTree
 import bmesh
 
 PAINT, METAL, GLASS = 0, 1, 2
@@ -186,6 +187,11 @@ class Craft:
             f.material_index = 0
         bmesh.ops.remove_doubles(joined, verts=joined.verts[:], dist=0.02)
         joined.to_mesh(mesh)
+        # Thinning loses the paint, so each thinned face takes the colour of the skin nearest to it.
+        joined.faces.ensure_lookup_table()
+        paint = joined.loops.layers.float_color.active or joined.loops.layers.float_color["Color"]
+        skin = BVHTree.FromBMesh(joined)
+        colours = [tuple(f.loops[0][paint]) for f in joined.faces]
         joined.free()
         mesh.materials.append(mats[0])
         obj = bpy.data.objects.new("Far", mesh)
@@ -197,6 +203,15 @@ class Craft:
         thinned = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         obj.modifiers.clear()
         obj.data = thinned
+        for old in list(thinned.color_attributes):
+            thinned.color_attributes.remove(old)
+        painted = thinned.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
+        for f in thinned.polygons:
+            nearest = skin.find_nearest(f.center)[2]
+            for loop in f.loop_indices:
+                painted.data[loop].color = colours[nearest]
+        thinned.color_attributes.active_color_index = 0
+        thinned.color_attributes.render_color_index = 0
         for name, place in empties:
             e = bpy.data.objects.new(name, None)
             e.location = place

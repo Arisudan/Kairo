@@ -9,6 +9,8 @@ import { clamp, ease, G, SLICE, step, type Attitude, type Controls, type CraftCo
 
 /** Radians of angle of attack at which the wing gives up. */
 const STALLED = 0.25;
+/** Below this much of the lever the engines only taxi it. */
+export const TAXI_POWER = 0.3;
 /** Metres a second a tug pushes it back. */
 export const PUSHBACK = 2.2;
 /** The undercarriage folds this far up, and comes down again below this. */
@@ -88,7 +90,9 @@ export class AircraftController implements CraftController {
 
   private advance(dt: number, c: Controls, world: Surroundings, heard: Happening[]) {
     const h = this.handling;
-    this.throttle = clamp(this.throttle + c.power * 0.55 * dt, 0, 1);
+    // On the ground the lever moves slowly through its first part, which is for taxiing.
+    const lever = this.onGround && (this.throttle < TAXI_POWER || c.power < 0) && this.v < h.taxi * 1.5 ? 0.16 : 0.5;
+    this.throttle = clamp(this.throttle + c.power * lever * dt, 0, 1);
     if (c.brake && this.onGround) this.throttle = step(this.throttle, 0, 1.2 * dt);
     this.spin = ease(this.spin, this.throttle, 1 / h.spool, dt);
     const before = { ...this.pose };
@@ -114,13 +118,18 @@ export class AircraftController implements CraftController {
     let push = h.power * this.spin * (1 - share * Math.abs(share));
     // Idling engines do not move it: it takes a little power to break away.
     if (this.v < 0.5 && this.spin < 0.06) push = 0;
+    // Taxiing power settles at taxiing speed.
+    // Taxiing it slows for its corners by itself.
+    const corner = h.taxi * (1 - 0.6 * Math.abs(c.turn));
+    const taxiing = this.throttle < TAXI_POWER;
+    if (taxiing) push *= clamp((corner - this.v) / 3, 0, 1);
     const drag = 0.12 + (here.rough ? 1.1 : 0) + 0.0001 * this.v * this.v;
     // Nearly stopped with the power off, holding back calls the tug.
     if (c.power < 0 && this.throttle < 0.01 && this.v < 0.6 && !c.brake) this.v = step(this.v, -PUSHBACK, 0.7 * dt);
     else {
       const slow = drag + (c.brake ? h.brakes : c.power < 0 && this.throttle < 0.02 ? h.brakes * 0.55 : 0);
       this.v += push * dt;
-      this.v = step(this.v, 0, slow * dt);
+      this.v = step(this.v, 0, (slow + (taxiing && this.v > corner && this.v < h.taxi * 1.3 ? 1.6 : 0)) * dt);
     }
     // Turned tightly at a walk and gently at speed, so that it never slides.
     const most = Math.min(1.05, Math.atan((2 * h.wheelbase) / Math.max(1, this.v * this.v)));
@@ -188,7 +197,8 @@ export class AircraftController implements CraftController {
     this.path = clamp(this.path + (G / v) * (load * upright - Math.cos(this.path)) * dt, -1.2, 1.2);
     // Leaning turns it; the rudder swings the nose and brings the path round after it.
     this.slip = ease(this.slip, -c.slide * 0.14, 2, dt);
-    this.track += (-(G * load * Math.sin(p.roll)) / (v * Math.max(0.3, Math.cos(this.path))) + this.slip * 0.5) * dt;
+    // The world is small, so an airliner comes round quicker than its bank alone would bring it.
+    this.track += (-(h.agile * G * load * Math.sin(p.roll)) / (v * Math.max(0.3, Math.cos(this.path))) + this.slip * 0.5) * dt;
     const share = this.v / h.top;
     const drag = h.power * share * share + (0.35 * load * load) / Math.max(0.3, carry) + (this.gear ? 0.25 : 0) + (c.brake ? h.brakes * 0.45 : 0);
     this.v = Math.max(5, this.v + (h.power * this.spin - drag - G * Math.sin(this.path) * 0.8) * dt);

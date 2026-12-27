@@ -101,6 +101,7 @@ import { fade, VehiclePanel } from '../ui/VehiclePanel.ts';
 import { Fleet, type Action } from '../vehicles/Fleet.ts';
 import { FleetScene } from '../vehicles/FleetScene.ts';
 import { Airspace, groundAt, type Block } from '../vehicles/flight/airspace.ts';
+import { TAXI_POWER } from '../vehicles/flight/AircraftController.ts';
 import { HANDS_OFF, type Controls } from '../vehicles/flight/pilot.ts';
 import { EnvironmentManager } from '../world/EnvironmentManager';
 import { batchStaticCityMeshes } from '../world/StaticMeshBatcher';
@@ -618,7 +619,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
   });
   /** What is at hand to board: a craft, or one of the airport's own vehicles. */
-  function vehicleAtHand() {
+  type AtHand = { craft: (typeof fleet.crafts)[number]; inside: boolean } | { car: (typeof trafficMgr.cars)[number] };
+  function vehicleAtHand(): AtHand | null {
     if (camMgr.currentMode !== 'adventure' || charCtrl.ragdollState !== 'inactive') return null;
     if (vehicleCtrl.isDriving) return vehicleCtrl.activeCar!.airside ? { car: vehicleCtrl.activeCar! } : null;
     if (aboard()) return fleet.seated ? { craft: fleet.craft!, inside: false } : null;
@@ -895,7 +897,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   // The mouse steers the view only while the game holds it, and a browser grants that on a click.
   const lookHint = document.createElement('div');
   lookHint.textContent = 'Click to look with the mouse. Esc frees it.';
-  lookHint.style.cssText = 'position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:20;background:#16323acc;color:#fff;'
+  lookHint.style.cssText = 'position:fixed;left:50%;top:118px;transform:translateX(-50%);z-index:20;background:#16323acc;color:#fff;'
     + 'border-radius:99px;padding:6px 14px;font:600 13px system-ui,sans-serif;pointer-events:none';
   document.body.append(lookHint);
   // Declared before the first look hint, which runs at once when a save opens in Adventure Mode.
@@ -1844,16 +1846,19 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
     fleetScene.update(dt, camMgr.activeCamera.position, camMgr.craft.inside ? camMgr.craft.name : null, trafficMgr);
     fleetScene.solid(physWorld);
+    document.documentElement.classList.toggle('in-craft', fleet.seated && camMgr.currentMode === 'adventure');
     const flown = fleet.piloting ? fleet.craft! : null;
     const heli = flown?.spec.category === 'helicopter';
     vehiclePanel.fly(flown && camMgr.currentMode === 'adventure' ? {
       name: flown.spec.name, speed: flown.speed, height: Math.max(0, flown.pose.y - groundAt(flown.pose.x, flown.pose.z).y),
       heading: (((180 - (flown.pose.yaw * 180) / Math.PI) % 360) + 360) % 360, power: heli ? flown.spin : flown.control.throttle, rise: flown.control.rise,
-      view: VIEW_NAMES[camMgr.craft.name ?? 'chase'], helicopter: heli, note: heli && flown.spin < 0.95 && !flown.airborne ? 'Hold ↑ to start the rotor' : '',
+      view: VIEW_NAMES[camMgr.craft.name ?? 'chase'], helicopter: heli, note: heli ? (flown.airborne || flown.spin > 0.95 ? '' : fleet.roofed ? 'Hold W to be towed out of the hangar, clear of the roof' : 'Hold ↑ to start the rotor')
+        : flown.airborne ? '' : flown.control.throttle < 0.02 ? '' : flown.control.throttle < TAXI_POWER ? 'Taxi power' : 'Take-off power',
       keys: heli ? 'W S forward, back · A D turn · ↑ ↓ up, down · ← → sideways'
         : flown.airborne ? 'W S power · A D bank · ↑ ↓ climb, dive · ← → rudder · Space air brake' : 'W power · S slow, then push back · A D steer · Space brake · ↑ lift off',
     } : null);
     charCtrl.setBodyHidden(airfield.flying || railway.riding || (fleet.seated && (camMgr.craft.inside || fleet.craft!.spec.category === 'commercial')) || camMgr.isAtEyes(needsThirdPerson));
+    envMgr.eyeHeight = camMgr.craft.active ? camMgr.activeCamera.position.y : 0;
     envMgr.update(dt, t, clock, lookPt);
     // The dome goes with the eye; from above, in Town View, there is no sky to see.
     sky.visible = camMgr.currentMode === 'adventure';
@@ -2127,7 +2132,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get playerYaw() { return charCtrl.yaw; },
         get playerClip() { return charCtrl.getCurrentClipName(); },
         get partnerPos() { return charCtrl.getPartnerTransform().position; },
-        get cars() { return trafficMgr.cars.map((c) => ({ id: c.id, pos: [Number(c.position.x.toFixed(2)), Number(c.position.z.toFixed(2))], footprint: footprintOf(c), wheelSpin: c.wheels[0].rotation.x })); },
+        get cars() { return trafficMgr.cars.map((c) => ({ id: c.id, pos: [Number(c.position.x.toFixed(2)), Number(c.position.z.toFixed(2))], footprint: footprintOf(c), wheelSpin: c.wheels[0]?.rotation.x ?? 0 })); },
         get npcs() { return npcMgr.getAll().map((n) => ({
           id: n.def.id,
           name: n.def.name,

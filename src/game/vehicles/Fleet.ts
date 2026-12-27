@@ -34,6 +34,8 @@ export class Craft {
   gear = true;
   speed = 0;
   airborne = false;
+  /** Seconds it has stood about somewhere it cannot stay. */
+  left = 0;
 
   constructor(spec: CraftSpec) {
     this.spec = spec;
@@ -167,6 +169,14 @@ export class Fleet {
     if (c.airborne) return 'airborne';
     if (c.moving || c.travel) return 'moving';
     return this.craft === c ? 'occupied' : 'parked';
+  }
+
+  /** A helicopter under the hangar's roof, or too near it, which has to be towed out before its rotor turns. */
+  get roofed() {
+    const c = this.craft;
+    if (!c || c.spec.category !== 'helicopter' || c.airborne) return false;
+    const { building: b } = HELIPORT;
+    return c.pose.x > b.minX - 9 && c.pose.x < b.maxX + 9 && c.pose.z > b.minZ - 11;
   }
 
   /** The seat the player is in, or has just walked to, and which way they face. */
@@ -364,9 +374,22 @@ export class Fleet {
         c.control.update(dt, HANDS_OFF, { ground: groundAt, hits: () => false });
         c.follow();
       }
+      this.tow(dt, c, person);
       const wanted = !c.moving && !c.travel && !(c === this.craft && this.role === 'pilot') && (c.spec.category !== 'helicopter' || c.spin < 0.5);
       c.steps = clamp(c.steps + (wanted ? dt : -dt) / 1.6, 0, 1);
     }
+  }
+
+  /** Ground crew bring back what a pilot has walked away from, so that nothing blocks the runway for good. */
+  private tow(dt: number, c: Craft, person: Place) {
+    const { x, z } = c.pose;
+    const allowed = c === this.craft || c.travel || c.moving || c.home || this.trip(c) !== null;
+    c.left = allowed ? 0 : c.left + dt;
+    if (allowed || c.left < 45 || Math.hypot(person.x - x, person.z - z) < 90) return;
+    c.left = 0;
+    this.runway.release(c);
+    c.send(c.spec.home);
+    this.host.say(`Ground crew have towed the ${c.spec.name} back to ${c.spec.stand}.`);
   }
 
   private stride(dt: number) {
@@ -421,6 +444,8 @@ export class Fleet {
   }
 
   private fly(dt: number, c: Craft, controls: Controls) {
+    // It stays where it came to grief until the picture has gone dark.
+    if (this.lost) return;
     const { pose } = c.control;
     let hands = controls;
     // Turned back at the edge of the world, and held under its ceiling.
@@ -435,6 +460,7 @@ export class Fleet {
         this.host.say('Tower: you are leaving KAIRO airspace. Turning you back.');
       }
     }
+    if (this.roofed) hands = { ...hands, climb: 0 };
     if (pose.y > LIMITS.top) hands = { ...hands, climb: Math.min(hands.climb, -0.4) };
     const { spec } = c;
     const happened = c.control.update(dt, hands, { ground: groundAt, hits: (at) => this.space.hits(spec, at) });
@@ -483,6 +509,8 @@ export class Fleet {
   private carry(dt: number, c: Craft) {
     const { ops } = c.travel!;
     const { pose } = c;
+    // It waits for a door that is still running back.
+    if (this.doors.some((d) => d.open < 0.95 && Math.abs(pose.x - d.x) < d.half && Math.abs(pose.z - d.z) < c.spec.length / 2 + 5 && !c.airborne)) return;
     let done: boolean;
     if (ops instanceof HeliRoute) {
       ops.update(dt);

@@ -40,6 +40,8 @@ export class EnvironmentManager {
   private trees: Group[] = [];
   private streetLights: Mesh[] = [];
   private fog: FogExp2;
+  /** How high the camera is, in metres. */
+  eyeHeight = 0;
 
   private readonly skyMorning = new Color('#b8d9dc');
   private readonly skyNoon = new Color('#8ec6cc');
@@ -176,6 +178,8 @@ export class EnvironmentManager {
     this.scene.background = this.curSky;
     this.fog.color.copy(this.curSky);
     this.fog.density = this.weather === 'fog' ? 0.014 : this.weather === 'rain' ? 0.007 : 0.0025 - 0.0012 * open;
+    // From the air the haze lies below, and the whole coast is seen.
+    this.fog.density /= 1 + Math.max(0, this.eyeHeight - 15) / 45;
 
     const dayLight = clock.isNight ? 0.32 : this.weather === 'rain' ? 0.65 : 1.0;
     this.sun.color.lerpColors(this.sunTown, this.sunAirfield, open);

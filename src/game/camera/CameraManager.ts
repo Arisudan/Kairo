@@ -343,6 +343,12 @@ export class CameraManager {
       return this.isoTarget;
     }
 
+    // A pilot sees further than someone in the street.
+    const far = this.craft.active && this.persp.position.y > 30 ? 2600 : 900;
+    if (this.persp.far !== far) {
+      this.persp.far = far;
+      this.persp.updateProjectionMatrix();
+    }
     const watched = this.craft.update(dt, this.persp, (pivot, dir, right, length) => this.clearance(pivot, dir, right, length, colliders));
     if (watched) {
       this.tpLookAt.copy(watched);
