@@ -184,7 +184,7 @@ export class Airfield {
 
   update(dt: number, person: { x: number; z: number }, intruder: { x: number; z: number } | null = null, hour = 12, weather: WeatherKind = 'sunny') {
     const gap = GAPS[weather] ?? 0;
-    if (gap && !this.runway.gap) this.calls.push(`Poor visibility (${weather}): flights are spaced further apart. Expect delays.`);
+    if (gap && gap !== this.runway.gap) this.calls.push(`Poor visibility (${weather}): flights are spaced further apart. Expect delays.`);
     this.runway.gap = gap;
     this.runway.update(dt);
     this.roof.visible = !(person.x > TERMINAL.minX - 1 && person.x < TERMINAL.maxX + 1 &&
