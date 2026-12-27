@@ -24,6 +24,10 @@ export type FlightState = {
   held: boolean;
   /** A one-way flight has reached its stand. */
   done: boolean;
+  /** Seconds the aircraft has stood at its gate, or null when it is not at one. */
+  atGate: number | null;
+  /** Waiting for the runway to be free. */
+  queued: boolean;
 };
 
 const gate = STANDS[1];
@@ -120,6 +124,30 @@ export const TO_MAINLAND: readonly Leg[] = [
   },
 ];
 
+/**
+ * Ground control: one aircraft at a time moves on the mainland field, from leaving its stand until
+ * it is airborne and gone, and from landing until it is parked. Their routes cross on the taxiway.
+ */
+export class Runway {
+  private holder: object | null = null;
+
+  claim(who: object) {
+    this.holder ??= who;
+    return this.holder === who;
+  }
+
+  release(who: object) {
+    if (this.holder === who) this.holder = null;
+  }
+
+  get busy() {
+    return this.holder !== null;
+  }
+}
+
+/** True for a part of a flight made on, or bound for, the mainland field. */
+const onField = (leg: Leg) => 'points' in leg && leg.points.some((p) => p[1] <= STAND_Z);
+
 const length = (a: Waypoint, b: Waypoint) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 /** An aircraft on the ground stops short of anyone this far ahead of its middle. */
 const LOOK_AHEAD = 30;
@@ -134,8 +162,11 @@ export class AirportOps {
   private readonly legs: readonly Leg[];
   private readonly loop: boolean;
 
+  private readonly runway: Runway | null;
+
   /** `loop` false flies the legs once and then reports `done`. */
-  constructor(legs: readonly Leg[] = FLIGHT_LEGS, loop = true) {
+  constructor(legs: readonly Leg[] = FLIGHT_LEGS, loop = true, runway: Runway | null = null) {
+    this.runway = runway;
     this.legs = legs;
     this.loop = loop;
   }
@@ -143,6 +174,7 @@ export class AirportOps {
   /** Jumps a one-way flight to its stand. */
   skip() {
     if (this.loop) return;
+    this.runway?.release(this);
     this.leg = this.legs.length - 1;
     const last = this.legs[this.leg];
     if (!('points' in last)) return;
@@ -155,6 +187,7 @@ export class AirportOps {
   update(dt: number, person?: { x: number; z: number }): FlightState {
     const leg = this.legs[this.leg];
     if (this.done) {
+      this.runway?.release(this);
       const end = (leg as Extract<Leg, { points: Waypoint[] }>).points.at(-1)!;
       return this.state(leg.phase, end[0], end[1], 0, 0, true, false);
     }
@@ -162,9 +195,17 @@ export class AirportOps {
       this.waited += dt;
       const before = this.legs[(this.leg + this.legs.length - 1) % this.legs.length];
       const at: Waypoint = 'points' in before ? before.points[before.points.length - 1] : [gate, STAND_Z, 0, 0];
+      // Parked or out of sight, the field is free; lined up on the runway, it is not.
+      if (leg.phase === 'away' || at[1] > TAXIWAY.maxZ) this.runway?.release(this);
       const state = this.state(leg.phase, at[0], at[1], at[2], 0, leg.phase !== 'away', false);
       if (this.waited >= leg.seconds) this.next();
       return state;
+    }
+
+    let queued = false;
+    if (this.runway) {
+      if (onField(leg)) queued = !this.runway.claim(this);
+      else this.runway.release(this);
     }
 
     const a = leg.points[this.segment];
@@ -177,6 +218,11 @@ export class AirportOps {
     const heading = Math.atan2(b[0] - a[0], b[1] - a[1]) + (leg.reverse ? Math.PI : 0);
     const turn = Math.atan2(Math.sin(heading - this.yaw), Math.cos(heading - this.yaw));
     this.yaw += turn * (1 - Math.exp(-4 * dt));
+
+    // Waiting its turn: on the ground where it is, or still out of sight if not yet arrived.
+    if (queued && this.segment === 0 && this.along === 0) {
+      return { ...this.state(leg.phase, x, z, y, 0, leg.phase !== 'landing', true), queued };
+    }
 
     let held = false;
     if (person && y < 1) {
@@ -215,6 +261,7 @@ export class AirportOps {
   }
 
   private state(phase: FlightPhase, x: number, z: number, y: number, pitch: number, visible: boolean, held: boolean): FlightState {
-    return { phase, x, y, z, yaw: this.yaw, pitch, gearDown: y < 14, visible, held, done: this.done };
+    const atGate = phase === 'gate' && y === 0 && z > TAXIWAY.maxZ ? this.waited : null;
+    return { phase, x, y, z, yaw: this.yaw, pitch, gearDown: y < 14, visible, held, done: this.done, atGate, queued: false };
   }
 }

@@ -55,6 +55,8 @@ export const BRIDGE: Land[] = [
   { minX: 170, maxX: 347.4, minZ: -48.25, maxZ: -38.05 },
   { minX: 337.2, maxX: 347.4, minZ: -38.05, maxZ: 95.4 },
   { minX: 347.4, maxX: 373.2, minZ: 85.2, maxZ: 95.4 },
+  // The island railway platform, beside the bridge.
+  { minX: 327.2, maxX: 337.2, minZ: 22, maxZ: 80 },
 ];
 /**
  * Deck filled in on the inside of the two bends out at sea, where the outer lanes' arcs

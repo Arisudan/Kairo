@@ -57,3 +57,30 @@ and a scheduled aircraft flying its round (`data/airportPlan.ts`, `transport/Air
 terminal (check-in, security, gate C, passengers) and a flight to an airstrip on Contributor Island and back, four-lane main road with signalled junctions (`traffic/`),
 a road bridge to the island, a village district and licensed props, 4A-4C buildings, 5 transport, 6 greenery, 7 crowds, 8 beach,
 9 characters, 10 polish, 11 Mathikettan Solai. Not audited against the code yet.
+
+## Rail network, 26 December 2026
+
+- `data/railPlan.ts` + `transport/RailSim.ts` + `transport/Railway.ts`: three long-distance platforms at KAIRO Central
+  (West Line into the tunnel, Island Express and Island Local over the sea, one at a time on the shared block),
+  an elevated double-track metro with six stops and four trains, and an interlocked level crossing.
+- Trains are built in code. The linked metro, bench and commuter-train models are not licensed for reuse.
+
+## Crowd, airport operations and backdrop, 26 December 2026
+
+- `crowd/`: about 260 townspeople simulated in a worker with daily routines, reserved workplaces, signal and
+  level-crossing waits and vehicle reactions; drawn with instanced meshes. `data/crowdPlan.ts` places them.
+- Airport: turnaround vehicles at gate B, one aircraft at a time on the runway, runway and approach lights, and
+  security that escorts trespassers off the runway side.
+- Backdrop: shader waves, a noise cloud dome with a sun glow, and instanced grass.
+- Left out for cost: screen-space reflections, ray-marched vapour and volumetrics, anamorphic flare.
+- Open: airport cargo contracts, emergency dispatch, taxiway reservation; delivery runs are in PR #141.
+
+## Airport ground operations, 27 December 2026
+
+- Ground control: one aircraft at a time moves on the mainland field. Before this, the two could drive through
+  each other on the taxiway.
+- `transport/Dispatch.ts`: fire and ambulance for every third arrival, a security car for trespassers.
+- Air cargo: each scheduled arrival brings one load to the desk on the forecourt, delivered through the existing
+  delivery system.
+- Smoke test on the laptop: cold start about 13.6 s (limit 8 s) and the blocked-walk notice does not appear, both
+  equally on the commit before this work. All other checks pass with those two bypassed.

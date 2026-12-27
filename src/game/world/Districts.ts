@@ -252,13 +252,6 @@ function viewpoint(kit: Kit) {
 
 function railway(kit: Kit) {
   ground(kit, RAILWAY_LAND, 0xbfb8a8);
-  // Track bed, sleepers and rails run the width of the mainland.
-  kit.flat(0x6f6a61, { minX: -113, maxX: 168, minZ: -115, maxZ: -109 }, 0.17);
-  for (let x = -112; x < 168; x += 1.2) {
-    if (x > -43 && x < -31) continue; // the level crossing is flush
-    kit.box(0x5a4330, x, x + 0.35, 0.17, 0.21, -113.6, -110.4);
-  }
-  for (const z of [-112.9, -111.1]) kit.box(0x55595e, -113, 168, 0.19, 0.27, z - 0.06, z + 0.06);
   // Platform with its safety line and canopy.
   kit.flat(0xd8cfc0, { minX: -16, maxX: 56, minZ: -108.4, maxZ: -101 }, 0.19);
   kit.box(0xe6b832, -16, 56, 0.19, 0.2, -108.2, -107.8);
@@ -273,23 +266,7 @@ function railway(kit: Kit) {
   // Clock tower.
   kit.building('BLD_StationClock', 0xc98d54, 0x8a3b2a, 32, 37, -92, -87, 4);
   kit.add(0xf5f1e6, new CylinderGeometry(1.4, 1.4, 0.15, 20).rotateX(Math.PI / 2).translate(34.5, 11.6, -87));
-  // Train: a locomotive and three carriages standing at the platform.
-  for (let i = 0; i < 4; i++) {
-    const x = -6 + i * 13;
-    const body = i === 3 ? 0xc4452f : 0x2c6e7a;
-    kit.box(0x2b2f33, x, x + 12, 0.35, 0.8, -113.3, -110.7);
-    kit.box(body, x, x + 12, 0.8, 3.4, -113.4, -110.6);
-    kit.box(0xf0e9d6, x + 0.2, x + 11.8, 3.4, 3.65, -113.2, -110.8);
-    for (let w = 1; w < 11; w += 2.4) kit.box(0x35586b, x + w, x + w + 1.4, 1.9, 2.8, -113.46, -110.54);
-    kit.solid('PROP_Train', x, x + 12, -113.4, -110.6, 3.6);
-  }
-  // Level crossing barriers, raised.
-  for (const x of [-43.1, -31.2]) {
-    for (const z of [-116.5, -107.5]) {
-      kit.post(0x33373d, x, z, GROUND, 1.3, 0.14);
-      kit.box(0xc4452f, x - 0.08, x + 0.08, 1.3, 4.6, z - 0.08, z + 0.08);
-    }
-  }
+  // The tracks, trains, barriers and other platforms are built by `transport/Railway.ts`.
 }
 
 function airfield(kit: Kit) {
