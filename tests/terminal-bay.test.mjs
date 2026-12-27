@@ -55,6 +55,7 @@ test('the bridge cab meets the model door and draws back when the aircraft is aw
   assert.ok(Math.abs(plan.BRIDGE_C.door.floor - door.min.y) < 0.1, 'cab floor is not at the sill');
   for (let i = 0; i < 80; i++) bay.update(0.05, false, 12);
   assert.ok(reachOf(bay).min.x > door.max.x + 0.4, 'did not retract');
+  assert.ok(reachOf(bay).min.y > 2, 'a part that touches the ground moves away from its collision box');
   assert.ok(bay.head.position.length() <= RETRACT + 1e-6);
   for (let i = 0; i < 80; i++) bay.update(0.05, true, 12);
   assert.ok(bay.head.position.length() < 1e-6, 'did not dock again');

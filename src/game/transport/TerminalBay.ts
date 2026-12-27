@@ -489,15 +489,16 @@ export class TerminalBay {
     const mid = start.clone().lerp(end, 0.62);
     tunnel(fixed, start.clone().lerp(end, 0.08), mid, 2.6, 2.7);
     tunnel(moving, start.clone().lerp(end, 0.45), end, 2.3, 2.45);
-    // Drive column: two legs, a cross-beam and a wheeled bogie.
+    // Drive column: two legs, a cross-beam and a wheeled bogie. It stays put, as its collision box does,
+    // while the tunnel above slides back.
     const beneath = start.y + ((end.y - start.y) * (start.z - drive.z)) / (start.z - end.z) - 0.25;
     for (const dx of [-0.85, 0.85]) {
-      moving.post(m.steel, drive.x + dx, drive.z, 0.7, beneath, 0.16);
-      moving.add(m.rubber, new CylinderGeometry(0.55, 0.55, 0.42, 16).rotateZ(Math.PI / 2).translate(drive.x + dx * 1.15, 0.72, drive.z));
-      moving.add(m.frame, new CylinderGeometry(0.2, 0.2, 0.46, 10).rotateZ(Math.PI / 2).translate(drive.x + dx * 1.15, 0.72, drive.z));
+      fixed.post(m.steel, drive.x + dx, drive.z, 0.7, beneath, 0.16);
+      fixed.add(m.rubber, new CylinderGeometry(0.55, 0.55, 0.42, 16).rotateZ(Math.PI / 2).translate(drive.x + dx * 1.15, 0.72, drive.z));
+      fixed.add(m.frame, new CylinderGeometry(0.2, 0.2, 0.46, 10).rotateZ(Math.PI / 2).translate(drive.x + dx * 1.15, 0.72, drive.z));
     }
-    moving.box(m.yellow, drive.x - 1.1, drive.x + 1.1, 0.62, 0.95, drive.z - 0.22, drive.z + 0.22);
-    moving.box(m.steel, drive.x - 1.1, drive.x + 1.1, beneath - 0.25, beneath, drive.z - 0.2, drive.z + 0.2);
+    fixed.box(m.yellow, drive.x - 1.1, drive.x + 1.1, 0.62, 0.95, drive.z - 0.22, drive.z + 0.22);
+    fixed.box(m.steel, drive.x - 1.1, drive.x + 1.1, beneath - 0.25, beneath, drive.z - 0.2, drive.z + 0.2);
     // Cab against the door, and the folded bellows that seal to the fuselage.
     const skin = door.x;
     moving.box(m.steel, skin + 0.45, skin + 2.3, door.floor - 0.24, door.floor, door.z - 1.35, door.z + 1.35);
