@@ -17,6 +17,10 @@ export type DrivingInput = {
 export class VehicleController {
   activeCar: TrafficCar | null = null;
   private speed = 0;
+  /** Metres a second, negative in reverse. */
+  get forwardSpeed() {
+    return this.speed;
+  }
 
   constructor(private readonly bus: EventBus) {}
 

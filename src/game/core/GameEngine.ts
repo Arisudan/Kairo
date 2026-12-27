@@ -399,6 +399,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   // Restore saved mode
   const setMode = (mode: GameMode) => {
     camMgr.setMode(mode, charCtrl.position);
+    if (mode === 'town' && document.pointerLockElement) document.exitPointerLock();
     document.documentElement.classList.toggle('adventure-on', mode === 'adventure');
     $('w-mode-town')?.classList.toggle('active', mode === 'town');
     $('w-mode-adv')?.classList.toggle('active', mode === 'adventure');
@@ -612,6 +613,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (document.pointerLockElement === canvas) return; // the mouse is already steering the view
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     downPos = { x: e.clientX, y: e.clientY };
     moved = false;
@@ -651,6 +653,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (pointers.size < 2) lastPinchDist = 0;
     if (pointers.size === 0) canvas.style.cursor = 'grab';
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+
+    // A click in Adventure Mode takes hold of the mouse; Esc lets go of it.
+    if (!moved && e.type === 'pointerup' && e.pointerType === 'mouse' && camMgr.currentMode === 'adventure') {
+      // Refused in some browsers and in automation: dragging still turns the view.
+      void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
+    }
 
     // Point-and-click in Town View: check NPC pick first, then walkable ground
     if (!moved && camMgr.currentMode === 'town' && pointers.size === 0) {
@@ -703,6 +711,21 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+
+  addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement !== canvas) return;
+    // Finer than a drag: the whole desk is there to move the mouse on.
+    camMgr.orbitThirdPerson(e.movementX * 0.4, e.movementY * 0.4);
+  });
+  // Hold the right button to aim.
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 2 && camMgr.currentMode === 'adventure') camMgr.aiming = true;
+  });
+  addEventListener('mouseup', (e) => {
+    if (e.button === 2) camMgr.aiming = false;
+  });
+  addEventListener('blur', () => (camMgr.aiming = false));
 
   canvas.addEventListener(
     'wheel',
@@ -1523,6 +1546,15 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
     camMgr.setRide(inAir ?? (railway.riding ? { ...railway.seat, reach: 1.4 } : ride && !ride.finished ? ride.vehicle : null));
     const needsThirdPerson = vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive';
+    camMgr.drivingSpeed = vehicleCtrl.isDriving ? vehicleCtrl.forwardSpeed : 0;
+    camMgr.lookBehind = keys.has('KeyB');
+    camMgr.vehicles = camMgr.currentMode !== 'adventure' || vehicleCtrl.isDriving ? [] : trafficMgr.cars
+      .filter((c) => Math.hypot(c.position.x - charCtrl.position.x, c.position.z - charCtrl.position.z) < 30)
+      .map((c) => ({ ...footprintOf(c), height: VEHICLES[c.kind].halfExtents[1] * 2 }));
+    // Give the pointer back when a card or the map comes up to be clicked.
+    if (document.pointerLockElement && (worldMap.isOpen || $('w-card')?.classList.contains('on'))) document.exitPointerLock();
+    // Aiming turns the explorer to face the way the camera looks.
+    if (camMgr.aiming && !needsThirdPerson && !aboard()) charCtrl.yaw = camMgr.lookHeading;
     const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders, needsThirdPerson);
     streamWorld();
     charCtrl.setBodyHidden(airfield.flying || railway.riding || camMgr.isAtEyes(needsThirdPerson));
