@@ -18,7 +18,7 @@ angles are similar, not matched, and no score is given.
 | Aerial | One long roof in flowing waves with skylights; bridges at every gate; dense taxi markings | A single flat teal rectangle; six bridges and aircraft are in place | Large; the layout is right, the building is not |
 | Departure hall | Vaulted ceiling with light strips, polished floor, trees, flight screens, rows of seats | Bare floor, no ceiling, scattered benches | Very large |
 | Jet bridge | Glass sides in metal frames, ribbed joints, a hood at the door | Solid box with a painted band | Very large; mostly closed at gate C by PR #157 |
-| Runway | Number, threshold bars, touchdown marks, edge and centre lights, worn asphalt, hills | Edge lines, dashed centre line, small lights | Large, and the cheapest to close |
+| Runway | Number, threshold bars, touchdown marks, edge and centre lights, worn asphalt, hills | 09 and 27, threshold bars and one touchdown pair, but small numbers on a visible panel and bars off centre; small lights | Large, and the cheapest to close |
 
 ## The gate C bay (PR #157) against the reference
 
@@ -43,9 +43,10 @@ number of bays, so that it can be instanced.
 ## What this changes in the plan
 
 - **Before Stage B:** a second pass on the one bay, for the roof, columns and glass.
-- **Move forward:** runway number, threshold and touchdown marks. They are flat markings, cheap, and
-  independent of the terminal. The runway lies east to west, so 09 and 27 are the right numbers, and
-  the reference shows 27.
+- **Move forward:** proper runway numbers, threshold and touchdown marks. They are flat markings,
+  cheap, and independent of the terminal. Done in PR #158. **Correction:** an earlier version of this
+  page, and gap 10 of the audit, said these were missing. They were there but poorly drawn; the
+  audit's picture was taken from the middle of the runway.
 - **Add to Stage B or later:** the landside canopy, the airport name on the facade, kerb planting, and
   a tower shaped like the reference's. The audit gave these little weight.
 - **Unchanged:** aircraft, vehicles and people as stages C to E; sky and lighting as stage F.
