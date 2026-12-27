@@ -32,6 +32,7 @@ import {
   CAR_PARK,
   PARKED_STANDS,
 } from '../../data/airportPlan.ts';
+import { holdLines, runwayNumbers, runwayPaint } from './runwayMarkings.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
 import { PARKED_BIKES, TREES } from '../../data/sceneryPlan.ts';
 import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportManager.ts';
@@ -287,22 +288,13 @@ function railway(kit: Kit) {
 }
 
 function airfield(kit: Kit) {
-  const white = 0xf0e9d6, yellow = 0xe6b832, tar = 0x3c3f44, concrete = 0x9a9ca0;
+  const white = 0xf4f4f0, yellow = 0xe6b832, tar = 0x3c3f44, concrete = 0x9a9ca0;
   kit.flat(tar, RUNWAY, 0.18);
   kit.flat(concrete, TAXIWAY, 0.17);
   for (const link of CONNECTORS) kit.flat(concrete, link, 0.172);
   kit.flat(concrete, APRON, 0.168);
-  const mid = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
-  // Centre line, edge lines, the bars at each threshold and the touchdown zones.
-  for (let x = RUNWAY.minX + 45; x < RUNWAY.maxX - 45; x += 24) kit.box(white, x, x + 12, 0.18, 0.19, mid - 0.45, mid + 0.45);
-  for (const z of [RUNWAY.minZ + 1, RUNWAY.maxZ - 1.6]) kit.box(white, RUNWAY.minX + 2, RUNWAY.maxX - 2, 0.18, 0.19, z, z + 0.6);
-  for (let z = RUNWAY.minZ + 3; z < RUNWAY.maxZ - 3; z += 3) {
-    kit.box(white, RUNWAY.minX + 5, RUNWAY.minX + 25, 0.18, 0.19, z, z + 1.5);
-    kit.box(white, RUNWAY.maxX - 25, RUNWAY.maxX - 5, 0.18, 0.19, z, z + 1.5);
-  }
-  for (const x of [RUNWAY.minX + 70, RUNWAY.maxX - 90]) {
-    for (const side of [-7, 4]) kit.box(white, x, x + 20, 0.18, 0.19, mid + side, mid + side + 3);
-  }
+  for (const p of runwayPaint(RUNWAY)) kit.box(white, p.minX, p.maxX, 0.18, 0.2, p.minZ, p.maxZ);
+  for (const number of runwayNumbers(RUNWAY, 0.2)) kit.add(white, number.geometry);
   // Lights down both edges, with coloured ones at the ends.
   for (let x = RUNWAY.minX; x <= RUNWAY.maxX; x += 25) {
     const color = x === RUNWAY.minX ? 0xc4452f : x + 25 > RUNWAY.maxX ? 0x4fbf6a : 0xffe6a8;
@@ -313,7 +305,9 @@ function airfield(kit: Kit) {
   kit.box(yellow, TAXIWAY.minX + 2, TAXIWAY.maxX - 2, 0.17, 0.182, lane - 0.2, lane + 0.2);
   for (const link of CONNECTORS) {
     const x = (link.minX + link.maxX) / 2;
-    kit.box(yellow, x - 0.2, x + 0.2, 0.17, 0.184, mid, lane);
+    // The guide line stops at the runway's own paint.
+    kit.box(yellow, x - 0.2, x + 0.2, 0.17, 0.184, RUNWAY.maxZ, lane);
+    for (const p of holdLines(link, RUNWAY.maxZ)) kit.box(yellow, p.minX, p.maxX, 0.17, 0.19, p.minZ, p.maxZ);
   }
   for (const x of STANDS) {
     kit.box(yellow, x - 0.2, x + 0.2, 0.168, 0.182, lane, STAND_Z + 14);

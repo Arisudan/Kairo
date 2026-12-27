@@ -7,7 +7,7 @@ import {
   ShaderMaterial, SphereGeometry, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RUNWAY, TAXIWAY } from '../../data/airportPlan.ts';
+import { CONNECTORS, RUNWAY, TAXIWAY } from '../../data/airportPlan.ts';
 import { HALTS, TRACKS_Z } from '../../data/railPlan.ts';
 import { WEST_PARK_LAND } from './land.ts';
 
@@ -118,6 +118,8 @@ export function meadow(time: { value: number }) {
       // No grass on the West Line or its platform, where it crosses the park.
       const platform = HALTS[0]!.platform;
       if (Math.abs(at.z - TRACKS_Z[0]!) < 3 || (at.x > platform.minX && at.x < platform.maxX && at.z > platform.minZ && at.z < platform.maxZ)) size = 0;
+      // Nor on the paved links between the taxiway and the runway.
+      if (CONNECTORS.some((c) => at.x > c.minX - 0.5 && at.x < c.maxX + 0.5 && at.z > c.minZ && at.z < c.maxZ)) size = 0;
       matrix.compose(
         at,
         turn.setFromAxisAngle(up, random() * Math.PI * 2), new Vector3(size, size, size));

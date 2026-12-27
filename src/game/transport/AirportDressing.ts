@@ -1,6 +1,6 @@
 /**
  * What makes the airfield read as an airport: name boards and signs, the live departures
- * board, runway numbers, the service vehicles and the baggage carousel's bags.
+ * board, the service vehicles and the baggage carousel's bags.
  */
 import {
   BoxGeometry, CanvasTexture, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
@@ -133,14 +133,6 @@ export class AirportDressing {
     });
     this.departures = board(11, 3.4, ['DEPARTURES']);
     hang(this.group, this.departures, (DESK.minX + DESK.maxX) / 2, 3.9, DESK.minZ - 2.4);
-    // Runway numbers.
-    const runwayMid = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
-    for (const [text, x, turn] of [['09', RUNWAY.minX + 36, -Math.PI / 2], ['27', RUNWAY.maxX - 36, Math.PI / 2]] as const) {
-      const number = board(12, 8, [text], '#3c3f44', '#f0e9d6');
-      number.mesh.position.set(x, 0.192, runwayMid);
-      number.mesh.rotation.set(-Math.PI / 2, 0, turn);
-      this.group.add(number.mesh);
-    }
     // The turnaround vehicles for gate B, and the pushback tug.
     const park = (vehicle: Group, x: number, z: number, turn = 0) => {
       vehicle.position.set(x, GROUND, z);

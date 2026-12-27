@@ -38,14 +38,14 @@ def material(name, hexcode, rough=0.5, metal=0.0, glow=0.0):
 
 
 WHITE = material("Air_White", "f5f5f0", 0.35)
-TEAL = material("Air_Teal", "2c6e7a", 0.4)
-CORAL = material("Air_Coral", "c4452f", 0.4)
+BLUE = material("Air_Blue", "1f4e9c", 0.35)
+SKY = material("Air_Sky", "4a8ad8", 0.35)
 GREY = material("Air_Wing", "c9ced1", 0.4, 0.2)
 DARK = material("Air_Dark", "2b2f33", 0.6)
 GLASS = material("Air_Glass", "2b3e4f", 0.1, 0.2)
 RED = material("Air_NavRed", "e02a2a", 0.3, glow=1.0)
 GREEN = material("Air_NavGreen", "3fbf5f", 0.3, glow=1.0)
-MATS = [WHITE, TEAL, CORAL, GREY, DARK, GLASS, RED, GREEN]
+MATS = [WHITE, BLUE, SKY, GREY, DARK, GLASS, RED, GREEN]
 
 parts = {}
 
@@ -90,7 +90,7 @@ AXIS, R = 3.3, 1.75
 stations = [(-16.0, 0.12, -0.45), (-15.5, 0.70, -0.32), (-14.6, 1.18, -0.18), (-13.2, 1.58, -0.04),
             (-11.6, R, 0.0), (7.0, R, 0.0), (10.0, 1.50, 0.20), (13.0, 0.95, 0.60), (16.0, 0.22, 1.05)]
 loft([circle(y, r, AXIS + dz) for y, r, dz in stations], WHITE,
-     mat_for=lambda c: TEAL if c.z < AXIS - 0.75 else WHITE)
+     mat_for=lambda c: GREY if c.z < AXIS - 1.2 else WHITE)
 # Cockpit glazing and two rows of cabin windows.
 for s in (-1, 1):
     for x0, y0 in ((0.12, -14.75), (0.72, -14.35)):
@@ -104,7 +104,7 @@ for s in (-1, 1):
         y += 0.72
     for y in (-11.6, 7.4):  # doors
         box(*sorted((s * 1.66, s * 1.758)), y, y + 0.95, AXIS - 0.55, AXIS + 1.0, GREY)
-    box(*sorted((s * 1.70, s * 1.77)), -10.6, 7.2, AXIS - 0.12, AXIS + 0.04, CORAL)
+    box(*sorted((s * 1.70, s * 1.77)), -10.6, 7.2, AXIS - 0.12, AXIS + 0.04, BLUE)
 
 
 def wing(s, root_y, root_chord, tip_y, tip_chord, root_x, tip_x, z0, z1, thick, mat):
@@ -119,11 +119,11 @@ for s, lamp in ((-1, GREEN), (1, RED)):
     box(*sorted((s * 14.55, s * 14.75)), 2.6, 3.9, 3.62, 3.78, lamp)
     # Winglet and tailplane.
     loft([[(s * 14.6, 2.6, 3.7), (s * 14.6, 4.2, 3.7), (s * 14.66, 4.2, 3.7), (s * 14.66, 2.6, 3.7)],
-          [(s * 15.2, 3.9, 5.3), (s * 15.2, 4.7, 5.3), (s * 15.26, 4.7, 5.3), (s * 15.26, 3.9, 5.3)]], TEAL)
+          [(s * 15.2, 3.9, 5.3), (s * 15.2, 4.7, 5.3), (s * 15.26, 4.7, 5.3), (s * 15.26, 3.9, 5.3)]], BLUE)
     wing(s, 11.4, 2.9, 14.6, 1.1, 0.5, 6.2, 4.0, 4.5, 0.18, GREY)
     # Engine under the wing, with its pylon.
     x, z = s * 5.4, 1.55
-    loft([circle(y, r, z, 16, x) for y, r in ((-4.6, 0.86), (-4.2, 0.98), (-2.4, 0.94), (-0.9, 0.62))], TEAL)
+    loft([circle(y, r, z, 16, x) for y, r in ((-4.6, 0.86), (-4.2, 0.98), (-2.4, 0.94), (-0.9, 0.62))], WHITE)
     loft([circle(y, r, z, 16, x) for y, r in ((-4.66, 0.66), (-4.55, 0.66))], DARK)
     loft([circle(y, r, z, 12, x) for y, r in ((-4.9, 0.02), (-4.64, 0.24))], GREY)
     box(x - 0.12, x + 0.12, -3.2, -0.6, z + 0.7, 2.75, GREY)
@@ -134,8 +134,8 @@ def fin(y0, c0, z0, y1, c1, z1, mat):
           ((y0, c0, z0, 0.16), (y1, c1, z1, 0.08))], mat)
 
 
-fin(9.4, 5.6, 4.6, 12.0, 3.9, 7.4, TEAL)
-fin(12.0, 3.9, 7.4, 13.9, 2.6, 9.6, CORAL)
+fin(9.4, 5.6, 4.6, 12.0, 3.9, 7.4, BLUE)
+fin(12.0, 3.9, 7.4, 13.9, 2.6, 9.6, SKY)
 
 # --- undercarriage -------------------------------------------------------------
 for x, y, radius, twin in ((0, -11.0, 0.45, 0.28), (-2.6, -0.4, 0.62, 0.42), (2.6, -0.4, 0.62, 0.42)):
