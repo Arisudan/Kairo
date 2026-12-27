@@ -109,7 +109,7 @@ export class AirportScene {
     }).catch((error) => console.warn('KAIRO: the travellers did not load', error));
   }
 
-  /** `docked` says, for gates A to C, whether an aircraft is standing there. */
+  /** `docked` says, for each gate, whether an aircraft is standing there. */
   update(dt: number, person: Place, eye: Place, docked: readonly boolean[], hour: number) {
     const distance = Math.min(away(eye), away(person));
     if (this.queue.length && distance < BUILD_WITHIN) {

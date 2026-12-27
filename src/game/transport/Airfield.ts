@@ -1,7 +1,7 @@
 import type { WeatherKind } from '../core/types.ts';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, PARKED_STANDS, RAMP_POST, STANDS, STAND_Z } from '../../data/airportPlan.ts';
+import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, RAMP_POST, STANDS, STAND_Z } from '../../data/airportPlan.ts';
 import { CARGO_RUNS } from '../../data/deliveryRuns.ts';
 import { AirportDressing } from './AirportDressing.ts';
 import { Dispatch } from './Dispatch.ts';
@@ -41,7 +41,6 @@ export class Airfield {
   private readonly ops = new AirportOps(FLIGHT_LEGS, true, this.runway);
   private readonly shuttle = new AirportOps(roundTrip(STANDS[0]), true, this.runway);
   private readonly other = new Group();
-  private readonly parked: Group[] = [];
   private readonly flyer = new Group();
   private readonly service = new Group();
   private trip: { to: IslandId; ops: AirportOps } | null = null;
@@ -60,6 +59,9 @@ export class Airfield {
   /** How many loads have come in, which also says what the latest one is. */
   arrivals = 0;
   private parkedAtGate = [true, true];
+  /** Whether the aircraft of gates D to F stand at them, and whether one is on the island's stand. */
+  docked: boolean[] = [true, true, true];
+  islandTaken = false;
   readonly dispatch = new Dispatch();
   private readonly dressing = new AirportDressing();
   /** The buildings, paving and bridges, which are made as the player comes near. */
@@ -81,12 +83,6 @@ export class Airfield {
       this.group.add(plane);
     }
     this.moor('main_city');
-    for (const x of PARKED_STANDS) {
-      const laidOver = new Group();
-      laidOver.position.set(x, GROUND, STAND_Z);
-      this.parked.push(laidOver);
-      this.group.add(laidOver);
-    }
     this.group.add(this.airport.group);
     this.group.add(this.dressing.group);
   }
@@ -133,7 +129,8 @@ export class Airfield {
     this.trip?.ops.skip();
     this.trip = null;
     this.ride = null;
-    const at = island === 'main_city' ? { x: STANDS[2], z: STAND_Z } : ISLAND_STAND;
+    // With the island's only stand taken it waits at home.
+    const at = island === 'main_city' || this.islandTaken ? { x: STANDS[2]!, z: STAND_Z } : ISLAND_STAND;
     this.service.position.set(at.x, GROUND, at.z);
     this.service.rotation.set(0, 0, 0);
   }
@@ -192,7 +189,7 @@ export class Airfield {
     model.traverse((o) => {
       if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
     });
-    for (const plane of [this.other, this.flyer, this.service, ...this.parked]) plane.add(model.clone(true));
+    for (const plane of [this.other, this.flyer, this.service]) plane.add(model.clone(true));
     this.shine();
   }
 
@@ -235,7 +232,7 @@ export class Airfield {
     }
     // Each bridge is docked only while its aircraft stands there: gates A and B by their own
     // timetable, gate C while the island service is on the mainland.
-    this.airport.update(dt, person, eye, [this.second.atGate !== null, atGate, !this.trip && this.service.position.z === STAND_Z], hour);
+    this.airport.update(dt, person, eye, [this.second.atGate !== null, atGate, !this.trip && this.service.position.z === STAND_Z, ...this.docked], hour);
     this.dressing.update(dt, this.flight, this.ride, this.bagWaiting, this.second);
     this.dressing.showBoard(this.listings().map((flight) => listing(flight, hour)));
     this.dressing.showCrews(this.dispatch.poses, this.dispatch.emergency);

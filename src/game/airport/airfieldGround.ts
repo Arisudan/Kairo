@@ -5,6 +5,7 @@
  */
 import type { Group } from 'three';
 import { APRON, AIRSIDE_COLUMNS, bridgeAt, CONNECTORS, CREW_BASE, HANGARS, RUNWAY, SERVICE_ROAD, STANDS, STAND_Z, TAXIWAY, TERMINAL } from '../../data/airportPlan.ts';
+import { AIRSIDE_ROADS, FLEET, REMOTE } from '../../data/airportFleet.ts';
 import { Parts, random } from './build.ts';
 import type { Surfaces } from './surfaces.ts';
 
@@ -25,6 +26,7 @@ export function paving(s: Surfaces, to: Group) {
   lay(look.slab, 226, APRON.maxX, APRON.maxZ, -646, 0.17);
   lay(look.slab, HANGARS[0]! - 6, HANGARS[2]! + 46, APRON.maxZ, -607.5, 0.17);
   lay(look.asphalt, SERVICE_ROAD.minX, SERVICE_ROAD.maxX, SERVICE_ROAD.minZ, SERVICE_ROAD.maxZ, 0.171);
+  for (const r of AIRSIDE_ROADS) lay(look.asphalt, r.minX, r.maxX, r.minZ, r.maxZ, 0.171);
   lay(look.taxiway, TAXIWAY.minX, TAXIWAY.maxX, TAXIWAY.minZ, TAXIWAY.maxZ, 0.171);
   for (const c of CONNECTORS) {
     parts.flat(look.taxiway, c.minX, c.maxX, c.minZ, c.maxZ, 0.173);
@@ -64,6 +66,44 @@ function serviceRoad(s: Surfaces, parts: Parts) {
   s.write(parts, 'SLOW 20', [185, 0.174, (minZ + maxZ) / 2 - 1.6], [-1, 0, 0], [0, 0, 1], 1.9);
   // Drain along the glass.
   parts.line(black, minX, TERMINAL.minZ - 0.55, maxX, TERMINAL.minZ - 0.55, 0.28, 0.172);
+}
+
+/** A stand for one of the aircraft players may board, marked out round its own wings. */
+function fitted(s: Surfaces, parts: Parts, x: number, letter: string) {
+  const { yellow, red, mark, rubber } = s.look;
+  const craft = FLEET.find((f) => f.home.x === x)!;
+  const y = 0.173;
+  const [half, nose, tail] = [craft.span / 2 + 2.6, craft.home.z + craft.length / 2, craft.home.z - craft.length / 2 - 2.5];
+  const bend = Math.min(26, craft.length * 0.5);
+  const curve: [number, number][] = Array.from({ length: 11 }, (_, i) => {
+    const a = (i / 10) * (Math.PI / 2);
+    return [x - bend + Math.sin(a) * bend, LANE + bend - Math.cos(a) * bend];
+  });
+  // Where the nose wheel stops is well behind the nose.
+  const stop = nose - craft.length * 0.14;
+  for (const [look, width, lift] of [[rubber, 0.8, 0], [yellow, 0.32, 0.001]] as const) {
+    parts.path(look, [...curve, [x, stop]], width, y + lift);
+    parts.line(look, x - 4, stop, x + 4, stop, width * 1.1, y + lift);
+  }
+  for (const dz of [-3, -6, -9]) parts.line(yellow, x - 1.8, stop + dz, x + 1.8, stop + dz, 0.25, y + 0.001);
+  const front = Math.min(nose + 4, x > 226 ? -684 : -674);
+  const [mid, body] = [craft.home.z, craft.length * 0.13 + 2];
+  const swept: [number, number][] = [[x - body, front], [x - half, mid + craft.length * 0.1], [x - half, mid - craft.length * 0.24], [x - body - 4, tail], [x + body + 4, tail],
+    [x + half, mid - craft.length * 0.24], [x + half, mid + craft.length * 0.1], [x + body, front], [x - body, front]];
+  parts.path(red, swept, 0.3, y);
+  parts.path(mark, swept.map(([px, pz]) => [x + (px - x) * 1.018, mid + (pz - mid) * 1.018]), 0.12, y);
+  if (STANDS.includes(x)) {
+    const { drive } = bridgeAt(x);
+    const [hx0, hx1, hz0, hz1] = [drive.x - 2.1, drive.x + 1.4, drive.z - 3.4, drive.z + 3.4];
+    parts.path(red, [[hx0, hz0], [hx1, hz0], [hx1, hz1], [hx0, hz1], [hx0, hz0]], 0.2, y + 0.001);
+    for (let z = hz0; z < hz1 - 1.2; z += 1.35) parts.line(red, hx0, z, hx1, z + 1.7, 0.2, y + 0.001);
+  }
+  // Where the steps are driven up.
+  const door = craft.home.z + craft.door.z;
+  parts.path(mark, [[x + craft.door.x + 1.2, door - 1.5], [x + craft.door.x + 8.4, door - 1.5], [x + craft.door.x + 8.4, door + 1.5], [x + craft.door.x + 1.2, door + 1.5]], 0.14, y);
+  s.write(parts, letter, [x - body - 3.4, 0.175, tail + 9], [-1, 0, 0], [0, 0, 1], 5.4, 0xf0b818);
+  s.write(parts, letter, [x - 9.5, 0.175, front - 3.5], [-1, 0, 0], [0, 0, 1], 3, 0xf0b818);
+  for (const dx of [-0.3, 0.3]) parts.line({ material: s.shadow }, x + dx, tail, x + dx, stop, 0.34, 0.1715);
 }
 
 function stand(s: Surfaces, parts: Parts, x: number, letter: string) {
@@ -107,7 +147,13 @@ export function markings(s: Surfaces, to: Group) {
   const { mark, yellow, red, black, rubber } = s.look;
   const parts = new Parts();
   serviceRoad(s, parts);
-  STANDS.forEach((x, i) => stand(s, parts, x, 'ABCDEF'[i]!));
+  STANDS.forEach((x, i) => (i < 3 ? stand : fitted)(s, parts, x, 'ABCDEF'[i]!));
+  fitted(s, parts, REMOTE.g, 'G');
+  fitted(s, parts, REMOTE.h, 'H');
+  for (const r of AIRSIDE_ROADS) {
+    for (const z of [r.minZ + 0.2, r.maxZ - 0.2]) parts.line(mark, r.minX, z, r.maxX, z, 0.15, 0.172);
+    for (let x = r.minX + 2; x < r.maxX - 3; x += 6) parts.line(mark, x, (r.minZ + r.maxZ) / 2, x + 3, (r.minZ + r.maxZ) / 2, 0.12, 0.172);
+  }
   // Taxiway: centre line with its dark edging, double edge lines, and the links to the runway.
   const { minX, maxX, minZ, maxZ } = TAXIWAY;
   parts.line(rubber, minX + 2, LANE, maxX - 2, LANE, 0.8, 0.174);

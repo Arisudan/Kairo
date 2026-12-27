@@ -44,7 +44,7 @@ export function tower(s: Surfaces, to: Group) {
   parts.build(to, 'Tower_');
 }
 
-/** Barrel-roofed hangars, open to the apron, with their doors run back. */
+/** The barrel-roofed service hangars, open to the apron, with their doors run back. */
 export function hangars(s: Surfaces, to: Group) {
   const { look } = s;
   const parts = new Parts();
@@ -78,7 +78,7 @@ export function hangars(s: Surfaces, to: Group) {
     }
     for (let z = -632; z < -610; z += 7) parts.box(look.lamp, x0 + 10, x0 + 30, eave + 2.6, eave + 2.7, z, z + 0.4);
     parts.box(look.dark, at + 14.5, at + 25.5, eave + 0.5, eave + 2.7, z0 - 0.3, z0 - 0.1);
-    s.write(parts, `HANGAR ${n + 1}`, [at + 20, eave + 1.6, z0 - 0.34], [-1, 0, 0], [0, 1, 0], 1.9);
+    s.write(parts, `SERVICE ${n + 1}`, [at + 20, eave + 1.6, z0 - 0.34], [-1, 0, 0], [0, 1, 0], 1.9);
     // Workbenches and stores along the back.
     for (let i = 0; i < 6; i++) parts.box(i % 2 ? look.steel : look.wood, at + 4 + i * 5.6, at + 7.6 + i * 5.6, GROUND, 1.1 + (i % 3) * 0.6, -611, -609);
   });
@@ -142,8 +142,8 @@ export function services(s: Surfaces, to: Group) {
   for (let i = 0; i < 5; i++) {
     parts.strut({ material: s.paint, color: i % 2 ? 0xf2f0e8 : 0xe0602a }, [-160 + i * 0.75, 6.2 - i * 0.08, -838], [-159.25 + i * 0.75, 6.12 - i * 0.08, -838], 0.8 - i * 0.09, 0.8 - i * 0.09, 0.71 - i * 0.09, 0.71 - i * 0.09);
   }
-  // Blast fence behind the stands' end, and the kerb with its planters and bollards.
-  for (let x = APRON.maxX - 60; x < APRON.maxX; x += 6) parts.strut(look.frame, [x, GROUND, -778], [x, 2.6, -776.6], 5.8, 0.12);
+  // Blast fence between the last stand and the heliport, and the kerb with its planters and bollards.
+  for (let z = -768; z < -690; z += 6) parts.strut(look.frame, [APRON.maxX + 6, GROUND, z], [APRON.maxX + 7.4, 2.6, z], 5.8, 0.12);
   for (const x of KERB_TREES.xs) {
     parts.box(look.planter, x - 2.4, x + 2.4, GROUND, 0.7, KERB_TREES.z - 1.1, KERB_TREES.z + 1.1);
     parts.box(look.hedge, x - 2.2, x + 2.2, 0.7, 1.05, KERB_TREES.z - 0.9, KERB_TREES.z + 0.9);

@@ -4,7 +4,7 @@
  * is the same shape, so the three that move share one set of meshes' geometry.
  */
 import { Group, Mesh } from 'three';
-import { bridgeAt, PARKED_STANDS, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import { bridgeAt, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
 import { Parts, type P3 } from './build.ts';
 import type { Surfaces } from './surfaces.ts';
 
@@ -131,16 +131,15 @@ function head(s: Surfaces, parts: Parts, stand: number) {
 
 export class Bridges {
   readonly group = new Group();
-  /** The outer ends at gates A to C, which come and go with their aircraft. */
+  /** The outer ends, which come and go with their aircraft: gate A first. */
   readonly heads: Group[];
   private readonly shadows: Group[] = [];
-  private readonly out = [1, 1, 1];
+  private readonly out = STANDS.map(() => 1);
 
   constructor(s: Surfaces) {
     this.group.name = 'Bridges';
     const still = new Parts();
     for (const stand of STANDS) fixed(s, still, stand);
-    for (const stand of PARKED_STANDS) head(s, still, stand);
     still.build(this.group, 'Bridge_');
     const parts = new Parts();
     head(s, parts, 0);
@@ -166,22 +165,29 @@ export class Bridges {
       this.group.add(this.shadows.at(-1)!);
       return head;
     });
-    const parked = new Parts();
-    for (const stand of PARKED_STANDS) blot(parked, stand);
-    parked.build(this.group, 'ParkedShadow_');
+    // The others each fit one type of aircraft, so each is a shape of its own.
+    for (const stand of STANDS.slice(3)) {
+      const own = new Parts();
+      head(s, own, stand);
+      const moving = own.build(new Group(), 'BridgeHead_') as Group;
+      for (const mesh of moving.children as Mesh[]) mesh.geometry.translate(-stand, 0, 0);
+      moving.position.x = stand;
+      this.heads.push(moving);
+      this.group.add(moving);
+    }
   }
 
-  /** `docked` says, for gates A to C, whether an aircraft is standing there. */
+  /** `docked` says, for each gate, whether an aircraft is standing there. */
   update(dt: number, docked: readonly boolean[]) {
-    const { rotunda, door } = bridgeAt(0);
-    const [bx, by, bz] = [rotunda.x - door.x - 1.5, rotunda.floor - door.floor, rotunda.z - door.z];
-    const length = Math.hypot(bx, by, bz);
     this.heads.forEach((head, i) => {
+      const { rotunda, door } = bridgeAt(STANDS[i]!);
+      const [bx, by, bz] = [rotunda.x - door.x - 1.5, rotunda.floor - door.floor, rotunda.z - door.z];
+      const length = Math.hypot(bx, by, bz);
       const target = docked[i] ? 1 : 0;
       this.out[i]! += Math.sign(target - this.out[i]!) * Math.min(Math.abs(target - this.out[i]!), dt / 3);
       const back = ((1 - this.out[i]!) * RETRACT) / length;
       head.position.set(STANDS[i]! + bx * back, by * back, bz * back);
-      this.shadows[i]!.visible = docked[i]!;
+      if (this.shadows[i]) this.shadows[i]!.visible = docked[i]!;
     });
   }
 }

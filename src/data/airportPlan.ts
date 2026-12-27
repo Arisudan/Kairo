@@ -12,22 +12,32 @@ export const APRON = { minX: -390, maxX: 340, minZ: -780, maxZ: -672 };
 export const TERMINAL = { minX: -120, maxX: 200, minZ: -660, maxZ: -600 };
 /**
  * Aircraft park nose to the terminal; `x` is the stand's centre line. Gates A to C are worked by
- * flights; D to F hold aircraft laid over for the day.
+ * flights; D to F hold the aircraft players may board (`airportFleet.ts`), and are spaced for their wings.
  */
-export const STANDS = [-40, 5, 50, -90, 95, 140];
+export const STANDS = [-40, 5, 50, -94, 95, 155];
 export const PARKED_STANDS = STANDS.slice(3);
 export const STAND_Z = -696;
 /**
- * A stand's boarding bridge. `door` is the port forward door of an aircraft parked there
- * (`build_airliner.py`: fuselage side 1.75 m out, sill 2.75 m up, 11.1 m ahead of the middle).
+ * The port forward door each stand's bridge meets: metres out from the centre line, along z, and
+ * how high its sill is. Gates A to C take `build_airliner.py`'s aircraft, the rest one type each.
  */
-export const bridgeAt = (stand: number) => ({
-  rotunda: { x: stand + 8, z: -672.5, floor: 3.4 },
-  door: { x: stand + 1.76, z: STAND_Z + 11.1, floor: 2.9 },
-  drive: { x: stand + 4.5, z: -681 },
-  /** The crew's steps down to the apron, beside the drive column. */
-  stairs: { minX: stand + 6, maxX: stand + 7.2, minZ: -684.6, maxZ: -680 },
-});
+const DOCKS = new Map([
+  [-94, { out: 2.9, z: -687.46, sill: 4.35 }],
+  [95, { out: 1.95, z: -685.26, sill: 3.4 }],
+  [155, { out: 2.96, z: -687.96, sill: 4.55 }],
+]);
+/** A stand's boarding bridge, and the door it is docked to. */
+export function bridgeAt(stand: number) {
+  const dock = DOCKS.get(stand);
+  const door = { x: stand + (dock?.out ?? 1.76), z: dock?.z ?? STAND_Z + 11.1, floor: (dock?.sill ?? 2.75) + 0.15 };
+  const rotunda = { x: stand + 8, z: -672.5, floor: 3.4 };
+  const drive = dock ? { x: rotunda.x + (door.x + 1.5 - rotunda.x) * 0.72, z: rotunda.z + (door.z - rotunda.z) * 0.7 } : { x: stand + 4.5, z: -681 };
+  return {
+    rotunda, door, drive,
+    /** The crew's steps down to the apron, beside the drive column. */
+    stairs: { minX: drive.x + 1.5, maxX: drive.x + 2.7, minZ: drive.z - 3.6, maxZ: drive.z + 1 },
+  };
+}
 /** Metres from a bridge's column centre to the edge of what blocks the ground. */
 export const BRIDGE_FEET = { rotunda: 0.85, drive: 1.2 };
 
@@ -41,7 +51,7 @@ export const HALLS = [
   { id: 'east', minX: 104, maxX: TERMINAL.maxX },
 ] as const;
 /** Forked columns under the canopies: between the stands airside, clear of the doors and of where buses turn landside. */
-export const AIRSIDE_COLUMNS = { z: TERMINAL.minZ - 2.8, xs: [-113, -65, -17.5, 27.5, 72.5, 117.5, 160, 193] };
+export const AIRSIDE_COLUMNS = { z: TERMINAL.minZ - 2.8, xs: [-113, -65, -17.5, 27.5, 72.5, 117.5, 171, 193] };
 export const LANDSIDE_COLUMNS = { z: TERMINAL.maxZ + 2.2, xs: [-113, -82, -51, -19.5, 19.5, 67.5, 97.5, 128, 160, 193] };
 /** Half the width of a forked column's foot. */
 export const COLUMN_FOOT = 0.75;
@@ -56,7 +66,7 @@ export const KERB_TREES = { z: -582, xs: [-120, -104, -88, -72, -56, 72, 78, 196
 /** Trees on the grass across the road from the terminal. */
 export const LAWN_TREES: [x: number, z: number][] = [-116, -101, -86, -71, -58, -12, 1, 14, 46, 59, 72, 84].map((x, i) => [x, -569 + (i % 3) * 2.2]);
 /** Floodlight masts at the head of the stands. */
-export const MASTS = { z: -672.4, xs: [-112, -65, 72.5, 117.5, 163] };
+export const MASTS = { z: -672.4, xs: [-112, -65, 72.5, 117.5, 176] };
 /** The road for baggage trains and tugs, between the terminal and the heads of the stands. */
 export const SERVICE_ROAD = { minX: -140, maxX: 226, minZ: -671.2, maxZ: -664.6 };
 
@@ -131,7 +141,7 @@ export const queues = () => CHECK_IN_ROWS.flatMap((r) =>
 export const gateDoor = (stand: number) => stand + 4.3;
 export const GATE_DESKS = STANDS.map((x) => ({ x: gateDoor(x) + 3.6, z: -655.4 }));
 /** Rows of seats along the glass, looking out at the aircraft. */
-export const WINDOW_SEATS = { z: -655.6, xs: [-111, -101, -74, -64, -54, -24, -14, 0, 20, 30, 40, 68, 78, 88, 112, 122, 132, 156, 166, 176, 187] };
+export const WINDOW_SEATS = { z: -655.6, xs: [-111, -101, -74, -64, -54, -24, -14, 0, 20, 30, 40, 68, 78, 88, 112, 122, 132, 153, 168.5, 177.5, 187] };
 /** Café tables between the benches before the shops. */
 export const TABLES: [x: number, z: number][] = [-84, -80, -76, -72, 109, 113, 117, 121].flatMap((x): [number, number][] => [[x, -623.4]]);
 /** Palms in stone tubs, between the forked columns. */
@@ -142,16 +152,16 @@ export const HEADLAND = { minX: -430, maxX: 330, minZ: -1350, maxZ: -1070 };
 
 /** Ground equipment left standing about the stands. `half` is what it covers, across x and along z. */
 export const PARKED_VEHICLES: { kind: 'baggage' | 'fuel' | 'catering' | 'loader' | 'power' | 'tractor' | 'tug'; x: number; z: number; yaw: number; half: [number, number] }[] = [
-  ...PARKED_STANDS.flatMap((x, i) => [
-    { kind: 'power' as const, x: x - 4.4, z: STAND_Z + 14, yaw: 0, half: [0.8, 1.4] as [number, number] },
-    { kind: 'loader' as const, x: x - 5.6, z: STAND_Z - 6.4, yaw: Math.PI / 2, half: [3.5, 0.9] as [number, number] },
-    i === 1
-      ? { kind: 'catering' as const, x: x + 15.3, z: STAND_Z + 17.3, yaw: Math.PI, half: [1.2, 3.1] as [number, number] }
-      : { kind: 'fuel' as const, x: x - 15.3, z: STAND_Z + 17.3, yaw: Math.PI, half: [1.2, 4.1] as [number, number] },
-  ]),
+  // Ahead of the noses and between the wings of the three wide stands, so that they can be pushed straight back.
+  ...PARKED_STANDS.map((x) => ({ kind: 'power' as const, x: x - 5.4, z: -676.6, yaw: 0, half: [0.8, 1.4] as [number, number] })),
+  { kind: 'fuel', x: -60.4, z: -686, yaw: Math.PI, half: [1.2, 4.1] },
+  { kind: 'loader', x: -60.4, z: -697, yaw: 0, half: [0.9, 3.5] },
+  { kind: 'catering', x: 118, z: -686, yaw: Math.PI, half: [1.2, 3.1] },
+  { kind: 'loader', x: 117.4, z: -696, yaw: 0, half: [0.9, 3.5] },
+  { kind: 'fuel', x: 71.4, z: -686, yaw: Math.PI, half: [1.2, 4.1] },
+  { kind: 'power', x: 277, z: -686.5, yaw: 0, half: [0.8, 1.4] },
+  { kind: 'power', x: 317.4, z: -686.5, yaw: 0, half: [0.8, 1.4] },
   // A made-up train waiting on the head of the stands, and tugs by the hangars.
   { kind: 'baggage', x: 214, z: -678, yaw: Math.PI / 2, half: [1.5, 1] },
   { kind: 'tug', x: -186, z: -690, yaw: 0.0, half: [1.4, 2.9] },
-  { kind: 'tug', x: 178, z: -684, yaw: Math.PI, half: [1.4, 2.9] },
-  { kind: 'tractor', x: 184, z: -684, yaw: Math.PI, half: [0.9, 1.5] },
 ];

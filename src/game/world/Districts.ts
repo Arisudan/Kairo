@@ -26,9 +26,10 @@ import {
 import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
 import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
 import { chunkKey, type Chunk } from './WorldStreamer.ts';
+import { AIR_WING, bayFittings, HANGAR, hangarFittings, HELIPORT } from '../../data/airportFleet.ts';
 import {
   AIRSIDE_COLUMNS, APRON, BENCHES, bridgeAt, BRIDGE_FEET, CAR_PARK, CAROUSEL, COLUMN_FOOT, CONNECTORS, DESK, HALL_COLUMNS, HALL_TREES, HANGARS,
-  ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, LAWN_TREES, MASTS, PARKED_STANDS, PARKED_VEHICLES, RUNWAY,
+  ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, LAWN_TREES, MASTS, PARKED_VEHICLES, RUNWAY,
   SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
   CHECK_IN_ROW, CHECK_IN_ROWS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
@@ -450,6 +451,36 @@ function carPark(kit: Kit) {
   for (const z of [minZ, maxZ - 0.2]) kit.box(0xe4e6e5, minX - 0.5, maxX + 0.5, 4, 5, z, z + 0.2);
 }
 
+/**
+ * The aircraft that can be boarded move, so `Fleet` keeps what is solid about them; this is what
+ * stands still round them: the fenced hangars to the west and the helicopters' to the east.
+ */
+function airbase(kit: Kit) {
+  const { hangars, gate, land, guard } = AIR_WING;
+  const { width, minZ, maxZ, eave, door } = HANGAR;
+  for (const x of hangars) {
+    const [x0, x1] = [x - width / 2, x + width / 2];
+    kit.solid('BLD_Hangar', x0, x0 + 0.6, minZ, maxZ, eave + 2);
+    kit.solid('BLD_Hangar', x1 - 0.6, x1, minZ, maxZ, eave + 2);
+    kit.solid('BLD_HangarBack', x0, x1, maxZ - 0.6, maxZ, eave + 2);
+    for (const [a, b] of [[x0, x - door / 2], [x + door / 2, x1]] as const) kit.solid('BLD_HangarFront', a, b, minZ - 0.9, minZ + 0.5, eave + 2);
+    for (const f of hangarFittings(x)) kit.solid('PROP_HangarFitting', f.minX, f.maxX, f.minZ, f.maxZ, f.high);
+  }
+  const { building: b, bays } = HELIPORT;
+  kit.solid('BLD_HeliHangar', b.minX, b.minX + 0.6, b.minZ, b.maxZ, b.eave + 1.4);
+  kit.solid('BLD_HeliHangar', b.maxX - 0.6, b.maxX, b.minZ, b.maxZ, b.eave + 1.4);
+  kit.solid('BLD_HeliHangarBack', b.minX, b.maxX, b.maxZ - 0.6, b.maxZ, b.eave + 1.4);
+  const edges = [b.minX, ...bays.flatMap((x) => [x - b.door / 2, x + b.door / 2]), b.maxX];
+  for (let i = 0; i < edges.length; i += 2) if (edges[i + 1]! - edges[i]! > 0.5) kit.solid('BLD_HeliHangarFront', edges[i]!, edges[i + 1]!, b.minZ - 1.2, b.minZ + 0.5, b.eave + 1.4);
+  for (const x of bays) for (const f of bayFittings(x)) kit.solid('PROP_HangarFitting', f.minX, f.maxX, f.minZ, f.maxZ, f.high);
+  // The fence round the west side, with one way in from the road.
+  kit.solid('PROP_Fence', gate.x - 0.2, gate.x + 0.2, gate.maxZ, land.maxZ, 2.4);
+  kit.solid('PROP_Fence', gate.x - 0.2, gate.x + 0.2, land.minZ, gate.minZ, 2.4);
+  kit.solid('PROP_Fence', land.minX - 0.2, land.minX + 0.2, land.minZ, land.maxZ, 2.4);
+  kit.solid('PROP_Fence', land.minX, gate.x, land.maxZ - 0.2, land.maxZ + 0.2, 2.4);
+  kit.solid('BLD_GuardPost', guard.x - 1.8, guard.x + 1.8, guard.z - 1.6, guard.z + 1.6, 3);
+}
+
 function airport(kit: Kit) {
   ground(kit, AIRPORT_LAND, 0x8fa872);
   ground(kit, AIRPORT_LINK, 0x8fa872);
@@ -468,8 +499,7 @@ function airport(kit: Kit) {
   }
   for (const x of MASTS.xs) kit.solid('PROP_Floodlight', x - 0.6, x + 0.6, MASTS.z - 0.6, MASTS.z + 0.6, 6);
   for (const { x, z, half } of PARKED_VEHICLES) kit.solid('PROP_GroundVehicle', x - half[0], x + half[0], z - half[1], z + half[1], 1.9);
-  // The aircraft laid over at gates D to F.
-  for (const x of PARKED_STANDS) kit.solid('PROP_Plane', x - 2, x + 2, STAND_Z - 16, STAND_Z + 16, 3.5);
+  airbase(kit);
   // The rest is drawn by `airport/landmarks.ts`.
   const { x, z } = TOWER;
   kit.solid('BLD_ControlTower', x - 2.4, x + 2.4, z - 2.4, z + 2.4, 33, 0xe4e6e5);
