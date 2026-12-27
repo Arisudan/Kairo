@@ -236,6 +236,16 @@ export class SaveManager {
       if (Array.isArray(jobs)) ramp[gate] = (['chocks', 'fuel', 'bags'] as const).filter((job) => jobs.includes(job));
     }
 
+    // Tasks are kept only as far as they were done in order.
+    const portDuty: NonNullable<SaveData['portDuty']> = {};
+    for (const train of ['goods-0', 'goods-1']) {
+      const tasks = (rawParsed.portDuty as Record<string, unknown> | undefined)?.[train];
+      if (!Array.isArray(tasks)) continue;
+      const order = ['manifest', 'tally', 'clearance'] as const;
+      const missing = order.findIndex((task) => !tasks.includes(task));
+      portDuty[train] = order.slice(0, missing < 0 ? order.length : missing);
+    }
+
     return {
       version: 6,
       mode,
@@ -267,6 +277,7 @@ export class SaveManager {
       ...(deliveryRun(rawParsed.delivery) && { delivery: rawParsed.delivery }),
       ...(freight && { freight }),
       ...(Object.keys(ramp).length && { ramp }),
+      ...(Object.keys(portDuty).length && { portDuty }),
       plots,
       completedOrders,
       contributorHouseCustom: {
