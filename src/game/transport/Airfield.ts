@@ -98,6 +98,19 @@ export class Airfield {
     });
   }
 
+  /** The airport's materials, once they have been made. */
+  get paint() {
+    return this.polish;
+  }
+
+  /** The scheduled aircraft, as boxes for a pilot to keep clear of. */
+  hulls() {
+    return [this.other, this.flyer, this.service].filter((p) => p.visible).flatMap(({ position: p, rotation }) => [
+      { x: p.x, z: p.z, yaw: rotation.y, halfWidth: 1.9, halfLength: 16, y0: p.y, y1: p.y + 5 },
+      { x: p.x, z: p.z, yaw: rotation.y, halfWidth: 15, halfLength: 3, y0: p.y + 1.6, y1: p.y + 3.4 },
+    ]);
+  }
+
   get flying() {
     return this.trip !== null;
   }

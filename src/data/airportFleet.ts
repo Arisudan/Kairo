@@ -51,6 +51,8 @@ export type CraftSpec = {
   name: string;
   category: Category;
   model: string;
+  /** An airliner's fuselage: its radius, and how high its middle is. */
+  body?: { r: number; axis: number };
   /** What the panel says of it. */
   note: string;
   stand: string;
@@ -134,35 +136,35 @@ export const ISLAND_PAD = { x: 430, z: 57, radius: 9 };
 
 export const FLEET: readonly CraftSpec[] = [
   {
-    id: 'kairo-a350', name: 'Airbus A350-900', category: 'commercial', model: 'a350', note: 'Long-haul wide-body, 66.8 m long', stand: 'Gate F',
+    id: 'kairo-a350', name: 'Airbus A350-900', category: 'commercial', model: 'a350', body: { r: 2.98, axis: 5.05 }, note: 'Long-haul wide-body, 66.8 m long', stand: 'Gate F',
     home: { x: 155, z: NOSE_LINE - 33.4, yaw: 0 }, length: 66.8, span: 64.7, height: 17.1,
     hulls: [fuselage(2.6, 66, 1.9, 8), wings(-1, 63, 6, 3.6, 6.8), ...engines(10.4, 8.2, 1.95, 3.4, 2.62), wings(-28, 18, 3.5, 6, 7.4), { x: 0, z: -29, hw: 0.5, hl: 5, y0: 7, y1: 17 }],
     door: { x: 2.98, y: 4.55, z: 14.14 }, by: 'stairs', pilot: { x: 0.55, y: 6.1, z: 28.4 }, passenger: { x: 2.3, y: 5.75, z: 5.5 }, seats: 300, view: 74,
     handling: airliner({ stall: 47, wheelbase: 25, bank: 0.52, rollRate: 0.28, power: 4.2 }), route: 'tour',
   },
   {
-    id: 'kairo-b787', name: 'Boeing 787-9', category: 'commercial', model: 'b787', note: 'Long-haul wide-body, 62.8 m long', stand: 'Gate D',
+    id: 'kairo-b787', name: 'Boeing 787-9', category: 'commercial', model: 'b787', body: { r: 2.9, axis: 4.85 }, note: 'Long-haul wide-body, 62.8 m long', stand: 'Gate D',
     home: { x: -94, z: NOSE_LINE - 31.4, yaw: 0 }, length: 62.8, span: 60.1, height: 16.9,
     hulls: [fuselage(2.5, 62, 1.8, 7.8), wings(-1, 59, 6, 3.4, 7), ...engines(9.9, 7.8, 1.85, 3.1, 2.5), wings(-26.5, 18, 3.2, 5.7, 7), { x: 0, z: -27, hw: 0.5, hl: 5, y0: 7, y1: 16.9 }],
     door: { x: 2.9, y: 4.35, z: 13.34 }, by: 'stairs', pilot: { x: 0.55, y: 5.85, z: 26.6 }, passenger: { x: 2.2, y: 5.55, z: 5 }, seats: 290, view: 70,
     handling: airliner({ stall: 46, wheelbase: 24, bank: 0.54, rollRate: 0.3 }), route: 'tour',
   },
   {
-    id: 'kairo-a320', name: 'Airbus A320neo', category: 'commercial', model: 'a320neo', note: 'Short-haul airliner, 37.6 m long', stand: 'Gate E',
+    id: 'kairo-a320', name: 'Airbus A320neo', category: 'commercial', model: 'a320neo', body: { r: 1.98, axis: 3.75 }, note: 'Short-haul airliner, 37.6 m long', stand: 'Gate E',
     home: { x: 95, z: NOSE_LINE - 18.8, yaw: 0 }, length: 37.6, span: 35.8, height: 11.8,
     hulls: [fuselage(1.7, 37, 1.6, 5.8), wings(0, 35, 3.4, 2.5, 4.4), ...engines(5.75, 5.4, 1.24, 2.2, 1.78), wings(-15.5, 12, 2, 4.5, 5.5), { x: 0, z: -15.6, hw: 0.4, hl: 3, y0: 5.4, y1: 11.7 }],
     door: { x: 1.5, y: 3.82, z: -11.66 }, by: 'stairs', pilot: { x: 0.5, y: 4.55, z: 15.4 }, passenger: { x: 1.45, y: 4.6, z: 4.6 }, seats: 180, view: 46,
     handling: airliner({ stall: 42, wheelbase: 12.6 }), route: 'tour',
   },
   {
-    id: 'kairo-b737', name: 'Boeing 737 MAX 8', category: 'commercial', model: 'b737', note: 'Short-haul airliner, 39.5 m long', stand: 'Stand G',
+    id: 'kairo-b737', name: 'Boeing 737 MAX 8', category: 'commercial', model: 'b737', body: { r: 1.88, axis: 3.2 }, note: 'Short-haul airliner, 39.5 m long', stand: 'Stand G',
     home: { x: REMOTE.g, z: REMOTE.nose - 19.75, yaw: 0 }, length: 39.5, span: 35.9, height: 12.3,
     hulls: [fuselage(1.6, 39, 1.2, 5.1), wings(0.4, 35.4, 3.6, 2, 5.6), ...engines(4.95, 5.6, 1.13, 2.3, 1.62), wings(-16.4, 14, 2, 3.9, 5), { x: 0, z: -16.6, hw: 0.4, hl: 3.2, y0: 4.7, y1: 12.2 }],
     door: { x: 1.86, y: 2.75, z: 15.44 }, by: 'stairs', pilot: { x: 0.5, y: 3.95, z: 16.5 }, passenger: { x: 1.36, y: 3.95, z: 4.8 }, seats: 178, view: 46,
     handling: airliner({ stall: 43, wheelbase: 15.6 }), route: 'tour',
   },
   {
-    id: 'kairo-atr', name: 'ATR 72-600', category: 'commercial', model: 'atr72', note: 'Regional turboprop, 27.2 m long', stand: 'Stand H',
+    id: 'kairo-atr', name: 'ATR 72-600', category: 'commercial', model: 'atr72', body: { r: 1.38, axis: 2.55 }, note: 'Regional turboprop, 27.2 m long', stand: 'Stand H',
     home: { x: REMOTE.h, z: REMOTE.nose - 13.6, yaw: 0 }, length: 27.2, span: 27, height: 7.6,
     hulls: [fuselage(1.25, 27, 0.8, 4), wings(0.2, 27, 1.6, 3.6, 4.6), ...engines(4.05, 1.6, 0.7, 3, 3.75), wings(-12.4, 7.4, 1, 7.2, 7.7), { x: 0, z: -11.6, hw: 0.3, hl: 2.4, y0: 3.9, y1: 7.6 }],
     door: { x: 1.1, y: 1.46, z: -8.46 }, by: 'stairs', pilot: { x: 0.45, y: 3.05, z: 11 }, passenger: { x: 0.96, y: 2.62, z: 3.4 }, seats: 70, view: 34,

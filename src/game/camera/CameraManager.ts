@@ -7,6 +7,7 @@ import {
   type Object3D,
 } from 'three';
 import type { GameMode } from '../core/types';
+import { CraftCamera } from './CraftCamera.ts';
 import { WORLD_BOUNDS } from '../world/land.ts';
 import { terrainHeight } from '../world/terrain.ts';
 import { onVehicle } from '../transport/RideManager.ts';
@@ -117,6 +118,8 @@ export class CameraManager {
   drivingSpeed = 0;
   /** The driver's eye in a train's cab, or null. */
   cab: { x: number; y: number; z: number; yaw: number } | null = null;
+  /** The views from and round an aircraft, while there is one to look at. */
+  readonly craft = new CraftCamera();
   /** Watching the train from outside instead. */
   cabOutside = false;
   private cabLook = { yaw: 0, pitch: 0.05 };
@@ -266,6 +269,10 @@ export class CameraManager {
 
   orbitThirdPerson(dx: number, dy: number) {
     this.idle = 0;
+    if (this.craft.active) {
+      this.craft.orbit(dx, dy);
+      return;
+    }
     if (this.cab && !this.cabOutside) {
       this.cabLook.yaw = clamp(this.cabLook.yaw - dx * 0.004, -2, 2);
       this.cabLook.pitch = clamp(this.cabLook.pitch + dy * 0.003, -0.5, 0.7);
@@ -292,6 +299,8 @@ export class CameraManager {
   zoomBy(factor: number) {
     if (this.mode === 'town') {
       this.isoGoalZoom = clamp(this.isoGoalZoom * factor, 0.12, 2.6);
+    } else if (this.craft.active) {
+      this.craft.zoom(factor);
     } else if (this.vehicle) {
       if (this.rideView === 'outside') this.rideDist = clamp(this.rideDist / factor, 14, 45);
     } else if (this.fp) {
@@ -334,6 +343,14 @@ export class CameraManager {
       return this.isoTarget;
     }
 
+    const watched = this.craft.update(dt, this.persp, (pivot, dir, right, length) => this.clearance(pivot, dir, right, length, colliders));
+    if (watched) {
+      this.tpLookAt.copy(watched);
+      this.last = null;
+      if (this.craft.justLeft) this.faceHeading(this.craft.heading);
+      return this.tpLookAt;
+    }
+    if (this.craft.justLeft) this.tpDist = 0;
     if (this.cab && !this.cabOutside) {
       const heading = this.cab.yaw + this.cabLook.yaw;
       const level = Math.cos(this.cabLook.pitch);

@@ -397,6 +397,19 @@ export class Fleet {
     }
   }
 
+  /** Takes the player off at once, for a journey made another way. */
+  quit() {
+    const c = this.craft;
+    this.inspecting = null;
+    if (!c) return;
+    this.runway.release(c);
+    c.send(c.spec.home);
+    c.steps = 1;
+    this.craft = null;
+    this.walk = null;
+    this.role = 'seated';
+  }
+
   /** Someone on their way to a craft changes their mind. */
   turnBack() {
     if (!this.craft || !this.walk?.pace || this.person.y > this.craft.pose.y + 0.3) return false;

@@ -21,8 +21,7 @@ import {
   RAILWAY_LAND,
   SHORES,
   shorePoint,
-  type Land,
-} from './land.ts';
+  type Land, ISLAND_PAD_LAND } from './land.ts';
 import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
 import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
 import { chunkKey, type Chunk } from './WorldStreamer.ts';
@@ -357,6 +356,7 @@ function airstrip(kit: Kit) {
   const white = 0xf0e9d6, yellow = 0xe6b832, concrete = 0x9a9ca0;
   ground(kit, ISLAND_STRIP, 0x8fa872);
   ground(kit, ISLAND_APRON, 0x8fa872);
+  ground(kit, ISLAND_PAD_LAND, 0x8fa872);
   kit.flat(0x3c3f44, { minX: 354, maxX: 498, minZ: 22, maxZ: 38 }, 0.18);
   kit.flat(concrete, { minX: 372, maxX: 412, minZ: 38, maxZ: 80 }, 0.17);
   for (let x = 368; x < 484; x += 16) kit.box(white, x, x + 8, 0.18, 0.19, 29.6, 30.4);
