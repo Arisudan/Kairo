@@ -473,7 +473,8 @@ export class Fleet {
   /** Scheduled aircraft wait while the player has the runway side, or is coming in to land. */
   private clearance(c: Craft) {
     const { x, y, z } = c.pose;
-    const field = z < TAXIWAY.maxZ && z > RUNWAY.minZ - 40 && x > RUNWAY.minX - 60 && x < RUNWAY.maxX + 60 && y < 20;
+    // Only from the links on: whoever is ahead on the taxiway has to be able to go first.
+    const field = z < TAXIWAY.minZ && z > RUNWAY.minZ - 40 && x > RUNWAY.minX - 60 && x < RUNWAY.maxX + 60 && y < 20;
     const near = y < 110 && c.airborne && x > -1500 && x < 1300 && z < -700;
     if (field || near) this.runway.claim(c, c.airborne);
     else this.runway.release(c);

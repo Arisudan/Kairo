@@ -39,6 +39,8 @@ The sedan, taxi and van (`public/models/vehicles/sedan.glb`, `taxi.glb`, `van.gl
 
 The airliner (`public/models/vehicles/airliner.glb`) is original KAIRO work generated with Blender; it contains no third-party material.
 
+The boardable fleet (`public/models/vehicles/fleet/`) is original KAIRO work generated with Blender; it contains no third-party material. Aircraft type names belong to their manufacturers, who have no connection with KAIRO.
+
 The district architecture kit (`public/models/district_architecture.glb`) is original KAIRO work generated with Blender; it contains no third-party material.
 
 The passenger ferry (`public/models/vehicles/ferry.glb`) is original KAIRO work generated with Blender; it contains no third-party material.

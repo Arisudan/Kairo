@@ -269,6 +269,19 @@ test('an aircraft left on the runway does not close it for good', () => {
   assert.equal(runway.claim(flight), true);
 });
 
+test('a pilot on the taxiway lets a waiting flight go first, and has the runway from the link on', () => {
+  const { runway, board, run } = world();
+  const craft = board('kairo-b737', 'pilot');
+  craft.control.place({ x: 100, z: -792, yaw: Math.PI / 2 });
+  run(1);
+  const flight = {};
+  assert.equal(runway.claim(flight), true, 'both wait for each other');
+  runway.release(flight);
+  craft.control.place({ x: 585, z: -835, yaw: Math.PI });
+  run(1);
+  assert.equal(runway.claim(flight), false);
+});
+
 test('the airport\'s vehicles start clear of craft and buildings', () => {
   const { fleet } = world();
   for (const v of RAMP_FLEET) {

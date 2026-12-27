@@ -133,7 +133,7 @@ function createWaterTexture(): CanvasTexture {
   const tex = new CanvasTexture(c);
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
-  tex.repeat.set(490, 490);
+  tex.repeat.set(1143, 1143);
   tex.colorSpace = SRGBColorSpace;
   return tex;
 }
@@ -320,7 +320,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(deliveryBeacon.group);
 
   // Water plane
-  const waterGeo = new PlaneGeometry(6000, 6000);
+  const waterGeo = new PlaneGeometry(14000, 14000);
   const waterTex = createWaterTexture();
   const waterMat = new MeshStandardMaterial({ map: waterTex, roughness: 0.24, metalness: 0.06 });
   const waterMesh = new Mesh(waterGeo, waterMat);

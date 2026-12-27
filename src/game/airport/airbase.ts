@@ -153,7 +153,7 @@ function wing(s: Surfaces, to: Group, detail: Group) {
   flat.flat(look.taxiway, link.minX, link.maxX, TAXIWAY.maxZ, link.maxZ, 0.172);
   flat.flat(look.slab, hangars[0]! - width / 2, hangars.at(-1)! + width / 2, apron.maxZ, minZ + 0.1, 0.17);
   // Painted floors, light enough to see by.
-  for (const x of hangars) flat.flat(look.floor, x - width / 2 + 0.2, x + width / 2 - 0.2, minZ, maxZ - 0.2, 0.172);
+  for (const x of hangars) flat.flat({ material: s.matt, color: 0xcfcfcb }, x - width / 2 + 0.2, x + width / 2 - 0.2, minZ, maxZ - 0.2, 0.172);
   const lane = apron.minZ + 26;
   const out = (link.minX + link.maxX) / 2;
   flat.path(look.yellow, [[out, TAXIWAY.maxZ - 12], [out, lane]], 0.3, 0.175);
@@ -251,7 +251,7 @@ function heliport(s: Surfaces, to: Group, detail: Group) {
   const flat = new Parts();
   const mid = (apron.minX + apron.maxX) / 2;
   for (const [x0, x1] of [[apron.minX, mid], [mid, apron.maxX]] as const) flat.flat(look.slab, x0, x1, apron.minZ, apron.maxZ, 0.17);
-  flat.flat(look.floor, b.minX + 0.3, b.maxX - 0.3, b.minZ, b.maxZ - 0.2, 0.172);
+  flat.flat({ material: s.matt, color: 0xcfcfcb }, b.minX + 0.3, b.maxX - 0.3, b.minZ, b.maxZ - 0.2, 0.172);
   pad(s, flat, p.x, p.z - 16, p.radius);
   for (const x of bays) {
     // A spot before each bay, with its rotor's circle, and the way in.

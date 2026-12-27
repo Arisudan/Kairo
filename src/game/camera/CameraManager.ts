@@ -344,7 +344,7 @@ export class CameraManager {
     }
 
     // A pilot sees further than someone in the street.
-    const far = this.craft.active && this.persp.position.y > 30 ? 2600 : 900;
+    const far = this.craft.active && this.persp.position.y > 30 ? 4500 : 900;
     if (this.persp.far !== far) {
       this.persp.far = far;
       this.persp.updateProjectionMatrix();

@@ -179,7 +179,7 @@ export class EnvironmentManager {
     this.fog.color.copy(this.curSky);
     this.fog.density = this.weather === 'fog' ? 0.014 : this.weather === 'rain' ? 0.007 : 0.0025 - 0.0012 * open;
     // From the air the haze lies below, and the whole coast is seen.
-    this.fog.density /= 1 + Math.max(0, this.eyeHeight - 15) / 45;
+    this.fog.density = Math.max(Math.min(this.fog.density, 0.0007), this.fog.density / (1 + Math.max(0, this.eyeHeight - 15) / 45));
 
     const dayLight = clock.isNight ? 0.32 : this.weather === 'rain' ? 0.65 : 1.0;
     this.sun.color.lerpColors(this.sunTown, this.sunAirfield, open);

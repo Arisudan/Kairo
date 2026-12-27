@@ -132,7 +132,7 @@ export class AircraftController implements CraftController {
       this.v = step(this.v, 0, (slow + (taxiing && this.v > corner && this.v < h.taxi * 1.3 ? 1.6 : 0)) * dt);
     }
     // Turned tightly at a walk and gently at speed, so that it never slides.
-    const most = Math.min(1.05, Math.atan((2 * h.wheelbase) / Math.max(1, this.v * this.v)));
+    const most = Math.min(1.05, Math.atan((3.6 * h.wheelbase) / Math.max(1, this.v * this.v)));
     this.steer = ease(this.steer, -c.turn * most, 3, dt);
     p.yaw += ((this.v * Math.tan(this.steer)) / h.wheelbase) * dt;
     this.track = p.yaw;

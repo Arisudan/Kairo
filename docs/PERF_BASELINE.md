@@ -77,3 +77,28 @@ the code-built world is constructed, so they arrive while the main thread is bus
 
 CI runners differ far more than that: the same code measured a p75 of 5344 ms in one run and
 7925 ms in another (runs 52051265291 and 52055159361).
+
+## Boardable fleet (2026-12-28)
+
+Production builds of 93f1a9d (before) and of this change, measured one after the other on one laptop with Intel UHD
+Graphics, 1920x1080, frame rate uncapped, median of 160 frames from fixed cameras. No graphics card or phone was measured.
+
+| Place | Before, median / p95 (ms) | After, median / p95 (ms) | Draw calls | Triangles, after |
+| --- | ---: | ---: | --- | ---: |
+| Town | 30.7 / 34.4 | 31.6 / 36.2 | 872 to 883 | 965,226 |
+| Check-in | 25.6 / 30.8 | 26.1 / 31.2 | 354 to 370 | 741,401 |
+| Lounge | 25.2 / 33.9 | 25.4 / 34.4 | 312 to 350 | 661,574 |
+| Gates | 27.1 / 42.9 | 27.8 / 43.6 | 531 to 553 | 767,347 |
+| Forecourt | 32.3 / 52 | 31.3 / 51.4 | 546 to 579 | 898,576 |
+| Runway | 13.8 / 15.9 | 14 / 17.1 | 159 to 184 | 460,523 |
+| East apron | 31.1 / 48.3 | 29.4 / 48.4 | 605 to 646 | 958,176 |
+| Air wing apron (new) | 10.7 / 14.7 | 12.5 / 16.1 | 102 to 196 | 258,420 |
+| Inside a hangar (new) | 10.7 / 13 | 13.1 / 16.1 | 109 to 177 | 263,680 |
+| Heliport (new) | 20.5 / 34.9 | 23.7 / 27.7 | 1305 to 1423 | 1,065,175 |
+| Over the airport, 110 m up | 39.7 / 56.7 | 41.8 / 58.7 | 1428 to 1545 | 1,427,234 |
+
+One run each; an earlier pair of runs differed from these by up to 4 ms in the median.
+
+Memory over 1800 frames at the air wing, drawn at the browser's own pace: page 748 to 662 MB, graphics process 690 to
+659 MB. Drawn without ever giving way to the browser, the graphics process grew from 689 to 803 MB, and two tabs driven
+that way crashed; tools that step the game must pause between frames, as `scripts/qa_fleet.mjs` does.
