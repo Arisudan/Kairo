@@ -57,6 +57,9 @@ import { WorldMap } from '../map/WorldMap';
 import { MissionManager } from '../missions/MissionManager';
 import { DeliveryManager } from '../economy/DeliveryManager';
 import { RampDuty, RAMP_JOBS } from '../economy/RampDuty';
+import { FreightDuty } from '../economy/FreightDuty';
+import { FreightTracker } from '../ui/FreightTracker';
+import { PortDressing } from '../transport/PortDressing';
 import { ImportedDressing } from '../world/ImportedDressing';
 import { DeliveryBeacon } from '../world/DeliveryBeacon';
 import { DeliveryTracker } from '../ui/DeliveryTracker';
@@ -213,6 +216,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const transport = new TransportManager();
   const rides = new RideManager();
   const railway = new Railway();
+  const freight = new FreightDuty(save, bus, railway.sim);
+  const portDressing = new PortDressing();
   const cabHud = new CabHUD();
   const crowd = new Crowd();
   const airside = new AirsideWatch();
@@ -272,6 +277,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   envMgr.setWeather(save.data.weather);
   const hud = new GameHUD(bus, gameState, clock, envMgr, economy, missions, audio, township, deliveries);
   const deliveryTracker = new DeliveryTracker(document.getElementById('world'), () => deliveries.cancel(), coarse);
+  const freightTracker = new FreightTracker(document.getElementById('world'));
+  scene.add(portDressing.group);
   const deliveryBeacon = new DeliveryBeacon();
   scene.add(deliveryBeacon.group);
 
@@ -1235,6 +1242,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       charCtrl.triggerInteract();
       return;
     }
+    if (!vehicleCtrl.isDriving && freight.work(charCtrl.position)) {
+      charCtrl.triggerInteract();
+      return;
+    }
     const spot = vehicleCtrl.isDriving ? null : airSpotAt(charCtrl.position);
     if (spot) {
       charCtrl.triggerInteract();
@@ -1524,6 +1535,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const arrivals = airfield.arrivals;
     airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null, clock.timeOfDay, envMgr.weather);
     ramp.update(airfield.stands);
+    freight.update();
+    portDressing.mark(freight.current());
+    freightTracker.update(freight, charCtrl.position);
     dressing.update(charCtrl.position);
     airfield.showMarks(ramp.open(airfield.stands, charCtrl.position).slice(0, 3));
     // A new load is kept the moment it lands, so a reload neither loses nor repeats one.
@@ -1729,6 +1743,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         promptEl.classList.add('on');
       } else if (ramp.jobAt(airfield.stands, charCtrl.position) && !card?.classList.contains('on')) {
         promptEl.textContent = `Press E — ${RAMP_JOBS[ramp.jobAt(airfield.stands, charCtrl.position)!.job].do}`;
+        promptEl.classList.add('on');
+      } else if (freight.prompt(charCtrl.position) && !card?.classList.contains('on')) {
+        promptEl.textContent = `Press E — ${freight.prompt(charCtrl.position)![0]!.toUpperCase()}${freight.prompt(charCtrl.position)!.slice(1)}`;
         promptEl.classList.add('on');
       } else if (airSpotAt(charCtrl.position) && !card?.classList.contains('on')) {
         const spot = airSpotAt(charCtrl.position);
