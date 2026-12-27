@@ -8,7 +8,7 @@ import {
 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
-  CAUSEWAY_FROM, CROSSING, fouls, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_STOPS,
+  CAUSEWAY_FROM, CROSSING, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_STOPS,
   PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS,
 } from '../../data/railPlan.ts';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
@@ -121,15 +121,29 @@ function pillars(parts: Parts, solids: AABB[], line: Path) {
 }
 
 const LIVERY: Record<string, [engine: number, coach: number]> = {
-  west: [0xc4452f, 0x2c6e7a], express: [0x1f4e79, 0xe9e4da], local: [0x2f6b3a, 0xd9a066], metro: [0xe6b832, 0xe9e4da],
+  west: [0xc4452f, 0x2c6e7a], express: [0x1f4e79, 0xe9e4da], local: [0x2f6b3a, 0xd9a066], metro: [0xe6b832, 0xe9e4da], goods: [0x8a5a2a, 0x55606a],
 };
 
-type Car = { group: Group; doors: Mesh[]; offset: number; body?: Object3D };
+type Car = { group: Group; doors: Mesh[]; offset: number; body?: Object3D; cargo?: Mesh };
 
 /** Kenney's Train Kit: the leading and middle carriage for each service. */
 const MODELS: Record<string, [end: string, middle: string]> = {
-  west: ['double-a', 'double-b'], express: ['bullet-a', 'bullet-b'], local: ['city-a', 'city-c'], metro: ['subway-a', 'subway-b'],
+  west: ['electric-double-a', 'electric-double-b'], express: ['electric-bullet-a', 'electric-bullet-b'],
+  local: ['electric-city-a', 'electric-city-c'], metro: ['electric-subway-a', 'electric-subway-b'],
+  goods: ['diesel-a', 'carriage-flatbed'],
 };
+const service = (id: string) => (id.startsWith('metro') ? 'metro' : id.startsWith('goods') ? 'goods' : id);
+/** A wagon with the container it carries. */
+function wagon(length: number, offset: number, colour: number): Car {
+  const parts = new Parts();
+  parts.span(0x2b2f33, -1.3, 1.3, 0.35, 1, -length / 2, length / 2);
+  const group = parts.into(new Group()) as Group;
+  const cargo = new Mesh(new BoxGeometry(2.6, 2.4, 9), new MeshStandardMaterial({ color: colour, roughness: 0.7 }));
+  cargo.position.y = 2.2;
+  cargo.castShadow = true;
+  group.add(cargo);
+  return { group, doors: [], offset, cargo };
+}
 /** The models are toy sized: enlarged this much across and up, and stretched to the carriage's length. */
 const MODEL_SCALE = 2.3;
 
@@ -157,9 +171,16 @@ function carriage(body: number, length: number, offset: number): Car {
   return { group, doors, offset };
 }
 
+function wagonsAtQuay() {
+  const each = (LONG_LENGTH - 3) / 4;
+  const plan = GOODS_TRAINS[0]!;
+  return [1, 2, 3].map((i) => along(plan.line, plan.stops[1]!.s + LONG_LENGTH / 2 - each / 2 - i * (each + 1)).x);
+}
+
 type Ride = { train: Train; off: boolean; left: boolean };
 
 import { CabDrive } from './CabDrive.ts';
+import { PortOps } from './PortOps.ts';
 
 export class Railway {
   readonly group = new Group();
@@ -189,7 +210,7 @@ export class Railway {
 
   private buildTracks() {
     const parts = new Parts();
-    for (const plan of LONG_TRAINS) lay(parts, plan.line);
+    for (const plan of [...LONG_TRAINS, ...GOODS_TRAINS]) lay(parts, plan.line);
     for (const line of METRO_LINES) {
       lay(parts, line);
       pillars(parts, this.solids, line);
@@ -314,15 +335,33 @@ export class Railway {
     parts.into(this.group);
   }
 
+  /** The quay cranes, placed where the wagons of a goods train come to rest. */
+  private readonly port = new PortOps(wagonsAtQuay());
+
   private buildTrains() {
+    this.group.add(this.port.group);
+    this.solids.push(...this.port.solids);
     for (const train of this.sim.trains) {
       const metro = train.plan.id.startsWith('metro');
-      const [engine, coach] = LIVERY[metro ? 'metro' : train.plan.id]!;
+      const [engine, coach] = LIVERY[service(train.plan.id)]!;
+      const goods = train.plan.id.startsWith('goods');
       const count = metro ? 2 : 4;
       const each = (train.plan.length - (count - 1)) / count;
       const cars = Array.from({ length: count }, (_, i) =>
-        carriage(i === 0 || (metro && i === count - 1) ? engine : coach, each, train.plan.length / 2 - each / 2 - i * (each + 1)));
+{
+        const offset = train.plan.length / 2 - each / 2 - i * (each + 1);
+        return goods && i > 0 ? wagon(each, offset, [0xc4452f, 0x2c6e7a, 0x6b8f4e][i - 1]!)
+          : carriage(i === 0 || (metro && i === count - 1) ? engine : coach, each, offset);
+      });
       for (const car of cars) this.group.add(car.group);
+      if (goods) {
+        // The locomotive has no passenger doors.
+        for (const door of cars[0]!.doors.splice(0)) cars[0]!.group.remove(door);
+        for (const car of cars.slice(1)) {
+          const stop = train.plan.stops[1]!;
+          this.port.watch({ train, x: along(train.plan.line, stop.s + car.offset).x, cargo: car.cargo! });
+        }
+      }
       this.trains.push({ train, cars });
     }
   }
@@ -335,16 +374,17 @@ export class Railway {
   async load(loader: Pick<GLTFLoader, 'loadAsync'>, base: string) {
     const files = new Map<string, Promise<Object3D>>();
     const model = (name: string) => {
-      if (!files.has(name)) files.set(name, loader.loadAsync(`${base}/models/trains/train-electric-${name}.glb`).then((g) => g.scene));
+      if (!files.has(name)) files.set(name, loader.loadAsync(`${base}/models/trains/train-${name}.glb`).then((g) => g.scene));
       return files.get(name)!;
     };
     for (const { train, cars } of this.trains) {
       const metro = train.plan.id.startsWith('metro');
-      const [end, middle] = MODELS[metro ? 'metro' : train.plan.id]!;
+      const goods = train.plan.id.startsWith('goods');
+      const [end, middle] = MODELS[service(train.plan.id)]!;
       const length = (train.plan.length - (cars.length - 1)) / cars.length;
       try {
         for (const [i, car] of cars.entries()) {
-          const body = (await model(i === 0 || i === cars.length - 1 ? end : middle)).clone(true);
+          const body = (await model(i === 0 || (i === cars.length - 1 && !goods) ? end : middle)).clone(true);
           const size = new Box3().setFromObject(body);
           body.scale.set(MODEL_SCALE, MODEL_SCALE, length / (size.max.z - size.min.z));
           body.position.y = 0.3 - size.min.y * MODEL_SCALE;
@@ -352,7 +392,7 @@ export class Railway {
             if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
           });
           // The plain body goes; the sliding doors stay, moved out to the model's sides.
-          for (const child of [...car.group.children]) if (!car.doors.includes(child as Mesh)) car.group.remove(child);
+          for (const child of [...car.group.children]) if (!car.doors.includes(child as Mesh) && child !== car.cargo) car.group.remove(child);
           const side = ((size.max.x - size.min.x) / 2) * MODEL_SCALE + 0.02;
           for (const door of car.doors) door.position.x = Math.sign(door.position.x) * side;
           car.group.add(body);
@@ -507,6 +547,7 @@ export class Railway {
       person: this.riding ? null : person,
       fouled: () => vehicles.some((v) => fouls(v.position.x, v.position.z, VEHICLES[v.kind].halfExtents[2])),
     });
+    this.port.update(dt, this.sim);
     let done: { spot: Spot; name: string } | null = null;
     this.sim.trains.forEach((train, i) => {
       if (train.phase === this.phases[i]) return;
@@ -524,7 +565,8 @@ export class Railway {
           done = { spot: this.exit(stop.id), name: stop.name };
           this.ride = null;
         }
-      } else if (person && !this.ride && train.phase === 'closing') {
+      } else if (person && !this.ride && train.phase === 'closing' && !train.plan.id.startsWith('goods')) {
+        // Passengers hear the doors; goods trains have none.
         const exit = this.exit(stop.id);
         if ( Math.hypot(person.x - exit.x, person.z - exit.z) < 20) this.calls.push('Doors closing.');
       }

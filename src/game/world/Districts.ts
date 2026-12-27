@@ -23,6 +23,7 @@ import {
   shorePoint,
   type Land,
 } from './land.ts';
+import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
 import { chunkKey, type Chunk } from './WorldStreamer.ts';
 import {
   APRON, BENCHES, CAROUSEL, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
@@ -46,7 +47,7 @@ export const LANDMARKS = [
   { id: 'airport', x: 18, z: -594 },
   { id: 'beach', x: 10, z: 40 },
   { id: 'harbourfront', x: 87, z: 8 },
-  { id: 'port', x: 122, z: -37 },
+  { id: 'port', x: 300, z: -272 },
 ];
 
 import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from './terrain.ts';
@@ -54,7 +55,9 @@ import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from 
 /** Roads, as the areas they cover. */
 export const DISTRICT_ROADS: Land[] = [
   { minX: -119, maxX: -16, minZ: -48.25, maxZ: -38.05 }, // west, past the hospital to the west park
-  { minX: 72, maxX: 170, minZ: -48.25, maxZ: -38.05 }, // east, through the port to the bridge
+  { minX: 72, maxX: 170, minZ: -48.25, maxZ: -38.05 }, // east, through the old harbour to the bridge
+  { minX: 151, maxX: 161, minZ: -279, maxZ: -135 }, // the causeway to the cargo port
+  { minX: 151, maxX: 300, minZ: -289, maxZ: -279 },
   { minX: -42.25, maxX: -32.05, minZ: -596.25, maxZ: -48.25 }, // north, over the level crossing
   { minX: -32.05, maxX: 44, minZ: -596.25, maxZ: -586.05 }, // airport forecourt
 ];
@@ -586,38 +589,53 @@ function port(kit: Kit) {
   kit.door(150, -52, 1, 6);
   kit.building('BLD_HarbourOffice', 0xe9e4da, 0x2c6e7a, 82, 96, -34, -24, 2);
   kit.door(89, -24, 1);
-  // Container stacks.
-  const colors = [0xc4452f, 0x2c6e7a, 0xd99b26, 0x6b8f4e, 0x7a8699];
-  for (let row = 0; row < 2; row++) {
-    for (let i = 0; i < 5; i++) {
-      const x = 98 + i * 7.4;
-      const z = -66 + row * 8;
-      const tall = 1 + ((i + row) % 3);
-      for (let h = 0; h < tall; h++) kit.box(colors[(i + h + row * 2) % colors.length], x, x + 6, GROUND + h * 2.6, GROUND + h * 2.6 + 2.55, z, z + 2.5);
-      kit.solid('PROP_Containers', x, x + 6, z, z + 2.5, tall * 2.6);
-    }
+  // Town blocks on the old quay: the freight has moved out to the cargo port.
+  for (const [x, z, color] of [[98, -66, 0xd9a066], [110, -66, 0xe9e4da], [122, -66, 0x7a8699], [126, -24, 0xb9745a], [140, -24, 0xe9e4da]] as const) {
+    kit.building('BLD_QuayBlock', color, 0x55606a, x, x + 9, z, z + 9, 2 + (x % 2));
+    kit.door(x + 4.5, z + 9, 1, 1.4);
   }
-  // Two gantry cranes on the quay.
-  for (const x of [128, 148]) {
-    for (const dx of [-4, 4]) for (const z of [-22, -14]) {
-      kit.box(0xe6b832, x + dx - 0.35, x + dx + 0.35, GROUND, 13, z - 0.35, z + 0.35);
-      kit.solid('PROP_CraneLeg', x + dx - 0.4, x + dx + 0.4, z - 0.4, z + 0.4, 3);
-    }
-    kit.box(0xe6b832, x - 4.5, x + 4.5, 13, 14, -23, -13);
-    kit.box(0xe6b832, x - 0.6, x + 0.6, 14, 15, -28, 4);
-    kit.box(0x33373d, x - 0.05, x + 0.05, 7, 14, -0.05, 0.05);
-    kit.box(0x2c6e7a, x - 2.5, x + 2.5, 5, 7, -1.2, 1.2);
-  }
-  // Cargo ship alongside.
-  kit.box(0x33373d, 126, 166, -0.6, 2.4, -7, 5);
-  kit.box(0xc4452f, 126, 166, -0.6, 0.4, -7.05, 5.05);
-  kit.box(0xf0e9d6, 157, 164, 2.4, 8, -5, 3);
-  for (let i = 0; i < 4; i++) kit.box(colors[i], 128 + i * 7, 134 + i * 7, 2.4, 5, -5.5, 3.5);
   // Lighthouse.
   for (let i = 0; i < 5; i++) kit.post(i % 2 ? 0xc4452f : 0xf5f5f0, 166, -34, GROUND + i * 3, GROUND + (i + 1) * 3, 2.4 - i * 0.25, 16);
   kit.post(0xffe6a8, 166, -34, 15.2, 16.8, 1, 12);
   kit.add(0x33373d, new ConeGeometry(1.5, 1.4, 12).translate(166, 17.5, -34));
   kit.solid('BLD_Lighthouse', 163.6, 168.4, -36.4, -31.6, 15);
+}
+
+/** The cargo port: its yard, sheds and ship, and the causeway out to it. */
+function cargoPort(kit: Kit) {
+  ground(kit, CARGO_LAND, 0x9c9990);
+  const [north, east] = CARGO_ROAD;
+  for (const way of CARGO_ROAD) ground(kit, way, 0x55585e);
+  // Parapets along both edges of the causeway, open at the corner.
+  const parapet = (minX: number, maxX: number, minZ: number, maxZ: number) => {
+    kit.box(0xd8cfc0, minX, maxX, GROUND, 1.1, minZ, maxZ);
+    kit.solid('PROP_Parapet', minX, maxX, minZ, maxZ, 1.1);
+  };
+  parapet(north!.minX, north!.minX + 0.4, north!.minZ, north!.maxZ);
+  parapet(north!.maxX - 0.4, north!.maxX, east!.maxZ, north!.maxZ);
+  parapet(north!.minX, east!.maxX, east!.minZ, east!.minZ + 0.4);
+  parapet(north!.maxX, east!.maxX, east!.maxZ - 0.4, east!.maxZ);
+  // Sheds along the south side.
+  for (let x = 240; x < 440; x += 52) {
+    kit.building('BLD_CargoShed', 0xb9745a, 0x55606a, x, x + 34, -262, -236, 2);
+    kit.door(x + 17, -262, -1, 8);
+  }
+  // Container yard.
+  const colors = [0xc4452f, 0x2c6e7a, 0xd99b26, 0x6b8f4e, 0x7a8699];
+  for (let row = 0; row < 4; row++) {
+    for (let i = 0; i < 18; i++) {
+      const x = 236 + i * 11;
+      const z = -362 + row * 14;
+      const tall = 1 + ((i * 3 + row) % 3);
+      for (let h = 0; h < tall; h++) kit.box(colors[(i + h + row * 2) % colors.length]!, x, x + 9, GROUND + h * 2.6, GROUND + h * 2.6 + 2.55, z, z + 2.6);
+      kit.solid('PROP_Containers', x, x + 9, z, z + 2.6, tall * 2.6);
+    }
+  }
+  // The container ship off the north quay.
+  kit.box(0x33373d, 410, 505, -0.8, 1.6, SHIP_Z - 9, SHIP_Z + 9);
+  kit.box(0xc4452f, 409.9, 505.1, -0.8, 0.3, SHIP_Z - 9.05, SHIP_Z + 9.05);
+  kit.box(0xf0e9d6, 490, 503, 1.6, 10, SHIP_Z - 7, SHIP_Z + 7);
+  for (let i = 0; i < 6; i++) kit.box(colors[i % colors.length]!, 414 + i * 12, 424 + i * 12, 1.6, 2.6, SHIP_Z - 8, SHIP_Z + 8);
 }
 
 /** The piers of the harbour, the ferry and the boats moored between them. */
@@ -683,6 +701,7 @@ const DISTRICTS: District[] = [
   { name: 'Scenery', build: scenery },
   { name: 'BeachDistrict', build: beach },
   { name: 'PortDistrict', build: port },
+  { name: 'CargoPort', build: cargoPort },
   { name: 'Harbour', build: harbour },
 ];
 

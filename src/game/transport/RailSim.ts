@@ -108,6 +108,8 @@ export const WARNING = 7;
 const BARRIER_TIME = 3;
 /** Room kept behind the train ahead on a shared line. */
 const HEADWAY = 12;
+/** Long enough for a crane to lift a container clear. */
+const LIFT_HOLD = 4;
 /** From this far, a signal before a curve sees a slow enough train and clears. */
 export const SIGHTING = 150;
 
@@ -153,6 +155,11 @@ export class RailSim {
   }
 
   /** Lets a train's doors shut sooner, as when the last passenger is aboard. */
+  /** Keeps a standing train a few seconds yet: a crane is working it. */
+  hold(train: Train, seconds = LIFT_HOLD) {
+    train.timer = Math.min(train.timer, train.plan.stops[train.stop]!.dwell - seconds);
+  }
+
   hurry(train: Train) {
     if (train.phase === 'dwell') train.timer = Math.max(train.timer, train.plan.stops[train.stop]!.dwell - 3);
   }

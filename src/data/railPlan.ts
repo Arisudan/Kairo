@@ -4,6 +4,7 @@
  * The trains, the track drawn and the tests all read this.
  */
 import { along, path, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
+import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
 
 export const LONG_LENGTH = 51;
 export const METRO_LENGTH = 26;
@@ -143,4 +144,13 @@ export const METRO_TRAINS: TrainPlan[] = METRO_LINES.flatMap((line, way) => {
   }));
 });
 
-export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS];
+/** The two goods trains of the cargo port, each on a track of its own. */
+export const GOODS_TRAINS: TrainPlan[] = GOODS_Z.map((z, i) => {
+  const line = path([[DEPOT_X - 30, z], [QUAY_X + 40, z]]);
+  return {
+    id: `goods-${i}`, name: `Goods ${i + 1}`, line, length: LONG_LENGTH, speed: 8, start: i,
+    stops: [stop(line, `goods-yard-${i}`, 'the container yard', DEPOT_X, z, 20), stop(line, `goods-quay-${i}`, 'the quay', QUAY_X, z, 34)],
+  };
+});
+
+export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS, ...GOODS_TRAINS];
