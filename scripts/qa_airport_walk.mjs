@@ -1,5 +1,5 @@
 // Walks the player into everything solid at the airport, in a real browser, and along what must stay open.
-// Run `npm run build && npm run preview`, then: node scripts/qa_airport_walk.mjs [url]
+// Run `npm run build && npm run preview`, then: node scripts/qa_airport_walk.mjs [url] [part/parts]
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
@@ -39,16 +39,27 @@ for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !==
 }
 const step = (steps) => page.evaluate((n) => { window.__KAIRO__.stepSimulation(n, 0.05); }, steps);
 let failed = 0;
-for (const walk of WALKS) {
+// `1/2` and `2/2` can run side by side.
+const [part, parts] = (process.argv[3] ?? '1/1').split('/').map(Number);
+const mine = WALKS.filter((_, i) => i % parts === part - 1);
+for (const walk of mine) {
   await page.evaluate(([x, z]) => window.__KAIRO__.teleportPlayer(x, z), walk.from);
   await step(20);
   await page.evaluate(([x, z]) => window.__KAIRO__.walkStraightTo(x, z), walk.to);
-  await step(200);
-  const [x, , z] = await page.evaluate(() => window.__KAIRO__.playerPos);
+  // Until the player has stopped, there or against something.
+  let [x, z] = walk.from;
+  for (let i = 0; i < 12; i++) {
+    await step(30);
+    const [nx, , nz] = await page.evaluate(() => window.__KAIRO__.playerPos);
+    const moved = Math.hypot(nx - x, nz - z);
+    [x, z] = [nx, nz];
+    if (i > 1 && moved < 0.02) break;
+  }
   const short = Math.hypot(x - walk.to[0], z - walk.to[1]);
   const ok = walk.stops ? short > 0.8 : short < 0.8;
   failed += Number(!ok);
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${walk.name}: stopped at ${x.toFixed(2)}, ${z.toFixed(2)}, ${short.toFixed(2)} m short of the target`);
 }
 await browser.close();
+console.log(`${mine.length - failed} of ${mine.length} walks behaved`);
 assert.equal(failed, 0, `${failed} walks behaved wrongly`);

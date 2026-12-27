@@ -65,7 +65,10 @@ the interior. This is the main thing to check on a real phone.
 - **Building it:** one part a frame, at most 44 ms of script each on this machine. With drawing and
   shader compilation in software, the longest frame on first approach was 180 to 540 ms, against 23 to
   77 ms before.
-- **Start-up:** nothing of the airport is built or drawn before the first playable frame. A comparison of cold start times with `main` is being measured and will be added here.
+- **Start-up:** nothing of the airport is built or drawn before the first playable frame. Time from
+  Play to first playable frame, cold, in the smoke test's throttled profile (three starts a run, runs
+  alternated): median 5,221 and 5,467 ms on `main`, 5,180 and 5,062 ms here; p75 6,061 and 5,588 ms
+  on `main`, 5,377 and 5,248 ms here. No slower; the difference is within the spread between runs.
 
 ## Checks
 
