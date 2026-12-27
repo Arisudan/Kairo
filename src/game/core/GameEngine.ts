@@ -394,7 +394,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(signalLights.group);
   scene.add(scenery.group);
   void airfield.load(loader, cleanBase);
-  void railway.load(loader, cleanBase);
   charCtrl.vehicleBoxes = () => [...(trafficPaused ? [] : trafficMgr.boxes()), ...railway.boxes()];
   scene.add(charCtrl.group);
   scene.add(npcMgr.group);
@@ -1995,6 +1994,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
               });
               npcMgr.addResidents([...PASSENGERS, ...CROSSERS]);
               void scenery.load(loader, cleanBase);
+              // The modelled trains can wait too: plain carriages run until they arrive.
+              void railway.load(loader, cleanBase);
               crowd.useRigs(npcMgr.bundles);
               crowd.start(buildCrowdGrid(nav.getObstacles()));
               document.dispatchEvent(new CustomEvent('kairo:residents-ready'));
