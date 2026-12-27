@@ -3,7 +3,7 @@
  * the stretches where a vehicle on it could touch another; stretches that could meet share a zone,
  * and traffic lets one vehicle at a time into a zone. Following along one lane is not handled here.
  */
-import { overlap, type Footprint } from './footprint';
+import type { Footprint } from './footprint';
 import type { RoadLane } from './RoadNetwork';
 import { laneLengths } from '../traffic/signals';
 
@@ -20,7 +20,24 @@ const MARGIN = 1;
 const PAD = 0.03;
 const CRAWL = 1.5;
 
-type Pose = Footprint & { s: number; lane: number };
+/** `radius` is to a corner: no two further apart than both of theirs can meet. */
+type Pose = Footprint & { s: number; lane: number; sin: number; cos: number; radius: number };
+
+/**
+ * `overlap(a, b) > 0` from `footprint.ts`, for the millions of pairs tried while loading: the
+ * headings are already worked out, and it stops at the first axis that separates the two.
+ */
+function touches(a: Pose, b: Pose): boolean {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  // The cosine and sine of the angle between them, which is all one needs of the other's heading.
+  const c = Math.abs(a.sin * b.sin + a.cos * b.cos);
+  const s = Math.abs(a.sin * b.cos - a.cos * b.sin);
+  return Math.abs(dx * a.sin + dz * a.cos) < a.halfLength + c * b.halfLength + s * b.halfWidth &&
+    Math.abs(dx * a.cos - dz * a.sin) < a.halfWidth + s * b.halfLength + c * b.halfWidth &&
+    Math.abs(dx * b.sin + dz * b.cos) < b.halfLength + c * a.halfLength + s * a.halfWidth &&
+    Math.abs(dx * b.cos - dz * b.sin) < b.halfWidth + s * a.halfLength + c * a.halfWidth;
+}
 
 /** The poses a vehicle takes on one lap, as `TrafficManager` steers it. */
 function drive(lane: RoadLane, index: number, size: LaneSize, speed: number): Pose[] {
@@ -54,7 +71,12 @@ function drive(lane: RoadLane, index: number, size: LaneSize, speed: number): Po
     if (travelled < total || travelled < total + poses.length * SPACING) continue;
     const to = points[next];
     const s = (lengths[next || points.length] - Math.hypot(to.x - x, to.z - z) + total) % total;
-    poses.push({ s, lane: index, x, z, yaw, halfWidth: size.halfWidth + PAD, halfLength: size.halfLength + PAD });
+    const halfWidth = size.halfWidth + PAD;
+    const halfLength = size.halfLength + PAD;
+    poses.push({
+      s, lane: index, x, z, yaw, halfWidth, halfLength,
+      sin: Math.sin(yaw), cos: Math.cos(yaw), radius: Math.hypot(halfWidth, halfLength),
+    });
   }
   return poses;
 }
@@ -62,7 +84,9 @@ function drive(lane: RoadLane, index: number, size: LaneSize, speed: number): Po
 export function planRightOfWay(lanes: ReadonlyMap<RoadLane, LaneSize>): Plan {
   const entries = [...lanes];
   const totals = entries.map(([lane]) => laneLengths(lane.waypoints)[lane.waypoints.length]);
-  const cells = new Map<string, Pose[]>();
+  const cells = new Map<number, Pose[]>();
+  // One number for a cell; the world is far narrower than this many of them.
+  const keyOf = (i: number, k: number) => i * 65536 + k;
   const hits: [Pose, Pose][] = [];
   entries.forEach(([lane, size], index) => {
     // Fast and crawling drivers turn their noses at slightly different places.
@@ -71,20 +95,22 @@ export function planRightOfWay(lanes: ReadonlyMap<RoadLane, LaneSize>): Plan {
       const cz = Math.floor(pose.z / CELL);
       for (let i = cx - 1; i <= cx + 1; i++) {
         for (let k = cz - 1; k <= cz + 1; k++) {
-          for (const other of cells.get(`${i},${k}`) ?? []) {
+          const near = cells.get(keyOf(i, k));
+          if (!near) continue;
+          for (const other of near) {
             if (other.lane === index) {
               // Cars this close along one lane are following each other.
               const apart = Math.abs(pose.s - other.s);
               if (Math.min(apart, totals[index] - apart) < size.halfLength * 2 + 4) continue;
             }
             // Too far apart to meet at any heading: skip the costlier test.
-            const reach = Math.hypot(pose.halfWidth, pose.halfLength) + Math.hypot(other.halfWidth, other.halfLength);
+            const reach = pose.radius + other.radius;
             if ((pose.x - other.x) ** 2 + (pose.z - other.z) ** 2 > reach * reach) continue;
-            if (overlap(pose, other) > 0) hits.push([pose, other]);
+            if (touches(pose, other)) hits.push([pose, other]);
           }
         }
       }
-      const key = `${cx},${cz}`;
+      const key = keyOf(cx, cz);
       const cell = cells.get(key);
       if (cell) cell.push(pose);
       else cells.set(key, [pose]);
