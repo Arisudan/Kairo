@@ -65,6 +65,7 @@ import type { NPCController } from '../npcs/NPCController';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import { colliderBoxes, PhysicsWorld } from '../physics/PhysicsWorld';
 import { SaveManager } from '../save/SaveManager';
+import { contextAction } from './contextAction';
 import { RideManager } from '../transport/RideManager';
 import { Airfield, airSpotAt } from '../transport/Airfield';
 import { Railway } from '../transport/Railway';
@@ -153,6 +154,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let ferryDestination: 'main_city' | 'contributor_island' = 'contributor_island';
   ferryBoat.moor(save.data.islandId === 'contributor_island' ? 'contributor_island' : 'main_city'); // it waits wherever the player is
   airfield.moor(save.data.islandId === 'contributor_island' ? 'contributor_island' : 'main_city');
+  airfield.restoreFreight(save.data.freight);
   const nav = new NavigationManager();
   const physWorld = new PhysicsWorld();
   const camMgr = new CameraManager();
@@ -1149,7 +1151,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         bus.emit('toast', { message: 'Checked in and bag dropped. Flight KA 101: go through security to gate C.' });
       } else if (spot === 'cargo') {
         if (!airfield.freightWaiting) bus.emit('toast', { message: 'No freight yet. It comes in with the next flight.' });
-        else if (deliveries.start(airfield.freight.id).ok) airfield.freightWaiting = false;
+        else if (deliveries.start(airfield.freight.id, { freight: { arrivals: airfield.arrivals, waiting: false } }).ok) airfield.freightWaiting = false;
       } else if (spot === 'baggage') {
         if (!airfield.bagWaiting) bus.emit('toast', { message: 'No bags on the carousel.' });
         else {
@@ -1169,41 +1171,42 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       else bus.emit('toast', { message: `Next train in about ${Math.ceil(railway.service(station)!.seconds / 10) * 10} seconds.` });
       return;
     }
-    const passerby = !nearestNpc && !vehicleCtrl.isDriving ? crowd.nearest(charCtrl.position.x, charCtrl.position.z) : null;
-    if (passerby) {
-      charCtrl.triggerInteract();
-      crowd.greet(charCtrl.position.x, charCtrl.position.z);
-      bus.emit('toast', { message: GREETINGS[passerby.variant % GREETINGS.length]! });
-      return;
-    }
-    if (nearestNpc) {
-      charCtrl.triggerInteract();
-      openNpcDialogue(nearestNpc);
-      return;
-    }
+    const driving = vehicleCtrl.isDriving;
     const ferry = transport.getNearestTerminal(charCtrl.position, 4);
-    if (ferry?.to && !vehicleCtrl.isDriving && rides.start(ferryRoute(ferry.to))) {
-      ferryDestination = ferry.to;
-      // Look forward over the deck from the stern.
-      const [[ax, az], [bx, bz]] = ferryRoute(ferry.to).path;
-      camMgr.faceHeading(Math.atan2(bx - ax, bz - az));
-      return;
-    }
-    if (nearestMarker) {
-      charCtrl.triggerInteract();
-      selectProjectMarker(nearestMarker);
-      return;
-    }
     const nearBld = economy.getNearestBuilding(charCtrl.position, 8);
-    if (nearBld && economy.getReadyCount(nearBld.id) > 0) {
-      economy.collect(nearBld.id);
-      return;
-    }
     const nearTerm = transport.getNearestTerminal(charCtrl.position, 6);
-    if (nearTerm) {
+    const passerby = driving ? null : crowd.nearest(charCtrl.position.x, charCtrl.position.z);
+    const action = contextAction({
+      npc: Boolean(nearestNpc),
+      ferry: Boolean(ferry?.to) && !driving,
+      marker: Boolean(nearestMarker),
+      collect: Boolean(nearBld && economy.getReadyCount(nearBld.id) > 0),
+      terminal: Boolean(nearTerm),
+      passerby: Boolean(passerby),
+    });
+    if (action === 'npc') {
+      charCtrl.triggerInteract();
+      openNpcDialogue(nearestNpc!);
+    } else if (action === 'ferry') {
+      const to = ferry!.to!;
+      if (!rides.start(ferryRoute(to))) return;
+      ferryDestination = to;
+      // Look forward over the deck from the stern.
+      const [[ax, az], [bx, bz]] = ferryRoute(to).path;
+      camMgr.faceHeading(Math.atan2(bx - ax, bz - az));
+    } else if (action === 'marker') {
+      charCtrl.triggerInteract();
+      selectProjectMarker(nearestMarker!);
+    } else if (action === 'collect') {
+      economy.collect(nearBld!.id);
+    } else if (action === 'terminal') {
       const dests = transport.getDestinations(save.data.unlockedIslands);
       const unlockedNames = dests.filter((d) => d.unlocked).map((d) => d.name).join(', ');
-      bus.emit('toast', { message: `${nearTerm.name}: Available (${unlockedNames})` });
+      bus.emit('toast', { message: `${nearTerm!.name}: Available (${unlockedNames})` });
+    } else if (action === 'passerby') {
+      charCtrl.triggerInteract();
+      crowd.greet(charCtrl.position.x, charCtrl.position.z);
+      bus.emit('toast', { message: GREETINGS[passerby!.variant % GREETINGS.length]! });
     }
   }
 
@@ -1414,7 +1417,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
+    const arrivals = airfield.arrivals;
     airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null);
+    // A new load is kept the moment it lands, so a reload neither loses nor repeats one.
+    if (airfield.arrivals !== arrivals) save.update({ freight: { arrivals: airfield.arrivals, waiting: true } });
     const flight = airfield.ride;
     const call = airfield.announcement();
     if (call) bus.emit('toast', { message: call });

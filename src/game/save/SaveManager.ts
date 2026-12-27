@@ -1,5 +1,5 @@
 import type { SaveData } from '../core/types';
-import { deliveryRun } from '../../data/deliveryRuns.ts';
+import { CARGO_RUNS, deliveryRun } from '../../data/deliveryRuns.ts';
 import { CITY_MODEL_SCALE } from '../world/scale.ts';
 import { ISLAND_OFFSET } from '../world/land.ts';
 import { sanitizeHouseAccent, sanitizeHouseStyle } from '../../data/contributorRegistry.ts';
@@ -223,6 +223,13 @@ export class SaveManager {
     const yaw = normalizeYaw(rawParsed.yaw, DEFAULT_SAVE.yaw);
     const partnerYaw = normalizeYaw(rawParsed.partnerYaw, DEFAULT_SAVE.partnerYaw);
 
+    // Saves from before the cargo desk was stored may still carry its load: that one is not there to take again.
+    const desk = rawParsed.freight as { arrivals?: unknown; waiting?: unknown } | undefined;
+    const carried = CARGO_RUNS.findIndex((run) => run.id === rawParsed.delivery);
+    const freight = desk && Number.isSafeInteger(desk.arrivals) && (desk.arrivals as number) >= 0 && typeof desk.waiting === 'boolean'
+      ? { arrivals: desk.arrivals as number, waiting: desk.waiting }
+      : carried >= 0 ? { arrivals: carried, waiting: false } : undefined;
+
     return {
       version: 6,
       mode,
@@ -252,6 +259,7 @@ export class SaveManager {
       ...(readyQueue && { readyQueue }),
       // A run that no longer exists is dropped.
       ...(deliveryRun(rawParsed.delivery) && { delivery: rawParsed.delivery }),
+      ...(freight && { freight }),
       plots,
       completedOrders,
       contributorHouseCustom: {

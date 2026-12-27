@@ -82,6 +82,8 @@ export type SaveData = {
   readyQueue?: Record<string, number>;
   /** The plank delivery being driven, if any (`data/deliveryRuns.ts`). */
   delivery?: string | null;
+  /** The airport's cargo desk: loads that have come in, and whether the latest is still there. */
+  freight?: { arrivals: number; waiting: boolean };
   missionProgress: Record<string, number>;
   completedMissions: string[];
   timeOfDay: number;

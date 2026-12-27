@@ -22,13 +22,14 @@ export class DeliveryManager {
     return deliveryRun(this.save.data.delivery);
   }
 
-  start(runId: string): ActionResult {
+  /** `also` is saved in the same step, so it happens only if the load is taken. */
+  start(runId: string, also: Partial<SaveData> = {}): ActionResult {
     const run = deliveryRun(runId);
     if (!run) return this.fail('Blocked: unknown delivery');
     if (this.active) return this.fail('Blocked: finish or cancel the current delivery first');
     const planks = this.save.data.inventory.planks ?? 0;
     if (planks < run.planks) return this.fail(`Blocked: need ${run.planks} planks (have ${planks})`);
-    if (!this.trade({ delivery: run.id }, -run.planks, 0, 0)) return this.unsaved();
+    if (!this.trade({ ...also, delivery: run.id }, -run.planks, 0, 0)) return this.unsaved();
     this.refused = false;
     this.bus.emit('toast', { message: `Loaded ${run.planks ? `${run.planks} planks` : run.title.toLowerCase()} for ${run.place}` });
     return { ok: true };
