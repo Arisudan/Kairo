@@ -590,7 +590,7 @@ function port(kit: Kit) {
   kit.building('BLD_HarbourOffice', 0xe9e4da, 0x2c6e7a, 82, 96, -34, -24, 2);
   kit.door(89, -24, 1);
   // Town blocks on the old quay: the freight has moved out to the cargo port.
-  for (const [x, z, color] of [[98, -66, 0xd9a066], [110, -66, 0xe9e4da], [122, -66, 0x7a8699], [126, -24, 0xb9745a], [140, -24, 0xe9e4da]] as const) {
+  for (const [x, z, color] of [[86, -66, 0xd9a066], [98, -66, 0xe9e4da], [110, -66, 0x7a8699], [108, -24, 0xb9745a], [126, -24, 0xe9e4da]] as const) {
     kit.building('BLD_QuayBlock', color, 0x55606a, x, x + 9, z, z + 9, 2 + (x % 2));
     kit.door(x + 4.5, z + 9, 1, 1.4);
   }

@@ -8,7 +8,7 @@ import {
 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
-  CAUSEWAY_FROM, CROSSING, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_STOPS,
+  CAUSEWAY_FROM, CROSSING, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
   PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS,
 } from '../../data/railPlan.ts';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
@@ -110,13 +110,46 @@ function lay(parts: Parts, line: Path, from = 0, to = line.total) {
 const onRoad = (x: number, z: number) => [...DISTRICT_ROADS, ...ROAD_PADS]
   .some((r) => x > r.minX - 1 && x < r.maxX + 1 && z > r.minZ - 1 && z < r.maxZ + 1);
 
-function pillars(parts: Parts, solids: AABB[], line: Path) {
-  const at = { x: 0, y: 0, z: 0, yaw: 0 };
-  for (let s = 6; s < line.total; s += 18) {
-    along(line, s, at);
-    if (at.y < 2.5 || onRoad(at.x, at.z)) continue;
-    parts.box(0x8d8478, at.x, (at.y - 0.5) / 2, at.z, 0.9, at.y - 0.5, 0.9);
-    solids.push({ minX: at.x - 0.45, maxX: at.x + 0.45, minZ: at.z - 0.45, maxZ: at.z + 0.45 });
+/** True where a pier would stand in a road, on a railway or on a platform. */
+const taken = (x: number, z: number) => onRoad(x, z)
+  || [...PLATFORMS, ISLAND_PLATFORM].some((p) => x > p.minX - 1 && x < p.maxX + 1 && z > p.minZ - 1 && z < p.maxZ + 1)
+  || groundTrack().some((p) => Math.abs(p.x - x) < 2.6 && Math.abs(p.z - z) < 2.6);
+
+let sampled: Spot[] | null = null;
+/** Points a metre or so apart along every track on the ground, near enough the town to matter. */
+function groundTrack() {
+  if (sampled) return sampled;
+  sampled = [];
+  for (const { line } of [...LONG_TRAINS, ...GOODS_TRAINS]) {
+    for (let s = 0; s <= line.total; s += 1.5) {
+      const at = along(line, s);
+      if (at.y < 2.5 && at.x > -240) sampled.push({ x: at.x, z: at.z });
+    }
+  }
+  return sampled;
+}
+
+/** Where the piers under a raised line stand: every `spacing` metres, slid along to clear ground. */
+export function piers(line: Path, spacing = 18) {
+  const found: { x: number; y: number; z: number; yaw: number }[] = [];
+  for (let s = 6; s < line.total; s += spacing) {
+    for (const slide of [0, 2, -2, 4, -4, 6, -6, 8, -8]) {
+      const at = along(line, s + slide);
+      if (at.y < 2.5) break;
+      if (taken(at.x, at.z)) continue;
+      found.push(at);
+      break;
+    }
+  }
+  return found;
+}
+
+/** A column for each pier, with a crosshead `width` wide under the track it carries. */
+function pillars(parts: Parts, solids: AABB[], line: Path, width: number) {
+  for (const at of piers(line)) {
+    parts.box(0x8d8478, at.x, (at.y - 1) / 2, at.z, 1.1, at.y - 1, 1.1, at.yaw);
+    parts.box(0x8d8478, at.x, at.y - 0.75, at.z, width, 0.5, 1.2, at.yaw);
+    solids.push({ minX: at.x - 0.55, maxX: at.x + 0.55, minZ: at.z - 0.55, maxZ: at.z + 0.55 });
   }
 }
 
@@ -211,11 +244,10 @@ export class Railway {
   private buildTracks() {
     const parts = new Parts();
     for (const plan of [...LONG_TRAINS, ...GOODS_TRAINS]) lay(parts, plan.line);
-    for (const line of METRO_LINES) {
-      lay(parts, line);
-      pillars(parts, this.solids, line);
-    }
-    for (const plan of LONG_TRAINS.slice(1, 2)) pillars(parts, this.solids, plan.line);
+    for (const line of METRO_LINES) lay(parts, line);
+    // One row of piers carries both metro tracks.
+    pillars(parts, this.solids, METRO_SPINE, 7);
+    pillars(parts, this.solids, LONG_TRAINS[1]!.line, 3);
     parts.into(this.group, false);
   }
 

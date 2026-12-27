@@ -36,3 +36,17 @@ test('the cranes unload each goods train at the quay, and it is loaded again at 
   assert.equal(unloaded.size, wagons.length);
   assert.equal(reloaded.size, wagons.length);
 });
+
+test('the viaduct piers stand clear of buildings, roads and track', async () => {
+  const { piers } = await import('../src/game/transport/Railway.ts');
+  const { buildDistricts, DISTRICT_ROADS } = await import('../src/game/world/Districts.ts');
+  const { Group } = await import('three');
+  const found = piers(plan.METRO_SPINE);
+  assert.ok(found.length > 35, `${found.length} piers`);
+  const solids = buildDistricts(new Group()).solids;
+  for (const p of found) {
+    const over = (a) => p.x + 0.55 > a.minX && p.x - 0.55 < a.maxX && p.z + 0.55 > a.minZ && p.z - 0.55 < a.maxZ;
+    for (const s of solids) assert.ok(!over(s), `pier in ${s.name} at ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
+    for (const r of DISTRICT_ROADS) assert.ok(!over(r), `pier in a road at ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
+  }
+});

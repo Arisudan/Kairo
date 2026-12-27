@@ -121,7 +121,7 @@ export const METRO_STOPS = [
   { id: 'beach', name: 'Beach', at: [30, 46], entrance: { x: 30, z: 40 } },
   { id: 'hospital', name: 'Hospital', at: [-108, 8], entrance: { x: -102, z: 8 } },
   { id: 'park', name: 'West Park', at: [-150, -70], entrance: { x: -144, z: -70 } },
-  { id: 'airport', name: 'Airport', at: [-75, -143], entrance: { x: -75, z: -155 } },
+  { id: 'airport', name: 'Airport Road', at: [-75, -143], entrance: { x: -75, z: -155 } },
 ] as const;
 
 /** The ring moved sideways, for one of its two tracks. */
@@ -135,6 +135,8 @@ function offset(points: readonly Point[], by: number): Point[] {
 }
 
 export const METRO_LINES = [path(offset(RING, 1.9), true), path(offset(RING, -1.9).reverse(), true)];
+/** The middle of the viaduct, between the two tracks, where its piers stand. */
+export const METRO_SPINE = path(offset(RING, 0), true);
 const WAYS = ['Outer ring', 'Inner ring'];
 
 export const METRO_TRAINS: TrainPlan[] = METRO_LINES.flatMap((line, way) => {
