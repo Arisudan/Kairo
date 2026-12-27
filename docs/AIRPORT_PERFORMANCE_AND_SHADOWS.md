@@ -4,7 +4,7 @@ Fills two gaps left by the airport visual audit (PR #153): measurements on a rea
 shadow distance. Screenshots, the gap list and the stages are in that audit and are not repeated
 here. No game code is changed.
 
-**Still pending:** the comparison with the owner's reference images. They are not in the repository.
+The comparison with the owner's reference is in `AIRPORT_REFERENCE_COMPARISON.md`.
 
 ## How it was measured
 
