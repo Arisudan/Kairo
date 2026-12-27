@@ -11,9 +11,13 @@ registerHooks({
   },
 });
 const stored = new Map();
+let full = false;
 globalThis.localStorage = {
   getItem: (k) => stored.get(k) ?? null,
-  setItem: (k, v) => stored.set(k, String(v)),
+  setItem: (k, v) => {
+    if (full) throw new Error('quota');
+    stored.set(k, String(v));
+  },
   removeItem: (k) => stored.delete(k),
 };
 const { SaveManager } = await import('../src/game/save/SaveManager.ts');
@@ -23,7 +27,10 @@ const { FLIGHT_LEGS } = await import('../src/game/transport/AirportOps.ts');
 const { STANDS, STAND_Z, TERMINAL } = await import('../src/data/airportPlan.ts');
 const { airportZone } = await import('../src/game/transport/airside.ts');
 
-beforeEach(() => stored.clear());
+beforeEach(() => {
+  stored.clear();
+  full = false;
+});
 const bus = { emit() {} };
 const stand = (atGate) => [{ code: 'KA 204', gate: 'B', x: STANDS[1], state: { atGate, held: false } }];
 
@@ -108,6 +115,66 @@ test('the next flight at a gate pays once, even if it came in while off shift', 
   workAll(ramp);
   assert.deepEqual(ramp.open(stand(1), { x: STANDS[1], z: STAND_Z }), []);
   assert.equal(save.data.currency, start + 2 * (3 * PAY + BONUS));
+});
+
+test('a pay that cannot be saved advances neither the coins nor the job', () => {
+  const at = { x: STANDS[1], z: STAND_Z };
+  const save = new SaveManager();
+  const ramp = new RampDuty(save, bus);
+  const start = save.data.currency;
+  ramp.toggle();
+  ramp.update(stand(1));
+  const [first] = ramp.open(stand(1), at);
+  full = true;
+  assert.ok(!ramp.work(stand(1), first));
+  assert.equal(save.data.currency, start);
+  assert.equal(save.data.ramp, undefined);
+  assert.equal(ramp.open(stand(1), at).length, 3);
+  full = false;
+  assert.ok(ramp.work(stand(1), first));
+  assert.equal(new SaveManager().data.currency, start + PAY);
+});
+
+test('a part-worked aircraft that leaves does not carry its jobs to the next one', () => {
+  for (const worked of [1, 2]) {
+    stored.clear();
+    const at = { x: STANDS[1], z: STAND_Z };
+    const save = new SaveManager();
+    const ramp = new RampDuty(save, bus);
+    const start = save.data.currency;
+    ramp.toggle();
+    ramp.update(stand(1));
+    for (const job of ramp.open(stand(1), at).slice(0, worked)) assert.ok(ramp.work(stand(1), job));
+    ramp.update(stand(null));
+    ramp.update(stand(0));
+    assert.equal(ramp.open(stand(0), at).length, 3);
+    workAll(ramp);
+    assert.deepEqual(ramp.open(stand(1), at), []);
+    assert.equal(save.data.currency, start + (worked + 3) * PAY + BONUS);
+  }
+});
+
+test('the new turnaround waits until clearing the last one reaches storage', () => {
+  const at = { x: STANDS[1], z: STAND_Z };
+  const save = new SaveManager();
+  const ramp = new RampDuty(save, bus);
+  ramp.toggle();
+  ramp.update(stand(1));
+  const [first] = ramp.open(stand(1), at);
+  assert.ok(ramp.work(stand(1), first));
+  const paid = save.data.currency;
+  ramp.update(stand(null));
+  full = true;
+  ramp.update(stand(0));
+  assert.deepEqual(ramp.open(stand(0), at), []);
+  assert.ok(!ramp.work(stand(0), first));
+  assert.equal(save.data.currency, paid);
+  assert.deepEqual(save.data.ramp, { B: [first.job] });
+  full = false;
+  ramp.update(stand(1));
+  assert.equal(ramp.open(stand(1), at).length, 3);
+  workAll(ramp);
+  assert.equal(new SaveManager().data.currency, paid + 3 * PAY + BONUS);
 });
 
 test('passengers leave the aircraft before the next board, and are all aboard by pushback', () => {
