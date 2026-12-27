@@ -8,6 +8,8 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SMART_OBJECTS, ZONES } from '../../data/crowdPlan.ts';
+import { CrowdRigs, type RigBundle } from './CrowdRigs.ts';
+import type { NPCArchetypeId } from '../characters/CharacterAssetRegistry.ts';
 import { ANIM, CrowdSim, STRIDE, type CrowdInput, type Grid } from './CrowdSim.ts';
 import { STEP, type ToCrowd } from './crowdWorker.ts';
 
@@ -136,6 +138,7 @@ export class Crowd {
   private readonly now = new Float32Array(COUNT * STRIDE);
   private readonly before = new Float32Array(COUNT * STRIDE);
   private readonly shown = new Float32Array(COUNT * 3);
+  private rigs: CrowdRigs | null = null;
   private worker: Worker | null = null;
   private local: CrowdSim | null = null;
   private grid: Grid | null = null;
@@ -167,6 +170,15 @@ export class Crowd {
 
   get count() {
     return COUNT;
+  }
+
+  /** How many are drawn with a rigged model now. */
+  rigged = 0;
+
+  /** Lets the closest people use the residents' models once those have loaded. */
+  useRigs(bundles: ReadonlyMap<NPCArchetypeId, RigBundle>) {
+    this.rigs = new CrowdRigs(bundles);
+    this.group.add(this.rigs.group);
   }
 
   /** Call once the walking grid can be built. */
@@ -219,7 +231,8 @@ export class Crowd {
     this.worker?.postMessage({ kind: 'greet', x, z } satisfies ToCrowd);
   }
 
-  update(dt: number, input: CrowdInput) {
+  /** `detail` is false when the camera is too high for faces to matter. */
+  update(dt: number, input: CrowdInput, detail = false) {
     if (!this.grid) return;
     this.owed = Math.min(0.5, this.owed + dt);
     this.since += dt;
@@ -235,10 +248,17 @@ export class Crowd {
       this.buffer = null;
       this.owed = 0;
     }
-    this.draw(input.x, input.z);
+    this.draw(dt, input.x, input.z, detail);
   }
 
-  private draw(x: number, z: number) {
+  private draw(dt: number, x: number, z: number, detail: boolean) {
+    const distances = new Map<number, number>();
+    for (let id = 0; detail && id < COUNT; id++) {
+      const at = id * STRIDE;
+      if (this.now[at + 5]) distances.set(id, Math.hypot(this.now[at]! - x, this.now[at + 1]! - z));
+    }
+    const chosen = this.rigs?.choose(distances);
+    this.rigged = chosen?.size ?? 0;
     const blend = Math.min(1, this.since / this.span);
     const colour = new Color();
     let near = 0;
@@ -257,6 +277,14 @@ export class Crowd {
       const variant = this.now[at + 4]! % 8;
       const archetype = Math.floor(this.now[at + 4]! / 8);
       const shirt = UNIFORM[archetype] ?? SHIRTS[variant]!;
+      if (chosen?.has(id)) {
+        const moved = Math.hypot(this.now[at]! - this.before[at]!, this.now[at + 1]! - this.before[at + 1]!);
+        this.rigs!.place(id, {
+          x: px, y: GROUND, z: pz, yaw, anim: this.now[at + 3]!, speed: jump ? 0 : moved / this.span, variant,
+          shirt, trousers: TROUSERS[variant % TROUSERS.length]!, skin: SKINS[(variant + id) % SKINS.length]!,
+        }, dt);
+        continue;
+      }
       if (d > NEAR) {
         this.matrix.makeRotationY(yaw).setPosition(px, GROUND, pz);
         this.plain.setMatrixAt(far, this.matrix);
