@@ -1,25 +1,39 @@
 /**
- * The terminal bay at gate C: glass curtain wall, canted roof, a jet bridge docked to the
- * aircraft's forward door, and the paving and markings in front of it. Geometry is built in code
+ * The terminal bay at gate C: a dark glass wall under a curved roof with a timber underside, carried
+ * on two forked columns, a jet bridge docked to the aircraft's forward door, and the paving and markings in front of it. Geometry is built in code
  * and merged by material; flat colours share a material through vertex colours, to keep draw calls
- * low. The four textures are drawn here, so there is nothing to download: concrete joints, metal
- * seams, a sky to reflect and a soft shadow.
+ * low. The five textures are drawn here, so there is nothing to download: concrete joints, metal
+ * seams, timber boards, a sky to reflect and a soft shadow.
  */
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, EquirectangularReflectionMapping, Float32BufferAttribute,
-  Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace,
+  Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, SRGBColorSpace,
   Vector3, type Material, type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BAY, BRIDGE_C, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import { BAY, BAY_COLUMNS, BRIDGE_C, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
 
 /** Height the terminal's sill walls reach; everything above it lifts away with the roof. */
 const SILL = 2.2;
-const EAVE = 11.4;
+/** The solid band between the ground floor and the tall glass above it. */
+const BAND = [4.4, 5.3] as const;
+/** The roof shell: how far it reaches past the end walls, and behind the bay. */
+const PAST = 6;
+const ROOF_BACK = TERMINAL.minZ + BAY.depth + 1.2;
+const MID = (BAY.minX + BAY.maxX) / 2;
+const HALF = (BAY.maxX - BAY.minX) / 2 + PAST;
+
+const arch = (x: number) => Math.cos((Math.min(1, Math.abs(x - MID) / HALF) * Math.PI) / 2);
+/** Where the canopy ends in front of the glass: furthest out at the crown. */
+const lip = (x: number) => TERMINAL.minZ - 3.2 - 5.2 * arch(x);
+/** An arch along the building that also lifts towards the airfield. */
+const roofTop = (x: number, z: number) => 9.6 + 6.4 * arch(x) + 2.2 * ((ROOF_BACK - z) / 30) ** 2;
+/** Deep over the hall and thin at the edges. */
+const roofUnder = (x: number, z: number) => roofTop(x, z) - 0.45 - 0.75 * Math.max(0, Math.min(1, (z - lip(x)) / 8)) * arch(x);
 /** How far the outer end of the bridge draws back when no aircraft is at the gate. */
 export const RETRACT = 2.4;
 
-type Surface = 'concrete' | 'seams';
+type Surface = 'concrete' | 'seams' | 'timber';
 /** A material, or one flat colour of a material that takes its colours from the vertices. */
 type Look = Material | { of: MeshStandardMaterial; color: number };
 
@@ -36,10 +50,10 @@ function tile(surface: Surface, size: number): Texture | null {
   const pen = canvas.getContext('2d')!;
   const random = noise(surface.length * 7919 + 13);
   // The metal tile is nearly white: each part's vertex colour tints it.
-  const base = surface === 'concrete' ? '#a9a8a2' : '#f2f3f4';
+  const base = surface === 'concrete' ? '#a9a8a2' : surface === 'timber' ? '#b9834f' : '#f2f3f4';
   pen.fillStyle = base;
   pen.fillRect(0, 0, size, size);
-  const speckle = surface === 'seams' ? 700 : 2600;
+  const speckle = surface === 'concrete' ? 2600 : 700;
   for (let i = 0; i < speckle; i++) {
     const shade = random() < 0.5 ? 0 : 255;
     pen.fillStyle = `rgba(${shade},${shade},${shade},${0.03 + random() * 0.07})`;
@@ -66,6 +80,14 @@ function tile(surface: Surface, size: number): Texture | null {
     for (const at of [0, size / 2]) {
       line(at, 0, thin, size, '#6f6e69');
       line(0, at, size, thin, '#6f6e69');
+    }
+  }
+  if (surface === 'timber') {
+    // Boards of slightly different tones, each with a dark gap beside it.
+    const board = size / 12;
+    for (let i = 0; i < 12; i++) {
+      line(i * board, 0, board, size, random() < 0.5 ? `rgba(70,34,8,${random() * 0.28})` : `rgba(255,214,160,${random() * 0.22})`);
+      line(i * board, 0, Math.max(1, size / 170), size, '#5a3719');
     }
   }
   if (surface === 'seams') {
@@ -176,6 +198,33 @@ class Parts {
     this.add(look, geometry);
   }
 
+  /** A square post that tapers from `r0` to `r1` on its way from `a` to `b`. */
+  taper(look: Look, a: Vector3, b: Vector3, r0: number, r1: number) {
+    const run = b.clone().sub(a);
+    const smooth = new CylinderGeometry(r1, r0, run.length(), 4, 1).rotateY(Math.PI / 4);
+    const geometry = smooth.toNonIndexed();
+    smooth.dispose();
+    geometry.computeVertexNormals();
+    geometry.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), run.normalize()));
+    this.add(look, geometry.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2));
+  }
+
+  /** A curved surface through rows of points; it faces along (next row) x (next point). */
+  sheet(look: Look, rows: Vector3[][]) {
+    const wide = rows[0]!.length;
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(rows.flat().flatMap((p) => p.toArray()), 3));
+    geometry.setAttribute('uv', new Float32BufferAttribute(new Float32Array(rows.length * wide * 2), 2));
+    const index: number[] = [];
+    for (let r = 1; r < rows.length; r++) for (let i = 1; i < wide; i++) {
+      const [a, b, c, d] = [(r - 1) * wide + i - 1, r * wide + i - 1, r * wide + i, (r - 1) * wide + i];
+      index.push(a, b, c, a, c, d);
+    }
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    this.add(look, geometry);
+  }
+
   /** Only materials marked `casts` go through the shadow pass, which draws them a second time. */
   build(to: Group, scale: (material: Material) => number) {
     for (const [material, list] of this.lists) {
@@ -225,9 +274,13 @@ export class TerminalBay {
     metal.userData.casts = true;
     const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const glass = shine(new MeshStandardMaterial({
-      color: 0x6f9bb0, roughness: 0.06, metalness: 0.55, transparent: true, opacity: low ? 0.5 : 0.38, depthWrite: false,
+      color: 0x35596a, roughness: 0.06, metalness: 0.55, transparent: true, opacity: low ? 0.7 : 0.6, depthWrite: false,
     }));
+    const boards = textured('timber', 2.4, { color: typeof document === 'undefined' ? 0xb9834f : 0xffffff, roughness: 0.7 });
+    boards.userData.casts = true; // The underside is what throws the roof's shadow.
     const lamp = new MeshStandardMaterial({ color: 0xfff1cf, emissive: 0xffe2a8, emissiveIntensity: 0.9 });
+    // The lit wall at the back of the hall, which gives the dark glass its warmth.
+    const glow = new MeshStandardMaterial({ color: 0xe6d3b3, emissive: 0xffc98a, emissiveIntensity: 0.95, roughness: 0.9 });
     const uv = (material: Material) => scales.get(material) ?? 4;
     const tinted = (of: MeshStandardMaterial, color: number) => ({ of, color });
     const panel = tinted(metal, 0xd9dbdc);
@@ -236,6 +289,7 @@ export class TerminalBay {
     const frame = tinted(metal, 0xc9ced1);
     const rubber = tinted(paint, 0x1b1d20);
     const timber = tinted(paint, 0xa9805a);
+    const pale = tinted(metal, 0xf1f1ee);
     const white = tinted(paint, 0xeeeae0);
     const yellow = tinted(paint, 0xe0b12e);
     const red = tinted(paint, 0xb8362a);
@@ -244,7 +298,7 @@ export class TerminalBay {
 
     const still = new Parts();
     this.pave(still, { concrete, asphalt, white, yellow, red, rubber, wear });
-    this.building({ glass, frame, steel, panel, roof, timber, lamp }, uv);
+    this.building({ glass, frame: tinted(metal, 0x59636b), steel, roof, pale, glow, timber, boards, lamp }, uv);
     this.bridge(still, { glass, frame, steel, panel, roof, rubber, yellow }, uv);
     this.plinth(still, { glass, frame, steel });
     still.build(this.group, uv);
@@ -294,60 +348,99 @@ export class TerminalBay {
     const face = TERMINAL.minZ;
     const door = { minX: STANDS[2]! + 3, maxX: STANDS[2]! + 5.6 };
     for (const [from, to] of [[BAY.minX, door.minX], [door.maxX, BAY.maxX]] as const) {
-      parts.box(m.steel, from, to, 0.17, 0.55, face - 0.1, face - 0.02);
-      parts.box(m.glass, from, to, 0.55, SILL, face - 0.12, face - 0.1);
-      for (let x = from; x <= to; x += (to - from) / Math.round((to - from) / 2)) parts.box(m.frame, x - 0.04, x + 0.04, 0.55, SILL, face - 0.16, face - 0.08);
+      // A dark backing, as the wall behind is the old one.
+      parts.box(m.steel, from, to, 0.17, SILL, face - 0.15, face - 0.02);
+      parts.box(m.glass, from, to, 0.55, SILL, face - 0.19, face - 0.17);
+      for (let x = from; x <= to; x += (to - from) / Math.round((to - from) / 2)) parts.box(m.frame, x - 0.04, x + 0.04, 0.55, SILL, face - 0.24, face - 0.15);
     }
   }
 
-  private building(m: Record<'glass' | 'frame' | 'steel' | 'panel' | 'roof' | 'timber' | 'lamp', Look>, uv: (material: Material) => number) {
+  private building(m: Record<'glass' | 'frame' | 'steel' | 'roof' | 'pale' | 'glow' | 'timber' | 'boards' | 'lamp', Look>, uv: (material: Material) => number) {
     const parts = new Parts();
     const { minX, maxX, depth } = BAY;
     const face = TERMINAL.minZ;
     const back = face + depth;
-    const width = maxX - minX;
-    // Curtain wall: glass, mullions every 2 m and three transoms, on the airside face and both ends.
-    for (let x = minX; x < maxX - 0.1; x += 2) parts.box(m.glass, x + 0.05, x + 1.95, SILL, EAVE, face + 0.12, face + 0.16);
-    for (let x = minX; x <= maxX + 0.1; x += 2) parts.box(m.frame, x - 0.05, x + 0.05, SILL, EAVE, face, face + 0.3);
-    for (const y of [SILL, 5.9, 8.7, EAVE - 0.18]) parts.box(m.frame, minX, maxX, y, y + 0.18, face - 0.02, face + 0.32);
-    for (const x of [minX, maxX]) {
-      for (let z = face; z < back - 0.1; z += 2.5) {
-        parts.box(m.glass, x - 0.02, x + 0.02, 4.7, EAVE, z + 0.06, z + 2.44);
-        parts.box(m.frame, x - 0.07, x + 0.07, SILL, EAVE, z, z + 0.14);
+    const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
+    const steps = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
+    const under = (x: number, z: number) => roofUnder(x, z) + 0.05;
+
+    // Airside glass, up to the curve of the roof, with a mullion every 2 m and a transom every 2.2 m.
+    const xs = steps(minX, maxX, (maxX - minX) / 2);
+    parts.sheet(m.glass, xs.map((x) => [at(x, under(x, face), face + 0.12), at(x, SILL, face + 0.12)]));
+    for (const x of xs) parts.box(m.frame, x - 0.05, x + 0.05, SILL, under(x, face), face, face + 0.26);
+    const transoms = [SILL, 7.5, 9.7, 11.9, 14.1];
+    for (const y of transoms) {
+      const fits = xs.filter((x) => under(x, face) > y + 0.2);
+      if (fits.length > 1) parts.box(m.frame, fits[0]!, fits[fits.length - 1]!, y, y + 0.1, face - 0.02, face + 0.28);
+    }
+    parts.box(m.pale, minX - 0.2, maxX + 0.2, BAND[0], BAND[1], face - 0.35, face + 0.3);
+    // Both ends, from the roof of the terminal beside them.
+    const zs = steps(face, back, 8);
+    for (const [x, side] of [[minX, -1], [maxX, 1]] as const) {
+      const rows = zs.map((z) => [at(x, under(x, z), z), at(x, 4.7, z)]);
+      parts.sheet(m.glass, side < 0 ? rows.reverse() : rows);
+      for (const z of zs) parts.box(m.frame, x - 0.07, x + 0.07, SILL, under(x, z), z - 0.07, z + 0.07);
+      for (const y of transoms.slice(1, 3)) parts.box(m.frame, x - 0.08, x + 0.08, y, y + 0.1, face, back);
+    }
+    // Back wall above the departure hall, with a band of high windows. Its inner face is warm.
+    for (const [z, look, flip] of [[back, m.pale, true], [back - 0.3, m.glow, false]] as const) {
+      for (const [low, high] of [[() => 4.3, () => 8.4], [() => 10, (x: number) => under(x, z)]] as const) {
+        parts.sheet(look, (flip ? [...xs].reverse() : xs).map((x) => [at(x, high(x), z), at(x, low(), z)]));
       }
-      for (const y of [4.7, 8.1, EAVE - 0.18]) parts.box(m.frame, x - 0.09, x + 0.09, y, y + 0.18, face, back);
     }
-    // Back wall above the departure hall, with a band of high windows.
-    parts.box(m.panel, minX, maxX, 4.3, 8.6, back - 0.35, back);
-    parts.box(m.panel, minX, maxX, 10.4, EAVE, back - 0.35, back);
-    for (let x = minX; x <= maxX + 0.1; x += 4) parts.box(m.frame, x - 0.08, x + 0.08, 8.6, 10.4, back - 0.3, back - 0.05);
-    parts.box(m.glass, minX, maxX, 8.6, 10.4, back - 0.2, back - 0.16);
-    // Inside, seen through the glass: a mezzanine with its rail, and lamps under the roof.
-    parts.box(m.timber, minX + 0.3, maxX - 0.3, 5.5, 5.95, back - 6, back - 0.4);
-    parts.box(m.glass, minX + 0.3, maxX - 0.3, 5.95, 7, back - 6, back - 5.96);
-    parts.box(m.frame, minX + 0.3, maxX - 0.3, 7, 7.08, back - 6.04, back - 5.92);
-    for (let x = minX + 3; x < maxX - 2; x += 5.5) {
-      for (const z of [face + 5, face + 12]) parts.box(m.lamp, x, x + 1.6, EAVE - 0.5, EAVE - 0.42, z, z + 0.3);
+    for (const x of steps(minX, maxX, 10)) parts.box(m.frame, x - 0.08, x + 0.08, 8.4, 10, back - 0.3, back);
+    parts.box(m.glass, minX, maxX, 8.4, 10, back - 0.17, back - 0.13);
+    // Inside, seen through the glass: a gallery with its rail, and rows of warm lamps.
+    parts.box(m.timber, minX + 0.3, maxX - 0.3, BAND[0], BAND[1], back - 9, back - 0.4);
+    parts.box(m.frame, minX + 0.3, maxX - 0.3, 6.3, 6.38, back - 9.04, back - 8.92);
+    for (const x of steps(minX + 0.3, maxX - 0.3, 10)) parts.box(m.frame, x - 0.03, x + 0.03, BAND[1], 6.3, back - 9.01, back - 8.95);
+    for (const x of steps(minX + 2.4, maxX - 5.6, 6)) {
+      for (const z of [face + 3.5, face + 8, face + 12.5]) {
+        const y = Math.min(roofUnder(x, z), roofUnder(x + 3.2, z)) - 0.25;
+        parts.box(m.lamp, x, x + 3.2, y, y + 0.08, z, z + 0.22);
+      }
+      parts.box(m.lamp, x, x + 3.2, BAND[0] - 0.09, BAND[0] - 0.01, back - 6, back - 5.8);
     }
-    // Steel columns on the face, each with a strut out to the roof's edge.
-    const lip = face - 4;
-    for (let x = minX; x <= maxX + 0.1; x += width / 4) {
-      parts.post(m.steel, x, face - 0.28, 0.17, EAVE + 0.5, 0.24, 12);
-      parts.post(m.panel, x, face - 0.28, 0.17, 0.6, 0.36, 12);
-      parts.beam(m.steel, new Vector3(x, 8.4, face - 0.3), new Vector3(x, EAVE + 0.75, lip + 0.6), 0.16, 0.16);
+
+    // The roof: metal on top, timber beneath, and a pale edge all the way round.
+    const along = steps(MID - HALF, MID + HALF, 26);
+    const across = [0, 0.12, 0.25, 0.4, 0.6, 0.8, 1];
+    const deep = (x: number, t: number) => lip(x) + (ROOF_BACK - lip(x)) * t;
+    parts.sheet(m.roof, [...along].reverse().map((x) => across.map((t) => at(x, roofTop(x, deep(x, t)), deep(x, t)))));
+    parts.sheet(m.boards, along.map((x) => across.map((t) => at(x, roofUnder(x, deep(x, t)), deep(x, t)))));
+    const edge = (points: [number, number][], ox: number, oz: number) => {
+      parts.sheet(m.pale, points.map(([x, z]) => [
+        at(x - ox, roofTop(x, z) + 0.12, z - oz), at(x, roofTop(x, z) + 0.12, z),
+      ]));
+      parts.sheet(m.pale, points.map(([x, z]) => [
+        at(x, roofTop(x, z) + 0.12, z), at(x, roofUnder(x, z) - 0.08, z),
+      ]));
+      parts.sheet(m.pale, points.map(([x, z]) => [
+        at(x, roofUnder(x, z) - 0.08, z), at(x - ox, roofUnder(x, z) - 0.03, z - oz),
+      ]));
+    };
+    edge(along.map((x) => [x, lip(x)]), 0, -0.6);
+    edge([...along].reverse().map((x) => [x, ROOF_BACK]), 0, 0.6);
+    edge([...across].reverse().map((t) => [MID - HALF, deep(MID - HALF, t)]), -0.6, 0);
+    edge(across.map((t) => [MID + HALF, deep(MID + HALF, t)]), 0.6, 0);
+    // Rooflights laid on the curve, and small lamps set in the timber.
+    for (let x = MID - 16; x < MID + 14; x += 8.5) {
+      parts.sheet(m.glass, steps(x + 6, x, 3).map((px) => [face + 4, face + 9, face + 14].map((z) => at(px, roofTop(px, z) + 0.12, z))));
     }
-    // The roof, rising towards the airfield, on a deep fascia, with a skylight and plant on top.
-    const low = new Vector3((minX + maxX) / 2, EAVE + 0.35, back + 0.4);
-    const high = new Vector3((minX + maxX) / 2, EAVE + 1.5, lip);
-    parts.beam(m.roof, low, high, width + 1.6, 0.36);
-    parts.beam(m.panel, low, high, width + 1.62, 0.14, 0, -0.25);
-    parts.box(m.panel, minX - 0.85, maxX + 0.85, EAVE + 1.15, EAVE + 1.8, lip - 0.15, lip + 0.1);
-    for (const x of [minX, maxX]) parts.box(m.panel, x - 0.2, x + 0.2, EAVE - 0.1, EAVE + 0.4, face, back);
-    const slope = (z: number) => low.y + ((high.y - low.y) * (low.z - z)) / (low.z - high.z);
-    for (let x = minX + 6; x < maxX - 4; x += 11) parts.beam(m.glass, new Vector3(x + 1, slope(face + 13) + 0.24, face + 13), new Vector3(x + 1, slope(face + 3) + 0.24, face + 3), 2, 0.1);
-    for (const x of [minX + 2, maxX - 6]) {
-      parts.box(m.steel, x, x + 3.4, EAVE + 0.4, EAVE + 1.5, back - 4.4, back - 1.8);
-      parts.box(m.frame, x + 0.3, x + 1.4, EAVE + 1.5, EAVE + 1.62, back - 3.8, back - 2.4);
+    for (const x of steps(MID - 20, MID + 20, 10)) {
+      const z = (lip(x) + face) / 2;
+      const y = roofUnder(x, z);
+      parts.box(m.lamp, x - 0.35, x + 0.35, y - 0.06, y + 0.04, z - 0.09, z + 0.09);
+    }
+
+    // Two forked columns: a foot, a trunk, two arms out to the canopy and one back to the wall head.
+    for (const { x, z } of BAY_COLUMNS) {
+      parts.box(m.pale, x - 0.7, x + 0.7, 0.17, 0.5, z - 0.7, z + 0.7);
+      parts.taper(m.pale, at(x, 0.5, z), at(x, 6.6, z), 0.62, 0.86);
+      const arms: [number, number, number, number][] = [[-5, -2.6, 0.62, 0.36], [5, -2.6, 0.62, 0.36], [0, 2.2, 0.45, 0.28]];
+      for (const [dx, dz, r0, r1] of arms) {
+        parts.taper(m.pale, at(x + Math.sign(dx) * 0.2, 6, z), at(x + dx, roofUnder(x + dx, z + dz) + 0.2, z + dz), r0, r1);
+      }
     }
     // Gate entrance: a framed portal under the bridge.
     const gate = STANDS[2]! + 4.3;

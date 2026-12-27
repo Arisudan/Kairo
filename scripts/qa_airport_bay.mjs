@@ -9,7 +9,7 @@ const WALKS = [
   { name: 'open service road', from: [38, -668], to: [48, -668], stops: false },
   { name: 'glazed wall, from the apron', from: [45, -665], to: [45, -652], stops: true },
   { name: 'glazed wall, from the lounge', from: [45, -652], to: [45, -665], stops: true },
-  { name: 'bay column', from: [62, -665], to: [62, -656], stops: true },
+  { name: 'bay column', from: [60.5, -662.6], to: [67, -662.6], stops: true },
   { name: 'gate portal post', from: [58.2, -663], to: [58.2, -656], stops: true },
   { name: 'jet bridge rotunda', from: [63, -672.5], to: [53, -672.5], stops: true },
   { name: 'jet bridge drive column', from: [60, -681], to: [49, -681], stops: true },

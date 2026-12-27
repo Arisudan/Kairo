@@ -19,6 +19,8 @@ export const PARKED_STANDS = STANDS.slice(3);
 export const STAND_Z = -696;
 /** The rebuilt terminal bay at gate C: its width, how deep its tall hall runs, and the apron's edge. */
 export const BAY = { minX: 32, maxX: 72, depth: 20, apronZ: APRON.maxZ };
+/** The two forked columns that carry the bay's canopy, clear of the bridge and the service road. */
+export const BAY_COLUMNS = [{ x: 40, z: -662.6 }, { x: 64, z: -662.6 }];
 /**
  * The jet bridge at gate C. `door` is the port forward door of an aircraft parked at that stand
  * (`build_airliner.py`: fuselage side 1.75 m out, sill 2.75 m up, 11.1 m ahead of the middle).

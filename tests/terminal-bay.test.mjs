@@ -83,6 +83,33 @@ test('the bridge stays clear of the fuselage, and only its columns block the gro
   assert.ok(!solids.some((s) => gate.x > s.minX && gate.x < s.maxX && gate.z > s.minZ && gate.z < s.maxZ));
 });
 
+test('the roof curves over the glass, and its forked columns stand clear of the bridge and the road', () => {
+  const bay = new TerminalBay();
+  bay.upper.updateMatrixWorld(true);
+  const at = new Vector3();
+  const link = plan.BRIDGE_C.link.x;
+  const tunnel = new Box3(new Vector3(link - 1.25, 3.5, -672), new Vector3(link + 1.25, 6, plan.TERMINAL.minZ - 0.5));
+  const highest = { middle: -Infinity, ends: -Infinity };
+  bay.upper.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    const position = o.geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) {
+      at.fromBufferAttribute(position, i);
+      assert.ok(at.toArray().every(Number.isFinite), 'broken geometry');
+      assert.ok(!tunnel.containsPoint(at), `the bay enters the bridge at ${at.toArray()}`);
+      const middle = (plan.BAY.minX + plan.BAY.maxX) / 2;
+      if (Math.abs(at.x - middle) < 2) highest.middle = Math.max(highest.middle, at.y);
+      if (at.x < plan.BAY.minX) highest.ends = Math.max(highest.ends, at.y);
+    }
+  });
+  assert.ok(highest.middle > highest.ends + 3, JSON.stringify(highest));
+  const { solids } = buildDistricts(new Group());
+  const columns = solids.filter((s) => s.name === 'PROP_BayColumn');
+  assert.equal(columns.length, plan.BAY_COLUMNS.length);
+  const road = plan.BAY.apronZ + 7.2;
+  for (const c of columns) assert.ok(c.minZ > road && c.maxZ < plan.TERMINAL.minZ, 'a column stands on the service road or in the wall');
+});
+
 test('the bay stays within its triangle, texture and draw budget', () => {
   const bay = new TerminalBay();
   let meshes = 0;
