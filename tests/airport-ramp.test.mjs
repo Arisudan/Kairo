@@ -50,6 +50,66 @@ test('each ramp job pays once, all three bring the bonus, and the next aircraft 
   assert.deepEqual(ramp.open(stand(1), spot), []);
 });
 
+/** Every job at gate B, done. */
+function workAll(ramp) {
+  for (const job of ramp.open(stand(1), { x: STANDS[1], z: STAND_Z })) assert.ok(ramp.work(stand(1), job));
+}
+
+test('signing off and on again does not offer a paid turnaround twice', () => {
+  const save = new SaveManager();
+  const ramp = new RampDuty(save, bus);
+  ramp.toggle();
+  ramp.update(stand(1));
+  workAll(ramp);
+  const paid = save.data.currency;
+  ramp.toggle();
+  ramp.toggle();
+  ramp.update(stand(2));
+  assert.deepEqual(ramp.open(stand(2), { x: STANDS[1], z: STAND_Z }), []);
+  assert.equal(save.data.currency, paid);
+});
+
+test('a reload does not offer a paid job twice, and keeps the unpaid ones and the bonus', () => {
+  const at = { x: STANDS[1], z: STAND_Z };
+  let ramp = new RampDuty(new SaveManager(), bus);
+  ramp.toggle();
+  const [first] = ramp.open(stand(1), at);
+  const start = new SaveManager().data.currency;
+  assert.ok(ramp.work(stand(1), first));
+  ramp = new RampDuty(new SaveManager(), bus);
+  ramp.toggle();
+  ramp.update(stand(null)); // no flight state yet counts for nothing
+  ramp = new RampDuty(new SaveManager(), bus);
+  ramp.toggle();
+  ramp.update(stand(0));
+  assert.equal(ramp.open(stand(0), at).length, 2);
+  assert.ok(!ramp.work(stand(0), first));
+  workAll(ramp);
+  assert.equal(new SaveManager().data.currency, start + 3 * PAY + BONUS);
+  ramp = new RampDuty(new SaveManager(), bus);
+  ramp.toggle();
+  ramp.update(stand(0));
+  assert.deepEqual(ramp.open(stand(0), at), []);
+});
+
+test('the next flight at a gate pays once, even if it came in while off shift', () => {
+  const save = new SaveManager();
+  const ramp = new RampDuty(save, bus);
+  const start = save.data.currency;
+  ramp.toggle();
+  ramp.update(stand(1));
+  workAll(ramp);
+  ramp.toggle();
+  ramp.update(stand(null));
+  ramp.update(stand(0));
+  assert.equal(new SaveManager().data.ramp, undefined);
+  ramp.toggle();
+  ramp.update(stand(1));
+  workAll(ramp);
+  assert.deepEqual(ramp.open(stand(1), { x: STANDS[1], z: STAND_Z }), []);
+  assert.equal(save.data.currency, start + 2 * (3 * PAY + BONUS));
+});
+
 test('passengers leave the aircraft before the next board, and are all aboard by pushback', () => {
   const at = { x: STANDS[1], z: STAND_Z };
   const dwell = FLIGHT_LEGS.find((leg) => leg.phase === 'gate').seconds;

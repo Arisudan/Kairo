@@ -22,40 +22,58 @@ export const REACH = 3;
 
 export type Stand = { code: string; gate: string; x: number; state: { atGate: number | null; held: boolean } | null };
 
+/**
+ * A turnaround runs from an aircraft coming on to a stand until the next one does. Its finished
+ * jobs are saved with the pay, so neither signing on again nor reloading offers them twice.
+ */
 export class RampDuty {
   onShift = false;
-  private done = new Map<string, Set<Job>>();
+  /** Whether an aircraft was at each gate when last seen. */
+  private parked = new Map<string, boolean>();
+  /** The gates whose aircraft this shift has been told about. */
+  private told = new Set<string>();
 
   constructor(private readonly save: SaveManager, private readonly bus: EventBus) {}
 
   toggle() {
     this.onShift = !this.onShift;
-    this.done.clear();
+    this.told.clear();
     this.say(this.onShift ? 'On ramp duty. Work any aircraft standing at gate A or B: follow the yellow rings.' : 'Signed off the ramp.');
   }
 
-  /** Forgets an aircraft's jobs once it has left, and says when one has come in. */
+  /**
+   * Watches the stands, on shift or not: an arrival starts a new turnaround. The aircraft already
+   * standing when the game loads is not one, as the simulation puts it back after every reload.
+   */
   update(stands: readonly Stand[]) {
-    if (!this.onShift) return;
-    for (const stand of stands) {
-      const here = stand.state?.atGate != null;
-      const jobs = this.done.get(stand.gate);
-      if (here && !jobs) {
-        this.done.set(stand.gate, new Set());
-        this.say(`${stand.code} is at gate ${stand.gate}: chocks, fuel and bags.`);
-      } else if (!here && jobs) {
-        this.done.delete(stand.gate);
-        const left = 3 - jobs.size;
-        if (left) this.say(`${stand.code} left with ${left} ramp ${left === 1 ? 'job' : 'jobs'} not done.`);
+    for (const { code, gate, state } of stands) {
+      if (!state) continue;
+      const here = state.atGate !== null;
+      if (here && this.parked.get(gate) === false && this.save.data.ramp?.[gate]) {
+        const { [gate]: _gone, ...ramp } = this.save.data.ramp;
+        this.save.update({ ramp });
+      }
+      this.parked.set(gate, here);
+      if (!this.onShift) continue;
+      const left = 3 - this.done(gate).length;
+      if (here && left && !this.told.has(gate)) {
+        this.told.add(gate);
+        this.say(`${code} is at gate ${gate}: chocks, fuel and bags.`);
+      } else if (!here && this.told.delete(gate) && left) {
+        this.say(`${code} left with ${left} ramp ${left === 1 ? 'job' : 'jobs'} not done.`);
       }
     }
+  }
+
+  private done(gate: string): readonly Job[] {
+    return this.save.data.ramp?.[gate] ?? [];
   }
 
   /** The jobs still to do, the nearest stand first. */
   open(stands: readonly Stand[], from: { x: number; z: number }) {
     if (!this.onShift) return [];
     return stands.flatMap((stand) => stand.state?.atGate == null ? [] : (Object.keys(RAMP_JOBS) as Job[])
-      .filter((job) => !this.done.get(stand.gate)?.has(job))
+      .filter((job) => !this.done(stand.gate).includes(job))
       .map((job) => ({ gate: stand.gate, job, x: stand.x + RAMP_JOBS[job].x, z: STAND_Z + RAMP_JOBS[job].z })))
       .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
   }
@@ -69,16 +87,15 @@ export class RampDuty {
   work(stands: readonly Stand[], from: { x: number; z: number }): boolean {
     const job = this.jobAt(stands, from);
     if (!job) return false;
-    const done = this.done.get(job.gate) ?? new Set<Job>();
-    const all = done.size === 2;
+    const done = this.done(job.gate);
+    const all = done.length === 2;
     const coins = PAY + (all ? BONUS : 0);
     const currency = this.save.data.currency + coins;
-    if (!this.save.commit({ currency })) {
+    const ramp = { ...this.save.data.ramp, [job.gate]: [...done, job.job] };
+    if (!this.save.commit({ currency, ramp })) {
       this.say('Blocked: could not save, nothing was changed');
       return false;
     }
-    done.add(job.job);
-    this.done.set(job.gate, done);
     this.bus.emit('economy:changed', { currency, reputation: this.save.data.reputation });
     this.say(all ? `Gate ${job.gate} ready for departure: +${coins} coins` : `Done: ${RAMP_JOBS[job.job].do}. +${coins} coins`);
     return true;

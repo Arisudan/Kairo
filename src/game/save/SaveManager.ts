@@ -230,6 +230,12 @@ export class SaveManager {
       ? { arrivals: desk.arrivals as number, waiting: desk.waiting }
       : carried >= 0 ? { arrivals: carried, waiting: false } : undefined;
 
+    const ramp: NonNullable<SaveData['ramp']> = {};
+    for (const gate of ['A', 'B']) {
+      const jobs = (rawParsed.ramp as Record<string, unknown> | undefined)?.[gate];
+      if (Array.isArray(jobs)) ramp[gate] = (['chocks', 'fuel', 'bags'] as const).filter((job) => jobs.includes(job));
+    }
+
     return {
       version: 6,
       mode,
@@ -260,6 +266,7 @@ export class SaveManager {
       // A run that no longer exists is dropped.
       ...(deliveryRun(rawParsed.delivery) && { delivery: rawParsed.delivery }),
       ...(freight && { freight }),
+      ...(Object.keys(ramp).length && { ramp }),
       plots,
       completedOrders,
       contributorHouseCustom: {
