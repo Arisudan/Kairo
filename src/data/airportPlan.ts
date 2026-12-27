@@ -37,3 +37,6 @@ export const CREW_BASE = { x: 112, z: -212 };
 export const CREW_STAGE = { x: -34, z: -244 };
 /** Air freight is collected here, on the landside forecourt. */
 export const CARGO_DESK = { x: 48, z: -146 };
+
+/** Where the player signs on to work the ramp, on the apron between gates A and B. */
+export const RAMP_POST = { x: -18, z: -190 };

@@ -1,6 +1,7 @@
+import type { WeatherKind } from '../core/types.ts';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, RAMP_POST, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
 import { CARGO_RUNS } from '../../data/deliveryRuns.ts';
 import { AirportDressing } from './AirportDressing.ts';
 import { Dispatch } from './Dispatch.ts';
@@ -11,8 +12,11 @@ const GROUND = 0.17;
 type IslandId = 'main_city' | 'contributor_island';
 
 /** Where the player presses E: the desk and gate in the terminal, and beside the plane on the island. */
-export type AirSpot = 'check-in' | 'gate' | 'island' | 'baggage' | 'cargo';
-export const AIR_SPOTS: Record<AirSpot, { x: number; z: number }> = { 'check-in': CHECK_IN, gate: GATE, island: ISLAND_BOARD, baggage: BAGGAGE, cargo: CARGO_DESK };
+export type AirSpot = 'check-in' | 'gate' | 'island' | 'baggage' | 'cargo' | 'ramp';
+export const AIR_SPOTS: Record<AirSpot, { x: number; z: number }> = { 'check-in': CHECK_IN, gate: GATE, island: ISLAND_BOARD, baggage: BAGGAGE, cargo: CARGO_DESK, ramp: RAMP_POST };
+
+/** Seconds left clear between runway movements in poor weather. */
+const GAPS: Partial<Record<WeatherKind, number>> = { fog: 20, rain: 10 };
 
 /** What the loudspeakers say as each part of a flight begins. */
 const CALLS: Partial<Record<FlightState['phase'], (to: string) => string>> = {
@@ -129,6 +133,18 @@ export class Airfield {
     return true;
   }
 
+  showMarks(spots: { x: number; z: number }[]) {
+    this.dressing.showMarks(spots);
+  }
+
+  /** The aircraft standing at gates A and B, for whoever works on them. */
+  get stands() {
+    return [
+      { code: 'KA 317', gate: 'A', x: STANDS[0]!, state: this.second },
+      { code: 'KA 204', gate: 'B', x: STANDS[1]!, state: this.flight },
+    ];
+  }
+
   /** The three flights, for the board. */
   listings(): Listing[] {
     const waiting: FlightState = {
@@ -166,7 +182,10 @@ export class Airfield {
     for (const plane of [this.other, this.flyer, this.service]) plane.add(model.clone(true));
   }
 
-  update(dt: number, person: { x: number; z: number }, intruder: { x: number; z: number } | null = null, hour = 12) {
+  update(dt: number, person: { x: number; z: number }, intruder: { x: number; z: number } | null = null, hour = 12, weather: WeatherKind = 'sunny') {
+    const gap = GAPS[weather] ?? 0;
+    if (gap && !this.runway.gap) this.calls.push(`Poor visibility (${weather}): flights are spaced further apart. Expect delays.`);
+    this.runway.gap = gap;
     this.runway.update(dt);
     this.roof.visible = !(person.x > TERMINAL.minX - 1 && person.x < TERMINAL.maxX + 1 &&
       person.z > TERMINAL.minZ - 1 && person.z < TERMINAL.maxZ + 1);

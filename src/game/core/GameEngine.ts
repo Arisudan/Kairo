@@ -56,6 +56,7 @@ import { islandAt, islandPlace, planRoute, type MapPlace } from '../map/mapModel
 import { WorldMap } from '../map/WorldMap';
 import { MissionManager } from '../missions/MissionManager';
 import { DeliveryManager } from '../economy/DeliveryManager';
+import { RampDuty, RAMP_JOBS } from '../economy/RampDuty';
 import { DeliveryBeacon } from '../world/DeliveryBeacon';
 import { DeliveryTracker } from '../ui/DeliveryTracker';
 import { NavigationManager } from '../navigation/NavigationManager';
@@ -139,6 +140,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const township = new TownshipManager(gameState, save, bus);
   const missions = new MissionManager(save, gameState, bus);
   const deliveries = new DeliveryManager(save, bus);
+  const ramp = new RampDuty(save, bus);
   const transport = new TransportManager();
   const rides = new RideManager();
   const railway = new Railway();
@@ -1143,10 +1145,16 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       rides.skip();
       return;
     }
+    if (!vehicleCtrl.isDriving && ramp.work(airfield.stands, charCtrl.position)) {
+      charCtrl.triggerInteract();
+      return;
+    }
     const spot = vehicleCtrl.isDriving ? null : airSpotAt(charCtrl.position);
     if (spot) {
       charCtrl.triggerInteract();
-      if (spot === 'check-in') {
+      if (spot === 'ramp') {
+        ramp.toggle();
+      } else if (spot === 'check-in') {
         airfield.checkedIn = true;
         bus.emit('toast', { message: 'Checked in and bag dropped. Flight KA 101: go through security to gate C.' });
       } else if (spot === 'cargo') {
@@ -1418,7 +1426,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
     const arrivals = airfield.arrivals;
-    airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null, clock.timeOfDay);
+    airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null, clock.timeOfDay, envMgr.weather);
+    ramp.update(airfield.stands);
+    airfield.showMarks(ramp.open(airfield.stands, charCtrl.position).slice(0, 3));
     // A new load is kept the moment it lands, so a reload neither loses nor repeats one.
     if (airfield.arrivals !== arrivals) save.update({ freight: { arrivals: airfield.arrivals, waiting: true } });
     const flight = airfield.ride;
@@ -1611,9 +1621,14 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       } else if (nearCar && !card?.classList.contains('on')) {
         promptEl.textContent = `${coarse ? 'Interact' : 'Press F'} — Drive ${VEHICLES[nearCar.kind].name}`;
         promptEl.classList.add('on');
+      } else if (ramp.jobAt(airfield.stands, charCtrl.position) && !card?.classList.contains('on')) {
+        promptEl.textContent = `Press E — ${RAMP_JOBS[ramp.jobAt(airfield.stands, charCtrl.position)!.job].do}`;
+        promptEl.classList.add('on');
       } else if (airSpotAt(charCtrl.position) && !card?.classList.contains('on')) {
         const spot = airSpotAt(charCtrl.position);
-        promptEl.textContent = spot === 'cargo'
+        promptEl.textContent = spot === 'ramp'
+          ? (ramp.onShift ? 'Press E — Sign off the ramp' : 'Press E — Sign on for ramp duty')
+          : spot === 'cargo'
           ? (deliveries.active ? 'Air cargo: finish your current delivery first'
             : airfield.freightWaiting ? `Press E — Take ${airfield.freight.title.toLowerCase()} to ${airfield.freight.place} (+${airfield.freight.coins})`
             : 'Air cargo: waiting for the next flight')
