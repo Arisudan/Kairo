@@ -84,6 +84,8 @@ export type SaveData = {
   delivery?: string | null;
   /** The airport's cargo desk: loads that have come in, and whether the latest is still there. */
   freight?: { arrivals: number; waiting: boolean };
+  /** Ramp jobs already paid on the turnaround at each gate. */
+  ramp?: Record<string, ('chocks' | 'fuel' | 'bags')[]>;
   missionProgress: Record<string, number>;
   completedMissions: string[];
   timeOfDay: number;

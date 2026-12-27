@@ -202,6 +202,15 @@ try {
     headless: true,
     args: ['--use-gl=angle', '--use-angle=swiftshader'],
   });
+  // Adventure Mode takes hold of the mouse, which would send every later click to the button that
+  // did it. A player presses Esc; no page here is allowed to take the mouse at all.
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const made = await newContext(options);
+    await made.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });
+    return made;
+  };
+  browser.newPage = async (options) => (await browser.newContext(options)).newPage();
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   await seedProfile(context);
   // Each build of the debug API makes exactly one lookup of this GL extension.

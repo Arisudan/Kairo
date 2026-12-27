@@ -4,10 +4,13 @@ export type DayPhase = 'morning' | 'afternoon' | 'sunset' | 'night';
  * Continuous in-game 24-hour clock for lighting, sky, streetlights, and NPC schedules.
  * 1 real second = 0.04 game hours (~10 real minutes per full 24h cycle by default).
  */
+/** How fast the day goes by. */
+export const HOURS_PER_SECOND = 0.04;
+
 export class GameClock {
   timeOfDay: number; // 0..24
   autoCycle = true;
-  private readonly hoursPerSecond = 0.04;
+  private readonly hoursPerSecond = HOURS_PER_SECOND;
 
   constructor(initialHour = 10.0) {
     this.timeOfDay = ((initialHour % 24) + 24) % 24;

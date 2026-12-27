@@ -9,5 +9,5 @@ export const JUNCTIONS: readonly Junction[] = [
   { id: 'quarter_side_street', box: { minX: 12.3, maxX: 18, ...ROAD }, approaches: ['west', 'east', 'north'], timing: usual },
   { id: 'port', box: { minX: 100, maxX: 117, ...ROAD }, approaches: ['west', 'east', 'north'], timing: usual },
   // A pedestrian crossing from the car park side to the terminal doors.
-  { id: 'airport_crossing', box: { minX: 6.5, maxX: 9.5, minZ: -148.25, maxZ: -138.05 }, approaches: ['west', 'east'], timing: { ...usual, green: 14 } },
+  { id: 'airport_crossing', box: { minX: 6.5, maxX: 9.5, minZ: -596.25, maxZ: -586.05 }, approaches: ['west', 'east'], timing: { ...usual, green: 14 } },
 ];

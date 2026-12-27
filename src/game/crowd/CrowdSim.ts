@@ -75,6 +75,9 @@ export type CrowdInput = {
 
 const WALK_LAMP = 3;
 
+/** The furthest a person goes for a bench or a job, in metres. */
+const JOB_REACH = 250;
+
 export class CrowdSim {
   readonly count: number;
   readonly buffer: Float32Array;
@@ -290,7 +293,10 @@ export class CrowdSim {
     for (let i = 0; i < this.objects.length; i++) {
       const o = this.objects[i]!;
       if (this.holder[i]! >= 0 || !kinds.includes(o.kind) || (o.archetypes.length && !o.archetypes.includes(person.archetype))) continue;
-      const d = Math.hypot(o.x - x, o.z - z) * (0.4 + this.random());
+      const away = Math.hypot(o.x - x, o.z - z);
+      // Nobody sets off for a job too far to find the way to, such as across to the airport.
+      if (away > JOB_REACH) continue;
+      const d = away * (0.4 + this.random());
       if (d < score) {
         score = d;
         best = i;

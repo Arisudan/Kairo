@@ -16,7 +16,7 @@ export type DeliveryRun = {
 export const DELIVERY_RUNS: readonly DeliveryRun[] = [
   { id: 'run_port', title: 'Port crates', place: 'Port turning yard', x: 108.5, z: -44.6, planks: 2, coins: 90, rep: 8 },
   { id: 'run_hospital', title: 'Hospital repairs', place: 'Hospital road', x: -37, z: -68, planks: 2, coins: 100, rep: 10 },
-  { id: 'run_airport', title: 'Airport fencing', place: 'Airport forecourt', x: 0, z: -143, planks: 3, coins: 170, rep: 14 },
+  { id: 'run_airport', title: 'Airport fencing', place: 'Airport forecourt', x: 0, z: -591, planks: 3, coins: 170, rep: 14 },
   { id: 'run_island', title: 'Island homes', place: 'Island end of the bridge', x: 366, z: 90.3, planks: 4, coins: 280, rep: 22 },
 ];
 

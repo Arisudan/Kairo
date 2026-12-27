@@ -179,7 +179,7 @@ export class WorldMap {
     }
     this.playerMarker.setAttribute('points', `0,${11 * u} ${-7 * u},${-7 * u} 0,${-3 * u} ${7 * u},${-7 * u}`);
     this.playerMarker.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${(-p.yaw * 180) / Math.PI})`);
-    const island = getIslandConfig(islandAt(p.x)).name;
+    const island = getIslandConfig(islandAt(p.x, p.z)).name;
     const near = nearestPlace(this.places, p);
     const text = near ? `You are on ${island}, near ${near.name}` : `You are on ${island}`;
     if (this.context.textContent !== text) this.context.textContent = text;

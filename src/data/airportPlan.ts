@@ -1,25 +1,37 @@
 /**
  * KAIRO Airport, in metres. The buildings, the aircraft and the tests all read this.
- * North is -z. The terminal is landside to the south; the runway lies along the north shore.
+ * North is -z. The airport stands on its own ground well north of the city and the railway,
+ * reached by a causeway road. The terminal is landside to the south; the runway lies along the
+ * north shore.
  */
-export const RUNWAY = { minX: -275, maxX: 225, minZ: -325, maxZ: -295 };
-export const TAXIWAY = { minX: -275, maxX: 225, minZ: -270, maxZ: -256 };
-/** Short links between the taxiway and the runway: both ends and the middle. */
-export const CONNECTORS = [-265, -23, 208].map((x) => ({ minX: x - 7, maxX: x + 7, minZ: -295, maxZ: -270 }));
-export const APRON = { minX: -180, maxX: 130, minZ: -256, maxZ: -190 };
-export const TERMINAL = { minX: -30, maxX: 58, minZ: -178, maxZ: -152 };
-/** Aircraft park nose to the terminal; `x` is the stand's centre line. */
-export const STANDS = [-40, 5, 50];
-export const STAND_Z = -214;
-export const TOWER = { x: 96, z: -170 };
-export const HANGARS = [-168, -108];
+export const RUNWAY = { minX: -800, maxX: 600, minZ: -900, maxZ: -855 };
+export const TAXIWAY = { minX: -800, maxX: 600, minZ: -804, maxZ: -780 };
+/** Short links between the taxiway and the runway: both ends and west of the gates. */
+export const CONNECTORS = [-785, -200, 585].map((x) => ({ minX: x - 9, maxX: x + 9, minZ: -855, maxZ: -804 }));
+export const APRON = { minX: -390, maxX: 340, minZ: -780, maxZ: -672 };
+export const TERMINAL = { minX: -120, maxX: 200, minZ: -660, maxZ: -600 };
+/**
+ * Aircraft park nose to the terminal; `x` is the stand's centre line. Gates A to C are worked by
+ * flights; D to F hold aircraft laid over for the day.
+ */
+export const STANDS = [-40, 5, 50, -90, 95, 140];
+export const PARKED_STANDS = STANDS.slice(3);
+export const STAND_Z = -696;
+export const TOWER = { x: 270, z: -618 };
+export const HANGARS = [-370, -300, -230];
+/** The car park beside the terminal. */
+export const CAR_PARK = { minX: 92, maxX: 188, minZ: -579, maxZ: -563 };
 
 /** The inside of the terminal: in at the south doors, check in, through security, out at the gate. */
-export const SECURITY = { z: -165, gap: { minX: 17, maxX: 21 } };
-export const DESK = { minX: -14, maxX: -4, minZ: -160, maxZ: -158.8 };
-export const CHECK_IN = { x: -9, z: -157 };
-export const GATE = { x: STANDS[2] + 4.3, z: -176 };
-export const BENCHES = [{ x: 22, z: -171.5 }, { x: 34, z: -171.5 }, { x: 44, z: -169.5 }, { x: -18, z: -172 }];
+export const SECURITY = { z: -613, gap: { minX: 17, maxX: 21 } };
+export const DESK = { minX: -14, maxX: -4, minZ: -608, maxZ: -606.8 };
+export const CHECK_IN = { x: -9, z: -605 };
+export const GATE = { x: STANDS[2] + 4.3, z: -658 };
+export const BENCHES = [
+  { x: 22, z: -619.5 }, { x: 34, z: -619.5 }, { x: 44, z: -617.5 }, { x: -18, z: -620 },
+  // Gate lounges, a row facing each pair of gates.
+  ...[-100, -76, -52, -22, 26, 74, 98, 122, 150, 176].map((x) => ({ x, z: -646 })),
+];
 
 /** Contributor Island's airstrip, on made ground north of the island. */
 export const ISLAND_STRIP = { minX: 352, maxX: 500, minZ: 20, maxZ: 42 };
@@ -29,11 +41,14 @@ export const ISLAND_STAND = { x: 392, z: 62 };
 export const ISLAND_BOARD = { x: 383, z: 76 };
 
 /** The baggage carousel in the arrivals corner, and where a passenger takes their bag off it. */
-export const CAROUSEL = { x: -23, z: -160 };
-export const BAGGAGE = { x: -18, z: -160 };
+export const CAROUSEL = { x: -23, z: -608 };
+export const BAGGAGE = { x: -18, z: -608 };
 
 /** The crew station on the apron, and where fire and ambulance wait for an aircraft in trouble. */
-export const CREW_BASE = { x: 112, z: -212 };
-export const CREW_STAGE = { x: -34, z: -244 };
+export const CREW_BASE = { x: 228, z: -694 };
+export const CREW_STAGE = { x: -34, z: -726 };
 /** Air freight is collected here, on the landside forecourt. */
-export const CARGO_DESK = { x: 48, z: -146 };
+export const CARGO_DESK = { x: 48, z: -594 };
+
+/** Where the player signs on to work the ramp, on the apron between gates A and B. */
+export const RAMP_POST = { x: -18, z: -672 };

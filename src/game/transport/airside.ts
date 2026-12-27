@@ -4,7 +4,7 @@ import { RUNWAY, TAXIWAY, TERMINAL } from '../../data/airportPlan.ts';
 export type Zone = 'landside' | 'apron' | 'movement';
 
 export function airportZone(x: number, z: number): Zone {
-  if (x < -300 || x > 250 || z >= TERMINAL.minZ - 3 || z < RUNWAY.minZ - 12) return 'landside';
+  if (x < RUNWAY.minX - 25 || x > RUNWAY.maxX + 25 || z >= TERMINAL.minZ - 3 || z < RUNWAY.minZ - 12) return 'landside';
   return z < TAXIWAY.maxZ + 4 ? 'movement' : 'apron';
 }
 

@@ -23,7 +23,7 @@ const plan = await import('../src/data/airportPlan.ts');
 function round(each, person) {
   const ops = new AirportOps();
   const phases = ['gate'];
-  for (let t = 0; t < 600; t += 0.05) {
+  for (let t = 0; t < 900; t += 0.05) {
     const state = ops.update(0.05, person);
     if (phases.at(-1) !== state.phase) phases.push(state.phase);
     each?.(state, t);
@@ -32,12 +32,12 @@ function round(each, person) {
   return { phases, seconds: Infinity };
 }
 
-test('the runway is 500 m and the airfield is all on land, on the mainland', () => {
-  assert.equal(plan.RUNWAY.maxX - plan.RUNWAY.minX, 500);
+test('the runway is 1400 m and the airfield is all on land, on the mainland', () => {
+  assert.equal(plan.RUNWAY.maxX - plan.RUNWAY.minX, 1400);
   for (const a of [plan.RUNWAY, plan.TAXIWAY, plan.APRON, ...plan.CONNECTORS]) {
     for (const x of [a.minX, a.maxX]) for (const z of [a.minZ, a.maxZ]) {
       assert.ok(isOnLand(x, z), `${x},${z} is in the sea`);
-      assert.equal(islandAt(x), 'main_city');
+      assert.equal(islandAt(x, z), 'main_city');
     }
   }
 });
@@ -45,7 +45,7 @@ test('the runway is 500 m and the airfield is all on land, on the mainland', () 
 test('the flight goes round: gate, pushback, taxi, take-off, away, landing and back', () => {
   const { phases, seconds } = round();
   assert.deepEqual(phases, ['gate', 'pushback', 'taxi-out', 'gate', 'takeoff', 'away', 'landing', 'taxi-in', 'gate']);
-  assert.ok(seconds > 120 && seconds < 300, `${seconds} s`);
+  assert.ok(seconds > 120 && seconds < 420, `${seconds} s`);
 });
 
 test('on the ground it stays on paving, clear of buildings and parked aircraft, without jumping', () => {
@@ -72,13 +72,13 @@ test('it leaves and returns in the right attitude', () => {
   round((s) => {
     top = Math.max(top, s.y);
     if (s.phase === 'takeoff' && s.y > 20) assert.ok(s.pitch > 0.05 && !s.gearDown);
-    if (s.phase === 'gate' && s.z > -220) assert.ok(Math.abs(Math.sin(s.yaw)) < 0.05 && Math.cos(s.yaw) > 0, 'nose to the terminal');
+    if (s.phase === 'gate' && s.z > -702) assert.ok(Math.abs(Math.sin(s.yaw)) < 0.05 && Math.cos(s.yaw) > 0, 'nose to the terminal');
   });
   assert.ok(top > 60);
 });
 
 test('it waits for someone standing in its way', () => {
-  const person = { x: 100, z: -263 };
+  const person = { x: 100, z: -792 };
   let held = 0;
   let nearest = Infinity;
   round((s) => {

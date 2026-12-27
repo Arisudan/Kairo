@@ -84,8 +84,8 @@ test('the bus and the police car complete the port, town and airport loop withou
   const { traffic, bus, police } = start();
   const seen = new Set();
   let closest = Infinity;
-  drive(traffic, 110, undefined, () => {
-    for (const [name, x, z] of [['port', 108, -30], ['town', 15, -43], ['airport', 58, -141]]) {
+  drive(traffic, 260, undefined, () => {
+    for (const [name, x, z] of [['port', 108, -30], ['town', 15, -43], ['airport', 58, -589]]) {
       for (const c of [bus, police]) if (Math.hypot(c.position.x - x, c.position.z - z) < 6) seen.add(`${c.kind} ${name}`);
     }
     closest = Math.min(closest, bus.position.distanceTo(police.position));

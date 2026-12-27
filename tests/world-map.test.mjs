@@ -141,6 +141,6 @@ test('guidance to an island leads to where its ferry lands', () => {
   for (const id of ['main_city', 'contributor_island']) {
     const place = map.islandPlace(id);
     assert.equal(place.islandId, id);
-    assert.equal(map.islandAt(place.x), id);
+    assert.equal(map.islandAt(place.x, place.z), id);
   }
 });
