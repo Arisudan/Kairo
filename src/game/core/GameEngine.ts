@@ -96,6 +96,9 @@ import { batchStaticCityMeshes } from '../world/StaticMeshBatcher';
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/** The keys that work a train's controls. */
+const DESK_KEYS = new Set(['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'Space', 'KeyT', 'KeyQ', 'KeyC', 'KeyG']);
+
 function createWaterTexture(): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -491,7 +494,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (!document.documentElement.classList.contains('world-on')) return; // reading the plain page
     if (worldMap.isOpen) return; // the map has the keyboard
     // In a train's cab the keys work the desk.
-    if (railway.cab) {
+    // Only the desk's own keys are taken: Tab, Enter, Esc and the browser's keys carry on as usual.
+    if (railway.cab && DESK_KEYS.has(e.code)) {
       const cab = railway.cab;
       e.preventDefault();
       if (e.repeat) return;
@@ -508,6 +512,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       }
       return;
     }
+    // Nothing else is done from the desk but closing what is open.
+    if (railway.cab && e.code !== 'Escape') return;
     keys.add(e.code);
     if (e.repeat) return;
     if (e.code === 'KeyG' && !vehicleCtrl.isDriving && !aboard() && railway.takeControls(railway.stationAt(charCtrl.position))) {
@@ -973,6 +979,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       charCtrl.alight(charCtrl.position.clone());
     }
     if (airfield.flying) charCtrl.alight(charCtrl.position.clone());
+    if (railway.riding) {
+      railway.quit();
+      charCtrl.alight(charCtrl.position.clone());
+    }
     airfield.moor(islandId);
     ferryBoat.moor(islandId);
     save.update({ islandId });

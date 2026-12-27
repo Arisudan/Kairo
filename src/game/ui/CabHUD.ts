@@ -4,6 +4,16 @@ import { NOTCHES, type CabDrive } from '../transport/CabDrive';
 const kmh = (speed: number) => Math.round(speed * 3.6);
 const clock = (seconds: number) => `${seconds < 0 ? '-' : ''}${Math.floor(Math.abs(seconds) / 60)}:${String(Math.floor(Math.abs(seconds) % 60)).padStart(2, '0')}`;
 
+type Part = Node | string;
+
+/** An element whose string children are always text, never markup. */
+function el(tag: string, style: string, ...parts: Part[]) {
+  const node = document.createElement(tag);
+  if (style) node.style.cssText = style;
+  node.append(...parts);
+  return node;
+}
+
 export class CabHUD {
   private root: HTMLDivElement | null = null;
   private shown = '';
@@ -26,13 +36,21 @@ export class CabHUD {
     const limit = kmh(drive.limit);
     const signal = drive.signal;
     const handle = drive.emergency ? 'EMERGENCY' : drive.notch > 0 ? `POWER ${drive.notch}/${NOTCHES}` : drive.notch < 0 ? `BRAKE ${-drive.notch}/${NOTCHES}` : 'COAST';
-    const html = `<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">
-<span><b style="font-size:30px;color:${speed > limit ? '#ff6b5e' : '#fff'}">${speed}</b> km/h · limit ${limit}</span>
-<span style="align-self:center">${handle}</span>
-<span style="align-self:center"><b style="color:${drive.aspect === 'red' ? '#ff5a4a' : '#5fe07a'}">●</b> ${signal === null ? 'clear' : `${Math.round(signal)} m`}</span></div>
-<div>${drive.target.name} · ${Math.round(drive.distance)} m · time ${clock(drive.due - drive.elapsed)} · doors ${drive.doorsOpen ? 'OPEN' : 'shut'}</div>
-${drive.warning === null ? '' : '<div style="color:#ffc53d;font-size:16px">⚠ PRESS Q</div>'}
-<div style="opacity:.7;font-weight:500">W power · S brake · Space emergency · T doors · Q acknowledge · C view · G leave at a station</div>`;
-    if (html !== this.shown) this.root.innerHTML = this.shown = html;
+    const ahead = signal === null ? 'clear' : `${Math.round(signal)} m`;
+    const stop = `${drive.target.name} · ${Math.round(drive.distance)} m · time ${clock(drive.due - drive.elapsed)} · doors ${drive.doorsOpen ? 'OPEN' : 'shut'}`;
+    const warning = drive.warning !== null;
+    // Rebuild only when something on the desk changes.
+    const state = JSON.stringify([speed, limit, handle, drive.aspect, ahead, stop, warning]);
+    if (state === this.shown) return;
+    this.shown = state;
+    this.root.replaceChildren(
+      el('div', 'display:flex;justify-content:space-between;gap:12px;font-size:15px',
+        el('span', '', el('b', `font-size:30px;color:${speed > limit ? '#ff6b5e' : '#fff'}`, String(speed)), ` km/h · limit ${limit}`),
+        el('span', 'align-self:center', handle),
+        el('span', 'align-self:center', el('b', `color:${drive.aspect === 'red' ? '#ff5a4a' : '#5fe07a'}`, '●'), ` ${ahead}`)),
+      el('div', '', stop),
+      ...(warning ? [el('div', 'color:#ffc53d;font-size:16px', '⚠ PRESS Q')] : []),
+      el('div', 'opacity:.7;font-weight:500', 'W power · S brake · Space emergency · T doors · Q acknowledge · C view · G leave at a station'),
+    );
   }
 }

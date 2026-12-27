@@ -32,6 +32,8 @@ export class RampDuty {
   private parked = new Map<string, boolean>();
   /** The gates whose aircraft this shift has been told about. */
   private told = new Set<string>();
+  /** Gates whose last turnaround is still in the save: no work there until it is cleared. */
+  private stale = new Set<string>();
 
   constructor(private readonly save: SaveManager, private readonly bus: EventBus) {}
 
@@ -49,12 +51,14 @@ export class RampDuty {
     for (const { code, gate, state } of stands) {
       if (!state) continue;
       const here = state.atGate !== null;
-      if (here && this.parked.get(gate) === false && this.save.data.ramp?.[gate]) {
-        const { [gate]: _gone, ...ramp } = this.save.data.ramp;
-        this.save.update({ ramp });
-      }
+      if (here && this.parked.get(gate) === false && this.save.data.ramp?.[gate]) this.stale.add(gate);
       this.parked.set(gate, here);
-      if (!this.onShift) continue;
+      // Tried again on every look until it reaches storage.
+      if (this.stale.has(gate)) {
+        const { [gate]: _gone, ...ramp } = this.save.data.ramp ?? {};
+        if (this.save.commit({ ramp })) this.stale.delete(gate);
+      }
+      if (!this.onShift || this.stale.has(gate)) continue;
       const left = 3 - this.done(gate).length;
       if (here && left && !this.told.has(gate)) {
         this.told.add(gate);
@@ -72,7 +76,7 @@ export class RampDuty {
   /** The jobs still to do, the nearest stand first. */
   open(stands: readonly Stand[], from: { x: number; z: number }) {
     if (!this.onShift) return [];
-    return stands.flatMap((stand) => stand.state?.atGate == null ? [] : (Object.keys(RAMP_JOBS) as Job[])
+    return stands.flatMap((stand) => stand.state?.atGate == null || this.stale.has(stand.gate) ? [] : (Object.keys(RAMP_JOBS) as Job[])
       .filter((job) => !this.done(stand.gate).includes(job))
       .map((job) => ({ gate: stand.gate, job, x: stand.x + RAMP_JOBS[job].x, z: STAND_Z + RAMP_JOBS[job].z })))
       .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
