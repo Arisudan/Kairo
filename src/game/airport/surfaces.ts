@@ -291,7 +291,7 @@ export function surfaces(low: boolean) {
   const roof = standard('Roof', { map: seams(size), color: 0xc3c9cd, roughness: 0.42, metalness: low ? 0.1 : 0.45, metres: 6, casts: true, shine: true });
   const soffit = standard('Timber', { map: timber(size), color: drawable ? 0xe6d6c8 : 0xb27a48, roughness: 0.62, metres: 3.2, emissive: 0x7a5433, emissiveIntensity: 0.55 });
   const ceiling = standard('Ceiling', { color: 0xf1efe9, roughness: 0.8, emissive: 0xfff3e2, emissiveIntensity: 0.34 });
-  const glass = standard('Glass', { color: low ? 0x6fa0ad : 0x6a98a6, roughness: low ? 0.3 : 0.04, metalness: low ? 0 : 0.85, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide, shine: true });
+  const glass = standard('Glass', { color: low ? 0x4f7f8d : 0x3c6473, roughness: low ? 0.3 : 0.04, metalness: low ? 0 : 0.85, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide, shine: true });
   const skylight = standard('Skylight', { color: 0x31495a, roughness: 0.12, metalness: low ? 0.2 : 0.7, shine: true });
   const slab = standard('Concrete', { map: concrete(size * 2), roughness: 0.93, metres: 24, ...layer(1) });
   const tar = standard('Asphalt', { map: asphalt(size * 2), vertexColors: true, roughness: 0.95, metres: 14, ...layer(2) });
@@ -337,7 +337,7 @@ export function surfaces(low: boolean) {
       const day = Math.max(0, Math.min(1, 2.2 - Math.abs(hour - 12.75) / 3.6));
       for (const material of reflective) material.envMapIntensity = 0.12 + 0.88 * day;
       // After dark the lit hall shows through the glass instead of the sky showing in it.
-      glass.opacity = 0.26 + 0.24 * day;
+      glass.opacity = 0.26 + 0.3 * day;
       for (const { material, day: d, night } of lit) material.emissiveIntensity = night + (d - night) * day;
     },
   };

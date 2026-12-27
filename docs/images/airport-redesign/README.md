@@ -1,5 +1,10 @@
 # Airport redesign (Concept 5): evidence
 
+**Since these pictures and counts were taken** (at `3760b6b` or before): the glass is darker, closer to
+the reference; the bridges' drive columns stay on their collision boxes when the tunnel draws back;
+and the airport starts building from 540 m away instead of 480 m, where its outline could be seen
+appearing through the haze. CI now runs `scripts/qa_airport_walk.mjs` on every pull request.
+
 Before is `main` at `55b833b`; after is this branch. Both were photographed by
 `scripts/qa_airport_views.mjs` from the same places, at about 10:00 in sunny weather. `main` had the
 two small debug functions the script needs (`viewFrom`, `faceCamera`) added locally, and nothing else.

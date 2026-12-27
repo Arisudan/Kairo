@@ -68,6 +68,21 @@ function fixed(s: Surfaces, parts: Parts, stand: number) {
   }
   parts.lathe(look.pale, rotunda.x, rotunda.z, [[0.8, GROUND], [0.8, 0.5], [0.52, 0.55], [0.5, f - 0.6]], 20);
   tunnel(s, parts, lerp(start, end, 0.1), lerp(start, end, 0.6), 2.7, 2.8, 2.4);
+  // The drive column. It stays on its collision box while the tunnel above slides back.
+  const under = start[1] + ((end[1] - start[1]) * (start[2] - drive.z)) / (start[2] - end[2]) - 0.3;
+  for (const dx of [-0.95, 0.95]) {
+    parts.strut(look.pale, [drive.x + dx, 0.75, drive.z], [drive.x + dx, under, drive.z], 0.36, 0.36);
+    parts.strut(look.steel, [drive.x + dx, 0.95, drive.z], [drive.x + dx, 1.9, drive.z], 0.46, 0.46);
+    for (const dz of [-0.62, 0.62]) {
+      parts.wheel(look.dark, drive.x + dx, 0.17 + 0.5, drive.z + dz, 0.5, 0.36, 14);
+      parts.wheel(look.pale, drive.x + dx, 0.17 + 0.5, drive.z + dz, 0.2, 0.4, 8);
+    }
+    parts.box({ material: s.paint, color: 0xe9b010 }, drive.x + dx - 0.12, drive.x + dx + 0.12, 0.58, 0.86, drive.z - 0.9, drive.z + 0.9);
+  }
+  for (let i = 0; i < 6; i++) {
+    parts.box({ material: s.paint, color: i % 2 ? 0x1d1f21 : 0xe9b010 }, drive.x - 1.2 + i * 0.4, drive.x - 0.8 + i * 0.4, 0.7, 0.98, drive.z - 0.14, drive.z + 0.14);
+  }
+  parts.box(look.pale, drive.x - 1.3, drive.x + 1.3, under - 0.32, under, drive.z - 0.26, drive.z + 0.26);
   // The crew's steps, off the side of the outer tunnel.
   const x = (stairs.minX + stairs.maxX) / 2;
   const [z0, z1, top] = [stairs.maxZ, stairs.minZ, f - 0.35];
@@ -86,27 +101,13 @@ function fixed(s: Surfaces, parts: Parts, stand: number) {
   }
 }
 
-/** The inner tunnel, drive column and cab, which draw back together. */
+/** The inner tunnel and cab, which draw back together. */
 function head(s: Surfaces, parts: Parts, stand: number) {
   const { look } = s;
-  const { rotunda, door, drive } = bridgeAt(stand);
+  const { rotunda, door } = bridgeAt(stand);
   const start: P3 = [rotunda.x, rotunda.floor, rotunda.z];
   const end: P3 = [door.x + 1.5, door.floor, door.z];
   tunnel(s, parts, lerp(start, end, 0.45), lerp(start, end, 0.95), 2.35, 2.5, 2);
-  const under = start[1] + ((end[1] - start[1]) * (start[2] - drive.z)) / (start[2] - end[2]) - 0.3;
-  for (const dx of [-0.95, 0.95]) {
-    parts.strut(look.pale, [drive.x + dx, 0.75, drive.z], [drive.x + dx, under, drive.z], 0.36, 0.36);
-    parts.strut(look.steel, [drive.x + dx, 0.95, drive.z], [drive.x + dx, 1.9, drive.z], 0.46, 0.46);
-    for (const dz of [-0.62, 0.62]) {
-      parts.wheel(look.dark, drive.x + dx, 0.17 + 0.5, drive.z + dz, 0.5, 0.36, 14);
-      parts.wheel(look.pale, drive.x + dx, 0.17 + 0.5, drive.z + dz, 0.2, 0.4, 8);
-    }
-    parts.box({ material: s.paint, color: 0xe9b010 }, drive.x + dx - 0.12, drive.x + dx + 0.12, 0.58, 0.86, drive.z - 0.9, drive.z + 0.9);
-  }
-  for (let i = 0; i < 6; i++) {
-    parts.box({ material: s.paint, color: i % 2 ? 0x1d1f21 : 0xe9b010 }, drive.x - 1.2 + i * 0.4, drive.x - 0.8 + i * 0.4, 0.7, 0.98, drive.z - 0.14, drive.z + 0.14);
-  }
-  parts.box(look.pale, drive.x - 1.3, drive.x + 1.3, under - 0.32, under, drive.z - 0.26, drive.z + 0.26);
   // The cab, then the folded hood that seals to the fuselage.
   const skin = door.x;
   const f = door.floor;

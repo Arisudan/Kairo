@@ -59,6 +59,7 @@ test('every bridge meets its aircraft door, and the moving ones draw back when i
     assert.ok(Math.abs(cab.floor - (0.17 + door[1])) < 0.1, 'cab floor is not at the sill');
     for (let i = 0; i < 80; i++) bridges.update(0.05, gone);
     assert.ok(reachOf().min.x > stand + door[0] + 0.4, 'did not draw back');
+    assert.ok(reachOf().min.y > 2, 'a part that touches the ground moves off its collision box');
     assert.ok(bridges.heads[gate].position.x - stand <= RETRACT);
     for (let i = 0; i < 80; i++) bridges.update(0.05, here);
     assert.ok(Math.abs(bridges.heads[gate].position.x - stand) < 1e-6, 'did not dock again');
