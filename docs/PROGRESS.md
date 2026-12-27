@@ -84,9 +84,3 @@ a road bridge to the island, a village district and licensed props, 4A-4C buildi
   delivery system.
 - Smoke test on the laptop: cold start about 13.6 s (limit 8 s) and the blocked-walk notice does not appear, both
   equally on the commit before this work. All other checks pass with those two bypassed.
-
-## Rigged townspeople, 27 December 2026
-
-- In Adventure Mode the six townspeople nearest the player (within 14 m) use the residents' rigged models and
-  animations (`crowd/CrowdRigs.ts`). No extra download. Frame rate on the laptop was 32-37 fps both with and
-  without them.

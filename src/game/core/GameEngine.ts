@@ -1477,7 +1477,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       x: charCtrl.position.x, z: charCtrl.position.z, hour: clock.timeOfDay, signals: signals.state,
       crossingClosed: railway.sim.crossings.get('road')!.closed,
       vehicles: Float32Array.from(allVehicles.flatMap((v) => [v.x, v.z, v.vx, v.vz])),
-    }, camMgr.currentMode === 'adventure');
+    });
     // Only walkers and drivers are watched, and only while they are playing as one.
     const watched = aboard() || camMgr.currentMode !== 'adventure' ? null : charCtrl.position;
     const security = airside.update(dt, watched);
@@ -1697,7 +1697,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get crews() { return { emergency: airfield.dispatch.emergency, ...structuredClone(airfield.dispatch.poses) }; },
         get signals() { return JUNCTIONS.map((j, i) => ({ id: j.id, state: [...signals.state.subarray(i * 4, i * 4 + 4)] })); },
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },
-        get crowd() { return { count: crowd.count, rigged: crowd.rigged }; },
+        get crowd() { return { count: crowd.count }; },
         get passengerFlight() { return airfield.ride && { ...airfield.ride }; },
         get isRiding() { return rides.active; },
         get rideView() { return camMgr.rideView; },
@@ -1903,7 +1903,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
               });
               npcMgr.addResidents([...PASSENGERS, ...CROSSERS]);
               void scenery.load(loader, cleanBase);
-              crowd.useRigs(npcMgr.bundles);
               crowd.start(buildCrowdGrid(nav.getObstacles()));
               document.dispatchEvent(new CustomEvent('kairo:residents-ready'));
               bus.emit('toast', { message: 'Residents have joined the township' });
