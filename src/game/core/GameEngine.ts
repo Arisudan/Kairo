@@ -696,8 +696,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
     // A click in Adventure Mode takes hold of the mouse; Esc lets go of it.
     if (!moved && e.type === 'pointerup' && e.pointerType === 'mouse' && camMgr.currentMode === 'adventure') {
-      // Refused in some browsers and in automation: dragging still turns the view.
-      void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
+      holdMouse();
     }
 
     // Point-and-click in Town View: check NPC pick first, then walkable ground
@@ -751,6 +750,24 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+
+  // The mouse steers the view only while the game holds it, and a browser grants that on a click.
+  const lookHint = document.createElement('div');
+  lookHint.textContent = 'Click to look with the mouse. Esc frees it.';
+  lookHint.style.cssText = 'position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:20;background:#16323acc;color:#fff;'
+    + 'border-radius:99px;padding:6px 14px;font:600 13px system-ui,sans-serif;pointer-events:none';
+  document.body.append(lookHint);
+  const showLookHint = () => {
+    lookHint.hidden = !matchMedia('(pointer: fine)').matches || camMgr.currentMode !== 'adventure'
+      || document.pointerLockElement === canvas || !titleCard?.classList.contains('gone');
+  };
+  const holdMouse = () => {
+    // Refused in some browsers and in automation: dragging still turns the view.
+    void Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
+  };
+  document.addEventListener('pointerlockchange', showLookHint);
+  setInterval(showLookHint, 500);
+  showLookHint();
 
   addEventListener('mousemove', (e) => {
     if (document.pointerLockElement !== canvas) return;
@@ -1364,6 +1381,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   $('w-mode-adv')?.addEventListener('click', () => {
     titleCard?.classList.add('gone');
     setMode('adventure');
+    holdMouse();
   });
   $('w-char-switch')?.addEventListener('click', () => {
     void setCharacter(charCtrl.gender === 'male' ? 'female' : 'male').catch((error) => {
