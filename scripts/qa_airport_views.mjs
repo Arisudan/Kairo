@@ -11,19 +11,20 @@ const mobile = kind === 'mobile';
 /** Diagnostic views: a free camera with the HUD hidden. `player` is where the explorer stands meanwhile. */
 const FREE = {
   overview: { from: [300, 120, -850], to: [20, 0, -650], player: [70, -684] },
-  front: { from: [-52, 5, -556], to: [50, 9, -600], player: [20, -584] },
+  front: { from: [-14, 3.4, -574], to: [52, 11, -600], player: [20, -584] },
   elevated: { from: [-150, 62, -520], to: [30, 8, -632], player: [20, -584] },
-  gate: { from: [104, 3.6, -678], to: [44, 7, -676], player: [96, -676] },
+  gate: { from: [87, 3.4, -679], to: [40, 7.5, -676], player: [70, -690] },
   bridge: { from: [70, 5.4, -688], to: [54, 5, -679], player: [70, -684] },
   apron: { from: [150, 16, -748], to: [30, 6, -672], player: [70, -690] },
   interior: { from: [-62, 2.4, -634], to: [40, 6, -632], player: [-50, -634] },
   runway: { from: [650, 20, -877.5], to: [300, 0, -877.5], player: [560, -790] },
 };
-/** The game's own third-person camera and HUD, looking along `heading` (0 is +z, south). */
+/** The game's own third-person camera and HUD, looking along `heading` (0 is +z, south), with the mouse moved `tilt` pixels. */
 const PLAYED = {
-  'played-gate': { player: [74, -682], heading: -2.0 + Math.PI / 6 },
-  'played-forecourt': { player: [18, -574], heading: Math.PI },
-  'played-hall': { player: [-30, -634], heading: Math.PI / 2 },
+  'played-gate': { player: [78, -683], heading: -1.75, tilt: -62 },
+  'played-forecourt': { player: [-14, -577], heading: 2.25, tilt: -72 },
+  'played-hall': { player: [-46, -630], heading: Math.PI / 2 + 0.12, tilt: -52 },
+  'played-apron': { player: [98, -742], heading: -0.95, tilt: -58 },
 };
 const wanted = (name) => !only || only.split(',').includes(name);
 
@@ -38,7 +39,12 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 await page.goto(url);
 await page.locator('#entry-play').click();
 await page.waitForFunction(() => window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready'), null, { timeout: 180000 });
-await page.locator('#w-mode-adv').click({ force: true });
+// The button may not be listening yet on a busy machine, so press it until the mode has changed.
+for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure'; i++) {
+  await page.locator('#w-mode-adv').click({ force: true });
+  await page.waitForTimeout(500);
+}
+if ((await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure') throw new Error('Adventure Mode did not start');
 await page.waitForLoadState('networkidle').catch(() => {});
 const metrics = { kind, renderer: await page.evaluate(() => window.__KAIRO__.glRenderer), views: {} };
 /** The frame is read back in the same task that drew it, as the canvas is not kept afterwards. */
@@ -61,9 +67,12 @@ for (const [name, view] of Object.entries(FREE).filter(([n]) => wanted(n))) {
   save(name, data);
   metrics.views[name] = cost;
 }
+let tilted = 0;
 for (const [name, view] of Object.entries(PLAYED).filter(([n]) => wanted(n))) {
   await settle(view.player);
-  await page.evaluate((h) => { window.__KAIRO__.faceCamera(h); window.__KAIRO__.stepSimulation(6, 0.05); }, view.heading);
+  // Tilt is relative, so put back what the last view did.
+  await page.evaluate(([h, t]) => { window.__KAIRO__.faceCamera(h, t); window.__KAIRO__.stepSimulation(8, 0.05); }, [view.heading, view.tilt - tilted]);
+  tilted = view.tilt;
   metrics.views[name] = await page.evaluate(() => ({ drawCalls: window.__KAIRO__.drawCalls, triangles: window.__KAIRO__.triangles, textures: window.__KAIRO__.textures }));
   await page.screenshot({ path: path.join(out, `${kind}-${name}.jpg`), type: 'jpeg', quality: 86 });
 }

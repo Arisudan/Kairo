@@ -180,6 +180,7 @@ export class Parts {
       mesh.castShadow = !!material.userData.casts;
       mesh.receiveShadow = !material.transparent;
       mesh.matrixAutoUpdate = false;
+      mesh.renderOrder = (material.userData.order as number | undefined) ?? 0;
       to.add(mesh);
     }
     this.buffers.clear();

@@ -15,7 +15,7 @@ import { GALLERY, interior, shell, walls } from './terminal.ts';
 import { shape } from './vehicles.ts';
 
 /** Metres from the airport at which building starts, and at which each layer is no longer drawn. */
-export const BUILD_WITHIN = 620;
+export const BUILD_WITHIN = 480;
 const DRAW_WITHIN = 1000;
 const DETAIL_WITHIN = 420;
 

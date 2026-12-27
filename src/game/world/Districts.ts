@@ -28,7 +28,7 @@ import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
 import { chunkKey, type Chunk } from './WorldStreamer.ts';
 import {
   AIRSIDE_COLUMNS, APRON, BENCHES, bridgeAt, BRIDGE_FEET, CAR_PARK, CAROUSEL, COLUMN_FOOT, CONNECTORS, DESK, HALL_COLUMNS, HALL_TREES, HANGARS,
-  ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, MASTS, PARKED_STANDS, PARKED_VEHICLES, RUNWAY,
+  ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, LAWN_TREES, MASTS, PARKED_STANDS, PARKED_VEHICLES, RUNWAY,
   SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
@@ -329,6 +329,7 @@ function terminal(kit: Kit) {
   for (const row of [AIRSIDE_COLUMNS, LANDSIDE_COLUMNS]) {
     for (const x of row.xs) kit.solid('PROP_CanopyColumn', x - COLUMN_FOOT, x + COLUMN_FOOT, row.z - COLUMN_FOOT, row.z + COLUMN_FOOT, 7);
   }
+  for (const [x, at] of LAWN_TREES) kit.solid('PROP_Tree', x - 0.35, x + 0.35, at - 0.35, at + 0.35, 3);
   for (const x of KERB_TREES.xs) kit.solid('PROP_Planter', x - 2.4, x + 2.4, KERB_TREES.z - 1.1, KERB_TREES.z + 1.1, 1);
 }
 
@@ -436,7 +437,7 @@ function airport(kit: Kit) {
   ground(kit, AIRPORT_LINK, 0x8fa872);
   airfield(kit);
   // Forecourt, where passengers arrive.
-  kit.flat(0xc4beb2, { minX: -130, maxX: 210, minZ: -600, maxZ: -578 }, 0.165);
+  kit.flat(0xa3a6a8, { minX: -130, maxX: 210, minZ: -600, maxZ: -578 }, 0.165);
   carPark(kit);
   terminal(kit);
   // Every stand's bridge stands on two columns, with the crew's steps beside them.

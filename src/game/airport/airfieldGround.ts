@@ -43,6 +43,7 @@ export function paving(s: Surfaces, to: Group) {
   lay(look.slab, 63.7, TERMINAL.maxX + 10, TERMINAL.maxZ, -579.2, 0.17);
   parts.flat(look.slab, 43.8, 63.7, TERMINAL.maxZ, -599.1, 0.17);
   lay(look.slab, TERMINAL.minX - 10, -42.5, -596.45, -579.2, 0.17);
+  parts.flat(look.slab, -27.1, 43.8, -585.95, -578, 0.17);
   parts.build(to, 'Paving_');
 }
 

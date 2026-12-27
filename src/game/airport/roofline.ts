@@ -30,7 +30,7 @@ export const reach = (h: Hall, x: number) => (h.id === 'centre' ? 3 + 7.5 * Math
 
 export function roofTop(h: Hall, x: number, z: number) {
   const across = Math.abs(z - MID_Z) / HALF;
-  const crown = h.id === 'centre' ? 12.6 + 9.4 * arch(h, x) : 9.6 + 4.6 * arch(h, x);
+  const crown = h.id === 'centre' ? 13.6 + 8.6 * arch(h, x) : 9.6 + 4.6 * arch(h, x);
   return crown + 2 * across * across;
 }
 

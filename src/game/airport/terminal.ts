@@ -268,11 +268,11 @@ export function walls(s: Surfaces, hall: Hall, base: Group, upper: Group) {
 
 /** The name, in white letters standing off the glass over the way in. */
 function name(s: Surfaces, parts: Parts) {
-  const [x, z] = [40, maxZ + 0.45];
-  s.write(parts, 'KAIRO', [x + 1.5, 11.4, z], [1, 0, 0], [0, 1, 0], 4.6);
-  s.write(parts, 'International Airport', [x + 1.5, 8.7, z], [1, 0, 0], [0, 1, 0], 2);
+  const [x, z] = [42, maxZ + 0.45];
+  s.write(parts, 'KAIRO', [x + 2, 12.4, z], [1, 0, 0], [0, 1, 0], 6);
+  s.write(parts, 'International Airport', [x + 3.4, 8.3, z], [1, 0, 0], [0, 1, 0], 2, 0xffffff, 2.5);
   // An aircraft climbing to the right, as flat plates.
-  const at = (u: number, v: number): P3 => [x - 9 + u * 1.7, 10.9 + v * 1.7, z];
+  const at = (u: number, v: number): P3 => [x - 13 + u * 2.4, 11.3 + v * 2.4, z];
   const plate = (...c: [number, number][]) => parts.quad(s.look.white, ...(c.map(([u, v]) => at(u, v)) as [P3, P3, P3, P3]));
   plate([-1.7, -0.75], [1.5, 0.45], [1.75, 0.8], [-1.6, -0.3]);
   plate([-0.35, -0.1], [0.55, 0.25], [-0.75, 1.5], [-1.15, 1.45]);
@@ -287,6 +287,9 @@ export function interior(s: Surfaces, base: Group, upper: Group) {
   const high = new Parts();
   const ground = 0.19;
   low.flat(look.floor, minX, maxX, minZ, maxZ, ground);
+  // Carpet under the gate lounges, and a darker stone line leading along the hall.
+  for (const [x0, x1] of [[-108, -46], [-30, -14], [16, 34], [68, 184]] as const) low.flat(look.carpet, x0, x1, -649.4, -642.4, ground + 0.002);
+  for (const line of [-631.4, -622.6]) low.flat(look.inlay, minX + 2, maxX - 2, line - 0.12, line + 0.12, ground + 0.002);
   // Security: a glass screen with one way through, under an arch.
   const { z, gap } = SECURITY;
   for (const [x0, x1] of [[minX + 0.5, gap.minX], [gap.maxX, maxX - 0.5]] as const) {

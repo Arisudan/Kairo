@@ -40,9 +40,9 @@ export const HALLS = [
   { id: 'centre', minX: -24, maxX: 104 },
   { id: 'east', minX: 104, maxX: TERMINAL.maxX },
 ] as const;
-/** Forked columns under the canopies: between the stands airside, clear of the doors landside. */
+/** Forked columns under the canopies: between the stands airside, clear of the doors and of where buses turn landside. */
 export const AIRSIDE_COLUMNS = { z: TERMINAL.minZ - 2.8, xs: [-113, -65, -17.5, 27.5, 72.5, 117.5, 160, 193] };
-export const LANDSIDE_COLUMNS = { z: TERMINAL.maxZ + 2.2, xs: [-113, -82, -51, -19.5, 21.5, 53.5, 87, 124, 158, 193] };
+export const LANDSIDE_COLUMNS = { z: TERMINAL.maxZ + 2.2, xs: [-113, -82, -51, -19.5, 19.5, 67.5, 97.5, 128, 160, 193] };
 /** Half the width of a forked column's foot. */
 export const COLUMN_FOOT = 0.75;
 /** Round columns down the middle of the departure hall. */
@@ -52,6 +52,8 @@ export const SHOPS = [{ minX: -114, maxX: -34 }, { minX: 62, maxX: 194 }].map((s
 /** Trees in planters: down the hall, and along the kerb outside. */
 export const HALL_TREES = { z: -640, xs: [-88, -56, -24, 8, 72, 104, 136, 168] };
 export const KERB_TREES = { z: -582, xs: [-120, -104, -88, -72, -56, 72, 78, 196, 206] };
+/** Trees on the grass across the road from the terminal. */
+export const LAWN_TREES: [x: number, z: number][] = [-116, -101, -86, -71, -58, -12, 1, 14, 46, 59, 72, 84].map((x, i) => [x, -569 + (i % 3) * 2.2]);
 /** Floodlight masts at the head of the stands. */
 export const MASTS = { z: -672.4, xs: [-112, -65, 72.5, 117.5, 163] };
 /** The road for baggage trains and tugs, between the terminal and the heads of the stands. */
@@ -71,6 +73,8 @@ export const BENCHES = [
   { x: 22, z: -619.5 }, { x: 34, z: -619.5 }, { x: 44, z: -617.5 }, { x: -18, z: -620 },
   // Gate lounges, a row facing each pair of gates.
   ...[-100, -76, -52, -22, 26, 74, 98, 122, 150, 176].map((x) => ({ x, z: -646 })),
+  // More of them in front of the shops, away from the way between security and gate C.
+  ...[-98, -90, -66, -58, -34, 80, 96, 104, 128, 136, 160, 168].map((x) => ({ x, z: -626 })),
 ];
 
 /** Contributor Island's airstrip, on made ground north of the island. */

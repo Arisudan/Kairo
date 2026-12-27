@@ -1849,7 +1849,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get isRiding() { return rides.active; },
         get rideView() { return camMgr.rideView; },
         cycleCamera: () => camMgr.cycleThirdPersonPreset(),
-        faceCamera: (heading: number) => camMgr.faceHeading(heading),
+        /** Turns the player's camera, as dragging the mouse does; `tilt` is in pixels. */
+        faceCamera: (heading: number, tilt = 0) => { camMgr.faceHeading(heading); camMgr.orbitThirdPerson(0, tilt); },
         /** Draws one frame from anywhere, for screenshots and measurements; the game's camera is unchanged. */
         viewFrom: (from: [number, number, number], to: [number, number, number], fov = 48) => {
           const eye = new PerspectiveCamera(fov, innerWidth / Math.max(1, innerHeight), 0.15, 1600);

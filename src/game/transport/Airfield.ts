@@ -6,6 +6,7 @@ import { CARGO_RUNS } from '../../data/deliveryRuns.ts';
 import { AirportDressing } from './AirportDressing.ts';
 import { Dispatch } from './Dispatch.ts';
 import { AirportScene } from '../airport/AirportScene.ts';
+import type { Surfaces } from '../airport/surfaces.ts';
 import { listing, type Listing } from './FlightBoard.ts';
 import { AirportOps, FLIGHT_LEGS, roundTrip, Runway, TO_ISLAND, TO_MAINLAND, type FlightState } from './AirportOps.ts';
 
@@ -63,13 +64,18 @@ export class Airfield {
   private readonly dressing = new AirportDressing();
   /** The buildings, paving and bridges, which are made as the player comes near. */
   readonly airport: AirportScene;
+  private polish: Surfaces | null = null;
   private called = '';
   private readonly calls: string[] = [];
 
   /** `low` is for phones. */
   constructor(low = false) {
     this.group.name = 'Airfield';
-    this.airport = new AirportScene(low, (s) => this.dressing.dress(s));
+    this.airport = new AirportScene(low, (s) => {
+      this.dressing.dress(s);
+      this.polish = s;
+      this.shine();
+    });
     for (const plane of [this.other, this.flyer, this.service]) {
       plane.rotation.order = 'YXZ';
       this.group.add(plane);
@@ -83,6 +89,17 @@ export class Airfield {
     }
     this.group.add(this.airport.group);
     this.group.add(this.dressing.group);
+  }
+
+  /** The aircraft reflect the same sky as the terminal's glass, once both have been made. */
+  private shine() {
+    if (!this.polish?.env) return;
+    this.service.traverse((o) => {
+      if (!(o instanceof Mesh) || !(o.material instanceof MeshStandardMaterial) || o.material.envMap) return;
+      o.material.envMap = this.polish!.env;
+      o.material.needsUpdate = true;
+      this.polish!.reflective.push(o.material);
+    });
   }
 
   get flying() {
@@ -176,6 +193,7 @@ export class Airfield {
       if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
     });
     for (const plane of [this.other, this.flyer, this.service, ...this.parked]) plane.add(model.clone(true));
+    this.shine();
   }
 
   update(dt: number, person: { x: number; z: number }, intruder: { x: number; z: number } | null = null, hour = 12, weather: WeatherKind = 'sunny', eye: { x: number; y: number; z: number } = { ...person, y: 60 }) {

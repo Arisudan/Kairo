@@ -1,6 +1,6 @@
 /** What stands about the airfield: the control tower, hangars, floodlights, fuel farm, signs and trees. */
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
-import { APRON, CONNECTORS, HALL_TREES, HANGARS, KERB_TREES, MASTS, RUNWAY, TAXIWAY, TERMINAL, TOWER } from '../../data/airportPlan.ts';
+import { APRON, CONNECTORS, HALL_TREES, HANGARS, KERB_TREES, LAWN_TREES, MASTS, RUNWAY, TAXIWAY, TERMINAL, TOWER } from '../../data/airportPlan.ts';
 import { Parts, random, type P3 } from './build.ts';
 import type { Surfaces } from './surfaces.ts';
 
@@ -194,7 +194,7 @@ export function trees(s: Surfaces, to: Group, upper: Group) {
       into.add(many);
     }
   };
-  grow(KERB_TREES.xs.map((x) => [x, 0.7, KERB_TREES.z] as const), 1.5, to);
+  grow([...KERB_TREES.xs.map((x) => [x, 0.7, KERB_TREES.z] as const), ...LAWN_TREES.map(([x, z]) => [x, 0.1, z] as const)], 1.55, to);
   grow(HALL_TREES.xs.map((x) => [x, 0.75, HALL_TREES.z] as const), 0.95, to);
   // On the gallery, seen through the glass.
   grow(Array.from({ length: 12 }, (_, i) => [TERMINAL.minX + 17 + i * 26, 5.4, TERMINAL.minZ + 3.6] as const), 0.62, upper);

@@ -5,7 +5,7 @@
  */
 import {
   CanvasTexture, DoubleSide, EquirectangularReflectionMapping, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping,
-  SRGBColorSpace, type Material, type MeshStandardMaterialParameters, type Texture,
+  SRGBColorSpace, type Material, type MeshStandardMaterialParameters,
 } from 'three';
 import { random, type Look, type P3, type Parts } from './build.ts';
 
@@ -52,10 +52,10 @@ function patches(pen: Pen, size: number, count: number, colour: string, alpha: n
 }
 
 const concrete = (size: number) => draw(size, size, (pen) => {
-  pen.fillStyle = '#a3a29d';
+  pen.fillStyle = '#8f9396';
   pen.fillRect(0, 0, size, size);
-  patches(pen, size, 14, '70,64,56', 0.15, 101);
-  patches(pen, size, 10, '225,222,212', 0.14, 131);
+  patches(pen, size, 14, '52,54,58', 0.16, 101);
+  patches(pen, size, 10, '206,210,214', 0.12, 131);
   speckle(pen, size, 5200, 0.05, 11);
   // Slabs, each a shade apart, with sealed joints.
   const next = random(17);
@@ -63,7 +63,7 @@ const concrete = (size: number) => draw(size, size, (pen) => {
     pen.fillStyle = `rgba(${next() < 0.5 ? '0,0,0' : '255,255,255'},${next() * 0.055})`;
     pen.fillRect((i * size) / 4, (j * size) / 4, size / 4, size / 4);
   }
-  pen.fillStyle = 'rgba(62,60,56,0.75)';
+  pen.fillStyle = 'rgba(48,50,54,0.7)';
   for (let i = 0; i < 4; i++) {
     pen.fillRect((i * size) / 4, 0, Math.max(1, size / 340), size);
     pen.fillRect(0, (i * size) / 4, size, Math.max(1, size / 340));
@@ -71,10 +71,10 @@ const concrete = (size: number) => draw(size, size, (pen) => {
 });
 
 const asphalt = (size: number) => draw(size, size, (pen) => {
-  pen.fillStyle = '#55575a';
+  pen.fillStyle = '#5d6369';
   pen.fillRect(0, 0, size, size);
-  patches(pen, size, 12, '20,20,22', 0.22, 211);
-  patches(pen, size, 9, '150,148,140', 0.1, 223);
+  patches(pen, size, 12, '24,27,32', 0.2, 211);
+  patches(pen, size, 9, '150,156,162', 0.1, 223);
   speckle(pen, size, 9000, 0.09, 29);
   // Sealed cracks.
   const next = random(41);
@@ -289,14 +289,14 @@ export function surfaces(low: boolean) {
   const paint = standard('Paint', { vertexColors: true, roughness: 0.48, metalness: 0.08, casts: true, shine: true });
   const matt = standard('Matt', { vertexColors: true, roughness: 0.9 });
   const roof = standard('Roof', { map: seams(size), color: 0xc3c9cd, roughness: 0.42, metalness: 0.45, metres: 6, casts: true, shine: true });
-  const soffit = standard('Timber', { map: timber(size), color: drawable ? 0xffffff : 0xb27a48, roughness: 0.62, metres: 3.2, emissive: 0x6b4524, emissiveIntensity: 0.32 });
-  const ceiling = standard('Ceiling', { color: 0xf1efe9, roughness: 0.8, emissive: 0xfff0d8, emissiveIntensity: 0.16 });
-  const glass = standard('Glass', { color: 0x7fb0ba, roughness: 0.05, metalness: 0.75, transparent: true, opacity: low ? 0.4 : 0.36, depthWrite: false, side: DoubleSide, shine: true });
+  const soffit = standard('Timber', { map: timber(size), color: drawable ? 0xe6d6c8 : 0xb27a48, roughness: 0.62, metres: 3.2, emissive: 0x7a5433, emissiveIntensity: 0.55 });
+  const ceiling = standard('Ceiling', { color: 0xf1efe9, roughness: 0.8, emissive: 0xfff3e2, emissiveIntensity: 0.34 });
+  const glass = standard('Glass', { color: low ? 0x3f6673 : 0x6a98a6, roughness: 0.04, metalness: 0.85, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide, shine: true });
   const skylight = standard('Skylight', { color: 0x31495a, roughness: 0.12, metalness: 0.7, shine: true });
   const slab = standard('Concrete', { map: concrete(size * 2), roughness: 0.93, metres: 24, ...layer(1) });
   const tar = standard('Asphalt', { map: asphalt(size * 2), vertexColors: true, roughness: 0.95, metres: 14, ...layer(2) });
   const marking = standard('Marking', { vertexColors: true, roughness: 0.8, ...layer(4) });
-  const floor = standard('Floor', { map: polished(size), roughness: 0.22, metalness: 0.05, metres: 3, shine: true, ...layer(1) });
+  const floor = standard('Floor', { map: polished(size), color: 0xa9adb0, roughness: 0.22, metalness: 0.05, metres: 3, shine: true, ...layer(1) });
   const shopfront = standard('Shops', { map: shops(low ? 256 : 384), roughness: 0.6, emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0 });
   if (shopfront.map) shopfront.emissiveMap = shopfront.map;
   const lamp = standard('Lamp', { color: 0xfff4dc, emissive: 0xffe3b0, emissiveIntensity: 1 });
@@ -304,20 +304,25 @@ export function surfaces(low: boolean) {
   const lettering = new Lettering(WORDS, low ? 1024 : 2048);
   const letters = new MeshBasicMaterial({ map: lettering.texture, vertexColors: true, transparent: true, alphaTest: 0.08, depthWrite: false, ...layer(6) });
   letters.name = 'Lettering';
+  // Read through nothing: lettering goes on after the glass behind it.
+  letters.userData.order = 2;
+  glass.userData.order = 1;
   const shadow = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, alphaMap: blur(), depthWrite: false, ...layer(5) });
   shadow.name = 'SoftShadow';
-  lit.push({ material: lamp, day: 0.9, night: 2.4 }, { material: shopfront, day: 0.6, night: 1.05 }, { material: ceiling, day: 0.16, night: 0.5 }, { material: soffit, day: 0.32, night: 0.75 });
+  lit.push({ material: lamp, day: 0.9, night: 2.4 }, { material: shopfront, day: 0.6, night: 1.05 }, { material: ceiling, day: 0.34, night: 0.5 }, { material: soffit, day: 0.55, night: 0.8 });
 
   const of = (material: Material, color?: number): Look => ({ material, color });
   return {
     paint, matt, roof, soffit, ceiling, glass, skylight, slab, tar, marking, floor, shopfront, lamp, leaf, letters, shadow,
+    /** The sky that glass and metal reflect, or null on phones. */
+    env, reflective,
     /** The colours in use, each drawn with one of the materials above. */
     look: {
-      white: of(paint, 0xe9ebea), pale: of(paint, 0xcfd3d4), frame: of(paint, 0x8f999f), steel: of(paint, 0x4a5258), dark: of(paint, 0x23282c),
+      white: of(paint, 0xe9ebea), pale: of(paint, 0xcfd3d4), frame: of(paint, 0x6f7a81), steel: of(paint, 0x4a5258), dark: of(paint, 0x23282c),
       glass: of(glass), roof: of(roof), soffit: of(soffit), ceiling: of(ceiling), skylight: of(skylight), lamp: of(lamp), slab: of(slab), floor: of(floor),
       asphalt: of(tar, 0xffffff), taxiway: of(tar, 0xd8d6d0), runway: of(tar, 0x9b9da0), shops: of(shopfront), leaf: of(leaf), shadow: of(shadow),
       mark: of(marking, 0xf2f0e8), yellow: of(marking, 0xe9b010), red: of(marking, 0xc23a2c), black: of(marking, 0x1d1f21), rubber: of(marking, 0x3a3b3d),
-      soil: of(matt, 0x4a3a2c), bark: of(matt, 0x6d5138), hedge: of(matt, 0x4c7a38), planter: of(matt, 0xb9b8b2), seat: of(matt, 0x24282c), wood: of(matt, 0xa87850), grass: of(matt, 0x7f9c5c),
+      soil: of(matt, 0x4a3a2c), bark: of(matt, 0x6d5138), hedge: of(matt, 0x4c7a38), planter: of(matt, 0xb9b8b2), seat: of(matt, 0x24282c), wood: of(matt, 0xa87850), carpet: of(marking, 0x53636f), inlay: of(marking, 0x8d979d),
     },
     /** Lettering laid from `origin` along `right`, `height` tall along `up`, centred. */
     write(parts: Parts, word: string, origin: P3, right: P3, up: P3, height: number, color = 0xffffff, stretch = 1) {

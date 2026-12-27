@@ -49,12 +49,20 @@ export class EnvironmentManager {
   /** The clear blue over the open airfield north of the town, where the haze is thinner too. */
   private readonly skyAirfield = new Color('#5b9ee0');
 
+  private readonly sunTown = new Color();
+  private readonly groundTown = new Color();
+  /** Whiter light over the paving than over the town's brick and grass. */
+  private readonly sunAirfield = new Color(0xfff3e0);
+  private readonly groundAirfield = new Color(0xaeb2b4);
+
   constructor(
     private readonly scene: Scene,
     private readonly sun: DirectionalLight,
     private readonly hemi: HemisphereLight,
     private readonly ambient: AmbientLight,
   ) {
+    this.sunTown.copy(sun.color);
+    this.groundTown.copy(hemi.groundColor);
     this.fog = new FogExp2('#8ec6cc', 0.0025);
     scene.fog = this.fog;
     this.buildClouds();
@@ -170,6 +178,8 @@ export class EnvironmentManager {
     this.fog.density = this.weather === 'fog' ? 0.014 : this.weather === 'rain' ? 0.007 : 0.0025 - 0.0012 * open;
 
     const dayLight = clock.isNight ? 0.32 : this.weather === 'rain' ? 0.65 : 1.0;
+    this.sun.color.lerpColors(this.sunTown, this.sunAirfield, open);
+    this.hemi.groundColor.lerpColors(this.groundTown, this.groundAirfield, open);
     this.sun.intensity = (2.0 + 0.7 * open) * dayLight;
     this.hemi.intensity = 0.95 * (clock.isNight ? 0.45 : 1.0);
     this.ambient.intensity = clock.isNight ? 0.45 : 0.35;
