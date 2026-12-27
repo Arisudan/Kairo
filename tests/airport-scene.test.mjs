@@ -20,6 +20,9 @@ const { surfaces } = await import('../src/game/airport/surfaces.ts');
 const { hallAt, HALF, MID_Z, reach, ROOFS, roofTop, roofUnder } = await import('../src/game/airport/roofline.ts');
 const { buildDistricts } = await import('../src/game/world/Districts.ts');
 const { cast, onRoute, ROUTES } = await import('../src/game/airport/Travellers.ts');
+const { hillHeight } = await import('../src/game/airport/hills.ts');
+const { AIRPORT_LAND } = await import('../src/game/world/land.ts');
+const { AirportOps } = await import('../src/game/transport/AirportOps.ts');
 const plan = await import('../src/data/airportPlan.ts');
 
 /** The exported airliner's description, which holds where its forward left door is. */
@@ -128,6 +131,21 @@ test('travellers stand, sit and walk clear of everything solid, and phones have 
   });
 });
 
+test('the headland stands clear of the flight paths and leaves the sea on both sides', () => {
+  const { minX, maxX, minZ, maxZ } = plan.HEADLAND;
+  assert.ok(maxZ < plan.RUNWAY.minZ - 150 && maxZ < AIRPORT_LAND.minZ - 100, 'no water before the hills');
+  assert.ok(minX > plan.RUNWAY.minX && maxX < plan.RUNWAY.maxX, 'no sea beside the hills');
+  let top = 0;
+  for (let x = minX; x <= maxX; x += 5) for (let z = minZ; z <= maxZ; z += 5) top = Math.max(top, hillHeight(x, z));
+  assert.ok(top > 50 && top < 95, `${top} m high`);
+  for (let x = minX; x <= maxX; x += 10) for (const z of [minZ, maxZ]) assert.ok(hillHeight(x, z) < -0.4, `a cliff at the edge, ${x}`);
+  const ops = new AirportOps();
+  for (let t = 0; t < 400; t += 0.1) {
+    const s = ops.update(0.1);
+    if (s.visible) assert.ok(s.z > maxZ + 100, `flies over the hills at ${s.x},${s.z}`);
+  }
+});
+
 test('nothing is made until someone comes near, and then one part a frame', () => {
   let ready = 0;
   const airport = new AirportScene(true, () => ready++);
@@ -171,5 +189,6 @@ test('the airport stays within its draw and triangle budget', () => {
   });
   console.log(`airport: ${total.meshes} meshes (${total.casters} cast shadows), ${Math.round(total.triangles)} triangles`);
   assert.ok(total.meshes <= 130, `${total.meshes} meshes`);
-  assert.ok(total.triangles <= 200_000, `${total.triangles} triangles`);
+  // 200,000 before the interior was fitted out and the headland added; the town's props gave up 320,000 in return.
+  assert.ok(total.triangles <= 230_000, `${total.triangles} triangles`);
 });

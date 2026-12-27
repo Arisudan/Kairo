@@ -17,6 +17,7 @@ const FREE = {
   bridge: { from: [70, 5.4, -688], to: [54, 5, -679], player: [70, -684] },
   apron: { from: [150, 16, -748], to: [30, 6, -672], player: [70, -690] },
   interior: { from: [-62, 2.4, -634], to: [40, 6, -632], player: [-50, -634] },
+  hills: { from: [-60, 4, -836], to: [20, 14, -1200], player: [70, -690] },
   runway: { from: [650, 20, -877.5], to: [300, 0, -877.5], player: [560, -790] },
 };
 /** The game's own third-person camera and HUD, looking along `heading` (0 is +z, south), with the mouse moved `tilt` pixels. */
@@ -24,6 +25,11 @@ const PLAYED = {
   'played-gate': { player: [78, -683], heading: -1.75, tilt: -62 },
   'played-forecourt': { player: [-14, -577], heading: 2.25, tilt: -72 },
   'played-hall': { player: [-46, -630], heading: Math.PI / 2 + 0.12, tilt: -52 },
+  'played-arrival': { player: [19, -622], heading: Math.PI, tilt: -72 },
+  'played-atrium': { player: [18, -644], heading: 1.1, tilt: -100 },
+  'played-checkin': { player: [-36, -602.6], heading: -1.75, tilt: -70 },
+  'played-lounge': { player: [14, -649], heading: 1.95, tilt: -70 },
+  'played-shops': { player: [84, -629], heading: 1.0, tilt: -74 },
   'played-apron': { player: [98, -742], heading: -0.95, tilt: -58 },
 };
 const wanted = (name) => !only || only.split(',').includes(name);
@@ -88,12 +94,11 @@ for (const [name, view] of Object.entries(FREE).filter(([n]) => wanted(n))) {
   save(name, data);
   metrics.views[name] = cost;
 }
-let tilted = 0;
 for (const [name, view] of Object.entries(PLAYED).filter(([n]) => wanted(n))) {
   await settle(view.player);
-  // Tilt is relative, so put back what the last view did.
-  await page.evaluate(([h, t]) => { window.__KAIRO__.faceCamera(h, t); window.__KAIRO__.stepSimulation(8, 0.05); }, [view.heading, view.tilt - tilted]);
-  tilted = view.tilt;
+  // Tilt is relative, and the view levels itself indoors: go to the steepest angle first, which is
+  // 195 pixels past the one the game starts with.
+  await page.evaluate(([h, t]) => { window.__KAIRO__.faceCamera(h, 2000); window.__KAIRO__.faceCamera(h, t); window.__KAIRO__.stepSimulation(8, 0.05); }, [view.heading, view.tilt - 195]);
   metrics.views[name] = await page.evaluate(() => ({ drawCalls: window.__KAIRO__.drawCalls, triangles: window.__KAIRO__.triangles, textures: window.__KAIRO__.textures }));
   await page.screenshot({ path: path.join(out, `${kind}-${name}.jpg`), type: 'jpeg', quality: 86 });
 }

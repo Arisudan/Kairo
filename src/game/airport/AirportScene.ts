@@ -8,6 +8,7 @@ import { MEZZANINE_BACK, PARKED_VEHICLES, TERMINAL, TOWER, UPPER } from '../../d
 import { markings, paving } from './airfieldGround.ts';
 import { Bridges } from './bridges.ts';
 import { Parts } from './build.ts';
+import { hills } from './hills.ts';
 import { hangars, services, tower, trees } from './landmarks.ts';
 import { hallAt, ROOFS, roofUnder } from './roofline.ts';
 import { surfaces, type Surfaces } from './surfaces.ts';
@@ -67,6 +68,7 @@ export class AirportScene {
       () => { tower(s(), this.group); hangars(s(), this.group); },
       () => services(s(), this.detail),
       () => { trees(s(), this.detail, this.upper); this.standing(s()); },
+      () => hills(this.group, this.low),
       () => ready(s()),
     ];
     this.cameraRoots = cameraWalls();
@@ -123,7 +125,7 @@ export class AirportScene {
     if (this.people) {
       const seen = away(eye) < PEOPLE_WITHIN;
       this.people.group.visible = seen;
-      if (seen) this.people.update(dt, eye, person);
+      if (seen) this.people.update(dt, { x: eye.x, y: eye.y ?? 0, z: eye.z }, person);
     }
     this.surfaces?.within(indoors(eye, 0.2));
     if (this.surfaces && Math.abs(hour - this.hour) > 0.04) this.surfaces.setHour((this.hour = hour));

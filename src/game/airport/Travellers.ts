@@ -16,6 +16,7 @@ const GROUND = 0.19;
 /** Metres from the eye within which the fuller model is drawn, and beyond which nobody is. */
 const NEAR = 20;
 const FAR = 135;
+const LENS = 1.8;
 const MODELS = ['WomanA', 'WomanB', 'ManA', 'ManB'] as const;
 /** The residents' models are smaller than life, as `CHARACTER_MODEL_SCALE` says. */
 const SCALE = [1.334, 1.342, 1.366, 1.338];
@@ -184,7 +185,7 @@ export class Travellers {
   }
 
   /** `player` is stepped round by waiting for them to pass. */
-  update(dt: number, eye: { x: number; z: number }, player: { x: number; y?: number; z: number }) {
+  update(dt: number, eye: { x: number; y: number; z: number }, player: { x: number; y?: number; z: number }) {
     const colour = new Color();
     const [at, place, size, turn, up] = [new Matrix4(), new Vector3(), new Vector3(), new Quaternion(), new Vector3(0, 1, 0)];
     const used = this.meshes.map(() => [0, 0] as [number, number]);
@@ -204,7 +205,8 @@ export class Travellers {
         }
       }
       const distance = Math.hypot(p.x - eye.x, p.z - eye.z);
-      if (distance > FAR) continue;
+      // Nobody fills the screen when the camera passes close by them.
+      if (distance > FAR || (distance < LENS && Math.abs(eye.y - p.y - 1) < 2)) continue;
       const level = distance < NEAR ? 0 : 1;
       const mesh = this.meshes[p.model]![level];
       const slot = used[p.model]![level]++;

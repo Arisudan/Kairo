@@ -1,5 +1,7 @@
 # Airport redesign (Concept 5): evidence
 
+The interior was rebuilt after this, and hills added: see `../airport-interior/README.md`.
+
 **Since these pictures and counts were taken** (at `3760b6b` or before): the glass is darker, closer to
 the reference; the bridges' drive columns stay on their collision boxes when the tunnel draws back;
 and the airport starts building from 540 m away instead of 480 m, where its outline could be seen

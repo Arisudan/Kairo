@@ -137,6 +137,9 @@ export const TABLES: [x: number, z: number][] = [-84, -80, -76, -72, 109, 113, 1
 /** Palms in stone tubs, between the forked columns. */
 export const PALMS = { z: -630.6, xs: [-96, -64, -32, 0, 72, 104, 136, 168] };
 
+/** The wooded headland across the water, north of the runway. Scenery: nobody can reach it. */
+export const HEADLAND = { minX: -430, maxX: 330, minZ: -1350, maxZ: -1070 };
+
 /** Ground equipment left standing about the stands. `half` is what it covers, across x and along z. */
 export const PARKED_VEHICLES: { kind: 'baggage' | 'fuel' | 'catering' | 'loader' | 'power' | 'tractor' | 'tug'; x: number; z: number; yaw: number; half: [number, number] }[] = [
   ...PARKED_STANDS.flatMap((x, i) => [

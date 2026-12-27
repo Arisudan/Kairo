@@ -17,23 +17,26 @@ The airport stands on its own ground north of the city, a causeway road away fro
 | `build.ts` | Collects geometry by material, one mesh each |
 | `surfaces.ts` | All materials and the textures drawn for them |
 | `roofline.ts` | The shape of the three roofs |
-| `terminal.ts` | Roofs, glazing, forked columns, departure hall, gallery |
+| `terminal.ts` | Roofs, atrium dome, glazing, outside columns |
+| `concourse.ts` | Everything inside: upper floors, check-in, shops, lounges, signs, planting |
+| `Travellers.ts` | The people inside, instanced from `travellers.glb` |
+| `hills.ts` | The wooded headland across the water (scenery) |
 | `bridges.ts` | A boarding bridge at each of the six stands |
 | `airfieldGround.ts` | Paving and markings |
 | `landmarks.ts` | Tower, hangars, fire station, fuel farm, masts, signs, trees |
 | `vehicles.ts` | Ground vehicles, one mesh each |
-| `AirportScene.ts` | Builds one part a frame once the player is within 480 m, and hides layers far away |
+| `AirportScene.ts` | Builds one part a frame once the player is within 540 m, and hides layers far away |
 
 The roofs and upper walls lift away when the camera looks in from outside at a player inside. The
 follow camera collides with full-height walls, so in Adventure Mode it stays in the hall.
 
 Checks: `tests/airport-scene.test.mjs`, `scripts/qa_airport_walk.mjs` (collision in a browser) and
-`scripts/qa_airport_views.mjs` (screenshots and costs). Evidence: `docs/images/airport-redesign/`.
+`scripts/qa_airport_views.mjs` (screenshots and costs). Evidence: `docs/images/airport-redesign/` and `docs/images/airport-interior/`.
 
 ## Still to do, from the owner's full specification
 In rough order:
 1. Security states: screened passenger, authorised crew (uniform, licence), graduated breach.
-2. Terminal: self-service kiosks, baggage drop, shops and food court, seated passengers.
+2. Terminal: self-service kiosks, shops that sell, working escalators and lift, walkable upper floors.
 3. Marshallers at every gate, and aircraft that change over at gates D to F.
 4. Taxiway edge lights and working approach-slope lights.
 5. Landside: two-level kerbside, taxis and shuttles, multi-storey car park, people mover.
