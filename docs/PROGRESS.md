@@ -74,3 +74,13 @@ a road bridge to the island, a village district and licensed props, 4A-4C buildi
 - Backdrop: shader waves, a noise cloud dome with a sun glow, and instanced grass.
 - Left out for cost: screen-space reflections, ray-marched vapour and volumetrics, anamorphic flare.
 - Open: airport cargo contracts, emergency dispatch, taxiway reservation; delivery runs are in PR #141.
+
+## Airport ground operations, 27 December 2026
+
+- Ground control: one aircraft at a time moves on the mainland field. Before this, the two could drive through
+  each other on the taxiway.
+- `transport/Dispatch.ts`: fire and ambulance for every third arrival, a security car for trespassers.
+- Air cargo: each scheduled arrival brings one load to the desk on the forecourt, delivered through the existing
+  delivery system.
+- Smoke test on the laptop: cold start about 13.6 s (limit 8 s) and the blocked-walk notice does not appear, both
+  equally on the commit before this work. All other checks pass with those two bypassed.
