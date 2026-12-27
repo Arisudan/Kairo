@@ -112,11 +112,11 @@ export class AirportDressing {
     hang(this.roofSigns, board(34, 4, ['✈  KAIRO AIRPORT']), mid, 6.8, TERMINAL.minZ - 0.05, Math.PI);
     block(this.roofSigns, post, mid, 6.8, TERMINAL.maxZ - 0.1, 34.4, 4.4, 0.2);
     block(this.roofSigns, post, mid, 6.8, TERMINAL.minZ + 0.1, 34.4, 4.4, 0.2);
-    for (const x of [24.5, 37.5]) block(this.group, post, x, 2.7, -135.6, 0.3, 5.2, 0.3);
-    for (const [z, turn] of [[-135.75, Math.PI], [-135.45, 0]]) {
+    for (const x of [24.5, 37.5]) block(this.group, post, x, 2.7, -583.6, 0.3, 5.2, 0.3);
+    for (const [z, turn] of [[-583.75, Math.PI], [-583.45, 0]]) {
       hang(this.group, board(14, 3, ['✈ KAIRO AIRPORT', 'Departures · Arrivals']), 31, 4.6, z, turn);
     }
-    block(this.group, post, 31, 4.6, -135.6, 14.2, 3.2, 0.2);
+    block(this.group, post, 31, 4.6, -583.6, 14.2, 3.2, 0.2);
     // Way-finding inside.
     const inside = (text: string, width: number, x: number, z: number) => {
       hang(this.group, board(width, 0.55, [text], '#f0b429', '#16323a'), x, 2.45, z);
@@ -125,12 +125,11 @@ export class AirportDressing {
     inside('CHECK-IN', 3.4, DESK.maxX + 2.6, DESK.maxZ + 0.2);
     inside('SECURITY  →  GATE C', 5, 11, SECURITY.z + 0.3);
     inside('BAGGAGE CLAIM', 4.4, CAROUSEL.x, CAROUSEL.z + 3.6);
-    hang(this.group, board(3.2, 0.7, ['GATE C'], '#2c6e7a'), STANDS[2] + 4.3, 2.55, TERMINAL.minZ + 0.62);
-    hang(this.group, board(3.2, 0.7, ['GATE B'], '#2c6e7a'), STANDS[1] + 4.3, 2.55, TERMINAL.minZ + 0.62);
+    STANDS.forEach((x, i) => hang(this.group, board(3.2, 0.7, [`GATE ${'ABCDEF'[i]}`], '#2c6e7a'), x + 4.3, 2.55, TERMINAL.minZ + 0.62));
     // Gate letters that pilots and passengers see from the apron.
     STANDS.forEach((x, i) => {
       block(this.group, post, x - 9, 1.6, STAND_Z + 17, 0.2, 3, 0.2);
-      hang(this.group, board(2.2, 2.2, ['ABC'[i]], '#16323a', '#ffc53d'), x - 9, 3.9, STAND_Z + 17.02);
+      hang(this.group, board(2.2, 2.2, ['ABCDEF'[i]!], '#16323a', '#ffc53d'), x - 9, 3.9, STAND_Z + 17.02);
     });
     this.departures = board(11, 3.4, ['DEPARTURES']);
     hang(this.group, this.departures, (DESK.minX + DESK.maxX) / 2, 3.9, DESK.minZ - 2.4);

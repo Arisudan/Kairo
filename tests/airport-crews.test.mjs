@@ -38,7 +38,7 @@ test('crews turn out for an emergency, reach the aircraft and go home again', ()
 test('security drives up to a trespasser without running them over, then goes back', () => {
   const dispatch = new Dispatch();
   const parked = new AirportOps().update(0.1);
-  const intruder = { x: 0, z: -263 };
+  const intruder = { x: 0, z: -792 };
   for (let t = 0; t < 20; t += 0.1) dispatch.update(0.1, parked, intruder);
   const near = Math.hypot(dispatch.poses.security.x - intruder.x, dispatch.poses.security.z - intruder.z);
   assert.ok(near > 3 && near < 6, `${near.toFixed(1)} m away`);

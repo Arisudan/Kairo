@@ -35,14 +35,14 @@ export const TOWN_ROUTE: RoadLane = {
   speed: 8,
   waypoints: rounded([
     [-38.57, -41.73, 6], // west along the street, then north
-    [-38.57, -144.57, 6], // over the level crossing to the forecourt
-    [47, -144.57, 6], // round the airport turning area
-    [51, -147.4, 4],
-    [60, -147.4, 5],
-    [60, -134.2, 5],
-    [51, -134.2, 4],
-    [46, -141.73, 4],
-    [-35.73, -141.73, 6], // back south
+    [-38.57, -592.57, 6], // over the level crossing to the forecourt
+    [47, -592.57, 6], // round the airport turning area
+    [51, -595.4, 4],
+    [60, -595.4, 5],
+    [60, -582.2, 5],
+    [51, -582.2, 4],
+    [46, -589.73, 4],
+    [-35.73, -589.73, 6], // back south
     [-35.73, -44.57, 6], // east along the street to the port
     [114.5, -44.57, 5], // round the port turning area
     [114.5, -29.5, 5],
@@ -60,10 +60,10 @@ export const BRIDGE_ROUTE: RoadLane = {
   speed: 10,
   waypoints: rounded([
     [-40.95, -39.35, 6], // west along the street, then north
-    [-40.95, -146.95, 6],
-    [42, -146.95, 3.7], // turn back short of the bus's turning area
-    [42, -139.35, 3.7],
-    [-33.35, -139.35, 6],
+    [-40.95, -594.95, 6],
+    [42, -594.95, 3.7], // turn back short of the bus's turning area
+    [42, -587.35, 3.7],
+    [-33.35, -587.35, 6],
     [-33.35, -46.95, 6], // east to the port and out over the sea
     [346.1, -46.95, 8],
     [346.1, 86.5, 8],

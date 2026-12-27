@@ -33,7 +33,7 @@ const walk = (from, to) => {
 };
 
 test('from the forecourt you walk in, check in, pass security and reach the gate', () => {
-  walk({ x: 8, z: -146 }, plan.CHECK_IN);
+  walk({ x: 8, z: -594 }, plan.CHECK_IN);
   const points = walk(plan.CHECK_IN, plan.GATE);
   // The only way through the security screen is its arch.
   for (let i = 1; i < points.length; i++) {
@@ -81,10 +81,10 @@ for (const [name, legs, island, stand] of [
       if (state.y > 0.01) continue;
       assert.ok(paved.some((a) => state.x >= a.minX && state.x <= a.maxX && state.z >= a.minZ && state.z <= a.maxZ),
         `off the paving at ${state.x},${state.z} in ${state.phase}`);
-    } while (!state.done && t < 300);
-    assert.ok(state.done && t > 30 && t < 150, `${t} s`);
+    } while (!state.done && t < 400);
+    assert.ok(state.done && t > 30 && t < 200, `${t} s`);
     assert.ok(top > 40);
-    assert.equal(islandAt(state.x), island);
+    assert.equal(islandAt(state.x, state.z), island);
     assert.ok(Math.hypot(state.x - stand.x, state.z - stand.z) < 0.5);
     assert.ok(Math.cos(state.yaw) > 0.99, `parked facing ${state.yaw}`);
   });

@@ -1,7 +1,7 @@
 import type { WeatherKind } from '../core/types.ts';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, RAMP_POST, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, PARKED_STANDS, RAMP_POST, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
 import { CARGO_RUNS } from '../../data/deliveryRuns.ts';
 import { AirportDressing } from './AirportDressing.ts';
 import { Dispatch } from './Dispatch.ts';
@@ -39,6 +39,7 @@ export class Airfield {
   private readonly ops = new AirportOps(FLIGHT_LEGS, true, this.runway);
   private readonly shuttle = new AirportOps(roundTrip(STANDS[0]), true, this.runway);
   private readonly other = new Group();
+  private readonly parked: Group[] = [];
   private readonly flyer = new Group();
   private readonly service = new Group();
   private readonly roof = new Group();
@@ -70,6 +71,12 @@ export class Airfield {
       this.group.add(plane);
     }
     this.moor('main_city');
+    for (const x of PARKED_STANDS) {
+      const laidOver = new Group();
+      laidOver.position.set(x, GROUND, STAND_Z);
+      this.parked.push(laidOver);
+      this.group.add(laidOver);
+    }
     // The terminal's roof lifts away when the player is under it.
     const { minX, maxX, minZ, maxZ } = TERMINAL;
     const slab = (color: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
@@ -179,7 +186,7 @@ export class Airfield {
     model.traverse((o) => {
       if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
     });
-    for (const plane of [this.other, this.flyer, this.service]) plane.add(model.clone(true));
+    for (const plane of [this.other, this.flyer, this.service, ...this.parked]) plane.add(model.clone(true));
   }
 
   update(dt: number, person: { x: number; z: number }, intruder: { x: number; z: number } | null = null, hour = 12, weather: WeatherKind = 'sunny') {

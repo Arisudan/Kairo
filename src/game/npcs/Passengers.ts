@@ -18,15 +18,15 @@ const NORTH = Math.PI;
 
 export const PASSENGERS: NPCDef[] = [
   person('pax_agent', 'Meera', 'Check-in Agent', { archetype: 'npc_female_res', skinColor: 0xb58362, jacketColor: 0x2c6e7a, pantsColor: 0x2b303a, hairColor: 0x1e1916 },
-    'air_agent', [stay([CHECK_IN.x - 2, -161], 60, 0, 'work')]),
+    'air_agent', [stay([CHECK_IN.x - 2, -609], 60, 0, 'work')]),
   person('pax_guard', 'Ravi', 'Security Officer', { archetype: 'npc_male_eng', skinColor: 0x9c6b4a, jacketColor: 0x2b303a, pantsColor: 0x2b303a, hairColor: 0x14110f },
-    'air_guard', [stay([23, -166], 60, 0)]),
+    'air_guard', [stay([23, -614], 60, 0)]),
   person('pax_one', 'Anil', 'Passenger', { archetype: 'npc_male_senior', skinColor: 0xc09070, jacketColor: 0x8a5a2c, pantsColor: 0x3a3f4a, hairColor: 0x8d8d8d },
-    'air_passenger', [stay([2, -156], 8, NORTH), walk([19, -162]), walk([19, -169]), walk([28, -169.5]), stay([28, -169.5], 14, NORTH), walk([19, -162]), walk([2, -156])]),
+    'air_passenger', [stay([2, -604], 8, NORTH), walk([19, -610]), walk([19, -617]), walk([28, -617.5]), stay([28, -617.5], 14, NORTH), walk([19, -610]), walk([2, -604])]),
   person('pax_two', 'Sara', 'Passenger', { archetype: 'npc_female_casual', skinColor: 0xd2a679, jacketColor: 0xc4452f, pantsColor: 0x35586b, hairColor: 0x3b2414 },
-    'air_passenger', [stay([38, -173.5], 20, 0), walk([48, -174]), stay([48, -174], 10, NORTH, 'look'), walk([38, -173.5])]),
+    'air_passenger', [stay([38, -621.5], 20, 0), walk([48, -622]), stay([48, -622], 10, NORTH, 'look'), walk([38, -621.5])]),
   person('pax_three', 'Vikram', 'Passenger', { archetype: 'npc_male_eng', skinColor: 0xa87856, jacketColor: 0x6b8f4e, pantsColor: 0x4a4038, hairColor: 0x1e1916 },
-    'air_passenger', [walk([40, -156]), stay([40, -156], 6, NORTH, 'look'), walk([-12, -155]), stay([-12, -155], 8, NORTH)]),
+    'air_passenger', [walk([40, -604]), stay([40, -604], 6, NORTH, 'look'), walk([-12, -603]), stay([-12, -603], 8, NORTH)]),
   person('pax_island', 'Lakshmi', 'Island Ground Crew', { archetype: 'npc_female_res', skinColor: 0xb07a58, jacketColor: 0xd99b26, pantsColor: 0x2b303a, hairColor: 0x2a1d14 },
     'air_island', [stay([ISLAND_BOARD.x - 2, ISLAND_BOARD.z + 3], 60, 0)]),
 ];
@@ -38,6 +38,6 @@ const LOOKS: Look[] = [
 ];
 
 /** One person at each of three crossings, going over and back. */
-export const CROSSERS: NPCDef[] = ([['Devi', 11, -36.8, -49.6], ['Arun', -30.9, -49.6, -36.8], ['Fathima', 5.3, -136, -150.3]] as const)
+export const CROSSERS: NPCDef[] = ([['Devi', 11, -36.8, -49.6], ['Arun', -30.9, -49.6, -36.8], ['Fathima', 5.3, -584, -598.3]] as const)
   .map(([name, x, from, to], i) => person(`cross_${i}`, name, 'Resident', LOOKS[i], 'town_walker',
     [stay([x, from], 6, 0), walk([x, to]), stay([x, to], 6, NORTH), walk([x, from])]));

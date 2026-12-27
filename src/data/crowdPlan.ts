@@ -9,8 +9,8 @@ export const ZONES: ZoneSpawnProfile[] = [
   { id: 'park', x: -165, z: -70, radius: 40, count: 22, mix: [2, 1, 1, 4] },
   { id: 'station', x: 40, z: -92, radius: 30, count: 30, mix: [7, 1, 1, 1] },
   { id: 'port', x: 122, z: -55, radius: 25, count: 24, mix: [2, 1, 6, 1] },
-  { id: 'airport', x: 10, z: -149, radius: 40, count: 24, mix: [3, 1, 2, 4] },
-  { id: 'airside', x: -20, z: -186, radius: 60, count: 20, mix: [0, 0, 1, 0] },
+  { id: 'airport', x: 10, z: -597, radius: 40, count: 24, mix: [3, 1, 2, 4] },
+  { id: 'airside', x: -20, z: -668, radius: 60, count: 20, mix: [0, 0, 1, 0] },
   { id: 'island', x: 392, z: 96, radius: 14, count: 16, mix: [3, 2, 2, 3] },
 ];
 
@@ -45,11 +45,11 @@ const ROWS: [SmartObjectKind, number, number, number, number, number, number][] 
   ['crates', 130, -20, 5, 0, 7, 0], ['weld', 128, -62, 6, 0, 5, Math.PI], ['view', 82, -13.5, 10, 0, 6, 0],
   ['crates', 104, -66, 7, 0, 4, 0], ['bench', 86, -56, 7, 0, 4, 0],
   // Airport landside: check-in queue, departures benches, forecourt.
-  ['counter', -12, -155.5, 2, 0, 4, Math.PI], ['bench', 24, -171.5, 4, 0, 6, Math.PI], ['view', 34, -176, 4, 0, 6, Math.PI],
-  ['sweep', -26, -150, 14, 0, 4, 0],
+  ['counter', -12, -603.5, 2, 0, 4, Math.PI], ['bench', 24, -619.5, 4, 0, 6, Math.PI], ['view', 34, -624, 4, 0, 6, Math.PI],
+  ['sweep', -26, -598, 14, 0, 4, 0],
   // Airside, for the ground crew: at the stands, the baggage carts and the hangars.
-  ['crates', -52, -200, 45, 0, 3, Math.PI], ['weld', -168, -186, 12, 0, 6, 0], ['sweep', -110, -244, 36, 0, 6, 1.57],
-  ['crates', -28, -203, 45, 0, 3, Math.PI], ['desk', 92, -182, 3, 0, 3, 0],
+  ['crates', -52, -682, 45, 0, 3, Math.PI], ['weld', -300, -642, 12, 0, 6, 0], ['sweep', -110, -726, 36, 0, 6, 1.57],
+  ['crates', -28, -685, 45, 0, 3, Math.PI], ['desk', 222, -664, 3, 0, 3, 0],
   // Island.
   ['bench', 380, 98, 6, 0, 4, 0], ['stall', 382, 90, 8, 0, 3, 0], ['sweep', 390, 106, 7, 0, 3, 0],
 ];

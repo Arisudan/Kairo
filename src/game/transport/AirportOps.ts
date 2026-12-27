@@ -32,7 +32,7 @@ export type FlightState = {
 
 const taxi = (TAXIWAY.minZ + TAXIWAY.maxZ) / 2;
 const run = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
-const [west, middle, east] = CONNECTORS.map((c) => (c.minX + c.maxX) / 2);
+const [, middle, east] = CONNECTORS.map((c) => (c.minX + c.maxX) / 2);
 
 /** A scheduled aircraft's round from the stand at `gate` and back to it. */
 export const roundTrip = (gate: number): readonly Leg[] => [
@@ -40,30 +40,30 @@ export const roundTrip = (gate: number): readonly Leg[] => [
   {
     phase: 'pushback',
     reverse: true,
-    points: [[gate, STAND_Z, 0, 1.5], [gate, taxi + 15, 0, 3], [gate - 5, taxi + 5, 0, 3], [gate - 17, taxi, 0, 1.5]],
+    points: [[gate, STAND_Z, 0, 1.5], [gate, taxi + 15, 0, 7], [gate - 5, taxi + 5, 0, 4], [gate - 17, taxi, 0, 1.5]],
   },
   {
     phase: 'taxi-out',
-    points: [[gate - 17, taxi, 0, 2], [gate + 10, taxi, 0, 10], [east - 14, taxi, 0, 8], [east - 4, taxi - 5, 0, 5],
+    points: [[gate - 17, taxi, 0, 2], [gate + 30, taxi, 0, 20], [east - 40, taxi, 0, 18], [east - 4, taxi - 5, 0, 5],
       [east, taxi - 14, 0, 6], [east, run + 12, 0, 6], [east - 5, run + 3, 0, 4], [east - 15, run, 0, 2]],
   },
   { phase: 'gate', seconds: 4 },
   {
     phase: 'takeoff',
-    points: [[east - 15, run, 0, 2], [east - 90, run, 0, 35], [-60, run, 0, 55], [-220, run, 9, 62],
-      [-400, run, 38, 65], [-580, run, 75, 68]],
+    points: [[east - 15, run, 0, 2], [east - 90, run, 0, 35], [150, run, 0, 58], [-100, run, 9, 62],
+      [-400, run, 38, 65], [-700, run, 75, 68]],
   },
   { phase: 'away', seconds: 20 },
   {
     phase: 'landing',
-    points: [[580, run, 62, 60], [360, run, 28, 55], [220, run, 6, 48], [175, run, 0, 45], [20, run, 0, 26],
-      [-150, run, 0, 12], [west + 18, run, 0, 6]],
+    points: [[1000, run, 62, 65], [780, run, 28, 58], [640, run, 6, 50], [560, run, 0, 48], [200, run, 0, 30],
+      [middle + 18, run, 0, 6]],
   },
   {
     phase: 'taxi-in',
-    points: [[west + 18, run, 0, 5], [west + 5, run + 3, 0, 4], [west, run + 13, 0, 5], [west, taxi - 12, 0, 7],
-      [west + 6, taxi - 4, 0, 5], [west + 18, taxi, 0, 10], [gate - 18, taxi, 0, 7], [gate - 5, taxi + 5, 0, 4],
-      [gate, taxi + 15, 0, 4], [gate, STAND_Z, 0, 0.8]],
+    points: [[middle + 18, run, 0, 5], [middle + 5, run + 3, 0, 4], [middle, run + 13, 0, 7], [middle, taxi - 12, 0, 8],
+      [middle + 6, taxi - 4, 0, 6], [middle + 30, taxi, 0, 18], [gate - 30, taxi, 0, 12], [gate - 5, taxi + 5, 0, 5],
+      [gate, taxi + 15, 0, 6], [gate, STAND_Z, 0, 1]],
   },
 ];
 
@@ -74,17 +74,17 @@ export const TO_ISLAND: readonly Leg[] = [
   {
     phase: 'pushback',
     reverse: true,
-    points: [[STANDS[2], STAND_Z, 0, 1.5], [STANDS[2], taxi + 15, 0, 4], [STANDS[2] - 5, taxi + 5, 0, 4], [STANDS[2] - 17, taxi, 0, 2]],
+    points: [[STANDS[2], STAND_Z, 0, 1.5], [STANDS[2], taxi + 15, 0, 8], [STANDS[2] - 5, taxi + 5, 0, 4], [STANDS[2] - 17, taxi, 0, 2]],
   },
   {
     phase: 'taxi-out',
-    points: [[STANDS[2] - 17, taxi, 0, 3], [STANDS[2] + 10, taxi, 0, 14], [east - 14, taxi, 0, 10], [east - 4, taxi - 5, 0, 7],
+    points: [[STANDS[2] - 17, taxi, 0, 3], [STANDS[2] + 30, taxi, 0, 24], [east - 40, taxi, 0, 20], [east - 4, taxi - 5, 0, 7],
       [east, taxi - 14, 0, 9], [east, run + 12, 0, 9], [east - 5, run + 3, 0, 5], [east - 15, run, 0, 3]],
   },
   {
     phase: 'takeoff',
-    points: [[east - 15, run, 0, 3], [east - 90, run, 0, 35], [-60, run, 0, 55], [-220, run, 9, 62], [-400, run, 38, 65],
-      [-470, -200, 60, 70], [-360, -60, 72, 70], [-100, 10, 70, 70], [180, 30, 40, 65]],
+    points: [[east - 15, run, 0, 3], [east - 90, run, 0, 35], [150, run, 0, 58], [-100, run, 9, 62], [-400, run, 38, 65],
+      [-640, -700, 70, 70], [-520, -380, 80, 70], [-320, -120, 75, 70], [-100, 10, 70, 70], [180, 30, 40, 65]],
   },
   {
     phase: 'landing',
@@ -112,16 +112,16 @@ export const TO_MAINLAND: readonly Leg[] = [
   {
     phase: 'takeoff',
     points: [[460, 30, 0, 4], [420, 30, 0, 30], [370, 30, 0, 48], [290, 30, 12, 55], [170, 20, 38, 62],
-      [200, -60, 60, 70], [380, -130, 70, 70], [520, -240, 62, 68], [500, run, 52, 60]],
+      [200, -60, 60, 70], [520, -240, 75, 70], [980, -560, 80, 70], [1100, run, 72, 62]],
   },
   {
     phase: 'landing',
-    points: [[500, run, 52, 60], [360, run, 28, 55], [220, run, 6, 48], [175, run, 0, 45], [60, run, 0, 22], [middle + 18, run, 0, 6]],
+    points: [[1100, run, 72, 62], [780, run, 28, 55], [640, run, 6, 48], [560, run, 0, 45], [200, run, 0, 30], [middle + 18, run, 0, 6]],
   },
   {
     phase: 'taxi-in',
     points: [[middle + 18, run, 0, 5], [middle + 5, run + 3, 0, 4], [middle, run + 13, 0, 7], [middle, taxi - 12, 0, 8],
-      [middle + 6, taxi - 4, 0, 6], [middle + 18, taxi, 0, 12], [STANDS[2] - 18, taxi, 0, 8], [STANDS[2] - 5, taxi + 5, 0, 5],
+      [middle + 6, taxi - 4, 0, 6], [middle + 30, taxi, 0, 20], [STANDS[2] - 30, taxi, 0, 14], [STANDS[2] - 5, taxi + 5, 0, 5],
       [STANDS[2], taxi + 15, 0, 4], [STANDS[2], STAND_Z, 0, 1]],
   },
 ];

@@ -4,7 +4,7 @@ import { getIslandConfig } from '../islands/IslandRegistry';
 import { rideSeconds } from '../transport/RideManager';
 import { ferryRoute } from '../transport/TransportManager';
 import type { AABB2D } from '../navigation/NavigationManager';
-import { ISLAND_JETTY, PORT_LAND } from '../world/land.ts';
+import { ISLAND_JETTY, PORT_LAND, RAILWAY_LAND } from '../world/land.ts';
 
 export type Point = { x: number; z: number };
 
@@ -44,8 +44,10 @@ const BOARDING_RADIUS = 4;
 /** A walker stops within this distance of a route's last waypoint. */
 const ROUTE_DONE = 0.6;
 
-export function islandAt(x: number): IslandId {
-  // Halfway between the easternmost mainland and the island's jetty.
+export function islandAt(x: number, z = 0): IslandId {
+  // The airport reaches east of the island's line, but lies wholly north of the railway.
+  if (z < RAILWAY_LAND.minZ) return 'main_city';
+  // Halfway between the easternmost mainland town and the island's jetty.
   return x > (PORT_LAND.maxX + ISLAND_JETTY.minX) / 2 ? 'contributor_island' : 'main_city';
 }
 
@@ -53,7 +55,7 @@ export function buildPlaces(
   anchors: { id: string; name: string; x: number; z: number }[],
 ): MapPlace[] {
   return anchors.map(({ id, name, x, z }) => {
-    const islandId = islandAt(x);
+    const islandId = islandAt(x, z);
     const district = KAIRO_DISTRICTS.find((d) => d.id === PIN_DISTRICTS[id]);
     return {
       id,

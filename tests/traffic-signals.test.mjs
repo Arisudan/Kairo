@@ -101,7 +101,7 @@ const away = new Vector3(0, 0, 60);
 test('with every signal red, traffic queues behind the lines and nobody is inside a crossing junction', () => {
   const state = new Uint8Array(JUNCTIONS.length * STRIDE);
   const traffic = town(state);
-  for (let t = 0; t < 120; t += 0.05) traffic.update(0.05, { syncKinematicVehicle() {} }, away);
+  for (let t = 0; t < 300; t += 0.05) traffic.update(0.05, { syncKinematicVehicle() {} }, away);
   const onMain = traffic.cars.filter((c) => c.lane === TOWN_ROUTE || c.lane === BRIDGE_ROUTE);
   for (const c of onMain) {
     assert.ok(Math.abs(c.pace) < 0.3, `${c.id} is still moving at ${c.pace}`);

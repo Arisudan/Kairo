@@ -11,7 +11,7 @@ import { CELL, type Grid } from './CrowdSim.ts';
 export const CELL_SIZE = 1.5;
 
 /** The strip north of the terminal's doors where only the ground crew go. */
-const airside = (x: number, z: number) => z < TERMINAL.minZ - 1.5 && z > RUNWAY.maxZ && x > -300 && x < 250;
+const airside = (x: number, z: number) => z < TERMINAL.minZ - 1.5 && z > RUNWAY.maxZ && x > RUNWAY.minX - 25 && x < RUNWAY.maxX + 25;
 
 export function buildCrowdGrid(obstacles: readonly Land[]): Grid {
   const { minX, minZ, maxX, maxZ } = WORLD_BOUNDS;

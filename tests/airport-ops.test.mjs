@@ -51,13 +51,13 @@ test('the turnaround drives each vehicle up and has it gone before pushback', ()
 
 test('security warns on the runway and fetches anyone who stays', () => {
   const watch = new AirsideWatch();
-  assert.ok(watch.update(0.1, { x: 0, z: -200 }).say.includes('Airside'));
+  assert.ok(watch.update(0.1, { x: 0, z: -680 }).say.includes('Airside'));
   const on = { x: 0, z: (TAXIWAY.minZ + TAXIWAY.maxZ) / 2 };
   assert.ok(watch.update(0.1, on).say.includes('Turn back'));
   let escorted = false;
   for (let t = 0; t < GRACE + 1 && !escorted; t += 0.1) escorted = !!watch.update(0.1, on).escort;
   assert.ok(escorted);
-  assert.deepEqual(watch.update(0.1, { x: 0, z: -150 }), {});
+  assert.deepEqual(watch.update(0.1, { x: 0, z: -598 }), {});
 });
 
 test('two aircraft keep apart on the taxiway, whenever the passenger flight leaves', () => {

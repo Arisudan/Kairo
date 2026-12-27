@@ -115,7 +115,7 @@ function createWaterTexture(): CanvasTexture {
   const tex = new CanvasTexture(c);
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
-  tex.repeat.set(98, 98);
+  tex.repeat.set(294, 294);
   tex.colorSpace = SRGBColorSpace;
   return tex;
 }
@@ -207,7 +207,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(deliveryBeacon.group);
 
   // Water plane
-  const waterGeo = new PlaneGeometry(1200, 1200);
+  const waterGeo = new PlaneGeometry(3600, 3600);
   const waterTex = createWaterTexture();
   const waterMat = new MeshStandardMaterial({ map: waterTex, roughness: 0.24, metalness: 0.06 });
   const waterMesh = new Mesh(waterGeo, waterMat);
@@ -1094,7 +1094,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   function guideToIsland(islandId: 'main_city' | 'contributor_island') {
     const { name } = getIslandConfig(islandId);
     const town = camMgr.currentMode === 'town';
-    if (!aboard() && islandAt(charCtrl.position.x) === islandId) {
+    if (!aboard() && islandAt(charCtrl.position.x, charCtrl.position.z) === islandId) {
       guideTo = null;
       guideEl.hidden = true;
       if (town) {
@@ -1512,7 +1512,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const inAir = flight && !flight.done ? { x: flight.x, y: flight.y, z: flight.z, yaw: flight.yaw, reach: 2.6 } : null;
     // The bridge is a way over on foot or by car: note which side the player has reached.
     if (!aboard()) {
-      const here = islandAt(charCtrl.position.x);
+      const here = islandAt(charCtrl.position.x, charCtrl.position.z);
       if (here !== save.data.islandId) {
         save.update({ islandId: here });
         const badge = $('w-island-name');
@@ -1567,13 +1567,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       blockedEl.textContent = '';
     }
     // An island is reached by setting foot on it; a single place keeps its guidance until dismissed.
-    if (guideTo?.id.startsWith('island:') && !aboard() && islandAt(charCtrl.position.x) === guideTo.islandId) {
+    if (guideTo?.id.startsWith('island:') && !aboard() && islandAt(charCtrl.position.x, charCtrl.position.z) === guideTo.islandId) {
       guideTo = null;
       guideEl.hidden = true;
     }
     if (guideTo) {
       // With the sea in between, lead to the ferry pier first.
-      const overSea = islandAt(charCtrl.position.x) !== guideTo.islandId;
+      const overSea = islandAt(charCtrl.position.x, charCtrl.position.z) !== guideTo.islandId;
       const target = overSea ? ferryRoute(guideTo.islandId).from : guideTo;
       const away = Math.hypot(target.x - charCtrl.position.x, target.z - charCtrl.position.z);
       // Compass words match the north-up map.

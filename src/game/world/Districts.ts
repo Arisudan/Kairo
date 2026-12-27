@@ -13,6 +13,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   AIRPORT_LAND,
+  AIRPORT_LINK,
   BEACH_LAND,
   HARBOUR_PIERS,
   HOSPITAL_LAND,
@@ -26,6 +27,8 @@ import { chunkKey, type Chunk } from './WorldStreamer.ts';
 import {
   APRON, BENCHES, CAROUSEL, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
   STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
+  CAR_PARK,
+  PARKED_STANDS,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
 import { PARKED_BIKES, TREES } from '../../data/sceneryPlan.ts';
@@ -40,7 +43,7 @@ import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportMan
 export const LANDMARKS = [
   { id: 'hospital', x: -72, z: -37 },
   { id: 'station', x: 14, z: -101 },
-  { id: 'airport', x: 18, z: -146 },
+  { id: 'airport', x: 18, z: -594 },
   { id: 'beach', x: 10, z: 40 },
   { id: 'harbourfront', x: 87, z: 8 },
   { id: 'port', x: 122, z: -37 },
@@ -52,17 +55,17 @@ import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from 
 export const DISTRICT_ROADS: Land[] = [
   { minX: -119, maxX: -16, minZ: -48.25, maxZ: -38.05 }, // west, past the hospital to the west park
   { minX: 72, maxX: 170, minZ: -48.25, maxZ: -38.05 }, // east, through the port to the bridge
-  { minX: -42.25, maxX: -32.05, minZ: -148.25, maxZ: -48.25 }, // north, over the level crossing
-  { minX: -32.05, maxX: 44, minZ: -148.25, maxZ: -138.05 }, // airport forecourt
+  { minX: -42.25, maxX: -32.05, minZ: -596.25, maxZ: -48.25 }, // north, over the level crossing
+  { minX: -32.05, maxX: 44, minZ: -596.25, maxZ: -586.05 }, // airport forecourt
 ];
 
 /** Plain asphalt without markings: turning areas, junction mouths and widened inner corners. */
 export const ROAD_PADS: Land[] = [
   { minX: 97.5, maxX: 118, minZ: -38.05, maxZ: -26 }, // port
-  { minX: 44, maxX: 63.5, minZ: -151, maxZ: -130.5 }, // airport
+  { minX: 44, maxX: 63.5, minZ: -599, maxZ: -578.5 }, // airport
   { minX: -42.25, maxX: -32.05, minZ: -38.05, maxZ: -33 }, // the hospital car park's way in
   { minX: -32.05, maxX: -27.25, minZ: -53.05, maxZ: -48.25 },
-  { minX: -32.05, maxX: -27.25, minZ: -138.05, maxZ: -133.25 },
+  { minX: -32.05, maxX: -27.25, minZ: -586.05, maxZ: -581.25 },
 ];
 
 /** Solid things, as footprints with a height. The walker, cars and camera stay outside them. */
@@ -344,7 +347,7 @@ function terminal(kit: Kit) {
     if (Math.abs(x + 1 - 8) > 5 && Math.abs(x + 1 - 30) > 4) kit.box(glass, x, x + 2, 1, 1.9, maxZ - 0.56, maxZ + 0.06);
   }
   // The gate doors.
-  for (const x of STANDS.slice(1)) kit.box(dark, x + 3.1, x + 5.5, GROUND, 2.15, minZ + 0.5, minZ + 0.6);
+  for (const x of STANDS) kit.box(dark, x + 3.1, x + 5.5, GROUND, 2.15, minZ + 0.5, minZ + 0.6);
   // Security: a glass screen with one way through, under an arch.
   const { z, gap } = SECURITY;
   for (const [x0, x1] of [[minX + 0.5, gap.minX], [gap.maxX, maxX - 0.5]]) {
@@ -376,7 +379,7 @@ function terminal(kit: Kit) {
     }
     kit.solid('PROP_Bench', b.x - 2.5, b.x + 2.5, b.z - 0.6, b.z + 0.5, 1.2);
   }
-  for (const [x, at] of [[-24, -155], [14, -163], [52, -155], [28, -176]]) {
+  for (const [x, at] of [[-24, -603], [14, -611], [52, -603], [28, -624], [-60, -630], [120, -630]]) {
     kit.post(0x55606a, x, at, GROUND, 1.1, 0.35, 10);
     kit.solid('PROP_Bin', x - 0.4, x + 0.4, at - 0.4, at + 0.4, 1.1);
   }
@@ -466,19 +469,34 @@ function scenery(kit: Kit) {
   for (const [x, z] of PARKED_BIKES) kit.solid('PROP_Bike', x - 0.5, x + 0.5, z - 0.5, z + 0.5, 1.2);
 }
 
+/** An open, two-deck car park: the upper deck on pillars over the lower bays. */
+function carPark(kit: Kit) {
+  const { minX, maxX, minZ, maxZ } = CAR_PARK;
+  kit.flat(0x55606a, CAR_PARK, 0.17);
+  for (let x = minX; x <= maxX; x += 12) {
+    for (const z of [minZ + 0.4, maxZ - 0.4]) {
+      kit.post(0xc9c6bd, x, z, GROUND, 3.6, 0.35);
+      kit.solid('PROP_CarParkPillar', x - 0.4, x + 0.4, z - 0.4, z + 0.4, 3.6);
+    }
+    kit.box(0xf0e9d6, x, x + 0.15, 0.17, 0.18, minZ + 1, minZ + 6);
+  }
+  kit.box(0xc9c6bd, minX - 0.5, maxX + 0.5, 3.6, 4, minZ, maxZ);
+  for (const z of [minZ, maxZ - 0.2]) kit.box(0x2c6e7a, minX - 0.5, maxX + 0.5, 4, 5, z, z + 0.2);
+}
+
 function airport(kit: Kit) {
   ground(kit, AIRPORT_LAND, 0x8fa872);
+  ground(kit, AIRPORT_LINK, 0x8fa872);
   airfield(kit);
   // Forecourt, where passengers arrive.
-  kit.flat(0xc4beb2, { minX: -45, maxX: 70, minZ: -172, maxZ: -135 }, 0.165);
+  kit.flat(0xc4beb2, { minX: -130, maxX: 210, minZ: -600, maxZ: -578 }, 0.165);
+  carPark(kit);
   terminal(kit);
-  // A low gate pier reaches along to the outer stand.
-  kit.building('BLD_GatePier', 0xe9e4da, 0x2c6e7a, STANDS[0], TERMINAL.minX - 0.5, TERMINAL.minZ, -168, 1);
   for (const x of STANDS) {
     jetBridge(kit, x, TERMINAL.minZ);
   }
-  // The aircraft that stays parked at gate A.
-  kit.solid('PROP_Plane', STANDS[0] - 2, STANDS[0] + 2, STAND_Z - 16, STAND_Z + 16, 3.5);
+  // The aircraft laid over at gates D to F.
+  for (const x of PARKED_STANDS) kit.solid('PROP_Plane', x - 2, x + 2, STAND_Z - 16, STAND_Z + 16, 3.5);
   // Control tower.
   const { x, z } = TOWER;
   kit.post(0xd9d4c8, x, z, GROUND, 24, 2.4, 14);
@@ -489,36 +507,36 @@ function airport(kit: Kit) {
   // Hangars, open to the apron.
   for (const at of HANGARS) {
     for (const side of [at, at + 39]) {
-      kit.box(0x8e9aa3, side, side + 1, GROUND, 11, -190, -160);
-      kit.solid('BLD_Hangar', side, side + 1, -190, -160, 11);
+      kit.box(0x8e9aa3, side, side + 1, GROUND, 11, -638, -608);
+      kit.solid('BLD_Hangar', side, side + 1, -638, -608, 11);
     }
-    kit.box(0x8e9aa3, at, at + 40, GROUND, 11, -161, -160);
-    kit.solid('BLD_HangarBack', at, at + 40, -161, -160, 11);
-    kit.box(0x55606a, at - 0.5, at + 40.5, 11, 12, -190.5, -159.5);
+    kit.box(0x8e9aa3, at, at + 40, GROUND, 11, -609, -608);
+    kit.solid('BLD_HangarBack', at, at + 40, -609, -608, 11);
+    kit.box(0x55606a, at - 0.5, at + 40.5, 11, 12, -638.5, -607.5);
   }
   // Fire station with its two tenders, and the fuel farm.
-  kit.building('BLD_FireStation', 0xc4452f, 0x55606a, 114, 138, -184, -168, 2);
-  for (const bay of [120, 128]) kit.door(bay, -184, -1, 4);
-  for (const at of [118, 127]) {
-    kit.box(0xc4452f, at, at + 3, 0.9, 3, -196, -188);
-    kit.box(0x35586b, at + 0.1, at + 2.9, 2, 2.8, -196.1, -194);
-    for (const wz of [-194.5, -189.5]) kit.box(0x1f2124, at - 0.1, at + 3.1, GROUND, 1.1, wz - 0.6, wz + 0.6);
-    kit.solid('PROP_FireTender', at, at + 3, -196, -188, 3);
+  kit.building('BLD_FireStation', 0xc4452f, 0x55606a, 230, 254, -666, -650, 2);
+  for (const bay of [236, 244]) kit.door(bay, -666, -1, 4);
+  for (const at of [234, 243]) {
+    kit.box(0xc4452f, at, at + 3, 0.9, 3, -678, -670);
+    kit.box(0x35586b, at + 0.1, at + 2.9, 2, 2.8, -678.1, -676);
+    for (const wz of [-676.5, -671.5]) kit.box(0x1f2124, at - 0.1, at + 3.1, GROUND, 1.1, wz - 0.6, wz + 0.6);
+    kit.solid('PROP_FireTender', at, at + 3, -678, -670, 3);
   }
-  for (const at of [158, 172, 186]) {
-    kit.post(0xd9d4c8, at, -180, GROUND, 7, 5, 16);
-    kit.post(0xe07b2a, at, -180, 7, 7.4, 5.1, 16);
-    kit.solid('PROP_FuelTank', at - 5, at + 5, -185, -175, 7);
+  for (const at of [300, 314, 328]) {
+    kit.post(0xd9d4c8, at, -656, GROUND, 7, 5, 16);
+    kit.post(0xe07b2a, at, -656, 7, 7.4, 5.1, 16);
+    kit.solid('PROP_FuelTank', at - 5, at + 5, -661, -651, 7);
   }
   // Perimeter fence between the roadside and the airfield.
-  for (const [from, to] of [[-298, -172], [204, 248]]) {
-    for (let fx = from; fx <= to; fx += 4) kit.post(0x55606a, fx, -150, GROUND, 2.2, 0.08, 5);
-    for (const y of [1.1, 1.9]) kit.box(0x8e9aa3, from, to, y, y + 0.08, -150.04, -149.96);
-    kit.solid('PROP_Fence', from, to, -150.2, -149.8, 2.2);
+  for (const [from, to] of [[-856, -124], [204, 656]]) {
+    for (let fx = from; fx <= to; fx += 4) kit.post(0x55606a, fx, -598, GROUND, 2.2, 0.08, 5);
+    for (const y of [1.1, 1.9]) kit.box(0x8e9aa3, from, to, y, y + 0.08, -598.04, -597.96);
+    kit.solid('PROP_Fence', from, to, -598.2, -597.8, 2.2);
   }
   // Windsock.
-  kit.post(0x33373d, 150, -282, GROUND, 6, 0.1);
-  kit.add(0xe07b2a, new ConeGeometry(0.5, 2.6, 8).rotateZ(-Math.PI / 2).translate(151.4, 5.8, -282));
+  kit.post(0x33373d, 420, -835, GROUND, 6, 0.1);
+  kit.add(0xe07b2a, new ConeGeometry(0.5, 2.6, 8).rotateZ(-Math.PI / 2).translate(421.4, 5.8, -835));
 }
 
 /** The surface of one mound: a flat sheet lifted to the height walking uses. */

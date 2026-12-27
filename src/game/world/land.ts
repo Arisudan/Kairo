@@ -18,7 +18,9 @@ export const QUARTER_LAND: Land = { minX: -18, maxX: 78, minZ: -70, maxZ: -17 };
 export const HOSPITAL_LAND: Land = { minX: -115, maxX: -18, minZ: -70, maxZ: 22.2 };
 export const BEACH_LAND: Land = { minX: -115, maxX: 55.8, minZ: 22.2, maxZ: 62 };
 export const RAILWAY_LAND: Land = { minX: -115, maxX: 170, minZ: -135, maxZ: -70 };
-export const AIRPORT_LAND: Land = { minX: -300, maxX: 250, minZ: -340, maxZ: -135 };
+export const AIRPORT_LAND: Land = { minX: -860, maxX: 660, minZ: -940, maxZ: -560 };
+/** The causeway carrying the road from the city out to the airport. */
+export const AIRPORT_LINK: Land = { minX: -54, maxX: -20, minZ: -560, maxZ: -135 };
 /** The west park, beyond the hospital. */
 export const WEST_PARK_LAND: Land = { minX: -227, maxX: -115, minZ: -126, maxZ: -14 };
 export const PORT_LAND: Land = { minX: 78, maxX: 170, minZ: -70, maxZ: -12 };
@@ -44,7 +46,7 @@ export const ISLAND_JETTY: Land = {
 };
 
 export const MAINLAND: Land[] = [
-  CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, PORT_LAND, WEST_PARK_LAND, ...HARBOUR_PIERS,
+  CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, AIRPORT_LINK, PORT_LAND, WEST_PARK_LAND, ...HARBOUR_PIERS,
 ];
 export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY, ISLAND_STRIP, ISLAND_APRON];
 /**

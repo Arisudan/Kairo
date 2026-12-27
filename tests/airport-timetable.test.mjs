@@ -25,7 +25,7 @@ test('three aircraft keep apart and every one gets its turn', () => {
     const arrivals = [0, 0];
     const parked = [true, true];
     let done = false;
-    for (let t = 0; t < 900; t += 0.1) {
+    for (let t = 0; t < 1600; t += 0.1) {
       const b = trip.update(0.1);
       const states = [...tours.map((tour) => tour.update(0.1, b)), b];
       done ||= b.done;

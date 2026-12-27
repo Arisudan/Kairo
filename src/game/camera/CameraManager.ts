@@ -61,7 +61,7 @@ export class CameraManager {
 
   constructor() {
     this.ortho = new OrthographicCamera(-10, 10, 10, -10, 0.1, 600);
-    this.persp = new PerspectiveCamera(THIRD_PERSON_FOV, innerWidth / Math.max(1, innerHeight), 0.15, 500);
+    this.persp = new PerspectiveCamera(THIRD_PERSON_FOV, innerWidth / Math.max(1, innerHeight), 0.15, 900);
     this.updateCoarse();
     this.isoZoom = this.getOverviewZoom();
     this.isoGoalZoom = this.isoZoom;
