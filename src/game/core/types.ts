@@ -86,6 +86,8 @@ export type SaveData = {
   freight?: { arrivals: number; waiting: boolean };
   /** Ramp jobs already paid on the turnaround at each gate. */
   ramp?: Record<string, ('chocks' | 'fuel' | 'bags')[]>;
+  /** Freight tasks done on the shipment of each goods train. */
+  portDuty?: Record<string, ('manifest' | 'tally' | 'clearance')[]>;
   missionProgress: Record<string, number>;
   completedMissions: string[];
   timeOfDay: number;
