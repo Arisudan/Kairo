@@ -18,6 +18,8 @@ import { along, RailSim, type Path, type Train } from './RailSim.ts';
 import type { LineSignal } from './RailSim.ts';
 
 const GROUND = 0.17;
+const NAME_BOARD = '#f2c318';
+const NAME_INK = '#111111';
 export type AABB = { minX: number; maxX: number; minZ: number; maxZ: number };
 type Spot = { x: number; z: number };
 
@@ -251,8 +253,8 @@ export class Railway {
     parts.into(this.group, false);
   }
 
-  private sign(text: string[], x: number, y: number, z: number, turn: number, width: number, height: number, colour = '#8a3b2a') {
-    const made = board(width, height, text, colour);
+  private sign(text: string[], x: number, y: number, z: number, turn: number, width: number, height: number, colour = '#8a3b2a', ink?: string) {
+    const made = board(width, height, text, colour, ink);
     made.mesh.position.set(x, y, z);
     made.mesh.rotation.y = turn;
     this.group.add(made.mesh);
@@ -261,9 +263,25 @@ export class Railway {
 
   private buildStations() {
     const parts = new Parts();
+    // A Kerala platform shelter: a pitched roof of red tile on painted iron columns.
     const canopy = (minX: number, maxX: number, z: number, width: number, y = 0) => {
-      for (let x = minX + 3; x < maxX - 2; x += 9) parts.span(0x33373d, x, x + 0.25, y, y + 3.8, z - 0.12, z + 0.12);
-      parts.span(0x2c6e7a, minX, maxX, y + 3.8, y + 4.0, z - width / 2, z + width / 2);
+      for (let x = minX + 3; x < maxX - 2; x += 6) {
+        parts.span(0x2f5d50, x, x + 0.22, y, y + 3.5, z - 0.11, z + 0.11);
+        parts.span(0x2f5d50, x, x + 0.22, y + 3.3, y + 3.5, z - width / 2 + 0.3, z + width / 2 - 0.3);
+      }
+      const x = (minX + maxX) / 2;
+      const pitch = 0.36;
+      const slope = width / 2 / Math.cos(pitch) + 0.25;
+      for (const side of [-1, 1]) {
+        const cz = z + side * (width / 4);
+        const cy = y + 3.5 + (Math.tan(pitch) * width) / 4;
+        parts.box(0xb5523b, x, cy, cz, maxX - minX, 0.12, slope, 0, -side * pitch);
+        // Rows of tiles down the slope.
+        for (let tx = minX + 0.6; tx < maxX - 0.3; tx += 1.2) parts.box(0x9c4330, tx, cy + 0.08, cz, 0.18, 0.06, slope, 0, -side * pitch);
+        // The carved board under the eaves.
+        parts.span(0xf0e9d6, minX, maxX, y + 3.3, y + 3.55, z + side * (width / 2 + 0.1) - 0.04, z + side * (width / 2 + 0.1) + 0.04);
+      }
+      parts.span(0x7a3324, minX, maxX, y + 3.5 + Math.tan(pitch) * (width / 2) - 0.02, y + 3.7 + Math.tan(pitch) * (width / 2), z - 0.15, z + 0.15);
     };
     // Platforms 2 and 3; platform 1 and the station building are part of the district.
     PLATFORMS.slice(1).forEach((p, i) => {
@@ -272,8 +290,8 @@ export class Railway {
       canopy(p.minX + 8, p.maxX - 8, (p.minZ + p.maxZ) / 2, 3);
       this.sign([`PLATFORM ${i + 2}`], 14, 3.3, p.maxZ - 0.3, 0, 4, 0.7, '#16323a');
     });
-    this.sign(['KAIRO CENTRAL STATION'], 14, 5.3, -83.85, 0, 16, 1.3);
-    this.sign(['KAIRO CENTRAL STATION'], 14, 5.3, -96.15, Math.PI, 16, 1.3);
+    this.sign(['KAIRO CENTRAL STATION'], 14, 5.3, -83.85, 0, 16, 1.3, NAME_BOARD, NAME_INK);
+    this.sign(['KAIRO CENTRAL STATION'], 14, 5.3, -96.15, Math.PI, 16, 1.3, NAME_BOARD, NAME_INK);
 
     // The West Line's halts.
     for (const { name, platform: p, x } of HALTS) {
@@ -281,7 +299,7 @@ export class Railway {
       parts.span(0xd8cfc0, p.minX, p.maxX, GROUND, 0.2, p.minZ, p.maxZ);
       parts.span(0xe6b832, p.minX, p.maxX, 0.2, 0.21, p.minZ + 0.35, p.minZ + 0.55);
       canopy(p.minX + 14, p.maxX - 14, p.maxZ - 2, 3);
-      for (const turn of [0, Math.PI]) this.sign([name.toUpperCase()], x, 3.2, p.maxZ - 0.55, turn, 9, 1, '#16323a');
+      for (const turn of [0, Math.PI]) this.sign([name.toUpperCase()], x, 2.6, p.maxZ - 0.55, turn, 9, 1, NAME_BOARD, NAME_INK);
     }
     for (const plan of LONG_TRAINS) {
       for (const signal of plan.signals ?? []) {

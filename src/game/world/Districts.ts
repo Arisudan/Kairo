@@ -265,7 +265,17 @@ function railway(kit: Kit) {
     kit.post(0x33373d, x, -103.5, GROUND, 3.8, 0.12);
     kit.solid('PROP_CanopyPost', x - 0.2, x + 0.2, -103.7, -103.3, 3);
   }
-  kit.box(0x2c6e7a, -8, 42, 3.8, 4.05, -107, -101);
+  // Pitched red tile over platform one, as on the others.
+  const pitch = 0.36;
+  for (const side of [-1, 1]) {
+    const slab = () => new BoxGeometry(50, 0.12, 3.45).rotateX(side * pitch).translate(17, 4.36, -104 + side * 1.5);
+    kit.add(0xb5523b, slab());
+    for (let x = -7.4; x < 41.7; x += 1.2) {
+      kit.add(0x9c4330, new BoxGeometry(0.18, 0.06, 3.45).rotateX(side * pitch).translate(x, 4.44, -104 + side * 1.5));
+    }
+    kit.box(0xf0e9d6, -8, 42, 3.75, 4.0, -104 + side * 3.1 - 0.04, -104 + side * 3.1 + 0.04);
+  }
+  kit.box(0x7a3324, -8, 42, 4.9, 5.1, -104.15, -103.85);
   kit.building('BLD_RailwayStation', 0xd9a066, 0x8a3b2a, -4, 32, -96, -84, 2);
   kit.door(14, -96, -1, 4);
   kit.door(14, -84, 1, 4);
