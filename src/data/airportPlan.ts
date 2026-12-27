@@ -17,6 +17,18 @@ export const TERMINAL = { minX: -120, maxX: 200, minZ: -660, maxZ: -600 };
 export const STANDS = [-40, 5, 50, -90, 95, 140];
 export const PARKED_STANDS = STANDS.slice(3);
 export const STAND_Z = -696;
+/** The rebuilt terminal bay at gate C: its width, how deep its tall hall runs, and the apron's edge. */
+export const BAY = { minX: 32, maxX: 72, depth: 20, apronZ: APRON.maxZ };
+/**
+ * The jet bridge at gate C. `door` is the port forward door of an aircraft parked at that stand
+ * (`build_airliner.py`: fuselage side 1.75 m out, sill 2.75 m up, 11.1 m ahead of the middle).
+ */
+export const BRIDGE_C = {
+  link: { x: STANDS[2]! + 8 },
+  rotunda: { x: STANDS[2]! + 8, z: -672.5, floor: 3.4 },
+  door: { x: STANDS[2]! + 1.76, z: STAND_Z + 11.1, floor: 2.9 },
+  drive: { x: STANDS[2]! + 4.5, z: -681 },
+};
 export const TOWER = { x: 270, z: -618 };
 export const HANGARS = [-370, -300, -230];
 /** The car park beside the terminal. */

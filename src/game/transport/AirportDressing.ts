@@ -109,9 +109,10 @@ export class AirportDressing {
     const mid = (TERMINAL.minX + TERMINAL.maxX) / 2;
     // The name, on the terminal front, on its airside face and on a tall board by the road.
     hang(this.roofSigns, board(34, 4, ['✈  KAIRO AIRPORT']), mid, 6.8, TERMINAL.maxZ + 0.05);
-    hang(this.roofSigns, board(34, 4, ['✈  KAIRO AIRPORT']), mid, 6.8, TERMINAL.minZ - 0.05, Math.PI);
+    // The airside one stands west of the glazed bay at gate C.
+    hang(this.roofSigns, board(34, 4, ['✈  KAIRO AIRPORT']), 0, 6.8, TERMINAL.minZ - 0.05, Math.PI);
     block(this.roofSigns, post, mid, 6.8, TERMINAL.maxZ - 0.1, 34.4, 4.4, 0.2);
-    block(this.roofSigns, post, mid, 6.8, TERMINAL.minZ + 0.1, 34.4, 4.4, 0.2);
+    block(this.roofSigns, post, 0, 6.8, TERMINAL.minZ + 0.1, 34.4, 4.4, 0.2);
     for (const x of [24.5, 37.5]) block(this.group, post, x, 2.7, -583.6, 0.3, 5.2, 0.3);
     for (const [z, turn] of [[-583.75, Math.PI], [-583.45, 0]]) {
       hang(this.group, board(14, 3, ['✈ KAIRO AIRPORT', 'Departures · Arrivals']), 31, 4.6, z, turn);

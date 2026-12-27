@@ -1,0 +1,102 @@
+{
+ "desktop/aerial-3q": {
+  "drawCalls": 438,
+  "triangles": 270804,
+  "textures": 66,
+  "geometries": 795,
+  "hour": 10.28,
+  "weather": "sunny",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+ },
+ "desktop/gate-apron-eye": {
+  "drawCalls": 1127,
+  "triangles": 399926,
+  "textures": 67,
+  "geometries": 953,
+  "hour": 10.28,
+  "weather": "sunny",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+ },
+ "desktop/bridge-door": {
+  "drawCalls": 841,
+  "triangles": 354342,
+  "textures": 73,
+  "geometries": 853,
+  "hour": 10.28,
+  "weather": "sunny",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+ },
+ "desktop/as-played-bay": {
+  "drawCalls": 341,
+  "triangles": 219704,
+  "textures": 59,
+  "geometries": 743,
+  "hour": 10.27,
+  "weather": "sunny",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+ },
+ "desktop/as-played-apron": {
+  "drawCalls": 573,
+  "triangles": 330102,
+  "textures": 63,
+  "geometries": 800,
+  "hour": 10.28,
+  "weather": "sunny",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+ },
+ "mobile/aerial-3q": {
+  "drawCalls": 262,
+  "triangles": 220518,
+  "textures": 49,
+  "geometries": 757,
+  "hour": 10.28,
+  "weather": "sunny",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+ },
+ "mobile/gate-apron-eye": {
+  "drawCalls": 328,
+  "triangles": 247130,
+  "textures": 43,
+  "geometries": 853,
+  "hour": 10.28,
+  "weather": "sunny",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+ },
+ "mobile/bridge-door": {
+  "drawCalls": 262,
+  "triangles": 220578,
+  "textures": 45,
+  "geometries": 749,
+  "hour": 10.28,
+  "weather": "sunny",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+ },
+ "mobile/as-played-bay": {
+  "drawCalls": 218,
+  "triangles": 210142,
+  "textures": 46,
+  "geometries": 698,
+  "hour": 10.29,
+  "weather": "sunny",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+ },
+ "mobile/as-played-apron": {
+  "drawCalls": 250,
+  "triangles": 217080,
+  "textures": 49,
+  "geometries": 734,
+  "hour": 10.29,
+  "weather": "sunny",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+ }
+}

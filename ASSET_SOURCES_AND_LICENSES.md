@@ -73,3 +73,5 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 ## Outer districts
 
 The hospital, railway station, airport, beach, port and harbour are original geometry generated in `src/game/world/Districts.ts`. No third-party models or textures.
+
+The terminal bay, jet bridge and paving at gate C are original geometry generated in `src/game/transport/TerminalBay.ts`. Its textures (concrete, asphalt, wall panel, roof seam, sky reflection, soft shadow) are drawn on a canvas by that file at run time; no image files are shipped.

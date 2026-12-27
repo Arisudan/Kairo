@@ -29,6 +29,7 @@ import { chunkKey, type Chunk } from './WorldStreamer.ts';
 import {
   APRON, BENCHES, CAROUSEL, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
   STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
+  BRIDGE_C,
   CAR_PARK,
   PARKED_STANDS,
 } from '../../data/airportPlan.ts';
@@ -507,7 +508,11 @@ function airport(kit: Kit) {
   carPark(kit);
   terminal(kit);
   for (const x of STANDS) {
-    jetBridge(kit, x, TERMINAL.minZ);
+    if (x !== STANDS[2]) jetBridge(kit, x, TERMINAL.minZ);
+  }
+  // Gate C's bridge is drawn by `transport/TerminalBay.ts`; these are its two columns.
+  for (const [at, size] of [[BRIDGE_C.rotunda, 0.85], [BRIDGE_C.drive, 1.2]] as const) {
+    kit.solid('PROP_JetBridge', at.x - size, at.x + size, at.z - size, at.z + size, 3.4);
   }
   // The aircraft laid over at gates D to F.
   for (const x of PARKED_STANDS) kit.solid('PROP_Plane', x - 2, x + 2, STAND_Z - 16, STAND_Z + 16, 3.5);

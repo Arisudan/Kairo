@@ -402,7 +402,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(crowd.group);
   scene.add(signalLights.group);
   scene.add(scenery.group);
-  void airfield.load(loader, cleanBase);
+  void airfield.load(loader, cleanBase, coarse);
   const dressing = new ImportedDressing();
   scene.add(dressing.group);
   charCtrl.vehicleBoxes = () => [...(trafficPaused ? [] : trafficMgr.boxes()), ...railway.boxes()];
