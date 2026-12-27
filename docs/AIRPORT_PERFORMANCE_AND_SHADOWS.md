@@ -58,9 +58,19 @@ Same map, wider box:
 | 400 m | 20 cm | 22.0 / 24.6 ms | 587 | 31.8 / 48.6 ms | 881 |
 | 1,000 m | 49 cm | 23.8 / 31.1 ms | 829 | 33.2 / 49.3 ms | 1,088 |
 
-- **Having shadows at all costs 10 to 15 ms at the median in all four views.** Widening the box adds
-  draw calls but little time, so most of the cost does not depend on how much is in the map. Soft
-  filtering on every lit pixel is the likely cause; that has not been isolated.
+| Box | Runway median / p95 | Runway draw calls | Aerial median / p95 | Aerial draw calls |
+| --- | --- | --- | --- | --- |
+| Off | 10.3 / 13.3 ms | 98 | 18.7 / 34.9 ms | 585 |
+| 100 m (now) | 20.4 / 44.2 ms | 350 | 31.8 / 49.9 ms | 731 |
+| 400 m | 18.0 / 41.4 ms | 448 | 26.4 / 31.7 ms | 1,008 |
+| 1,000 m | 31.3 / 48.1 ms | 1,164 | 31.9 / 49.3 ms | 1,185 |
+
+- **Having shadows at all costs 10 to 15 ms at the median in all four views** with today's box. Soft
+  filtering on every lit pixel is a likely cause; that has not been isolated.
+- **What widening costs depends on the view.** Going to 400 m, the median rose by 1.1 ms at the gate
+  and 0.2 ms at the apron, and fell in the other two, which can only be noise. Going to 1,000 m cost
+  2.9 ms at the gate and **10.9 ms on the runway (20.4 to 31.3 ms)**, where draw calls went from 350
+  to 1,164. With one pass per setting, 400 m needs repeated runs before it is adopted.
 - **400 m grounds all six stands** (`apron-3q-400m.jpg` against `apron-3q-100m.jpg`).
 - **1,000 m is not usable:** striping on the terminal walls and floor, and the player's shadow
   becomes a smudge (`gate-as-played-1000m.jpg`). Covering the runway with one map would be worse.
@@ -80,7 +90,7 @@ Same map, wider box:
    frame time and looks. If filtering is the cost, this is the largest saving available.
 
 Cascaded shadow maps are the usual answer, but they add a shadow pass per cascade and more sampling
-per pixel, which is the part that already looks expensive. Worth trying only if 1 and 2 leave a
+per pixel, and both look costly in the figures above. Worth trying only if 1 and 2 leave a
 visible seam.
 
 ## Stage A acceptance, in numbers

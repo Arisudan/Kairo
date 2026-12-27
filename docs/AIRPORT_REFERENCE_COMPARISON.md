@@ -55,9 +55,14 @@ in floor and glass, and that density of people. The performance baseline
 (`AIRPORT_PERFORMANCE_AND_SHADOWS.md`) already misses its frame target before any of this is added,
 so each step has to stay inside the limits set there.
 
-## Decisions for the owner
+## Owner's decisions, 2026-12-27
 
-1. **Livery.** The reference aircraft is white and blue; the game's is cream, teal and red.
-2. **Ceiling.** The game lifts the terminal roof away so the camera can see the player. The vaulted
-   ceiling in the reference can only be seen if the camera comes down inside the hall.
-3. **Setting.** The reference has wooded hills behind the airport. In the game it lies on the coast.
+1. **Livery: white and blue**, as in the reference, in place of cream, teal and red. The colours are
+   set in `blender/scripts/build_airliner.py`.
+2. **The camera comes inside the hall**, so the ceiling can be seen. Today `Airfield.ts` hides the roof
+   when the player is under it. The camera has to stay below the ceiling and clear of columns and
+   walls, and the roof then stays visible. Stage B has to build a real ceiling first.
+3. **Wooded hills and the sea, both.** Suggested place: a wooded headland across the water to the
+   north, so the sea lies between it and the runway. It must stay clear of the approach and climb-out,
+   which run east and west. The camera draws nothing past 900 m and the haze hides most things well
+   before that, so the hills need the airport's own haze setting (stage F) or a painted backdrop.
