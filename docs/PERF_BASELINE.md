@@ -62,3 +62,18 @@ the north quarter's kit downloads beside them instead of after.
 
 For about a second after entry (on this profile) the explorer walks on the navigation
 collision only, and ragdoll input is ignored.
+
+## Cold start: downloads requested before the world is built (2026-12-27)
+
+Same smoke-test profile, ten cold boots per build on one cloud machine (SwiftShader, so only
+compare rows with each other). The city, quarter kit and character requests now go out before
+the code-built world is constructed, so they arrive while the main thread is busy.
+
+| Time to first playable, cold | p50 | p75 |
+| --- | ---: | ---: |
+| Before rail, crowd and airport (e0ba5a9) | 5857 ms | 5867 ms |
+| Main before this change (a0b6834) | 5003 ms | 5021 ms |
+| After | 4455 ms | 4467 ms |
+
+CI runners differ far more than that: the same code measured a p75 of 5344 ms in one run and
+7925 ms in another (runs 52051265291 and 52055159361).
