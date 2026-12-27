@@ -82,7 +82,8 @@
   "longestApproachFrameMsPerRun": [
    538,
    273,
-   258
+   258,
+   443
   ],
   "views": {
    "overview": {
@@ -104,16 +105,16 @@
     "softwareRenderMs": 491
    },
    "gate": {
-    "drawCalls": 404,
-    "triangles": 525450,
-    "textures": 146,
-    "softwareRenderMs": 594
+    "drawCalls": 291,
+    "triangles": 427486,
+    "textures": 75,
+    "softwareRenderMs": 706
    },
    "bridge": {
-    "drawCalls": 310,
-    "triangles": 402604,
-    "textures": 66,
-    "softwareRenderMs": 557
+    "drawCalls": 312,
+    "triangles": 402204,
+    "textures": 166,
+    "softwareRenderMs": 684
    },
    "apron": {
     "drawCalls": 409,
@@ -134,9 +135,9 @@
     "softwareRenderMs": 347
    },
    "played-gate": {
-    "drawCalls": 263,
-    "triangles": 414298,
-    "textures": 76
+    "drawCalls": 280,
+    "triangles": 423066,
+    "textures": 399
    },
    "played-forecourt": {
     "drawCalls": 549,
@@ -149,9 +150,9 @@
     "textures": 242
    },
    "played-apron": {
-    "drawCalls": 517,
-    "triangles": 946726,
-    "textures": 245
+    "drawCalls": 521,
+    "triangles": 941538,
+    "textures": 422
    }
   }
  }

@@ -43,41 +43,42 @@
  "after": {
   "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
   "longestApproachFrameMsPerRun": [
-   180
+   180,
+   336
   ],
   "views": {
    "overview": {
-    "drawCalls": 358,
-    "triangles": 426436,
-    "textures": 54,
-    "softwareRenderMs": 294
+    "drawCalls": 349,
+    "triangles": 399236,
+    "textures": 52,
+    "softwareRenderMs": 313
    },
    "front": {
-    "drawCalls": 277,
-    "triangles": 357908,
-    "textures": 55,
-    "softwareRenderMs": 424
+    "drawCalls": 268,
+    "triangles": 331492,
+    "textures": 53,
+    "softwareRenderMs": 353
    },
    "gate": {
-    "drawCalls": 247,
-    "triangles": 403128,
-    "textures": 55,
-    "softwareRenderMs": 371
+    "drawCalls": 271,
+    "triangles": 408508,
+    "textures": 76,
+    "softwareRenderMs": 299
    },
    "played-gate": {
-    "drawCalls": 270,
-    "triangles": 423016,
-    "textures": 55
+    "drawCalls": 277,
+    "triangles": 640972,
+    "textures": 88
    },
    "played-forecourt": {
-    "drawCalls": 398,
-    "triangles": 886534,
-    "textures": 209
+    "drawCalls": 391,
+    "triangles": 862914,
+    "textures": 226
    },
    "played-hall": {
-    "drawCalls": 339,
-    "triangles": 763134,
-    "textures": 211
+    "drawCalls": 331,
+    "triangles": 739090,
+    "textures": 228
    }
   }
  }
