@@ -39,7 +39,7 @@ const ROWS: [SmartObjectKind, number, number, number, number, number, number][] 
   // Beach: stalls along the promenade, places to look out to sea.
   ['stall', -84, 27, 8, 0, 6, 0], ['view', -90, 56, 11, 0, 13, 0], ['bench', -70, 33, 14, 0, 8, 0],
   // West park.
-  ['bench', -205, -90, 9, 9, 5, 1.2], ['view', -212, -50, 6, 8, 5, -1.57], ['sweep', -190, -108, 14, 0, 4, 0],
+  ['bench', -205, -90, 9, 9, 5, 1.2], ['view', -212, -50, 6, 8, 5, -1.57], ['sweep', -190, -96, 14, 0, 4, 0],
   ['stall', -130, -52, 0, 7, 3, -1.57],
   // Port and harbour: loading, welding and looking at the water.
   ['crates', 130, -20, 5, 0, 7, 0], ['weld', 128, -62, 6, 0, 5, Math.PI], ['view', 82, -13.5, 10, 0, 6, 0],

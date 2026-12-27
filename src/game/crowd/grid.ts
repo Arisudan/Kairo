@@ -5,7 +5,7 @@ import { CITY_ROAD_LANES } from '../vehicles/RoadNetwork.ts';
 import { CROSSINGS } from '../traffic/SignalLights';
 import { DISTRICT_ROADS, ROAD_PADS } from '../world/Districts';
 import { NORTH_QUARTER_STREETS } from '../world/NorthQuarter';
-import { isOnLand, WORLD_BOUNDS, type Land } from '../world/land.ts';
+import { isOnLand, TOWN_BOUNDS, type Land } from '../world/land.ts';
 import { CELL, type Grid } from './CrowdSim.ts';
 
 export const CELL_SIZE = 1.5;
@@ -14,7 +14,7 @@ export const CELL_SIZE = 1.5;
 const airside = (x: number, z: number) => z < TERMINAL.minZ - 1.5 && z > RUNWAY.maxZ && x > RUNWAY.minX - 25 && x < RUNWAY.maxX + 25;
 
 export function buildCrowdGrid(obstacles: readonly Land[]): Grid {
-  const { minX, minZ, maxX, maxZ } = WORLD_BOUNDS;
+  const { minX, minZ, maxX, maxZ } = TOWN_BOUNDS;
   const size = CELL_SIZE;
   const cols = Math.ceil((maxX - minX) / size);
   const rows = Math.ceil((maxZ - minZ) / size);

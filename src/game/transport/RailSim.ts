@@ -61,7 +61,13 @@ export type TrainPlan = {
   block?: string;
   /** Road crossings on the line, as metres along it. */
   crossings?: readonly { id: string; from: number; to: number }[];
+  /** Slower stretches, as metres along the line. */
+  limits?: readonly { from: number; to: number; speed: number }[];
+  /** Signals held at red until the train nearing them is down to `speed`. */
+  signals?: readonly LineSignal[];
 };
+
+export type LineSignal = { s: number; dir: 1 | -1; speed: number };
 
 export type TrainPhase = 'opening' | 'dwell' | 'closing' | 'running';
 
@@ -83,6 +89,8 @@ export type Train = {
   held: boolean;
   /** Set while someone drives it: it is then moved by this and not by itself. */
   manual?: (dt: number, input: RailInput) => void;
+  /** Signals that have cleared for it on this run. */
+  cleared?: Set<LineSignal>;
 };
 
 export type RailInput = {
@@ -100,6 +108,8 @@ export const WARNING = 7;
 const BARRIER_TIME = 3;
 /** Room kept behind the train ahead on a shared line. */
 const HEADWAY = 12;
+/** From this far, a signal before a curve sees a slow enough train and clears. */
+export const SIGHTING = 150;
 
 export class RailSim {
   readonly trains: Train[];
@@ -203,6 +213,7 @@ export class RailSim {
     train.dir = this.heading(train, next.stop);
     train.stop = next.stop;
     train.order = next.order;
+    train.cleared?.clear();
     this.to(train, 'running');
   }
 
@@ -239,7 +250,25 @@ export class RailSim {
       if (ahead <= 0) continue;
       room = Math.min(room, Math.max(0, ahead - half - other.plan.length / 2 - HEADWAY));
     }
+    for (const signal of plan.signals ?? []) {
+      if (signal.dir !== train.dir || train.cleared?.has(signal)) continue;
+      const short = this.gap(train, train.s, signal.s) - half;
+      if (short < -1) continue;
+      if (short < SIGHTING && train.speed <= signal.speed + 0.5) (train.cleared ??= new Set()).add(signal);
+      else room = Math.min(room, Math.max(0, short));
+    }
     return room;
+  }
+
+  /** The speed the line allows where the train is, or where it is about to be. */
+  lineSpeed({ plan, s, dir }: Train, ahead = 0): number {
+    let speed = plan.speed;
+    for (const limit of plan.limits ?? []) {
+      const from = dir === 1 ? limit.from - ahead : limit.from;
+      const to = dir === 1 ? limit.to : limit.to + ahead;
+      if (s >= from && s <= to) speed = Math.min(speed, limit.speed);
+    }
+    return speed;
   }
 
   private drive(train: Train, dt: number, { person, fouled }: RailInput) {
@@ -264,7 +293,8 @@ export class RailSim {
       }
     }
     train.held = room < toStop - 0.5 && train.speed < 0.5;
-    const top = Math.min(plan.speed, Math.sqrt(2 * BRAKE * room));
+    // The timetable's driver eases off in good time for a slower stretch.
+    const top = Math.min(this.lineSpeed(train, (train.speed * train.speed) / (2 * BRAKE)), Math.sqrt(2 * BRAKE * room));
     train.speed = top > train.speed
       ? Math.min(top, train.speed + PICK_UP * dt)
       : Math.max(top, train.speed - BRAKE * (emergency ? 4 : 1.6) * dt);

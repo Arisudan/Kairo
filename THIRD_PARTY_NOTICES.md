@@ -53,3 +53,9 @@ The outer districts (`src/game/world/Districts.ts`) add no third-party assets.
 ## Title menu backgrounds
 
 `public/entry/menu-*.webp` are Blender Cycles renders of the project's own 3D world and add no third-party material.
+
+## Kenney Train Kit
+- **Source**: https://kenney.nl/assets/train-kit (downloaded from https://opengameart.org/content/train-kit)
+- **Creator**: Kenney (www.kenney.nl), with Guus Vermeulen and Tony Schaer
+- **License**: CC0 1.0 Universal
+- **Used**: eight electric carriage models and their colour map, unmodified, in `public/models/trains/`

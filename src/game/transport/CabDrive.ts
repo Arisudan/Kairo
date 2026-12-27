@@ -20,6 +20,10 @@ export const STATION_LIMIT = 9;
 const STATION_REACH = 45;
 /** A signal against you is warned of from here, and must be acknowledged within this long. */
 const WARN_AT = 90;
+/** Seconds after arriving before the starter signal clears. */
+const STATION_STOP = 6;
+/** This far past a halt's mark, it has been run through. */
+const MISSED = 25;
 const ACK_SECONDS = 3;
 /** Seconds over the limit before the brakes are applied for you. */
 const OVERSPEED_GRACE = 4;
@@ -38,6 +42,8 @@ export class CabDrive {
   due = 0;
   private faults: string[] = [];
   private over = 0;
+  /** Seconds stood at a station since arriving: the starter stays red for the first few. */
+  private standing = Infinity;
   private warned = false;
   /** Set out and not yet arrived. */
   private underWay = false;
@@ -73,18 +79,24 @@ export class CabDrive {
 
   get limit() {
     const { plan, s } = this.train;
-    return plan.stops.some((stop) => Math.abs(stop.s - s) < STATION_REACH) ? Math.min(STATION_LIMIT, plan.speed) : plan.speed;
+    const speed = this.sim.lineSpeed(this.train);
+    return plan.stops.some((stop) => Math.abs(stop.s - s) < STATION_REACH) ? Math.min(STATION_LIMIT, speed) : speed;
   }
 
   /** Metres to the signal against the train, or null when the road is clear. */
   get signal(): number | null {
-    if (!this.underWay) return this.sim.clear(this.train) ? null : 0;
+    if (!this.underWay) return this.standing >= STATION_STOP && this.sim.clear(this.train) ? null : 0;
     const room = this.sim.stopSignal(this.train, this.fouled);
     return room < this.distance ? room : null;
   }
 
   get aspect(): Aspect {
-    return this.signal === null || this.signal > WARN_AT ? 'green' : 'red';
+    return this.signal === null || this.signal > this.warnAt ? 'green' : 'red';
+  }
+
+  /** Far enough out to brake from the present speed. */
+  private get warnAt() {
+    return Math.max(WARN_AT, (this.train.speed * this.train.speed) / (2 * BRAKING) + 40);
   }
 
   power(step: 1 | -1) {
@@ -165,6 +177,7 @@ export class CabDrive {
     this.result = { score, off, late, faults: this.faults };
     this.say(`${this.target.name}: ${score} points. ${Math.abs(off).toFixed(1)} m ${off >= 0 ? 'short' : 'past'}, ${late ? `${late.toFixed(0)} s late` : 'on time'}.`);
     this.underWay = false;
+    this.standing = 0;
     if (this.train.stop === 0) this.sim.free(this.train);
   }
 
@@ -182,6 +195,7 @@ export class CabDrive {
       }
     }
     if (this.underWay) this.elapsed += dt;
+    else this.standing += dt;
     if (train.doors > 0) return;
 
     // Setting off: the timetable's clock starts, and a shut signal is a fault.
@@ -192,7 +206,12 @@ export class CabDrive {
       }
       if (!this.sim.clear(train)) {
         this.brakeHard();
-        this.fault('Signal passed at danger: the line ahead is taken.');
+        this.fault('Signal passed at danger.');
+        return;
+      }
+      if (this.standing < STATION_STOP) {
+        this.brakeHard();
+        this.fault('Started against a red signal.');
         return;
       }
       const due = this.sim.eta(train, this.sim.upNext(train));
@@ -206,7 +225,7 @@ export class CabDrive {
     }
 
     const signal = this.signal;
-    if (signal !== null && signal < WARN_AT && train.speed > 2) {
+    if (signal !== null && signal < this.warnAt && train.speed > 2) {
       if (!this.warned) {
         this.warned = true;
         this.warning = ACK_SECONDS;
@@ -233,6 +252,14 @@ export class CabDrive {
       if (train.speed > 1.5) this.fault('Signal passed at danger.');
       train.s += signal * train.dir;
       train.speed = 0;
+    } else if (this.target !== train.plan.stops[0] && this.target !== train.plan.stops.at(-1)) {
+      // A halt part way along: nothing stops a train that runs through it.
+      train.s += step * train.dir;
+      if (this.distance < -MISSED) {
+        this.fault(`Ran through ${this.target.name}.`);
+        this.sim.depart(train);
+        this.say(`Next stop: ${this.target.name}.`);
+      }
     } else {
       const room = this.distance + BUFFERS;
       train.s += Math.min(step, Math.max(0, room)) * train.dir;

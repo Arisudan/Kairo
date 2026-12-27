@@ -100,3 +100,39 @@ test('a warning left unanswered puts the brakes on', () => {
   assert.ok(train.speed === 0 || drive.emergency, `${train.speed}`);
   assert.ok(train.s < other.s - 40);
 });
+
+test('the West Line: halts in order, curves slowed for, signals that clear only when slow', () => {
+  const { sim, train, drive } = cab('west');
+  const names = train.plan.stops.map((s) => s.name);
+  assert.equal(names.length, 6);
+  drive.doors();
+  run(sim, 3);
+  const reached = [];
+  const faults = [];
+  let top = 0;
+  let red = 0;
+  set(drive, 2);
+  run(sim, 900, () => {
+    if (reached.length === 5) return;
+    top = Math.max(top, train.speed);
+    if (drive.signal !== null) red++;
+    if (drive.doorsOpen) {
+      if (drive.canLeave) drive.doors();
+      return;
+    }
+    careful(drive);
+    if (train.speed === 0 && Math.abs(drive.distance) <= STOP_WINDOW) {
+      const name = drive.target.name;
+      drive.doors();
+      const leg = drive.finished();
+      if (leg) {
+        reached.push(name);
+        faults.push(...leg.faults);
+      }
+    }
+  });
+  assert.deepEqual(reached, names.slice(1), `${faults}`);
+  assert.deepEqual(faults, []);
+  assert.ok(top > 18, `only reached ${top}`);
+  assert.ok(red > 0, 'no signal was ever against it');
+});

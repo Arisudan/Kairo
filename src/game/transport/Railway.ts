@@ -3,17 +3,20 @@
  * does; `data/railPlan.ts` says where the lines and stops are.
  */
 import {
-  BoxGeometry, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry,
+  Box3, BoxGeometry, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry,
+  type Object3D,
 } from 'three';
+import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  CROSSING, fouls, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_STOPS,
-  PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS, TRACKS_Z, WEST_TUNNEL,
+  CAUSEWAY_FROM, CROSSING, fouls, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_STOPS,
+  PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS,
 } from '../../data/railPlan.ts';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
 import { DISTRICT_ROADS, ROAD_PADS } from '../world/Districts';
 import { board } from './AirportDressing.ts';
 import { along, RailSim, type Path, type Train } from './RailSim.ts';
+import type { LineSignal } from './RailSim.ts';
 
 const GROUND = 0.17;
 export type AABB = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -54,9 +57,10 @@ class Parts {
 function lay(parts: Parts, line: Path, from = 0, to = line.total) {
   const a = { x: 0, y: 0, z: 0, yaw: 0 };
   const b = { ...a };
-  const step = 4;
-  for (let s = from; s < to; s += step) {
+  for (let s = from, step = 4; s < to; s += step) {
     along(line, s, a);
+    const far = a.x < CAUSEWAY_FROM - 20;
+    step = far ? 12 : 4;
     along(line, Math.min(to, s + step), b);
     const run = Math.hypot(b.x - a.x, b.z - a.z);
     if (run < 0.1) continue;
@@ -70,10 +74,11 @@ function lay(parts: Parts, line: Path, from = 0, to = line.total) {
     const sz = -Math.sin(yaw);
     const raised = y > 0.3;
     // Bed or deck, then the two rails.
+    if (x < CAUSEWAY_FROM) parts.box(0x8d8478, x, -0.35, z, 5.4, 0.94, length, yaw);
     if (raised) parts.box(0x9a9ca0, x, y - 0.25, z, 3.4, 0.5, length, yaw, pitch);
     else parts.box(0x6f6a61, x, GROUND - 0.02, z, 3.4, 0.04, length, yaw);
     for (const side of [-0.9, 0.9]) parts.box(0x55595e, x + sx * side, y + 0.24, z + sz * side, 0.14, 0.1, length, yaw, pitch);
-    for (let t = 0.2; t < 1; t += 0.35) {
+    for (let t = 0.2; t < 1; t += far ? 0.17 : 0.35) {
       const px = a.x + (b.x - a.x) * t;
       const pz = a.z + (b.z - a.z) * t;
       if (!raised && px > CROSSING.minX && px < CROSSING.maxX && pz > CROSSING.minZ && pz < CROSSING.maxZ) continue;
@@ -100,7 +105,14 @@ const LIVERY: Record<string, [engine: number, coach: number]> = {
   west: [0xc4452f, 0x2c6e7a], express: [0x1f4e79, 0xe9e4da], local: [0x2f6b3a, 0xd9a066], metro: [0xe6b832, 0xe9e4da],
 };
 
-type Car = { group: Group; doors: Mesh[]; offset: number };
+type Car = { group: Group; doors: Mesh[]; offset: number; body?: Object3D };
+
+/** Kenney's Train Kit: the leading and middle carriage for each service. */
+const MODELS: Record<string, [end: string, middle: string]> = {
+  west: ['double-a', 'double-b'], express: ['bullet-a', 'bullet-b'], local: ['city-a', 'city-c'], metro: ['subway-a', 'subway-b'],
+};
+/** The models are toy sized: enlarged this much across and up, and stretched to the carriage's length. */
+const MODEL_SCALE = 2.3;
 
 function carriage(body: number, length: number, offset: number): Car {
   const half = length / 2;
@@ -113,7 +125,7 @@ function carriage(body: number, length: number, offset: number): Car {
   // Doors in both sides: platforms fall on either hand.
   const doors: Mesh[] = [];
   const leaf = new BoxGeometry(0.1, 2.05, 0.9);
-  const paint = new MeshStandardMaterial({ color: 0x23262a, roughness: 0.6 });
+  const paint = new MeshStandardMaterial({ color: 0x3a5a78, roughness: 0.4, metalness: 0.3 });
   for (const x of [-1.47, 1.47]) {
     for (const z of [-0.46, 0.46]) {
       const door = new Mesh(leaf, paint);
@@ -139,6 +151,7 @@ export class Railway {
   private readonly trains: { train: Train; cars: Car[] }[] = [];
   private readonly arms: { pivot: Group; up: number }[] = [];
   private readonly crossingLamps: MeshBasicMaterial[] = [];
+  private readonly signalLamps: { material: MeshBasicMaterial; train: string; signal: LineSignal }[] = [];
   private readonly boards: { write: (lines: string[]) => void; lines: () => string[]; shown: string }[] = [];
   private readonly calls: string[] = [];
   private readonly phases: string[];
@@ -157,17 +170,12 @@ export class Railway {
 
   private buildTracks() {
     const parts = new Parts();
-    for (const plan of LONG_TRAINS) lay(parts, plan.line, plan.id === 'west' ? WEST_TUNNEL + 175 : 0);
+    for (const plan of LONG_TRAINS) lay(parts, plan.line);
     for (const line of METRO_LINES) {
       lay(parts, line);
       pillars(parts, this.solids, line);
     }
     for (const plan of LONG_TRAINS.slice(1, 2)) pillars(parts, this.solids, plan.line);
-    // The western tunnel mouth.
-    const z = TRACKS_Z[0]!;
-    for (const side of [-3.4, 3.4]) parts.box(0x8d8478, WEST_TUNNEL, 2.8, z + side, 2.4, 5.4, 1.4);
-    parts.box(0x8d8478, WEST_TUNNEL, 6, z, 2.4, 1.2, 8.2);
-    parts.box(0x14161a, WEST_TUNNEL - 1, 2.8, z, 0.2, 5.4, 5.4);
     parts.into(this.group, false);
   }
 
@@ -194,6 +202,31 @@ export class Railway {
     });
     this.sign(['KAIRO CENTRAL STATION'], 14, 5.3, -83.85, 0, 16, 1.3);
     this.sign(['KAIRO CENTRAL STATION'], 14, 5.3, -96.15, Math.PI, 16, 1.3);
+
+    // The West Line's halts.
+    for (const { name, platform: p, x } of HALTS) {
+      parts.span(0x8d8478, p.minX, p.maxX, -0.8, 0.16, p.minZ, p.maxZ);
+      parts.span(0xd8cfc0, p.minX, p.maxX, GROUND, 0.2, p.minZ, p.maxZ);
+      parts.span(0xe6b832, p.minX, p.maxX, 0.2, 0.21, p.minZ + 0.35, p.minZ + 0.55);
+      canopy(p.minX + 14, p.maxX - 14, p.maxZ - 2, 3);
+      for (const turn of [0, Math.PI]) this.sign([name.toUpperCase()], x, 3.2, p.maxZ - 0.55, turn, 9, 1, '#16323a');
+    }
+    for (const plan of LONG_TRAINS) {
+      for (const signal of plan.signals ?? []) {
+        const at = along(plan.line, signal.s);
+        // On the driver's right.
+        const side = 2.8 * signal.dir;
+        const x = at.x - Math.cos(at.yaw) * side;
+        const z = at.z + Math.sin(at.yaw) * side;
+        parts.span(0x33373d, x - 0.1, x + 0.1, GROUND, 3.4, z - 0.1, z + 0.1);
+        parts.span(0x14161a, x - 0.25, x + 0.25, 3.4, 4.1, z - 0.25, z + 0.25);
+        const material = new MeshBasicMaterial({ color: 0xff2d20, toneMapped: false });
+        const lamp = new Mesh(new SphereGeometry(0.34, 8, 6), material);
+        lamp.position.set(x, 3.75, z);
+        this.group.add(lamp);
+        this.signalLamps.push({ material, train: plan.id, signal });
+      }
+    }
 
     const island = ISLAND_PLATFORM;
     parts.span(0x8d8478, island.minX, island.maxX, -1.2, 0.16, island.minZ, island.maxZ);
@@ -279,6 +312,39 @@ export class Railway {
   cab: CabDrive | null = null;
   private cabAt = '';
 
+  /** Swaps the plain carriages for the modelled ones; if a model will not load, they stay. */
+  async load(loader: Pick<GLTFLoader, 'loadAsync'>, base: string) {
+    const files = new Map<string, Promise<Object3D>>();
+    const model = (name: string) => {
+      if (!files.has(name)) files.set(name, loader.loadAsync(`${base}/models/trains/train-electric-${name}.glb`).then((g) => g.scene));
+      return files.get(name)!;
+    };
+    for (const { train, cars } of this.trains) {
+      const metro = train.plan.id.startsWith('metro');
+      const [end, middle] = MODELS[metro ? 'metro' : train.plan.id]!;
+      const length = (train.plan.length - (cars.length - 1)) / cars.length;
+      try {
+        for (const [i, car] of cars.entries()) {
+          const body = (await model(i === 0 || i === cars.length - 1 ? end : middle)).clone(true);
+          const size = new Box3().setFromObject(body);
+          body.scale.set(MODEL_SCALE, MODEL_SCALE, length / (size.max.z - size.min.z));
+          body.position.y = 0.3 - size.min.y * MODEL_SCALE;
+          body.traverse((o) => {
+            if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+          });
+          // The plain body goes; the sliding doors stay, moved out to the model's sides.
+          for (const child of [...car.group.children]) if (!car.doors.includes(child as Mesh)) car.group.remove(child);
+          const side = ((size.max.x - size.min.x) / 2) * MODEL_SCALE + 0.02;
+          for (const door of car.doors) door.position.x = Math.sign(door.position.x) * side;
+          car.group.add(body);
+          car.body = body;
+        }
+      } catch (error) {
+        console.warn('KAIRO: keeping the plain carriages', error);
+      }
+    }
+  }
+
   get riding() {
     return this.ride !== null || this.cab !== null;
   }
@@ -303,7 +369,6 @@ export class Railway {
     const { cab } = this;
     if (!cab?.canLeave) return null;
     const stop = cab.train.plan.stops[cab.train.stop]!;
-    if (stop.id === 'tunnel') return null;
     cab.leave();
     this.cab = null;
     return this.exit(stop.id);
@@ -331,14 +396,16 @@ export class Railway {
     const { train, off } = this.ride;
     const standing = train.phase === 'running' ? train.stop : this.sim.upNext(train);
     const next = train.plan.stops[standing]!.name;
-    return off || !train.plan.id.startsWith('metro')
-      ? `${train.plan.name}: getting off at ${next === 'the western towns' ? 'KAIRO Central' : next}`
+    return off || !(train.plan.id.startsWith('metro') || train.plan.id === 'west')
+      ? `${train.plan.name}: getting off at ${next}`
       : `${train.plan.name}, next: ${next} — Press E to get off there`;
   }
 
   /** The platform or metro door a person is at, if any. */
   stationAt(p: Spot): string | null {
     const near = (s: Spot, reach = 3.5) => Math.hypot(p.x - s.x, p.z - s.z) < reach;
+    const halt = HALTS.find((h) => near(h.spot, 6));
+    if (halt) return halt.id;
     const platform = PLATFORM_SPOTS.findIndex((s) => near(s));
     if (platform >= 0) return `central-${platform + 1}`;
     if (near(ISLAND_SPOT, 5)) return 'island';
@@ -381,6 +448,8 @@ export class Railway {
   private exit(stop: string): Spot {
     if (stop.startsWith('central-')) return PLATFORM_SPOTS[Number(stop.slice(8)) - 1]!;
     if (stop === 'island') return ISLAND_SPOT;
+    const halt = HALTS.find((h) => h.id === stop);
+    if (halt) return halt.spot;
     return METRO_STOPS.find((m) => m.id === stop)!.entrance;
   }
 
@@ -429,14 +498,16 @@ export class Railway {
       if (mine && train.phase === 'running') this.calls.push(`Next stop: ${stop.name}.`);
       if (mine && train.phase === 'dwell' && this.ride!.left) {
         const metro = train.plan.id.startsWith('metro');
-        // The tunnel is not a place to get off.
-        if (stop.id !== 'tunnel' && (!metro || this.ride!.off)) {
+        // The metro and the West Line call at many places: a rider says where to get off.
+        const through = metro || train.plan.id === 'west';
+        const end = train.plan.id === 'west' && (train.stop === 0 || train.stop === train.plan.stops.length - 1);
+        if (!through || end || this.ride!.off) {
           done = { spot: this.exit(stop.id), name: stop.name };
           this.ride = null;
         }
       } else if (person && !this.ride && train.phase === 'closing') {
-        const exit = stop.id === 'tunnel' ? null : this.exit(stop.id);
-        if (exit && Math.hypot(person.x - exit.x, person.z - exit.z) < 20) this.calls.push('Doors closing.');
+        const exit = this.exit(stop.id);
+        if ( Math.hypot(person.x - exit.x, person.z - exit.z) < 20) this.calls.push('Doors closing.');
       }
     });
     this.draw();
@@ -451,13 +522,20 @@ export class Railway {
         along(train.plan.line, train.s + car.offset * (metro ? 1 : train.dir), at);
         car.group.position.set(at.x, at.y, at.z);
         car.group.rotation.y = at.yaw;
-        car.group.visible = at.x > WEST_TUNNEL + 2 || Math.abs(at.z - TRACKS_Z[0]!) > 1;
+        // The end carriages face outwards, whichever way the train is going.
+        if (car.body) car.body.rotation.y = (car === cars[cars.length - 1]) !== (train.dir === -1) ? Math.PI : 0;
         const slide = train.doors * 0.85;
         for (const door of car.doors) door.position.z = door.userData.shut + Math.sign(door.userData.shut) * slide;
       }
     }
     const crossing = this.sim.crossings.get('road')!;
     for (const arm of this.arms) arm.pivot.rotation.z = arm.up * (1 - crossing.barrier);
+    for (const { material, train: id, signal } of this.signalLamps) {
+      const train = this.sim.trains.find((t) => t.plan.id === id)!;
+      const beyond = (signal.s - train.s) * signal.dir;
+      // Red until it has seen the train that is coming to it.
+      material.color.setHex(train.dir === signal.dir && beyond > 0 && train.cleared?.has(signal) ? 0x2ee05a : 0xff2d20);
+    }
     const flash = Math.floor(this.time * 2) % 2;
     this.crossingLamps.forEach((m, i) => m.color.setHex(crossing.closed && i % 2 === flash ? 0xff2d20 : 0x3a1512));
     for (const made of this.boards) {

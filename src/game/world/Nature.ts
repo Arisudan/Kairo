@@ -8,6 +8,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RUNWAY, TAXIWAY } from '../../data/airportPlan.ts';
+import { HALTS, TRACKS_Z } from '../../data/railPlan.ts';
 import { WEST_PARK_LAND } from './land.ts';
 
 /** Gives a water material moving waves by bending its normals; no extra triangles. */
@@ -112,9 +113,13 @@ export function meadow(time: { value: number }) {
   let i = 0;
   for (const area of areas) {
     for (let n = 0; n < area.count; n++, i++) {
-      const size = 0.6 + random() * 0.8;
+      let size = 0.6 + random() * 0.8;
+      const at = new Vector3(area.minX + random() * (area.maxX - area.minX), 0.16, area.minZ + random() * (area.maxZ - area.minZ));
+      // No grass on the West Line or its platform, where it crosses the park.
+      const platform = HALTS[0]!.platform;
+      if (Math.abs(at.z - TRACKS_Z[0]!) < 3 || (at.x > platform.minX && at.x < platform.maxX && at.z > platform.minZ && at.z < platform.maxZ)) size = 0;
       matrix.compose(
-        new Vector3(area.minX + random() * (area.maxX - area.minX), 0.16, area.minZ + random() * (area.maxZ - area.minZ)),
+        at,
         turn.setFromAxisAngle(up, random() * Math.PI * 2), new Vector3(size, size, size));
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, colour.setHSL(0.24 + random() * 0.07, 0.4, 0.28 + random() * 0.14));

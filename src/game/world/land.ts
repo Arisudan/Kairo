@@ -5,6 +5,7 @@ import { COASTLINE, type ShorePlan, type ShoreSide } from '../../data/worldPlan.
  * everything outside these rectangles and the shore around them is sea.
  */
 import { ISLAND_APRON, ISLAND_STRIP } from '../../data/airportPlan.ts';
+import { HALTS } from '../../data/railPlan.ts';
 
 export type Land = { minX: number; maxX: number; minZ: number; maxZ: number };
 
@@ -45,6 +46,9 @@ export const ISLAND_JETTY: Land = {
   maxZ: 15.2 + ISLAND_OFFSET.z,
 };
 
+/** The West Line's platforms, out in the western sea. */
+export const HALT_LAND: Land[] = HALTS.map((h) => h.platform);
+
 export const MAINLAND: Land[] = [
   CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, AIRPORT_LINK, PORT_LAND, WEST_PARK_LAND, ...HARBOUR_PIERS,
 ];
@@ -70,7 +74,7 @@ export const BRIDGE_CORNERS: Land[] = [
   { minX: BRIDGE[1].minX - CORNER, maxX: BRIDGE[1].minX, minZ: BRIDGE[1].minZ, maxZ: BRIDGE[1].minZ + CORNER },
   { minX: BRIDGE[1].maxX, maxX: BRIDGE[1].maxX + CORNER, minZ: BRIDGE[2].minZ - CORNER, maxZ: BRIDGE[2].minZ },
 ];
-export const ALL_LAND: Land[] = [...MAINLAND, ...ISLAND, ...BRIDGE, ...BRIDGE_CORNERS];
+export const ALL_LAND: Land[] = [...MAINLAND, ...ISLAND, ...BRIDGE, ...BRIDGE_CORNERS, ...HALT_LAND];
 
 /** A stretch of irregular coast: the straight edge it grows from and its profile. */
 export type Shore = ShorePlan & { base: number };
@@ -133,6 +137,15 @@ export const WORLD_BOUNDS: Land = {
   minZ: Math.min(...[...ALL_LAND, ...SHORE_SLABS].map((l) => l.minZ)),
   maxZ: Math.max(...[...ALL_LAND, ...SHORE_SLABS].map((l) => l.maxZ)),
 };
+
+/** The bounds of the town and airport, without the far halts: where the townspeople live. */
+export const TOWN_BOUNDS: Land = (() => {
+  const parts = [...ALL_LAND.filter((a) => !HALT_LAND.includes(a)), ...SHORE_SLABS];
+  return {
+    minX: Math.min(...parts.map((a) => a.minX)), maxX: Math.max(...parts.map((a) => a.maxX)),
+    minZ: Math.min(...parts.map((a) => a.minZ)), maxZ: Math.max(...parts.map((a) => a.maxZ)),
+  };
+})();
 
 const covered = (x: number, z: number): boolean => {
   for (const l of ALL_LAND) {

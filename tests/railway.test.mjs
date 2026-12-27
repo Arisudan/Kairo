@@ -89,7 +89,7 @@ test('road traffic never meets a train on the level crossing', () => {
   let crossed = 0;
   let passes = 0;
   let there = false;
-  run(sim, 1200, { fouled: () => traffic.cars.some((c) => fouls(c.position.x, c.position.z, VEHICLES[c.kind].halfExtents[2])) }, (t) => {
+  run(sim, 2400, { fouled: () => traffic.cars.some((c) => fouls(c.position.x, c.position.z, VEHICLES[c.kind].halfExtents[2])) }, (t) => {
     traffic.crossingClosed = sim.crossings.get('road').closed;
     traffic.update(0.05, phys, far);
     crossed += traffic.cars.filter((c) => fouls(c.position.x, c.position.z, 0)).length;

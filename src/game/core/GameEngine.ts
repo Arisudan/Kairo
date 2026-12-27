@@ -116,7 +116,7 @@ function createWaterTexture(): CanvasTexture {
   const tex = new CanvasTexture(c);
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
-  tex.repeat.set(294, 294);
+  tex.repeat.set(490, 490);
   tex.colorSpace = SRGBColorSpace;
   return tex;
 }
@@ -209,7 +209,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(deliveryBeacon.group);
 
   // Water plane
-  const waterGeo = new PlaneGeometry(3600, 3600);
+  const waterGeo = new PlaneGeometry(6000, 6000);
   const waterTex = createWaterTexture();
   const waterMat = new MeshStandardMaterial({ map: waterTex, roughness: 0.24, metalness: 0.06 });
   const waterMesh = new Mesh(waterGeo, waterMat);
@@ -394,6 +394,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(signalLights.group);
   scene.add(scenery.group);
   void airfield.load(loader, cleanBase);
+  void railway.load(loader, cleanBase);
   charCtrl.vehicleBoxes = () => [...(trafficPaused ? [] : trafficMgr.boxes()), ...railway.boxes()];
   scene.add(charCtrl.group);
   scene.add(npcMgr.group);

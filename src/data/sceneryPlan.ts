@@ -7,7 +7,7 @@ const line = (from: number, to: number, step: number, z: number): Spot[] =>
 const westPark = (rows: number[], offset: number): Spot[] => rows.flatMap((z) => line(-216 + offset, -126, 27, z));
 
 export const TREES: Record<'TreeBroad' | 'TreePine' | 'TreePlane', Spot[]> = {
-  TreeBroad: [...westPark([-112, -64], 0), ...line(-285, -185, 20, -591), [-108, -6], [-101, 16], [-61, 15], [-54, -3], [382, -594], [400, -608]],
+  TreeBroad: [...westPark([-124, -64], 0), ...line(-285, -185, 20, -591), [-108, -6], [-101, 16], [-61, 15], [-54, -3], [382, -594], [400, -608]],
   TreePine: [...westPark([-90, -24], 9), ...line(-278, -188, 18, -615), [362, -598], [374, -614], [392, -591], [-224, -122], [-222, -20]],
   TreePlane: [...westPark([-58], 18), [-108, 7], [-53, 8], [366, -590], [-118, -122], [-118, -20]],
 };
