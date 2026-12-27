@@ -74,6 +74,19 @@ is for the whole scene and varies between runs, so it cannot audit the bay.
 `node scripts/qa_airport_bay.mjs` against `npm run preview` of a clean build. Seven walks in a real
 browser; the output is in [`qa-walk.log`](qa-walk.log). CI does not run this script on this branch.
 
+## Start-up
+
+Smoke test cold first playable, p75, one run each, alternating on one machine:
+
+| Run | `main` | This branch |
+| --- | --- | --- |
+| 1 | 5,838 ms | 6,198 ms |
+| 2 | 6,174 ms | 5,117 ms |
+| 3 | 5,143 ms | not finished |
+
+An earlier pair was 5,026 ms and 5,333 ms. The same build varies by about 1,000 ms between runs, so
+these cannot confirm or rule out the 5 % limit. No asset is added to the download.
+
 ## Not measured
 
 - **Real-device p95 frame time.**
