@@ -48,7 +48,7 @@ The passenger ferry (`public/models/vehicles/ferry.glb`) is original KAIRO work 
 - **@dimforge/rapier3d-compat** (https://github.com/dimforge/rapier.js) — **Apache-2.0 License**. Used for real-time WASM rigid-body physics, character collision capsules, ground/slope raycasting, and articulated 11-body ragdoll simulation.
 - **Three.js** (https://github.com/mrdoob/three.js) — **MIT License**. Used for WebGL rendering, `GLTFLoader`, `AnimationMixer`, and `SkeletonUtils`.
 
-The outer districts (`src/game/world/Districts.ts`) add no third-party assets.
+The outer districts (`src/game/world/Districts.ts`) add no third-party assets. The same applies to the gate C terminal bay and its run-time textures (`src/game/transport/TerminalBay.ts`).
 
 ## Title menu backgrounds
 
