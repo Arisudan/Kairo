@@ -128,6 +128,8 @@ function carriage(body: number, length: number, offset: number): Car {
 
 type Ride = { train: Train; off: boolean; left: boolean };
 
+import { CabDrive } from './CabDrive.ts';
+
 export class Railway {
   readonly group = new Group();
   readonly sim = new RailSim(RAIL_PLANS);
@@ -273,13 +275,51 @@ export class Railway {
     }
   }
 
+  /** Set while the player drives. */
+  cab: CabDrive | null = null;
+  private cabAt = '';
+
   get riding() {
-    return this.ride !== null;
+    return this.ride !== null || this.cab !== null;
+  }
+
+  /** The long train the player could take the controls of at this station. */
+  drivable(station: string | null): Train | null {
+    if (!station || this.riding) return null;
+    const service = this.service(station);
+    return service?.open && !service.train.plan.id.startsWith('metro') ? service.train : null;
+  }
+
+  takeControls(station: string | null): boolean {
+    const train = this.drivable(station);
+    if (!train) return false;
+    this.cab = new CabDrive(this.sim, train);
+    this.cabAt = station!;
+    return true;
+  }
+
+  /** Steps down from the cab; returns where to put the driver, or null if not at a station. */
+  leaveControls(): Spot | null {
+    const { cab } = this;
+    if (!cab?.canLeave) return null;
+    const stop = cab.train.plan.stops[cab.train.stop]!;
+    if (stop.id === 'tunnel') return null;
+    cab.leave();
+    this.cab = null;
+    return this.exit(stop.id);
+  }
+
+  /** The driver's eye, just ahead of the leading end. */
+  get driverEye() {
+    if (!this.cab) return null;
+    const { train } = this.cab;
+    const at = along(train.plan.line, train.s + (train.plan.length / 2 + 0.3) * train.dir, this.at);
+    return { x: at.x, y: at.y + 2.7, z: at.z, yaw: train.dir === 1 ? at.yaw : at.yaw + Math.PI };
   }
 
   /** Where the rider sits. */
   get seat() {
-    const train = this.ride!.train;
+    const train = this.cab?.train ?? this.ride!.train;
     const at = along(train.plan.line, train.s, this.at);
     return { x: at.x, y: at.y + 2.2, z: at.z, yaw: train.dir === 1 ? at.yaw : at.yaw + Math.PI };
   }
@@ -287,6 +327,7 @@ export class Railway {
   /** What to tell a rider. */
   get ridePrompt() {
     if (!this.ride) return '';
+    // (A driver has the desk instead.)
     const { train, off } = this.ride;
     const standing = train.phase === 'running' ? train.stop : this.sim.upNext(train);
     const next = train.plan.stops[standing]!.name;
@@ -320,7 +361,7 @@ export class Railway {
   /** Boards the train standing at `station`. */
   enter(station: string) {
     const service = this.service(station);
-    if (this.ride || !service?.open) return false;
+    if (this.riding || !service?.open) return false;
     this.ride = { train: service.train, off: false, left: false };
     this.sim.hurry(service.train);
     this.calls.push(`Welcome aboard the ${service.train.plan.name}.`);
@@ -345,6 +386,7 @@ export class Railway {
 
   /** Where a rider would be put down if the game closed now. */
   get safeSpot() {
+    if (this.cab) return this.exit(this.cabAt);
     if (!this.ride) return null;
     const { stops } = this.ride.train.plan;
     return this.exit(stops[0]!.id);
@@ -374,7 +416,7 @@ export class Railway {
   update(dt: number, person: Spot | null, vehicles: readonly TrafficCar[]): { spot: Spot; name: string } | null {
     this.time += dt;
     this.sim.step(dt, {
-      person: this.ride ? null : person,
+      person: this.riding ? null : person,
       fouled: () => vehicles.some((v) => fouls(v.position.x, v.position.z, VEHICLES[v.kind].halfExtents[2])),
     });
     let done: { spot: Spot; name: string } | null = null;

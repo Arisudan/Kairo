@@ -72,6 +72,7 @@ import { Airfield, airSpotAt } from '../transport/Airfield';
 import { Railway } from '../transport/Railway';
 import { Crowd } from '../crowd/Crowd';
 import { addWaves, meadow, skyDome } from '../world/Nature';
+import { CabHUD } from '../ui/CabHUD';
 import { AirsideWatch } from '../transport/airside';
 import { buildCrowdGrid } from '../crowd/grid';
 import { Scenery } from '../world/Scenery';
@@ -144,6 +145,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const transport = new TransportManager();
   const rides = new RideManager();
   const railway = new Railway();
+  const cabHud = new CabHUD();
   const crowd = new Crowd();
   const airside = new AirsideWatch();
   const aboard = () => rides.active || airfield.flying || railway.riding;
@@ -480,8 +482,32 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (entryOverlay && !entryOverlay.hidden && !entryOverlay.classList.contains('is-exiting')) return;
     if (!document.documentElement.classList.contains('world-on')) return; // reading the plain page
     if (worldMap.isOpen) return; // the map has the keyboard
+    // In a train's cab the keys work the desk.
+    if (railway.cab) {
+      const cab = railway.cab;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') cab.power(1);
+      else if (e.code === 'KeyS' || e.code === 'ArrowDown') cab.power(-1);
+      else if (e.code === 'Space') cab.brakeHard();
+      else if (e.code === 'KeyT') cab.doors();
+      else if (e.code === 'KeyQ') cab.acknowledge();
+      else if (e.code === 'KeyC') camMgr.cabOutside = !camMgr.cabOutside;
+      else if (e.code === 'KeyG') {
+        const spot = railway.leaveControls();
+        if (spot) charCtrl.alight(new Vector3(spot.x, 0.16, spot.z));
+        else bus.emit('toast', { message: 'Stop at a station and open the doors first.' });
+      }
+      return;
+    }
     keys.add(e.code);
     if (e.repeat) return;
+    if (e.code === 'KeyG' && !vehicleCtrl.isDriving && !aboard() && railway.takeControls(railway.stationAt(charCtrl.position))) {
+      if (camMgr.currentMode !== 'adventure') setMode('adventure');
+      camMgr.cabOutside = false;
+      keys.clear();
+      return;
+    }
     if (e.code === 'Escape') {
       closeCard();
       toggleWorkMenu(false);
@@ -1445,6 +1471,16 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     trafficMgr.crossingClosed = railway.sim.crossings.get('road')!.closed;
     const railCall = railway.announcement();
     if (railCall) bus.emit('toast', { message: railCall });
+    const cabCall = railway.cab?.message();
+    if (cabCall) bus.emit('toast', { message: cabCall });
+    // A good stop is paid for.
+    const leg = railway.cab?.finished();
+    if (leg && leg.score > 0) {
+      const currency = save.data.currency + Math.round(leg.score / 4);
+      if (save.commit({ currency })) bus.emit('economy:changed', { currency, reputation: save.data.reputation });
+    }
+    cabHud.update(railway.cab);
+    camMgr.cab = railway.driverEye;
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
@@ -1638,7 +1674,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         ? trafficMgr.getNearestAvailable(charCtrl.position, 4.5)
         : null;
       if (railway.riding) {
-        promptEl.textContent = railway.ridePrompt;
+        promptEl.textContent = railway.cab ? '' : railway.ridePrompt;
         promptEl.classList.add('on');
       } else if (airfield.flying) {
         promptEl.textContent = `Flight to ${getIslandConfig(airfield.destination!).name} — Press E to skip`;
@@ -1671,7 +1707,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         promptEl.classList.add('on');
       } else if (railway.stationAt(charCtrl.position) && !card?.classList.contains('on')) {
         const service = railway.service(railway.stationAt(charCtrl.position)!)!;
-        promptEl.textContent = service.open ? `Press E — Board the ${service.train.plan.name}` : service.seconds < 5 ? `${service.train.plan.name} arriving` : `${service.train.plan.name} in ${Math.ceil(service.seconds / 10) * 10} s`;
+        promptEl.textContent = service.open ? `Press E — Board the ${service.train.plan.name}${railway.drivable(railway.stationAt(charCtrl.position)) ? ' · G to drive it' : ''}` : service.seconds < 5 ? `${service.train.plan.name} arriving` : `${service.train.plan.name} in ${Math.ceil(service.seconds / 10) * 10} s`;
         promptEl.classList.add('on');
       } else if (ferry?.to && !card?.classList.contains('on')) {
         promptEl.textContent = `Press E — Ferry to ${getIslandConfig(ferry.to).name}`;
@@ -1750,6 +1786,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get flightBoard() { return airfield.listings(); },
         get crews() { return { emergency: airfield.dispatch.emergency, ...structuredClone(airfield.dispatch.poses) }; },
         get signals() { return JUNCTIONS.map((j, i) => ({ id: j.id, state: [...signals.state.subarray(i * 4, i * 4 + 4)] })); },
+        get cab() { const c = railway.cab; return c && { speed: c.train.speed, notch: c.notch, distance: c.distance, doors: c.train.doors, limit: c.limit }; },
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },
         get crowd() { return { count: crowd.count, rigged: crowd.rigged }; },
         get passengerFlight() { return airfield.ride && { ...airfield.ride }; },

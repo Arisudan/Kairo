@@ -111,6 +111,11 @@ export class CameraManager {
   lookBehind = false;
   /** The car's speed forwards while the player drives it, else 0. */
   drivingSpeed = 0;
+  /** The driver's eye in a train's cab, or null. */
+  cab: { x: number; y: number; z: number; yaw: number } | null = null;
+  /** Watching the train from outside instead. */
+  cabOutside = false;
+  private cabLook = { yaw: 0, pitch: 0.05 };
   /** Vehicles near the player, which block the view as walls do. */
   vehicles: Box[] = [];
 
@@ -257,6 +262,11 @@ export class CameraManager {
 
   orbitThirdPerson(dx: number, dy: number) {
     this.idle = 0;
+    if (this.cab && !this.cabOutside) {
+      this.cabLook.yaw = clamp(this.cabLook.yaw - dx * 0.004, -2, 2);
+      this.cabLook.pitch = clamp(this.cabLook.pitch + dy * 0.003, -0.5, 0.7);
+      return;
+    }
     this.tpYaw -= dx * 0.0065;
     if (this.vehicle && this.rideView !== 'outside') {
       this.ridePitch = clamp(this.ridePitch + dy * 0.004, -1.2, 1.2);
@@ -314,6 +324,18 @@ export class CameraManager {
       return this.isoTarget;
     }
 
+    if (this.cab && !this.cabOutside) {
+      const heading = this.cab.yaw + this.cabLook.yaw;
+      const level = Math.cos(this.cabLook.pitch);
+      this.tpLookAt.set(this.cab.x, this.cab.y, this.cab.z);
+      this.persp.position.copy(this.tpLookAt);
+      this.persp.lookAt(this.cab.x + Math.sin(heading) * level, this.cab.y - Math.sin(this.cabLook.pitch), this.cab.z + Math.cos(heading) * level);
+      if (this.persp.fov !== FIRST_PERSON_FOV) {
+        this.persp.fov = FIRST_PERSON_FOV;
+        this.persp.updateProjectionMatrix();
+      }
+      return this.tpLookAt;
+    }
     const atEyes = this.isAtEyes(thirdPersonOnly);
     const view = this.rideView;
     this.follow(dt, playerPos);
