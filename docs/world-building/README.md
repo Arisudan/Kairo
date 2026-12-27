@@ -10,6 +10,7 @@ This folder contains the creative direction, standalone asset prompts and Blende
 - [Environment and infrastructure prompts](ENVIRONMENT_INFRASTRUCTURE_PROMPTS.md) — roads, sidewalks, street furniture, vegetation, terrain, harbour assets, transport infrastructure and interiors.
 - [Blender asset production standard](BLENDER_ASSET_PRODUCTION_STANDARD.md) — scale audit, collection/naming conventions, PBR, collision, LOD, export and QA.
 - [Asset production tracker](ASSET_PRODUCTION_TRACKER.md) — first production sample set and asset status.
+- [Sketchfab reference audit](SKETCHFAB_REFERENCE_AUDIT.md) — the supplied candidate links and individual licence-verification requirements.
 
 ## How to use
 
