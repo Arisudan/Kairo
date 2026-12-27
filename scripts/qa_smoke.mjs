@@ -204,9 +204,9 @@ try {
   });
   // Adventure Mode takes hold of the mouse, which would send every later click to the button that
   // did it. A player presses Esc; no page here is allowed to take the mouse at all.
-  const open = browser.newContext.bind(browser);
+  const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
-    const made = await open(options);
+    const made = await newContext(options);
     await made.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });
     return made;
   };
