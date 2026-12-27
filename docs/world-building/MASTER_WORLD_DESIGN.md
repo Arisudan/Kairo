@@ -34,7 +34,7 @@ Verified from current main-branch source during preparation:
 - The existing visual specification contains useful facade/material guidance but is legacy portfolio/isometric documentation and has a scale ambiguity. Do not blindly apply its camera, scale or portfolio framing to the open world.
 - The district architecture kit creates six original exterior-only buildings. Its documented output has no textures, no interiors, no collision and no runtime integration. Treat it as a seed kit, not a finished AAA asset pack.
 - The draft large-island blockout and coastal street kit are not automatically approved runtime truth. The large-island proposal reports an overlap risk at its planned scale factor, roads crossing lake/airfield/harbour and missing junction/collision work. Do not build against proposed island coordinates until reviewed and accepted.
-- Claude owns a separate startup-performance task in PR #150. This branch must not edit its files or interfere with that task.
+- Load-time scale factors are set in `src/game/world/scale.ts`, where one Three.js unit is one metre. `CITY_MODEL_SCALE = 3`: the city GLBs and the code-built island are authored at diorama size and enlarged once when they load. Character and vehicle models have their own per-model factors in the same file. The north quarter kit (`district_architecture.glb`) is placed without a load-time factor.
 
 ### Mandatory pre-production scale audit
 
@@ -47,7 +47,7 @@ Before producing replacement geometry, reconcile:
 5. Whether any legacy miniature/isometric asset is intentionally scaled at runtime.
 6. Whether the proposed island blockout uses the same coordinate contract.
 
-**Canonical authoring target:** 1 Blender unit = 1 metre, Blender Z-up, GLB/glTF Y-up after exporter conversion, north = negative game Z. This is the target for new full-scale assets, subject to confirming actual loader scaling. Never silently add a global scale multiplier.
+**Canonical authoring target:** 1 Blender unit = 1 metre, Blender Z-up, GLB/glTF Y-up after exporter conversion, north = negative game Z. This is the target for new full-scale assets. An asset that goes through a loading path with a factor (see section 2) must allow for it: a metre-scale model loaded as a city GLB would appear three times too large. Confirm the loading path of each new asset and audit its measured bounds; `tests/scale-bounds.test.mjs` lists the targets still missed. Never silently add a global scale multiplier.
 
 Suggested reference dimensions (validate against real references and runtime):
 - Human adult: 1.65–1.85 m.
@@ -221,6 +221,5 @@ Do not write vague phrases such as "make it ultra realistic" as a substitute for
 - Keep a complete asset register with creator, URL, licence, date checked, attribution text and modifications.
 - No external asset may enter a release build until its licence is verified.
 - Do not replace working runtime systems with untested art.
-- Do not alter Claude's active performance branch or PR #150.
 - Work on feature branches; never push directly to main, force-push or rewrite history.
 - Be explicit about what has been designed, modelled, exported, integrated and browser-tested. These are separate completion states.

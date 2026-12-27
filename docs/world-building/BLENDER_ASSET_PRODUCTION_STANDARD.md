@@ -15,6 +15,8 @@ The repository contains legacy visual documentation describing a miniature/isome
 - Airport-plan runway, terminal and stand dimensions.
 - Blender scene unit settings and GLB exporter axis settings.
 
+The load-time factors are already defined in `src/game/world/scale.ts` (`CITY_MODEL_SCALE = 3` for city GLBs and the code-built island, plus per-model character and vehicle factors); start from those and measure the resulting bounds.
+
 The audit must answer whether new assets are authored at 1 BU = 1 m and loaded at scale 1, or whether a documented asset family has a scale conversion. Do not combine miniaturized portfolio assets with full-scale open-world assets without an explicit conversion.
 
 ## 2. Blender scene structure
