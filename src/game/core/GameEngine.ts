@@ -131,6 +131,70 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (Object.keys(chosen).length) save.update(chosen);
     localStorage.removeItem(SETTINGS_STORAGE_KEY);
   } catch { /* Settings are optional; the saved ones stay. */ }
+
+  // Ask for everything first play needs before building the world, which holds the main thread
+  // for a while: the downloads run meanwhile. CharacterController can move with
+  // NavigationManager until Rapier becomes available and is attached below.
+  const island = getIslandConfig(save.data.islandId);
+  const loader = new GLTFLoader();
+  const cleanBase = baseUrl.replace(/\/$/, '');
+  const bootSpan = document.querySelector('#world-boot span');
+  const setBootPhase = (phase: string) => {
+    if (bootSpan) bootSpan.textContent = phase;
+    document.dispatchEvent(new CustomEvent('kairo:loading', { detail: { phase } }));
+  };
+  const markerAnchors: MarkerAnchor[] = [];
+  const urlParams = new URLSearchParams(location.search);
+  const requestedNpcs = Math.max(1, Math.min(75, Number(urlParams.get('npcs') || (coarse ? 5 : 8))));
+  // A profile avatar is an identity choice; update only that field in the existing game save.
+  try {
+    const profile = JSON.parse(localStorage.getItem('kairo_profile_v1') || 'null');
+    if (profile?.gender === 'male' || profile?.gender === 'female') {
+      if (profile.gender !== save.data.character) save.update({ character: profile.gender });
+    }
+  } catch { /* A malformed local profile must never block loading the game save. */ }
+  const charCtrl = new CharacterController(baseUrl);
+  setBootPhase('Preparing your explorer…');
+  const characterReady = charCtrl.init(save.data.character, save.data.position, save.data.yaw, save.data.partnerPosition, save.data.partnerYaw);
+  characterReady.catch(() => {}); // handled where it is awaited, below
+
+  setBootPhase('Loading the coastal township…');
+  // The north quarter's kit downloads beside the city, not after it.
+  const kitLoad = loader.loadAsync(cleanBase + '/models/district_architecture.glb');
+  kitLoad.catch(() => {}); // handled where it is awaited, below
+  const islandLoads = island.models.map(async (file, i) => {
+    setBootPhase('Loading ' + file.replace('.glb', '') + ' (' + (i + 1) + '/' + island.models.length + ')…');
+    const gltf = await loader.loadAsync(cleanBase + '/models/' + file, (progress) => {
+      if (!progress.lengthComputable || progress.total <= 0) return;
+      document.dispatchEvent(new CustomEvent('kairo:progress', {
+        detail: {
+          file,
+          loaded: progress.loaded,
+          total: progress.total,
+          percent: progress.loaded / progress.total,
+        },
+      }));
+    });
+    const root = gltf.scene;
+    root.scale.setScalar(CITY_MODEL_SCALE);
+    root.position.y = worldY(0);
+    root.updateMatrixWorld(true);
+    root.traverse((obj) => {
+      if (obj instanceof Mesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+      if (obj.name.startsWith('MARKER_')) {
+        const pinId = obj.name.slice('MARKER_'.length);
+        const pos = new Vector3();
+        obj.getWorldPosition(pos);
+        markerAnchors.push({ pinId, position: pos });
+      }
+    });
+    return root;
+  });
+  for (const load of islandLoads) load.catch(() => {}); // handled where they are awaited, below
+
   const bus = new EventBus();
   const clock = new GameClock(save.data.timeOfDay);
   const gameState = new GameState(save, bus);
@@ -158,7 +222,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const nav = new NavigationManager();
   const physWorld = new PhysicsWorld();
   const camMgr = new CameraManager();
-  const charCtrl = new CharacterController(baseUrl);
   const npcMgr = new NPCManager();
   const trafficMgr = new TrafficManager();
   const vehicleCtrl = new VehicleController(bus);
@@ -229,66 +292,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(destRing);
   let ringAlpha = 0;
 
-  // Load current island GLBs in parallel while Rapier prepares its WASM runtime.
-  const island = getIslandConfig(save.data.islandId);
-  const loader = new GLTFLoader();
-  const cleanBase = baseUrl.replace(/\/$/, '');
-  const bootSpan = document.querySelector('#world-boot span');
-  const setBootPhase = (phase: string) => {
-    if (bootSpan) bootSpan.textContent = phase;
-    document.dispatchEvent(new CustomEvent('kairo:loading', { detail: { phase } }));
-  };
   const loadedRoots: Group[] = [];
-  const markerAnchors: MarkerAnchor[] = [];
-  // Start all first-playable downloads together. CharacterController can move with
-  // NavigationManager until Rapier becomes available and is attached below.
-  const urlParams = new URLSearchParams(location.search);
-  const requestedNpcs = Math.max(1, Math.min(75, Number(urlParams.get('npcs') || (coarse ? 5 : 8))));
-  // A profile avatar is an identity choice; update only that field in the existing game save.
-  try {
-    const profile = JSON.parse(localStorage.getItem('kairo_profile_v1') || 'null');
-    if (profile?.gender === 'male' || profile?.gender === 'female') {
-      if (profile.gender !== save.data.character) save.update({ character: profile.gender });
-    }
-  } catch { /* A malformed local profile must never block loading the game save. */ }
-  setBootPhase('Preparing your explorer…');
-  const characterReady = charCtrl.init(save.data.character, save.data.position, save.data.yaw, save.data.partnerPosition, save.data.partnerYaw);
-
-  setBootPhase('Loading the coastal township…');
-  // The north quarter's kit downloads beside the city, not after it.
-  const kitLoad = loader.loadAsync(cleanBase + '/models/district_architecture.glb');
-  kitLoad.catch(() => {}); // handled where it is awaited, below
-  const islandRoots = await Promise.all(island.models.map(async (file, i) => {
-    setBootPhase('Loading ' + file.replace('.glb', '') + ' (' + (i + 1) + '/' + island.models.length + ')…');
-    const gltf = await loader.loadAsync(cleanBase + '/models/' + file, (progress) => {
-      if (!progress.lengthComputable || progress.total <= 0) return;
-      document.dispatchEvent(new CustomEvent('kairo:progress', {
-        detail: {
-          file,
-          loaded: progress.loaded,
-          total: progress.total,
-          percent: progress.loaded / progress.total,
-        },
-      }));
-    });
-    const root = gltf.scene;
-    root.scale.setScalar(CITY_MODEL_SCALE);
-    root.position.y = worldY(0);
-    root.updateMatrixWorld(true);
-    root.traverse((obj) => {
-      if (obj instanceof Mesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-      }
-      if (obj.name.startsWith('MARKER_')) {
-        const pinId = obj.name.slice('MARKER_'.length);
-        const pos = new Vector3();
-        obj.getWorldPosition(pos);
-        markerAnchors.push({ pinId, position: pos });
-      }
-    });
-    return root;
-  }));
+  const islandRoots = await Promise.all(islandLoads);
   for (const root of islandRoots) {
     scene.add(root);
     loadedRoots.push(root);
