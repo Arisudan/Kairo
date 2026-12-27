@@ -1,15 +1,17 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BAGGAGE, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import { CARGO_RUNS } from '../../data/deliveryRuns.ts';
 import { AirportDressing } from './AirportDressing.ts';
+import { Dispatch } from './Dispatch.ts';
 import { AirportOps, FLIGHT_LEGS, Runway, TO_ISLAND, TO_MAINLAND, type FlightState } from './AirportOps.ts';
 
 const GROUND = 0.17;
 type IslandId = 'main_city' | 'contributor_island';
 
 /** Where the player presses E: the desk and gate in the terminal, and beside the plane on the island. */
-export type AirSpot = 'check-in' | 'gate' | 'island' | 'baggage';
-export const AIR_SPOTS: Record<AirSpot, { x: number; z: number }> = { 'check-in': CHECK_IN, gate: GATE, island: ISLAND_BOARD, baggage: BAGGAGE };
+export type AirSpot = 'check-in' | 'gate' | 'island' | 'baggage' | 'cargo';
+export const AIR_SPOTS: Record<AirSpot, { x: number; z: number }> = { 'check-in': CHECK_IN, gate: GATE, island: ISLAND_BOARD, baggage: BAGGAGE, cargo: CARGO_DESK };
 
 /** What the loudspeakers say as each part of a flight begins. */
 const CALLS: Partial<Record<FlightState['phase'], (to: string) => string>> = {
@@ -43,6 +45,11 @@ export class Airfield {
   /** A checked bag is on the carousel. */
   bagWaiting = false;
   private bagAboard = false;
+  /** A load of air freight is at the cargo desk. */
+  freightWaiting = true;
+  private arrivals = 0;
+  private parkedAtGate = true;
+  readonly dispatch = new Dispatch();
   private readonly dressing = new AirportDressing();
   private called = '';
   private readonly calls: string[] = [];
@@ -76,6 +83,11 @@ export class Airfield {
 
   get flying() {
     return this.trip !== null;
+  }
+
+  /** The load the cargo desk has, or had last. */
+  get freight() {
+    return CARGO_RUNS[this.arrivals % CARGO_RUNS.length]!;
   }
 
   get destination(): IslandId | null {
@@ -130,7 +142,7 @@ export class Airfield {
     for (const plane of [this.parked, this.flyer, this.service]) plane.add(model.clone(true));
   }
 
-  update(dt: number, person: { x: number; z: number }) {
+  update(dt: number, person: { x: number; z: number }, intruder: { x: number; z: number } | null = null) {
     this.roof.visible = !(person.x > TERMINAL.minX - 1 && person.x < TERMINAL.maxX + 1 &&
       person.z > TERMINAL.minZ - 1 && person.z < TERMINAL.maxZ + 1);
     this.ride = this.trip?.ops.update(dt) ?? null;
@@ -138,6 +150,18 @@ export class Airfield {
     // The scheduled aircraft gives way to the island service, or to the player on foot.
     this.flight = this.ops.update(dt, this.ride ?? person);
     pose(this.flyer, this.flight);
+    const atGate = this.flight.atGate !== null;
+    if (atGate && !this.parkedAtGate) {
+      this.arrivals++;
+      this.freightWaiting = true;
+    }
+    this.parkedAtGate = atGate;
+    this.dispatch.update(dt, this.flight, intruder);
+    // Nothing else moves while the crews are round an aircraft.
+    if (this.dispatch.emergency && atGate) this.runway.claim(this.dispatch);
+    else this.runway.release(this.dispatch);
+    const radio = this.dispatch.announcement();
+    if (radio) this.calls.push(radio);
     const holding = this.ride?.queued && this.ride.phase === 'pushback';
     const call = this.ride && this.trip
       ? holding ? () => 'Holding at the gate for other traffic.' : CALLS[this.ride.phase]
@@ -148,6 +172,8 @@ export class Airfield {
       if (call) this.calls.push(call(this.trip!.to === 'main_city' ? 'KAIRO Airport' : 'Contributor Island'));
     }
     this.dressing.update(dt, this.flight, this.ride, this.destination, this.bagWaiting);
+    this.dressing.showCrews(this.dispatch.poses, this.dispatch.emergency);
+    this.dressing.showFreight(this.freightWaiting);
   }
 }
 

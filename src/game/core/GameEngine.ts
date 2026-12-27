@@ -1147,6 +1147,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (spot === 'check-in') {
         airfield.checkedIn = true;
         bus.emit('toast', { message: 'Checked in and bag dropped. Flight KA 101: go through security to gate C.' });
+      } else if (spot === 'cargo') {
+        if (!airfield.freightWaiting) bus.emit('toast', { message: 'No freight yet. It comes in with the next flight.' });
+        else if (deliveries.start(airfield.freight.id).ok) airfield.freightWaiting = false;
       } else if (spot === 'baggage') {
         if (!airfield.bagWaiting) bus.emit('toast', { message: 'No bags on the carousel.' });
         else {
@@ -1411,7 +1414,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
-    airfield.update(dt, charCtrl.position);
+    airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null);
     const flight = airfield.ride;
     const call = airfield.announcement();
     if (call) bus.emit('toast', { message: call });
@@ -1604,7 +1607,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         promptEl.classList.add('on');
       } else if (airSpotAt(charCtrl.position) && !card?.classList.contains('on')) {
         const spot = airSpotAt(charCtrl.position);
-        promptEl.textContent = spot === 'baggage' ? (airfield.bagWaiting ? 'Press E — Collect your bag' : 'Baggage claim')
+        promptEl.textContent = spot === 'cargo'
+          ? (deliveries.active ? 'Air cargo: finish your current delivery first'
+            : airfield.freightWaiting ? `Press E — Take ${airfield.freight.title.toLowerCase()} to ${airfield.freight.place} (+${airfield.freight.coins})`
+            : 'Air cargo: waiting for the next flight')
+          : spot === 'baggage' ? (airfield.bagWaiting ? 'Press E — Collect your bag' : 'Baggage claim')
           : spot === 'check-in' ? (airfield.checkedIn ? 'Checked in — boarding at gate C' : 'Press E — Check in')
           : spot === 'island' ? 'Press E — Board the flight to KAIRO Central'
           : airfield.checkedIn ? 'Press E — Board the flight to Contributor Island' : 'Gate C — check in at the desk first';
@@ -1687,6 +1694,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get character() { return charCtrl.gender; },
         get isDriving() { return vehicleCtrl.isDriving; },
         get flight() { return airfield.flight && { ...airfield.flight }; },
+        get crews() { return { emergency: airfield.dispatch.emergency, ...structuredClone(airfield.dispatch.poses) }; },
         get signals() { return JUNCTIONS.map((j, i) => ({ id: j.id, state: [...signals.state.subarray(i * 4, i * 4 + 4)] })); },
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },
         get crowd() { return { count: crowd.count }; },

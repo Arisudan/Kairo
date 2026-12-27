@@ -31,3 +31,9 @@ export const ISLAND_BOARD = { x: 383, z: 76 };
 /** The baggage carousel in the arrivals corner, and where a passenger takes their bag off it. */
 export const CAROUSEL = { x: -23, z: -160 };
 export const BAGGAGE = { x: -18, z: -160 };
+
+/** The crew station on the apron, and where fire and ambulance wait for an aircraft in trouble. */
+export const CREW_BASE = { x: 112, z: -212 };
+export const CREW_STAGE = { x: -34, z: -244 };
+/** Air freight is collected here, on the landside forecourt. */
+export const CARGO_DESK = { x: 48, z: -146 };

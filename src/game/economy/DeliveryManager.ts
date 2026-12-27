@@ -30,7 +30,7 @@ export class DeliveryManager {
     if (planks < run.planks) return this.fail(`Blocked: need ${run.planks} planks (have ${planks})`);
     if (!this.trade({ delivery: run.id }, -run.planks, 0, 0)) return this.unsaved();
     this.refused = false;
-    this.bus.emit('toast', { message: `Loaded ${run.planks} planks for ${run.place}` });
+    this.bus.emit('toast', { message: `Loaded ${run.planks ? `${run.planks} planks` : run.title.toLowerCase()} for ${run.place}` });
     return { ok: true };
   }
 
@@ -38,7 +38,7 @@ export class DeliveryManager {
     const run = this.active;
     if (!run) return this.fail('Blocked: no delivery to cancel');
     if (!this.trade({ delivery: null }, run.planks, 0, 0)) return this.unsaved();
-    this.bus.emit('toast', { message: `Delivery cancelled: ${run.planks} planks returned` });
+    this.bus.emit('toast', { message: run.planks ? `Delivery cancelled: ${run.planks} planks returned` : 'Freight handed back to the airport' });
     return { ok: true };
   }
 

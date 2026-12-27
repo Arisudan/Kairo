@@ -20,5 +20,15 @@ export const DELIVERY_RUNS: readonly DeliveryRun[] = [
   { id: 'run_island', title: 'Island homes', place: 'Island end of the bridge', x: 366, z: 90.3, planks: 4, coins: 280, rep: 22 },
 ];
 
+/**
+ * Air freight taken at the airport cargo desk. It costs no planks: each flight brings one load,
+ * which is what limits it.
+ */
+export const CARGO_RUNS: readonly DeliveryRun[] = [
+  { id: 'cargo_port', title: 'Air freight', place: 'Port turning yard', x: 108.5, z: -44.6, planks: 0, coins: 60, rep: 6 },
+  { id: 'cargo_hospital', title: 'Medical supplies', place: 'Hospital road', x: -37, z: -68, planks: 0, coins: 70, rep: 9 },
+  { id: 'cargo_island', title: 'Island mail', place: 'Island end of the bridge', x: 366, z: 90.3, planks: 0, coins: 180, rep: 14 },
+];
+
 export const deliveryRun = (id: unknown): DeliveryRun | null =>
-  DELIVERY_RUNS.find((run) => run.id === id) ?? null;
+  [...DELIVERY_RUNS, ...CARGO_RUNS].find((run) => run.id === id) ?? null;

@@ -15,6 +15,11 @@ export class AirsideWatch {
   private zone: Zone = 'landside';
   private overstay = 0;
 
+  /** Someone is on the runway side now. */
+  get trespassing() {
+    return this.zone === 'movement';
+  }
+
   /** Returns what to say, and whether security takes the person back to the terminal. */
   update(dt: number, person: { x: number; z: number } | null): { say?: string; escort?: boolean } {
     const zone = person ? airportZone(person.x, person.z) : 'landside';
