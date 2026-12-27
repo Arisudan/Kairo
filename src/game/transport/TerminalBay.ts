@@ -1,10 +1,12 @@
 /**
  * The terminal bay at gate C: glass curtain wall, canted roof, a jet bridge docked to the
  * aircraft's forward door, and the paving and markings in front of it. Geometry is built in code
- * and merged by material; the textures are drawn here, so there is nothing to download.
+ * and merged by material; flat colours share a material through vertex colours, to keep draw calls
+ * low. The four textures are drawn here, so there is nothing to download: concrete joints, metal
+ * seams, a sky to reflect and a soft shadow.
  */
 import {
-  BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, EquirectangularReflectionMapping, Float32BufferAttribute,
+  BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, EquirectangularReflectionMapping, Float32BufferAttribute,
   Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace,
   Vector3, type Material, type Texture,
 } from 'three';
@@ -17,7 +19,9 @@ const EAVE = 11.4;
 /** How far the outer end of the bridge draws back when no aircraft is at the gate. */
 export const RETRACT = 2.4;
 
-type Surface = 'concrete' | 'asphalt' | 'panel' | 'roof';
+type Surface = 'concrete' | 'seams';
+/** A material, or one flat colour of a material that takes its colours from the vertices. */
+type Look = Material | { of: MeshStandardMaterial; color: number };
 
 /** Seeded, so every visit and both sides of a comparison get the same wear. */
 function noise(seed: number) {
@@ -31,10 +35,11 @@ function tile(surface: Surface, size: number): Texture | null {
   canvas.width = canvas.height = size;
   const pen = canvas.getContext('2d')!;
   const random = noise(surface.length * 7919 + 13);
-  const base = { concrete: '#a9a8a2', asphalt: '#4a4c50', panel: '#d9dbdc', roof: '#8f969c' }[surface];
+  // The metal tile is nearly white: each part's vertex colour tints it.
+  const base = surface === 'concrete' ? '#a9a8a2' : '#f2f3f4';
   pen.fillStyle = base;
   pen.fillRect(0, 0, size, size);
-  const speckle = surface === 'panel' || surface === 'roof' ? 700 : 2600;
+  const speckle = surface === 'seams' ? 700 : 2600;
   for (let i = 0; i < speckle; i++) {
     const shade = random() < 0.5 ? 0 : 255;
     pen.fillStyle = `rgba(${shade},${shade},${shade},${0.03 + random() * 0.07})`;
@@ -63,17 +68,12 @@ function tile(surface: Surface, size: number): Texture | null {
       line(0, at, size, thin, '#6f6e69');
     }
   }
-  if (surface === 'panel') {
-    line(0, 0, thin, size, '#a9adb0');
-    line(0, 0, size, thin, '#a9adb0');
-    line(0, size / 2, size, thin, '#c3c6c8');
-  }
-  if (surface === 'roof') {
-    // Standing seams, a highlight beside each shadow.
-    for (let x = 0; x < size; x += size / 8) {
-      line(x, 0, thin, size, '#5f666d');
-      line(x + thin, 0, thin, size, '#b9c0c6');
+  if (surface === 'seams') {
+    for (const at of [0, size / 2]) {
+      line(at, 0, thin, size, '#8b9197');
+      line(at + thin, 0, thin, size, '#ffffff');
     }
+    line(0, 0, size, thin, '#b4b9bd');
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -144,39 +144,46 @@ function worldUV(geometry: BufferGeometry, metres: number) {
 class Parts {
   private readonly lists = new Map<Material, BufferGeometry[]>();
 
-  add(material: Material, geometry: BufferGeometry) {
-    const list = this.lists.get(material) ?? [];
-    list.push(geometry.index ? geometry.toNonIndexed() : geometry);
+  add(look: Look, geometry: BufferGeometry) {
+    const material = 'of' in look ? look.of : look;
+    const part = geometry.index ? geometry.toNonIndexed() : geometry;
     if (geometry.index) geometry.dispose();
+    if ('of' in look) {
+      const { r, g, b } = new Color(look.color);
+      const colors = new Float32Array(part.getAttribute('position').count * 3);
+      for (let i = 0; i < colors.length; i += 3) colors.set([r, g, b], i);
+      part.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    }
+    const list = this.lists.get(material) ?? [];
+    list.push(part);
     this.lists.set(material, list);
   }
 
-  box(material: Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) {
-    this.add(material, new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+  box(look: Look, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) {
+    this.add(look, new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
   }
 
-  post(material: Material, x: number, z: number, y0: number, y1: number, radius: number, sides = 10) {
-    this.add(material, new CylinderGeometry(radius, radius, y1 - y0, sides).translate(x, (y0 + y1) / 2, z));
+  post(look: Look, x: number, z: number, y0: number, y1: number, radius: number, sides = 10) {
+    this.add(look, new CylinderGeometry(radius, radius, y1 - y0, sides).translate(x, (y0 + y1) / 2, z));
   }
 
   /** A box `width` by `height` running from `a` to `b`, offset sideways and up from that line. */
-  beam(material: Material, a: Vector3, b: Vector3, width: number, height: number, side = 0, lift = 0) {
+  beam(look: Look, a: Vector3, b: Vector3, width: number, height: number, side = 0, lift = 0) {
     const run = b.clone().sub(a);
     const geometry = new BoxGeometry(width, height, run.length()).translate(side, lift, 0);
     geometry.applyMatrix4(new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)));
     geometry.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-    this.add(material, geometry);
+    this.add(look, geometry);
   }
 
+  /** Only materials marked `casts` go through the shadow pass, which draws them a second time. */
   build(to: Group, scale: (material: Material) => number) {
     for (const [material, list] of this.lists) {
       const merged = mergeGeometries(list);
       list.forEach((g) => g.dispose());
       worldUV(merged, scale(material));
       const mesh = new Mesh(merged, material);
-      // Paving and paint lie flat, so they skip the shadow pass.
-      merged.computeBoundingBox();
-      mesh.castShadow = !material.transparent && merged.boundingBox!.max.y > 0.5;
+      mesh.castShadow = !!material.userData.casts;
       mesh.receiveShadow = !material.transparent;
       to.add(mesh);
     }
@@ -202,11 +209,9 @@ export class TerminalBay {
     const size = low ? 256 : 512;
     const scales = new Map<Material, number>();
     const env = low ? null : sky();
-    const matte = (color: number, roughness: number, metalness = 0) => new MeshStandardMaterial({ color, roughness, metalness });
-    const textured = (surface: Surface, metres: number, roughness: number, metalness = 0) => {
+    const textured = (surface: Surface, metres: number, options: ConstructorParameters<typeof MeshStandardMaterial>[0]) => {
       const map = tile(surface, size);
-      const flat = { concrete: 0xa9a8a2, asphalt: 0x4a4c50, panel: 0xd9dbdc, roof: 0x8f969c }[surface];
-      const material = new MeshStandardMaterial({ color: map ? 0xffffff : flat, map, roughness, metalness });
+      const material = new MeshStandardMaterial({ ...options, map });
       scales.set(material, metres);
       return material;
     };
@@ -215,25 +220,30 @@ export class TerminalBay {
       this.reflective.push(material);
       return material;
     };
-    const concrete = textured('concrete', 10, 0.92);
-    const asphalt = textured('asphalt', 8, 0.96);
-    const panel = shine(textured('panel', 3, 0.55, 0.25));
-    const roof = shine(textured('roof', 6, 0.42, 0.55));
-    const steel = shine(matte(0x4b535b, 0.38, 0.75));
-    const frame = shine(matte(0xc9ced1, 0.32, 0.8));
+    const concrete = textured('concrete', 10, { color: typeof document === 'undefined' ? 0xa9a8a2 : 0xffffff, roughness: 0.92 });
+    const metal = shine(textured('seams', 3, { vertexColors: true, roughness: 0.42, metalness: low ? 0.2 : 0.45 }));
+    metal.userData.casts = true;
+    const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const glass = shine(new MeshStandardMaterial({
       color: 0x6f9bb0, roughness: 0.06, metalness: 0.55, transparent: true, opacity: low ? 0.5 : 0.38, depthWrite: false,
     }));
-    const rubber = matte(0x1b1d20, 0.95);
-    const timber = matte(0xa9805a, 0.7);
-    const white = matte(0xeeeae0, 0.8);
-    const yellow = matte(0xe0b12e, 0.8);
-    const red = matte(0xb8362a, 0.8);
     const lamp = new MeshStandardMaterial({ color: 0xfff1cf, emissive: 0xffe2a8, emissiveIntensity: 0.9 });
     const uv = (material: Material) => scales.get(material) ?? 4;
+    const tinted = (of: MeshStandardMaterial, color: number) => ({ of, color });
+    const panel = tinted(metal, 0xd9dbdc);
+    const roof = tinted(metal, 0x969da4);
+    const steel = tinted(metal, 0x4b535b);
+    const frame = tinted(metal, 0xc9ced1);
+    const rubber = tinted(paint, 0x1b1d20);
+    const timber = tinted(paint, 0xa9805a);
+    const white = tinted(paint, 0xeeeae0);
+    const yellow = tinted(paint, 0xe0b12e);
+    const red = tinted(paint, 0xb8362a);
+    const asphalt = tinted(paint, 0x43464a);
+    const wear = tinted(paint, 0x6d6a64);
 
     const still = new Parts();
-    this.pave(still, new Map([['concrete', concrete], ['asphalt', asphalt], ['white', white], ['yellow', yellow], ['red', red], ['rubber', rubber]]));
+    this.pave(still, { concrete, asphalt, white, yellow, red, rubber, wear });
     this.building({ glass, frame, steel, panel, roof, timber, lamp }, uv);
     this.bridge(still, { glass, frame, steel, panel, roof, rubber, yellow }, uv);
     this.plinth(still, { glass, frame, steel });
@@ -249,38 +259,38 @@ export class TerminalBay {
     this.group.add(this.shadow);
   }
 
-  private pave(parts: Parts, m: Map<string, MeshStandardMaterial>) {
-    const [concrete, asphalt, white, yellow, red, rubber] = ['concrete', 'asphalt', 'white', 'yellow', 'red', 'rubber'].map((k) => m.get(k)!);
+  private pave(parts: Parts, m: Record<'concrete' | 'asphalt' | 'white' | 'yellow' | 'red' | 'rubber' | 'wear', Look>) {
+    const { concrete, asphalt, white, yellow, red, rubber, wear } = m;
     const stand = STANDS[2]!;
     const edge = TERMINAL.minZ;
     // The stand and, where the lawn was, the strip up to the terminal with its service road.
-    parts.box(concrete!, stand - 21, stand + 21, 0.15, 0.171, STAND_Z - 22, BAY.apronZ);
-    parts.box(concrete!, BAY.minX - 4, BAY.maxX + 4, 0.15, 0.172, BAY.apronZ, edge);
+    parts.box(concrete, stand - 21, stand + 21, 0.15, 0.171, STAND_Z - 22, BAY.apronZ);
+    parts.box(concrete, BAY.minX - 4, BAY.maxX + 4, 0.15, 0.172, BAY.apronZ, edge);
     const road = { z0: BAY.apronZ + 0.6, z1: BAY.apronZ + 7.2 };
-    parts.box(asphalt!, BAY.minX - 4, BAY.maxX + 4, 0.172, 0.176, road.z0, road.z1);
-    for (const z of [road.z0 + 0.15, road.z1 - 0.3]) parts.box(white!, BAY.minX - 4, BAY.maxX + 4, 0.176, 0.179, z, z + 0.15);
+    parts.box(asphalt, BAY.minX - 4, BAY.maxX + 4, 0.172, 0.176, road.z0, road.z1);
+    for (const z of [road.z0 + 0.15, road.z1 - 0.3]) parts.box(white, BAY.minX - 4, BAY.maxX + 4, 0.176, 0.179, z, z + 0.15);
     for (let x = BAY.minX - 3; x < BAY.maxX + 2; x += 5) {
       const z = (road.z0 + road.z1) / 2;
-      parts.box(white!, x, x + 2.4, 0.176, 0.179, z - 0.08, z + 0.08);
+      parts.box(white, x, x + 2.4, 0.176, 0.179, z - 0.08, z + 0.08);
     }
     // The red line vehicles stay outside of while an aircraft is on the stand.
     const [left, right, back, front] = [stand - 17.5, stand + 17.5, STAND_Z - 19, BAY.apronZ - 1];
-    for (const x of [left, right]) parts.box(red!, x, x + 0.25, 0.171, 0.183, back, front);
-    for (const z of [back, front]) parts.box(red!, left, right + 0.25, 0.171, 0.183, z, z + 0.25);
+    for (const x of [left, right]) parts.box(red, x, x + 0.25, 0.171, 0.183, back, front);
+    for (const z of [back, front]) parts.box(red, left, right + 0.25, 0.171, 0.183, z, z + 0.25);
     // Hatching under the bridge's drive column, which nothing may park on.
     const { x, z } = BRIDGE_C.drive;
     for (let i = -4; i <= 4; i++) {
-      parts.beam(yellow!, new Vector3(x - 1.8, 0.182, z + i * 0.9 - 1.2), new Vector3(x + 1.8, 0.182, z + i * 0.9 + 1.2), 0.18, 0.008);
+      parts.beam(yellow, new Vector3(x - 1.8, 0.182, z + i * 0.9 - 1.2), new Vector3(x + 1.8, 0.182, z + i * 0.9 + 1.2), 0.18, 0.008);
     }
     // Drain channel along the building, and tyre marks on the way in.
-    parts.box(rubber!, BAY.minX - 4, BAY.maxX + 4, 0.172, 0.178, edge - 0.7, edge - 0.45);
-    const tracks = ([[-2.9, -24, 1], [-2.3, -24, 1], [2.3, -24, 1], [2.9, -24, 1], [0.2, -22, 11]] as const)
-      .map(([dx, from, to]): [number, number, number, number] => [stand + dx, STAND_Z + (from + to) / 2, 0.22, to - from]);
-    this.group.add(flats(tracks, 0.185, new MeshBasicMaterial({ color: 0x151515, transparent: true, opacity: 0.22, depthWrite: false })));
+    parts.box(rubber, BAY.minX - 4, BAY.maxX + 4, 0.172, 0.178, edge - 0.7, edge - 0.45);
+    for (const [dx, from, to] of [[-2.9, -24, 1], [-2.3, -24, 1], [2.3, -24, 1], [2.9, -24, 1], [0.2, -22, 11]] as const) {
+      parts.box(wear, stand + dx - 0.11, stand + dx + 0.11, 0.171, 0.1735, STAND_Z + from, STAND_Z + to);
+    }
   }
 
   /** Glazes the sill wall under the bay, leaving the gate doorway. */
-  private plinth(parts: Parts, m: Record<'glass' | 'frame' | 'steel', MeshStandardMaterial>) {
+  private plinth(parts: Parts, m: Record<'glass' | 'frame' | 'steel', Look>) {
     const face = TERMINAL.minZ;
     const door = { minX: STANDS[2]! + 3, maxX: STANDS[2]! + 5.6 };
     for (const [from, to] of [[BAY.minX, door.minX], [door.maxX, BAY.maxX]] as const) {
@@ -290,7 +300,7 @@ export class TerminalBay {
     }
   }
 
-  private building(m: Record<'glass' | 'frame' | 'steel' | 'panel' | 'roof' | 'timber' | 'lamp', MeshStandardMaterial>, uv: (material: Material) => number) {
+  private building(m: Record<'glass' | 'frame' | 'steel' | 'panel' | 'roof' | 'timber' | 'lamp', Look>, uv: (material: Material) => number) {
     const parts = new Parts();
     const { minX, maxX, depth } = BAY;
     const face = TERMINAL.minZ;
@@ -347,7 +357,7 @@ export class TerminalBay {
     parts.build(this.upper, uv);
   }
 
-  private bridge(fixed: Parts, m: Record<'glass' | 'frame' | 'steel' | 'panel' | 'roof' | 'rubber' | 'yellow', MeshStandardMaterial>, uv: (material: Material) => number) {
+  private bridge(fixed: Parts, m: Record<'glass' | 'frame' | 'steel' | 'panel' | 'roof' | 'rubber' | 'yellow', Look>, uv: (material: Material) => number) {
     const moving = new Parts();
     const { link, rotunda, door, drive } = BRIDGE_C;
     const start = new Vector3(rotunda.x, rotunda.floor, rotunda.z);

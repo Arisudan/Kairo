@@ -83,15 +83,18 @@ test('the bridge stays clear of the fuselage, and only its columns block the gro
   assert.ok(!solids.some((s) => gate.x > s.minX && gate.x < s.maxX && gate.z > s.minZ && gate.z < s.maxZ));
 });
 
-test('the bay stays within its triangle and draw budget', () => {
+test('the bay stays within its triangle, texture and draw budget', () => {
   const bay = new TerminalBay();
   let meshes = 0;
+  let casters = 0;
   let triangles = 0;
   for (const root of [bay.group, bay.upper]) root.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     meshes++;
+    casters += Number(o.castShadow);
     triangles += (o.geometry.index?.count ?? o.geometry.getAttribute('position').count) / 3;
   });
-  console.log(`terminal bay: ${meshes} meshes, ${triangles} triangles`);
+  console.log(`terminal bay: ${meshes} meshes (${casters} cast shadows), ${triangles} triangles`);
+  assert.ok(meshes + casters <= 20, `${meshes} draws and ${casters} shadow draws`);
   assert.ok(triangles <= 10_000, `${triangles} triangles`);
 });

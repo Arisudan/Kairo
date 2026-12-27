@@ -30,6 +30,7 @@ import {
   APRON, BENCHES, CAROUSEL, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
   STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
   BRIDGE_C,
+  BAY,
   CAR_PARK,
   PARKED_STANDS,
 } from '../../data/airportPlan.ts';
@@ -513,6 +514,13 @@ function airport(kit: Kit) {
   // Gate C's bridge is drawn by `transport/TerminalBay.ts`; these are its two columns.
   for (const [at, size] of [[BRIDGE_C.rotunda, 0.85], [BRIDGE_C.drive, 1.2]] as const) {
     kit.solid('PROP_JetBridge', at.x - size, at.x + size, at.z - size, at.z + size, 3.4);
+  }
+  // The bay's columns stand just proud of the terminal wall, as do the gate portal's two posts.
+  for (let x = BAY.minX; x <= BAY.maxX; x += (BAY.maxX - BAY.minX) / 4) {
+    kit.solid('PROP_BayColumn', x - 0.36, x + 0.36, TERMINAL.minZ - 0.64, TERMINAL.minZ, 3.4);
+  }
+  for (const x of [STANDS[2]! + 2.6, STANDS[2]! + 5.8]) {
+    kit.solid('PROP_BayPortal', x, x + 0.2, TERMINAL.minZ - 0.45, TERMINAL.minZ, 3);
   }
   // The aircraft laid over at gates D to F.
   for (const x of PARKED_STANDS) kit.solid('PROP_Plane', x - 2, x + 2, STAND_Z - 16, STAND_Z + 16, 3.5);

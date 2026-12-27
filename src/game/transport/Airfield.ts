@@ -1,6 +1,7 @@
 import type { WeatherKind } from '../core/types.ts';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BAGGAGE, BAY, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, PARKED_STANDS, RAMP_POST, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
 import { CARGO_RUNS } from '../../data/deliveryRuns.ts';
 import { AirportDressing } from './AirportDressing.ts';
@@ -87,12 +88,21 @@ export class Airfield {
       mesh.castShadow = mesh.receiveShadow = true;
       this.roof.add(mesh);
     };
-    // The bay at gate C has its own glass wall and roof, so both are left open there.
-    slab(0x8b9198, minX - 0.4, BAY.minX, 4.3, 4.7, minZ - 0.4, maxZ + 0.4);
-    slab(0x8b9198, BAY.maxX, maxX + 0.4, 4.3, 4.7, minZ - 0.4, maxZ + 0.4);
-    slab(0x8b9198, BAY.minX, BAY.maxX, 4.3, 4.7, minZ + BAY.depth, maxZ + 0.4);
-    slab(0xe9e4da, minX, BAY.minX, 2.2, 4.3, minZ, minZ + 0.5);
-    slab(0xe9e4da, BAY.maxX, maxX, 2.2, 4.3, minZ, minZ + 0.5);
+    // The bay at gate C has its own glass wall and roof, so both are left open there. Each is
+    // still drawn as one mesh.
+    const cut = (color: number, parts: [x0: number, x1: number, z0: number, z1: number][], y0: number, y1: number) => {
+      const boxes = parts.map(([x0, x1, z0, z1]) => new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+      const mesh = new Mesh(mergeGeometries(boxes), new MeshStandardMaterial({ color, roughness: 0.85 }));
+      boxes.forEach((box) => box.dispose());
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.roof.add(mesh);
+    };
+    cut(0x2c6e7a, [
+      [minX - 0.4, BAY.minX, minZ - 0.4, maxZ + 0.4],
+      [BAY.maxX, maxX + 0.4, minZ - 0.4, maxZ + 0.4],
+      [BAY.minX, BAY.maxX, minZ + BAY.depth, maxZ + 0.4],
+    ], 4.3, 4.7);
+    cut(0xe9e4da, [[minX, BAY.minX, minZ, minZ + 0.5], [BAY.maxX, maxX, minZ, minZ + 0.5]], 2.2, 4.3);
     slab(0xe9e4da, minX, maxX, 2.2, 4.3, maxZ - 0.5, maxZ);
     slab(0xe9e4da, minX, minX + 0.5, 2.2, 4.3, minZ + 0.5, maxZ - 0.5);
     slab(0xe9e4da, maxX - 0.5, maxX, 2.2, 4.3, minZ + 0.5, maxZ - 0.5);
