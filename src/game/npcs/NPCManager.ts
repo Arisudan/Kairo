@@ -18,6 +18,11 @@ export class NPCManager {
   private loader = new GLTFLoader();
   private raycaster = new Raycaster();
 
+  /** The resident models loaded so far, for others to copy. */
+  get bundles(): ReadonlyMap<NPCArchetypeId, { scene: Group; animations: AnimationClip[] }> {
+    return this.loadedBundles;
+  }
+
   async init(baseUrl: string, maxNpcs = 8, onProgress?: (loaded: number, total: number) => void) {
     const cleanBase = baseUrl.replace(/\/$/, '');
     const list: NPCDef[] = [];
