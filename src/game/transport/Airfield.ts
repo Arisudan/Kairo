@@ -47,7 +47,8 @@ export class Airfield {
   private bagAboard = false;
   /** A load of air freight is at the cargo desk. */
   freightWaiting = true;
-  private arrivals = 0;
+  /** How many loads have come in, which also says what the latest one is. */
+  arrivals = 0;
   private parkedAtGate = true;
   readonly dispatch = new Dispatch();
   private readonly dressing = new AirportDressing();
@@ -88,6 +89,13 @@ export class Airfield {
   /** The load the cargo desk has, or had last. */
   get freight() {
     return CARGO_RUNS[this.arrivals % CARGO_RUNS.length]!;
+  }
+
+  /** Takes up the cargo desk where the save left it. */
+  restoreFreight(saved?: { arrivals: number; waiting: boolean }) {
+    if (!saved) return;
+    this.arrivals = saved.arrivals;
+    this.freightWaiting = saved.waiting;
   }
 
   get destination(): IslandId | null {

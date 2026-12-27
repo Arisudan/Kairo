@@ -18,7 +18,8 @@ function getPooledMat(key: string, color: number, roughness: number, baseMat?: M
       mat.color = new Color(color);
       mat.roughness = roughness;
     } else {
-      mat = new MeshStandardMaterial({ color, roughness });
+      // Named for its part, so a figure already dressed can be dressed again.
+      mat = new MeshStandardMaterial({ color, roughness, name: key[0]!.toUpperCase() + key.slice(1) });
     }
     materialPool.set(fullKey, mat);
   }
