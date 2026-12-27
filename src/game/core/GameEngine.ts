@@ -764,6 +764,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   lookHint.style.cssText = 'position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:20;background:#16323acc;color:#fff;'
     + 'border-radius:99px;padding:6px 14px;font:600 13px system-ui,sans-serif;pointer-events:none';
   document.body.append(lookHint);
+  // Declared before the first look hint, which runs at once when a save opens in Adventure Mode.
+  const titleCard = $('w-title');
   const showLookHint = () => {
     lookHint.hidden = !matchMedia('(pointer: fine)').matches || camMgr.currentMode !== 'adventure'
       || document.pointerLockElement === canvas || !titleCard?.classList.contains('gone');
@@ -1445,7 +1447,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
 
   // Intro card
-  const titleCard = $('w-title');
   $('w-start')?.addEventListener('click', () => titleCard?.classList.add('gone'));
   $('w-seework')?.addEventListener('click', () => {
     titleCard?.classList.add('gone');
