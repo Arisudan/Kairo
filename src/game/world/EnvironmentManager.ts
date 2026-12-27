@@ -46,6 +46,8 @@ export class EnvironmentManager {
   private readonly skySunset = new Color('#e59872');
   private readonly skyNight = new Color('#162436');
   private readonly curSky = new Color('#8ec6cc');
+  /** The clear blue over the open airfield north of the town, where the haze is thinner too. */
+  private readonly skyAirfield = new Color('#5b9ee0');
 
   constructor(
     private readonly scene: Scene,
@@ -153,6 +155,10 @@ export class EnvironmentManager {
       this.curSky.copy(this.skyNight);
     }
 
+    // 0 in town, 1 on the airfield, easing over the causeway between them.
+    const open = Math.max(0, Math.min(1, (-focusPt.z - 420) / 130));
+    if (h >= 6 && h < 18) this.curSky.lerp(this.skyAirfield, open * 0.8 * Math.min(1, 18 - h));
+
     if (this.weather === 'cloudy' || this.weather === 'rain') {
       this.curSky.lerp(new Color('#7b8d94'), this.weather === 'rain' ? 0.55 : 0.32);
     } else if (this.weather === 'fog') {
@@ -161,10 +167,10 @@ export class EnvironmentManager {
 
     this.scene.background = this.curSky;
     this.fog.color.copy(this.curSky);
-    this.fog.density = this.weather === 'fog' ? 0.014 : this.weather === 'rain' ? 0.007 : 0.0025;
+    this.fog.density = this.weather === 'fog' ? 0.014 : this.weather === 'rain' ? 0.007 : 0.0025 - 0.0012 * open;
 
     const dayLight = clock.isNight ? 0.32 : this.weather === 'rain' ? 0.65 : 1.0;
-    this.sun.intensity = 2.0 * dayLight;
+    this.sun.intensity = (2.0 + 0.7 * open) * dayLight;
     this.hemi.intensity = 0.95 * (clock.isNight ? 0.45 : 1.0);
     this.ambient.intensity = clock.isNight ? 0.45 : 0.35;
 

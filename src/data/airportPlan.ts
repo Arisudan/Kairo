@@ -17,18 +17,46 @@ export const TERMINAL = { minX: -120, maxX: 200, minZ: -660, maxZ: -600 };
 export const STANDS = [-40, 5, 50, -90, 95, 140];
 export const PARKED_STANDS = STANDS.slice(3);
 export const STAND_Z = -696;
-/** The rebuilt terminal bay at gate C: its width, how deep its tall hall runs, and the apron's edge. */
-export const BAY = { minX: 32, maxX: 72, depth: 20, apronZ: APRON.maxZ };
 /**
- * The jet bridge at gate C. `door` is the port forward door of an aircraft parked at that stand
+ * A stand's boarding bridge. `door` is the port forward door of an aircraft parked there
  * (`build_airliner.py`: fuselage side 1.75 m out, sill 2.75 m up, 11.1 m ahead of the middle).
  */
-export const BRIDGE_C = {
-  link: { x: STANDS[2]! + 8 },
-  rotunda: { x: STANDS[2]! + 8, z: -672.5, floor: 3.4 },
-  door: { x: STANDS[2]! + 1.76, z: STAND_Z + 11.1, floor: 2.9 },
-  drive: { x: STANDS[2]! + 4.5, z: -681 },
-};
+export const bridgeAt = (stand: number) => ({
+  rotunda: { x: stand + 8, z: -672.5, floor: 3.4 },
+  door: { x: stand + 1.76, z: STAND_Z + 11.1, floor: 2.9 },
+  drive: { x: stand + 4.5, z: -681 },
+  /** The crew's steps down to the apron, beside the drive column. */
+  stairs: { minX: stand + 6, maxX: stand + 7.2, minZ: -684.6, maxZ: -680 },
+});
+/** Metres from a bridge's column centre to the edge of what blocks the ground. */
+export const BRIDGE_FEET = { rotunda: 0.85, drive: 1.2 };
+
+/**
+ * The terminal's three halls, west to east. Each has its own curved roof; the middle one is the
+ * tallest and laps over the other two.
+ */
+export const HALLS = [
+  { id: 'west', minX: TERMINAL.minX, maxX: -24 },
+  { id: 'centre', minX: -24, maxX: 104 },
+  { id: 'east', minX: 104, maxX: TERMINAL.maxX },
+] as const;
+/** Forked columns under the canopies: between the stands airside, clear of the doors landside. */
+export const AIRSIDE_COLUMNS = { z: TERMINAL.minZ - 2.8, xs: [-113, -65, -17.5, 27.5, 72.5, 117.5, 160, 193] };
+export const LANDSIDE_COLUMNS = { z: TERMINAL.maxZ + 2.2, xs: [-113, -82, -51, -19.5, 21.5, 53.5, 87, 124, 158, 193] };
+/** Half the width of a forked column's foot. */
+export const COLUMN_FOOT = 0.75;
+/** Round columns down the middle of the departure hall. */
+export const HALL_COLUMNS = { z: -634, xs: [-104, -72, -40, -8, 24, 56, 88, 120, 152, 184] };
+/** Shops backing on to the security screen, clear of the queue and its benches. */
+export const SHOPS = [{ minX: -114, maxX: -34 }, { minX: 62, maxX: 194 }].map((s) => ({ ...s, minZ: -619.5, maxZ: -613.4 }));
+/** Trees in planters: down the hall, and along the kerb outside. */
+export const HALL_TREES = { z: -640, xs: [-88, -56, -24, 8, 72, 104, 136, 168] };
+export const KERB_TREES = { z: -582, xs: [-120, -104, -88, -72, -56, 72, 78, 196, 206] };
+/** Floodlight masts at the head of the stands. */
+export const MASTS = { z: -672.4, xs: [-112, -65, 72.5, 117.5, 163] };
+/** The road for baggage trains and tugs, between the terminal and the heads of the stands. */
+export const SERVICE_ROAD = { minX: -140, maxX: 226, minZ: -671.2, maxZ: -664.6 };
+
 export const TOWER = { x: 270, z: -618 };
 export const HANGARS = [-370, -300, -230];
 /** The car park beside the terminal. */
@@ -64,3 +92,22 @@ export const CARGO_DESK = { x: 48, z: -594 };
 
 /** Where the player signs on to work the ramp, on the apron between gates A and B. */
 export const RAMP_POST = { x: -18, z: -672 };
+
+/** Flight screens hung in the departure hall, readable from both ways along it. */
+export const SCREENS = { z: -637, y: 3.5, width: 4.6, height: 1.42, xs: [-88, -56, -24, 8, 40, 72, 104, 136, 168] };
+
+/** Ground equipment left standing about the stands. `half` is what it covers, across x and along z. */
+export const PARKED_VEHICLES: { kind: 'baggage' | 'fuel' | 'catering' | 'loader' | 'power' | 'tractor' | 'tug'; x: number; z: number; yaw: number; half: [number, number] }[] = [
+  ...PARKED_STANDS.flatMap((x, i) => [
+    { kind: 'power' as const, x: x - 4.4, z: STAND_Z + 14, yaw: 0, half: [0.8, 1.4] as [number, number] },
+    { kind: 'loader' as const, x: x - 5.6, z: STAND_Z - 6.4, yaw: Math.PI / 2, half: [3.5, 0.9] as [number, number] },
+    i === 1
+      ? { kind: 'catering' as const, x: x + 15.3, z: STAND_Z + 17.3, yaw: Math.PI, half: [1.2, 3.1] as [number, number] }
+      : { kind: 'fuel' as const, x: x - 15.3, z: STAND_Z + 17.3, yaw: Math.PI, half: [1.2, 4.1] as [number, number] },
+  ]),
+  // A made-up train waiting on the head of the stands, and tugs by the hangars.
+  { kind: 'baggage', x: 214, z: -678, yaw: Math.PI / 2, half: [1.5, 1] },
+  { kind: 'tug', x: -186, z: -690, yaw: 0.0, half: [1.4, 2.9] },
+  { kind: 'tug', x: 178, z: -684, yaw: Math.PI, half: [1.4, 2.9] },
+  { kind: 'tractor', x: 184, z: -684, yaw: Math.PI, half: [0.9, 1.5] },
+];

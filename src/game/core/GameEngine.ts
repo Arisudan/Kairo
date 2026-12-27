@@ -10,6 +10,7 @@ import { Color,
   DirectionalLight,
   Group,
   HemisphereLight,
+  PerspectiveCamera,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -223,7 +224,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const airside = new AirsideWatch();
   const aboard = () => rides.active || airfield.flying || railway.riding;
   const ferryBoat = new Ferry();
-  const airfield = new Airfield();
+  const airfield = new Airfield(coarse);
   const signals = new SignalClient();
   const scenery = new Scenery();
   const signalLights = new SignalLights();
@@ -327,7 +328,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   for (const l of LANDMARKS) markerAnchors.push({ pinId: l.id, position: new Vector3(l.x, 0.16, l.z) });
   // The follow camera tests the buildings themselves: their collision boxes stop at head height.
   const cameraColliders: Object3D[] = [
-    ...loadedRoots, ...(quarter?.cameraRoots ?? []), ...districtsBuilt.cameraRoots,
+    ...loadedRoots, ...(quarter?.cameraRoots ?? []), ...districtsBuilt.cameraRoots, ...airfield.airport.cameraRoots,
   ];
 
   const contribIsland = buildContributorIsland(scene);
@@ -409,7 +410,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(crowd.group);
   scene.add(signalLights.group);
   scene.add(scenery.group);
-  void airfield.load(loader, cleanBase, coarse);
+  void airfield.load(loader, cleanBase);
   const dressing = new ImportedDressing();
   scene.add(dressing.group);
   charCtrl.vehicleBoxes = () => [...(trafficPaused ? [] : trafficMgr.boxes()), ...railway.boxes()];
@@ -1533,7 +1534,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
     const arrivals = airfield.arrivals;
-    airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null, clock.timeOfDay, envMgr.weather);
+    airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null, clock.timeOfDay, envMgr.weather, camMgr.activeCamera.position);
     ramp.update(airfield.stands);
     freight.update();
     portDressing.mark(freight.current());
@@ -1848,6 +1849,20 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get isRiding() { return rides.active; },
         get rideView() { return camMgr.rideView; },
         cycleCamera: () => camMgr.cycleThirdPersonPreset(),
+        faceCamera: (heading: number) => camMgr.faceHeading(heading),
+        /** Draws one frame from anywhere, for screenshots and measurements; the game's camera is unchanged. */
+        viewFrom: (from: [number, number, number], to: [number, number, number], fov = 48) => {
+          const eye = new PerspectiveCamera(fov, innerWidth / Math.max(1, innerHeight), 0.15, 1600);
+          eye.position.set(...from);
+          eye.lookAt(...to);
+          sun.target.position.set(...to);
+          sun.position.set(...to).add(new Vector3(36, 52, 28));
+          sky.visible = true;
+          sky.position.copy(eye.position);
+          renderer.render(scene, eye);
+          renderer.getContext().getError();
+          return { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures };
+        },
         get currency() { return gameState.currency; },
         get reputation() { return gameState.reputation; },
         get timeOfDay() { return Number(clock.timeOfDay.toFixed(2)); },

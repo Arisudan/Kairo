@@ -27,12 +27,9 @@ import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
 import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
 import { chunkKey, type Chunk } from './WorldStreamer.ts';
 import {
-  APRON, BENCHES, CAROUSEL, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
-  STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
-  BRIDGE_C,
-  BAY,
-  CAR_PARK,
-  PARKED_STANDS,
+  AIRSIDE_COLUMNS, APRON, BENCHES, bridgeAt, BRIDGE_FEET, CAR_PARK, CAROUSEL, COLUMN_FOOT, CONNECTORS, DESK, HALL_COLUMNS, HALL_TREES, HANGARS,
+  ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, MASTS, PARKED_STANDS, PARKED_VEHICLES, RUNWAY,
+  SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
 import { PARKED_BIKES, TREES } from '../../data/sceneryPlan.ts';
@@ -288,66 +285,24 @@ function railway(kit: Kit) {
   // The tracks, trains, barriers and other platforms are built by `transport/Railway.ts`.
 }
 
+/** Plain paving, seen until `airport/airfieldGround.ts` lays the detailed surface over it. */
 function airfield(kit: Kit) {
-  const white = 0xf0e9d6, yellow = 0xe6b832, tar = 0x3c3f44, concrete = 0x9a9ca0;
+  const tar = 0x4a4c50, concrete = 0x9a9ca0;
   kit.flat(tar, RUNWAY, 0.18);
-  kit.flat(concrete, TAXIWAY, 0.17);
-  for (const link of CONNECTORS) kit.flat(concrete, link, 0.172);
+  kit.flat(0x6a6c6e, TAXIWAY, 0.17);
+  for (const link of CONNECTORS) kit.flat(0x6a6c6e, link, 0.172);
   kit.flat(concrete, APRON, 0.168);
-  const mid = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
-  // Centre line, edge lines, the bars at each threshold and the touchdown zones.
-  for (let x = RUNWAY.minX + 45; x < RUNWAY.maxX - 45; x += 24) kit.box(white, x, x + 12, 0.18, 0.19, mid - 0.45, mid + 0.45);
-  for (const z of [RUNWAY.minZ + 1, RUNWAY.maxZ - 1.6]) kit.box(white, RUNWAY.minX + 2, RUNWAY.maxX - 2, 0.18, 0.19, z, z + 0.6);
-  for (let z = RUNWAY.minZ + 3; z < RUNWAY.maxZ - 3; z += 3) {
-    kit.box(white, RUNWAY.minX + 5, RUNWAY.minX + 25, 0.18, 0.19, z, z + 1.5);
-    kit.box(white, RUNWAY.maxX - 25, RUNWAY.maxX - 5, 0.18, 0.19, z, z + 1.5);
-  }
-  for (const x of [RUNWAY.minX + 70, RUNWAY.maxX - 90]) {
-    for (const side of [-7, 4]) kit.box(white, x, x + 20, 0.18, 0.19, mid + side, mid + side + 3);
-  }
-  // Lights down both edges, with coloured ones at the ends.
-  for (let x = RUNWAY.minX; x <= RUNWAY.maxX; x += 25) {
-    const color = x === RUNWAY.minX ? 0xc4452f : x + 25 > RUNWAY.maxX ? 0x4fbf6a : 0xffe6a8;
-    for (const z of [RUNWAY.minZ - 1.2, RUNWAY.maxZ + 1.2]) kit.post(color, x, z, GROUND, 0.5, 0.18, 6);
-  }
-  // Yellow guide lines: along the taxiway, up each link and into each stand.
-  const lane = (TAXIWAY.minZ + TAXIWAY.maxZ) / 2;
-  kit.box(yellow, TAXIWAY.minX + 2, TAXIWAY.maxX - 2, 0.17, 0.182, lane - 0.2, lane + 0.2);
-  for (const link of CONNECTORS) {
-    const x = (link.minX + link.maxX) / 2;
-    kit.box(yellow, x - 0.2, x + 0.2, 0.17, 0.184, mid, lane);
-  }
-  for (const x of STANDS) {
-    kit.box(yellow, x - 0.2, x + 0.2, 0.168, 0.182, lane, STAND_Z + 14);
-    kit.box(yellow, x - 3, x + 3, 0.168, 0.182, STAND_Z + 14, STAND_Z + 14.6);
-  }
 }
 
-/** A boarding bridge from the terminal wall to the side of a parked aircraft's nose. */
-function jetBridge(kit: Kit, stand: number, wall: number) {
-  const x = stand + 3;
-  const end = STAND_Z + 9;
-  kit.box(0xd5d9dc, x, x + 2.6, 3.4, 6, end, wall);
-  kit.box(0x35586b, x + 2.55, x + 2.65, 4.3, 5.3, end + 2, wall - 1);
-  kit.box(0x2b2f33, x - 0.9, x, 3.4, 5.7, end, end + 2.4);
-  for (const z of [end + 3, end + 16]) {
-    kit.post(0x55606a, x + 1.3, z, GROUND, 3.4, 0.25);
-    kit.box(0x2b2f33, x + 0.3, x + 2.3, GROUND, 0.8, z - 0.5, z + 0.5);
-    kit.solid('PROP_JetBridge', x + 0.3, x + 2.3, z - 0.6, z + 0.6, 3.4);
-  }
-}
-
-/** The terminal, open inside: check-in to the south, security, then the departure lounge. */
+/**
+ * What is solid in and round the terminal: check-in to the south, security, then the departure
+ * hall. `airport/terminal.ts` draws it.
+ */
 function terminal(kit: Kit) {
-  const wall = 0xe9e4da, glass = 0x35586b, dark = 0x33373d, seat = 0x2c6e7a;
   const { minX, maxX, minZ, maxZ } = TERMINAL;
-  // Walls are built to window-sill height here; `Airfield` adds the rest, which lifts away.
-  const top = 2.2;
-  const stretch = (x0: number, x1: number, z0: number, z1: number) => {
-    kit.box(wall, x0, x1, GROUND, top, z0, z1);
-    kit.solid('BLD_TerminalWall', x0, x1, z0, z1, top);
-  };
-  kit.flat(0xd8d2c4, TERMINAL, 0.19);
+  // As tall as the part of the walls that stays when the rest is lifted away.
+  const stretch = (x0: number, x1: number, z0: number, z1: number) => kit.solid('BLD_TerminalWall', x0, x1, z0, z1, 2.2);
+  kit.flat(0xd8d2c4, TERMINAL, 0.18);
   // South wall with its two entrances.
   let from = minX;
   for (const [x, width] of [[8, 6], [30, 4]]) {
@@ -358,47 +313,23 @@ function terminal(kit: Kit) {
   stretch(minX, maxX, minZ, minZ + 0.5);
   stretch(minX, minX + 0.5, minZ + 0.5, maxZ - 0.5);
   stretch(maxX - 0.5, maxX, minZ + 0.5, maxZ - 0.5);
-  for (let x = minX + 2; x < maxX - 3; x += 4) {
-    kit.box(glass, x, x + 2, 1, 1.9, minZ - 0.06, minZ + 0.56);
-    if (Math.abs(x + 1 - 8) > 5 && Math.abs(x + 1 - 30) > 4) kit.box(glass, x, x + 2, 1, 1.9, maxZ - 0.56, maxZ + 0.06);
-  }
-  // The gate doors.
-  for (const x of STANDS) kit.box(dark, x + 3.1, x + 5.5, GROUND, 2.15, minZ + 0.5, minZ + 0.6);
-  // Security: a glass screen with one way through, under an arch.
   const { z, gap } = SECURITY;
-  for (const [x0, x1] of [[minX + 0.5, gap.minX], [gap.maxX, maxX - 0.5]]) {
-    kit.box(0x8fb7c4, x0, x1, GROUND, 2, z - 0.1, z + 0.1);
-    kit.box(dark, x0, x1, 2, 2.1, z - 0.12, z + 0.12);
-    kit.solid('PROP_SecurityScreen', x0, x1, z - 0.2, z + 0.2, 2);
-  }
-  for (const x of [gap.minX, gap.maxX - 0.3]) kit.box(dark, x, x + 0.3, GROUND, 2.7, z - 0.4, z + 0.4);
-  kit.box(0x4fbf6a, gap.minX, gap.maxX, 2.7, 3, z - 0.4, z + 0.4);
-  // Check-in counter, with a screen at each position and the baggage belt behind.
-  kit.box(seat, DESK.minX, DESK.maxX, GROUND, 1.2, DESK.minZ, DESK.maxZ);
-  kit.box(wall, DESK.minX - 0.1, DESK.maxX + 0.1, 1.2, 1.3, DESK.minZ - 0.1, DESK.maxZ + 0.1);
-  for (let x = DESK.minX + 1.2; x < DESK.maxX; x += 3) kit.box(dark, x, x + 0.8, 1.3, 1.9, DESK.minZ + 0.2, DESK.minZ + 0.35);
-  kit.box(dark, DESK.minX, DESK.maxX, GROUND, 0.6, DESK.minZ - 2.2, DESK.minZ - 1.4);
+  for (const [x0, x1] of [[minX + 0.5, gap.minX], [gap.maxX, maxX - 0.5]]) kit.solid('PROP_SecurityScreen', x0, x1, z - 0.2, z + 0.2, 2);
   kit.solid('PROP_CheckIn', DESK.minX, DESK.maxX, DESK.minZ, DESK.maxZ, 1.3);
   kit.solid('PROP_BaggageBelt', DESK.minX, DESK.maxX, DESK.minZ - 2.2, DESK.minZ - 1.4, 0.6);
-  // Frame of the departures board over the desk; `AirportDressing` letters it.
-  kit.box(dark, DESK.minX + 0.4, DESK.maxX - 0.4, 2.5, 5.3, DESK.minZ - 2.6, DESK.minZ - 2.45);
-  for (const x of [DESK.minX + 0.6, DESK.maxX - 0.6]) kit.post(dark, x, DESK.minZ - 2.52, GROUND, 2.6, 0.08);
-  // Baggage carousel in the arrivals corner.
-  kit.box(0x55606a, CAROUSEL.x - 3.8, CAROUSEL.x + 3.8, GROUND, 0.7, CAROUSEL.z - 2.2, CAROUSEL.z + 2.2);
-  kit.box(dark, CAROUSEL.x - 2.2, CAROUSEL.x + 2.2, 0.7, 1.2, CAROUSEL.z - 0.7, CAROUSEL.z + 0.7);
   kit.solid('PROP_Carousel', CAROUSEL.x - 3.8, CAROUSEL.x + 3.8, CAROUSEL.z - 2.2, CAROUSEL.z + 2.2, 0.7);
-  for (const b of BENCHES) {
-    kit.box(dark, b.x - 2.4, b.x + 2.4, GROUND, 0.55, b.z - 0.15, b.z + 0.15);
-    for (let x = b.x - 2.4; x < b.x + 2; x += 1) {
-      kit.box(seat, x + 0.1, x + 0.9, 0.55, 0.68, b.z - 0.45, b.z + 0.4);
-      kit.box(seat, x + 0.1, x + 0.9, 0.68, 1.35, b.z - 0.55, b.z - 0.42);
-    }
-    kit.solid('PROP_Bench', b.x - 2.5, b.x + 2.5, b.z - 0.6, b.z + 0.5, 1.2);
-  }
+  for (const b of BENCHES) kit.solid('PROP_Bench', b.x - 2.5, b.x + 2.5, b.z - 0.6, b.z + 0.5, 1.2);
   for (const [x, at] of [[-24, -603], [14, -611], [52, -603], [28, -624], [-60, -630], [120, -630]]) {
-    kit.post(0x55606a, x, at, GROUND, 1.1, 0.35, 10);
     kit.solid('PROP_Bin', x - 0.4, x + 0.4, at - 0.4, at + 0.4, 1.1);
   }
+  for (const shop of SHOPS) kit.solid('PROP_Shop', shop.minX, shop.maxX, shop.minZ, shop.maxZ, 4);
+  for (const x of HALL_COLUMNS.xs) kit.solid('PROP_HallColumn', x - 0.5, x + 0.5, HALL_COLUMNS.z - 0.5, HALL_COLUMNS.z + 0.5, 6);
+  for (const x of HALL_TREES.xs) kit.solid('PROP_Planter', x - 1.1, x + 1.1, HALL_TREES.z - 1.1, HALL_TREES.z + 1.1, 1);
+  // Outside: the feet of the forked columns, and the planters along the kerb.
+  for (const row of [AIRSIDE_COLUMNS, LANDSIDE_COLUMNS]) {
+    for (const x of row.xs) kit.solid('PROP_CanopyColumn', x - COLUMN_FOOT, x + COLUMN_FOOT, row.z - COLUMN_FOOT, row.z + COLUMN_FOOT, 7);
+  }
+  for (const x of KERB_TREES.xs) kit.solid('PROP_Planter', x - 2.4, x + 2.4, KERB_TREES.z - 1.1, KERB_TREES.z + 1.1, 1);
 }
 
 /** Contributor Island's strip: a short runway, an apron and a shelter. */
@@ -497,7 +428,7 @@ function carPark(kit: Kit) {
     kit.box(0xf0e9d6, x, x + 0.15, 0.17, 0.18, minZ + 1, minZ + 6);
   }
   kit.box(0xc9c6bd, minX - 0.5, maxX + 0.5, 3.6, 4, minZ, maxZ);
-  for (const z of [minZ, maxZ - 0.2]) kit.box(0x2c6e7a, minX - 0.5, maxX + 0.5, 4, 5, z, z + 0.2);
+  for (const z of [minZ, maxZ - 0.2]) kit.box(0xe4e6e5, minX - 0.5, maxX + 0.5, 4, 5, z, z + 0.2);
 }
 
 function airport(kit: Kit) {
@@ -508,53 +439,29 @@ function airport(kit: Kit) {
   kit.flat(0xc4beb2, { minX: -130, maxX: 210, minZ: -600, maxZ: -578 }, 0.165);
   carPark(kit);
   terminal(kit);
-  for (const x of STANDS) {
-    if (x !== STANDS[2]) jetBridge(kit, x, TERMINAL.minZ);
+  // Every stand's bridge stands on two columns, with the crew's steps beside them.
+  for (const stand of STANDS) {
+    const { rotunda, drive, stairs } = bridgeAt(stand);
+    for (const [at, size] of [[rotunda, BRIDGE_FEET.rotunda], [drive, BRIDGE_FEET.drive]] as const) {
+      kit.solid('PROP_JetBridge', at.x - size, at.x + size, at.z - size, at.z + size, 3.4);
+    }
+    kit.solid('PROP_BridgeSteps', stairs.minX, stairs.maxX, stairs.minZ, stairs.maxZ, 3);
   }
-  // Gate C's bridge is drawn by `transport/TerminalBay.ts`; these are its two columns.
-  for (const [at, size] of [[BRIDGE_C.rotunda, 0.85], [BRIDGE_C.drive, 1.2]] as const) {
-    kit.solid('PROP_JetBridge', at.x - size, at.x + size, at.z - size, at.z + size, 3.4);
-  }
-  // The bay's columns stand just proud of the terminal wall, as do the gate portal's two posts.
-  for (let x = BAY.minX; x <= BAY.maxX; x += (BAY.maxX - BAY.minX) / 4) {
-    kit.solid('PROP_BayColumn', x - 0.36, x + 0.36, TERMINAL.minZ - 0.64, TERMINAL.minZ, 3.4);
-  }
-  for (const x of [STANDS[2]! + 2.6, STANDS[2]! + 5.8]) {
-    kit.solid('PROP_BayPortal', x, x + 0.2, TERMINAL.minZ - 0.45, TERMINAL.minZ, 3);
-  }
+  for (const x of MASTS.xs) kit.solid('PROP_Floodlight', x - 0.6, x + 0.6, MASTS.z - 0.6, MASTS.z + 0.6, 6);
+  for (const { x, z, half } of PARKED_VEHICLES) kit.solid('PROP_GroundVehicle', x - half[0], x + half[0], z - half[1], z + half[1], 1.9);
   // The aircraft laid over at gates D to F.
   for (const x of PARKED_STANDS) kit.solid('PROP_Plane', x - 2, x + 2, STAND_Z - 16, STAND_Z + 16, 3.5);
-  // Control tower.
+  // The rest is drawn by `airport/landmarks.ts`.
   const { x, z } = TOWER;
-  kit.post(0xd9d4c8, x, z, GROUND, 24, 2.4, 14);
-  kit.add(0x35586b, new CylinderGeometry(4.4, 3.2, 3.6, 14).translate(x, 25.8, z));
-  kit.add(0xc4452f, new ConeGeometry(4.8, 1.8, 14).translate(x, 28.5, z));
-  kit.post(0x33373d, x, z, 29, 33, 0.12);
-  kit.solid('BLD_ControlTower', x - 2.4, x + 2.4, z - 2.4, z + 2.4, 24);
-  // Hangars, open to the apron.
+  kit.solid('BLD_ControlTower', x - 2.4, x + 2.4, z - 2.4, z + 2.4, 33, 0xe4e6e5);
   for (const at of HANGARS) {
-    for (const side of [at, at + 39]) {
-      kit.box(0x8e9aa3, side, side + 1, GROUND, 11, -638, -608);
-      kit.solid('BLD_Hangar', side, side + 1, -638, -608, 11);
-    }
-    kit.box(0x8e9aa3, at, at + 40, GROUND, 11, -609, -608);
+    for (const side of [at, at + 39]) kit.solid('BLD_Hangar', side, side + 1, -638, -608, 11);
     kit.solid('BLD_HangarBack', at, at + 40, -609, -608, 11);
-    kit.box(0x55606a, at - 0.5, at + 40.5, 11, 12, -638.5, -607.5);
   }
   // Fire station with its two tenders, and the fuel farm.
-  kit.building('BLD_FireStation', 0xc4452f, 0x55606a, 230, 254, -666, -650, 2);
-  for (const bay of [236, 244]) kit.door(bay, -666, -1, 4);
-  for (const at of [234, 243]) {
-    kit.box(0xc4452f, at, at + 3, 0.9, 3, -678, -670);
-    kit.box(0x35586b, at + 0.1, at + 2.9, 2, 2.8, -678.1, -676);
-    for (const wz of [-676.5, -671.5]) kit.box(0x1f2124, at - 0.1, at + 3.1, GROUND, 1.1, wz - 0.6, wz + 0.6);
-    kit.solid('PROP_FireTender', at, at + 3, -678, -670, 3);
-  }
-  for (const at of [300, 314, 328]) {
-    kit.post(0xd9d4c8, at, -656, GROUND, 7, 5, 16);
-    kit.post(0xe07b2a, at, -656, 7, 7.4, 5.1, 16);
-    kit.solid('PROP_FuelTank', at - 5, at + 5, -661, -651, 7);
-  }
+  kit.solid('BLD_FireStation', 230, 254, -666, -650, GROUND + 6.6, 0xcfd3d4);
+  for (const at of [234, 243]) kit.solid('PROP_FireTender', at, at + 3, -678, -670, 3);
+  for (const at of [300, 314, 328]) kit.solid('PROP_FuelTank', at - 5, at + 5, -661, -651, 7);
   // Perimeter fence between the roadside and the airfield.
   for (const [from, to] of [[-856, -124], [204, 656]]) {
     for (let fx = from; fx <= to; fx += 4) kit.post(0x55606a, fx, -598, GROUND, 2.2, 0.08, 5);

@@ -1,12 +1,11 @@
 import type { WeatherKind } from '../core/types.ts';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BAGGAGE, BAY, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, PARKED_STANDS, RAMP_POST, STANDS, STAND_Z, TERMINAL } from '../../data/airportPlan.ts';
+import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, PARKED_STANDS, RAMP_POST, STANDS, STAND_Z } from '../../data/airportPlan.ts';
 import { CARGO_RUNS } from '../../data/deliveryRuns.ts';
 import { AirportDressing } from './AirportDressing.ts';
 import { Dispatch } from './Dispatch.ts';
-import { TerminalBay } from './TerminalBay.ts';
+import { AirportScene } from '../airport/AirportScene.ts';
 import { listing, type Listing } from './FlightBoard.ts';
 import { AirportOps, FLIGHT_LEGS, roundTrip, Runway, TO_ISLAND, TO_MAINLAND, type FlightState } from './AirportOps.ts';
 
@@ -44,8 +43,6 @@ export class Airfield {
   private readonly parked: Group[] = [];
   private readonly flyer = new Group();
   private readonly service = new Group();
-  private readonly roof = new Group();
-  private bay: TerminalBay | null = null;
   private trip: { to: IslandId; ops: AirportOps } | null = null;
   flight: FlightState | null = null;
   /** The gate A aircraft. */
@@ -64,11 +61,15 @@ export class Airfield {
   private parkedAtGate = [true, true];
   readonly dispatch = new Dispatch();
   private readonly dressing = new AirportDressing();
+  /** The buildings, paving and bridges, which are made as the player comes near. */
+  readonly airport: AirportScene;
   private called = '';
   private readonly calls: string[] = [];
 
-  constructor() {
+  /** `low` is for phones. */
+  constructor(low = false) {
     this.group.name = 'Airfield';
+    this.airport = new AirportScene(low, (s) => this.dressing.dress(s));
     for (const plane of [this.other, this.flyer, this.service]) {
       plane.rotation.order = 'YXZ';
       this.group.add(plane);
@@ -80,35 +81,7 @@ export class Airfield {
       this.parked.push(laidOver);
       this.group.add(laidOver);
     }
-    // The terminal's roof lifts away when the player is under it.
-    const { minX, maxX, minZ, maxZ } = TERMINAL;
-    const slab = (color: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
-      const mesh = new Mesh(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0), new MeshStandardMaterial({ color, roughness: 0.85 }));
-      mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-      mesh.castShadow = mesh.receiveShadow = true;
-      this.roof.add(mesh);
-    };
-    // The bay at gate C has its own glass wall and roof, so both are left open there. Each is
-    // still drawn as one mesh.
-    const cut = (color: number, parts: [x0: number, x1: number, z0: number, z1: number][], y0: number, y1: number) => {
-      const boxes = parts.map(([x0, x1, z0, z1]) => new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
-      const mesh = new Mesh(mergeGeometries(boxes), new MeshStandardMaterial({ color, roughness: 0.85 }));
-      boxes.forEach((box) => box.dispose());
-      mesh.castShadow = mesh.receiveShadow = true;
-      this.roof.add(mesh);
-    };
-    cut(0x2c6e7a, [
-      [minX - 0.4, BAY.minX, minZ - 0.4, maxZ + 0.4],
-      [BAY.maxX, maxX + 0.4, minZ - 0.4, maxZ + 0.4],
-      [BAY.minX, BAY.maxX, minZ + BAY.depth, maxZ + 0.4],
-    ], 4.3, 4.7);
-    cut(0xe9e4da, [[minX, BAY.minX, minZ, minZ + 0.5], [BAY.maxX, maxX, minZ, minZ + 0.5]], 2.2, 4.3);
-    slab(0xe9e4da, minX, maxX, 2.2, 4.3, maxZ - 0.5, maxZ);
-    slab(0xe9e4da, minX, minX + 0.5, 2.2, 4.3, minZ + 0.5, maxZ - 0.5);
-    slab(0xe9e4da, maxX - 0.5, maxX, 2.2, 4.3, minZ + 0.5, maxZ - 0.5);
-    for (let x = minX + 2; x < maxX - 3; x += 4) slab(0x35586b, x, x + 2, 2.6, 3.6, maxZ - 0.5, maxZ + 0.06);
-    this.group.add(this.roof);
-    this.roof.add(this.dressing.roofSigns);
+    this.group.add(this.airport.group);
     this.group.add(this.dressing.group);
   }
 
@@ -190,8 +163,8 @@ export class Airfield {
     this.trip?.ops.skip();
   }
 
-  /** If the model fails to load, plain stand-ins are used. `low` is for phones. */
-  async load(loader: Pick<GLTFLoader, 'loadAsync'>, base: string, low = false) {
+  /** If the model fails to load, plain stand-ins are used. */
+  async load(loader: Pick<GLTFLoader, 'loadAsync'>, base: string) {
     let model: Object3D;
     try {
       model = (await loader.loadAsync(`${base}/models/vehicles/airliner.glb`)).scene;
@@ -203,19 +176,13 @@ export class Airfield {
       if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
     });
     for (const plane of [this.other, this.flyer, this.service, ...this.parked]) plane.add(model.clone(true));
-    // Built here, after the first frame, so it adds nothing to the synchronous start-up.
-    this.bay = new TerminalBay(low);
-    this.group.add(this.bay.group);
-    this.roof.add(this.bay.upper);
   }
 
-  update(dt: number, person: { x: number; z: number }, intruder: { x: number; z: number } | null = null, hour = 12, weather: WeatherKind = 'sunny') {
+  update(dt: number, person: { x: number; z: number }, intruder: { x: number; z: number } | null = null, hour = 12, weather: WeatherKind = 'sunny', eye: { x: number; y: number; z: number } = { ...person, y: 60 }) {
     const gap = GAPS[weather] ?? 0;
     if (gap && gap !== this.runway.gap) this.calls.push(`Poor visibility (${weather}): flights are spaced further apart. Expect delays.`);
     this.runway.gap = gap;
     this.runway.update(dt);
-    this.roof.visible = !(person.x > TERMINAL.minX - 1 && person.x < TERMINAL.maxX + 1 &&
-      person.z > TERMINAL.minZ - 1 && person.z < TERMINAL.maxZ + 1);
     this.ride = this.trip?.ops.update(dt) ?? null;
     if (this.ride) pose(this.service, this.ride);
     // The scheduled aircraft gives way to the island service, or to the player on foot.
@@ -248,8 +215,9 @@ export class Airfield {
       this.called = key;
       if (call) this.calls.push(call(this.trip!.to === 'main_city' ? 'KAIRO Airport' : 'Contributor Island'));
     }
-    // Docked only while the island service stands at the mainland gate.
-    this.bay?.update(dt, !this.trip && this.service.position.z === STAND_Z, hour);
+    // Each bridge is docked only while its aircraft stands there: gates A and B by their own
+    // timetable, gate C while the island service is on the mainland.
+    this.airport.update(dt, person, eye, [this.second.atGate !== null, atGate, !this.trip && this.service.position.z === STAND_Z], hour);
     this.dressing.update(dt, this.flight, this.ride, this.bagWaiting, this.second);
     this.dressing.showBoard(this.listings().map((flight) => listing(flight, hour)));
     this.dressing.showCrews(this.dispatch.poses, this.dispatch.emergency);
