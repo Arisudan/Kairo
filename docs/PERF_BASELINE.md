@@ -102,3 +102,19 @@ One run each; an earlier pair of runs differed from these by up to 4 ms in the m
 Memory over 1800 frames at the air wing, drawn at the browser's own pace: page 748 to 662 MB, graphics process 690 to
 659 MB. Drawn without ever giving way to the browser, the graphics process grew from 689 to 803 MB, and two tabs driven
 that way crashed; tools that step the game must pause between frames, as `scripts/qa_fleet.mjs` does.
+
+### Memory growth in the airport facilities check (2026-12-28)
+
+`scripts/qa_airport_facilities.mjs` crashed or ran out of time in some runs on a 16 GB cloud machine with software
+drawing. Playwright's default headless shell was the main cause: while a slow frame blocked the page, the shell's browser
+process ran about 140,000 to 190,000 "synthesize mouse move" tasks in some 6 seconds, with or without the script using
+the mouse. The JavaScript heap stayed level while the page's memory outside it grew. In full Chromium
+(`channel: 'chromium'`) a trace of the same steps showed no such tasks.
+
+| Browser | Runs | Time | Page, peak | Browser process, peak |
+| --- | ---: | ---: | ---: | ---: |
+| Headless shell | 1 | about 230 s | about 2,780 MB | about 1,140 MB |
+| Full Chromium | 4 | 55 to 59 s | 1,045 to 1,197 MB | 216 to 219 MB |
+
+These are sampled every 2 s and measured on the build that also holds the hill and cab fixes. They say nothing about the
+tab crash on the laptop described in `docs/images/airport-interior/README.md`, whose cause is still unknown.

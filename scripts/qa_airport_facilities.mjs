@@ -8,7 +8,9 @@ const url = process.argv[2] ?? 'http://127.0.0.1:4321/Kairo/';
 const shots = process.argv[3];
 if (shots) mkdirSync(shots, { recursive: true });
 
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+// Full Chromium, not Playwright's default headless shell: while a slow frame blocks the page, the shell floods it with
+// made-up mouse moves, and the page's memory grew past 2 GB, sometimes until it crashed.
+const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-swiftshader'] });
 const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 await context.addInitScript(() => localStorage.setItem('kairo_profile_v1', JSON.stringify({ version: 1, name: 'QA Scout', gender: 'male' })));
 const page = await context.newPage();
