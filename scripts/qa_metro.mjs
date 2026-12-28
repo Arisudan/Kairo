@@ -1,5 +1,5 @@
 // Plays metro line M1 in a real browser: in from the street, up, aboard, over the bridge, and at the controls.
-// Run `npm run build && npm run preview`, then: node scripts/qa_metro.mjs [url] [ride|drive|phone|views|all] [screenshot dir]
+// Run `npm run build && npm run preview`, then: node scripts/qa_metro.mjs [url] [ride|drive|phone|flight|views|all] [screenshot dir]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium, devices } from 'playwright';
@@ -183,10 +183,22 @@ if (part === 'drive' || part === 'all') {
 
 if (part === 'phone') {
   const interact = async () => { await page.locator('#w-touch button[data-action="interact"]').dispatchEvent('pointerdown'); await step(2); };
+  // A real touch at the middle of the button, so anything lying over it would take it instead.
+  const desk = async (code) => { const b = await box(`#w-cab button[data-desk="${code}"]`); await page.touchscreen.tap((b.x + b.right) / 2, (b.y + b.bottom) / 2); await step(2); };
+  const box = (sel) => page.evaluate((q) => { const e = document.querySelector(q); const r = e?.getBoundingClientRect(); return r && r.width ? { x: r.x, y: r.y, right: r.right, bottom: r.bottom } : null; }, sel);
+  const onScreen = (b) => b && b.x >= 0 && b.y >= 0 && b.right <= 390 && b.bottom <= page.viewportSize().height;
+  // A car on the ground right under the platform, 9 m below, is out of reach.
+  await put(CENTRAL.x - 25, 9.1, CENTRAL.z);
+  const got = await page.evaluate(([x, z]) => {
+    window.__KAIRO__.standCar(x, z);
+    document.querySelector('#w-touch button[data-action="interact"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    return window.__KAIRO__.isDriving;
+  }, [CENTRAL.x - 25, CENTRAL.z]);
+  await check('Interact on the platform leaves the car below alone', !got && (await at())[1] > 9);
   await until(open('m1-central'), 200);
   await put(CENTRAL.x + 25.8, 9.1, CENTRAL.z + 3.4);
-  const [strip, purse] = await page.evaluate(() => ['w-metro', 'w-game-hud'].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()));
-  await check('the metro strip stands clear of the purse', strip.top >= purse.bottom);
+  const [strip, purse] = [await box('#w-metro'), await box('#w-game-hud')];
+  await check('the metro strip stands clear of the purse', strip.y >= purse.bottom);
   await step(30);
   await shot('phone-platform');
   if (!(await metro()).aboard) await interact();
@@ -194,13 +206,61 @@ if (part === 'phone') {
   await check("offers the driver's seat", /driver/i.test(await prompt()));
   await interact();
   await check('takes the seat', (await metro()).driving);
+  await step(4);
+  await check('the desk fits, and the walking controls make way', onScreen(await box('#w-cab')) && !(await box('#w-touch .joy')) && !(await box('#w-map-open')));
+  await check('the message fits and names no key', onScreen(await box('#w-toast')) && !/\b[A-Z] (shuts|gives)/.test(await page.locator('#w-toast').textContent()));
   await shot('phone-cab');
+  await desk('KeyE');
+  await check('Leave gives up the seat', !(await metro()).driving && (await metro()).aboard);
   await interact();
-  await check('Interact leaves the seat again', !(await metro()).driving && (await metro()).aboard);
-  // The player is still aboard, so their own place says which train it was.
-  for (let i = 0; i < 200 && (await at())[0] < 380; i++) await step(20);
-  await until(open('m1-island'), 60);
-  await check('and that train goes on to the island', (await at())[0] > 380);
+  await check('and it can be taken again', (await metro()).driving);
+  await desk('KeyR');
+  await step(100);
+  await check('the pantograph folds', (await metro()).trains.some((t) => t.pantograph === 0));
+  await desk('KeyR');
+  await step(100);
+  await desk('KeyF');
+  await step(50);
+  let far = false;
+  for (let i = 0; i < 900; i++) {
+    const cab = await page.evaluate(() => window.__KAIRO__.cab);
+    if (!cab || (cab.distance < 2.5 && cab.speed === 0)) break;
+    if (!far && cab.distance < 230) { far = true; await shot('phone-driving'); }
+    const want = Math.min(cab.limit - 0.5, Math.sqrt(2 * 0.7 * Math.max(0, cab.distance - 0.5)));
+    const notch = cab.speed < want - 0.5 ? 4 : cab.speed > want ? -3 : 0;
+    const codes = Array.from({ length: Math.abs(notch - cab.notch) }, () => (notch > cab.notch ? 'KeyW' : 'KeyS'));
+    await page.evaluate((list) => { for (const code of [...list, 'KeyQ']) document.querySelector(`#w-cab button[data-desk="${code}"]`).click(); window.__KAIRO__.stepSimulation(6, 0.05); }, codes);
+  }
+  await desk('KeyF');
+  await step(60);
+  await check('drove to the island by the buttons', (await at())[0] > 380 && (await metro()).trains.some((t) => t.stop === 'm1-island' && t.doors === 1));
+  await desk('KeyE');
+  await check('leaves the seat there, with the walking controls back', !(await metro()).driving && (await metro()).aboard && Boolean(await box('#w-touch .joy')));
+}
+
+if (part === 'flight') {
+  // The passenger flight to the island and home, by the game's own camera.
+  const { CHECK_IN, GATE, ISLAND_BOARD } = await import('../src/data/airportPlan.ts');
+  const flight = () => page.evaluate(() => { const f = window.__KAIRO__.passengerFlight; return f && { x: f.x, y: f.y, z: f.z, phase: f.phase }; });
+  const line = (await import('../src/data/metroPlan.ts')).CENTRE.points;
+  const off = (f) => Math.min(...line.map(([x, z]) => Math.hypot(x - f.x, z - f.z)));
+  await put(CHECK_IN.x, 0.16, CHECK_IN.z);
+  await press('KeyE');
+  for (const [name, from] of [['out', GATE], ['home', ISLAND_BOARD]]) {
+    await put(from.x, 0.16, from.z);
+    await step(4);
+    await press('KeyE');
+    let low = Infinity, near = Infinity, seen = false;
+    for (let i = 0, f; i < 4000 && (f = await flight()); i++) {
+      const d = off(f);
+      near = Math.min(near, d);
+      if (d < 40) low = Math.min(low, f.y);
+      if (!seen && (name === 'out' ? d < 60 : f.phase === 'takeoff' && f.y > 6)) { seen = true; await shot(`flight-${name}`); }
+      if (name === 'out' && f.phase === 'landing' && f.x < 560 && seen !== 'landing') { seen = 'landing'; await shot('flight-landing'); }
+      await step(d < 75 && f.y > 1 ? 4 : 20);
+    }
+    await check(`the flight ${name} stays clear of the bridge (${low === Infinity ? `never within ${near.toFixed(0)} m` : `${low.toFixed(0)} m up over it`})`, low > 47 && near < Infinity);
+  }
 }
 
 if (part === 'views' && shots) {

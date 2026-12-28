@@ -14,7 +14,8 @@ export const deckHalf = (s: number) => spread(s) + 2.9;
 /** The stretch the cables carry. */
 export const SLIM = { from: PYLONS[0]! - 35, to: PYLONS[1]! + 35 };
 const SEABED = -4;
-const TOWER = 26;
+/** From the rail to the top of a pylon. */
+export const TOWER = 26;
 
 /** Where the ordinary piers stand, as metres along the middle of the line. */
 export const PIERS: readonly number[] = (() => {

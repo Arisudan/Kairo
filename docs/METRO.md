@@ -13,6 +13,10 @@ overhead line and trains.
   view, E leave the seat. The signals set the route and direction.
 - The panel at the far end of each platform switches traction power off and on.
 
+- On a phone the desk has buttons for power, brake, doors, emergency stop, signals, pantograph, view and
+  leaving the seat. Headlights and horn are keyboard only.
+- Flights to the island land from the east and leave to the east, and cross the bridge at 60 m or more.
+
 ## Where things are
 | File | What it holds |
 | --- | --- |
@@ -29,8 +33,7 @@ player's train obey the same sections.
 ## Not built
 - No station part way: the line is 460 m between platforms, nearly all over water.
 - Platform 2 at each terminal has track and wire but no booked service.
-- A driver cannot choose a direction or a route, and there are no touch or gamepad driving controls
-  (on a phone the seat can be taken and, with Interact, left again).
+- A driver cannot choose a direction or a route, and there are no gamepad driving controls.
 - Passengers are the crowd's simple figures even close to; their number is fixed at 28.
 - Only the M1 trains can be walked about in. The ring is still ridden from its stair towers.
 - No measurements on real graphics hardware yet.

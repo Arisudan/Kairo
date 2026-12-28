@@ -253,11 +253,12 @@ export class Railway {
   private time = 0;
   private sky = { dark: 0, wet: 0 };
 
-  constructor() {
+  /** `touch`: trains are driven from buttons on the screen. */
+  constructor(private readonly touch = false) {
     this.group.name = 'Railway';
     this.group.add(this.metro.group);
     this.metro.drive = (train) => {
-      this.cab = new CabDrive(this.sim, train);
+      this.cab = new CabDrive(this.sim, train, this.touch);
       this.metro.ride.driving = true;
     };
     this.buildTracks();
@@ -550,7 +551,7 @@ export class Railway {
   takeControls(station: string | null): boolean {
     const train = this.drivable(station);
     if (!train) return false;
-    this.cab = new CabDrive(this.sim, train);
+    this.cab = new CabDrive(this.sim, train, this.touch);
     this.cabAt = station!;
     return true;
   }

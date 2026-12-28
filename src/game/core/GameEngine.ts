@@ -219,13 +219,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const ramp = new RampDuty(save, bus);
   const transport = new TransportManager();
   const rides = new RideManager();
-  const railway = new Railway();
+  const railway = new Railway(coarse);
   const metro = railway.metro;
   metro.sound = new MetroSound(audio);
   const metroHud = new MetroHUD();
   const freight = new FreightDuty(save, bus, railway.sim);
   const portDressing = new PortDressing();
-  const cabHud = new CabHUD();
+  const cabHud = new CabHUD(coarse ? workDesk : null);
   const crowd = new Crowd();
   const airside = new AirsideWatch();
   const aboard = () => rides.active || airfield.flying || railway.riding;
@@ -511,24 +511,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     // In a train's cab the keys work the desk.
     // Only the desk's own keys are taken: Tab, Enter, Esc and the browser's keys carry on as usual.
     if (railway.cab && (DESK_KEYS.has(e.code) || (metro.ride.driving && METRO_KEYS.has(e.code)))) {
-      const cab = railway.cab;
       e.preventDefault();
-      if (e.repeat) return;
-      if (e.code === 'KeyW' || e.code === 'ArrowUp') cab.power(1);
-      else if (e.code === 'KeyS' || e.code === 'ArrowDown') cab.power(-1);
-      else if (e.code === 'Space') cab.brakeHard();
-      else if (e.code === 'KeyT' || e.code === 'KeyF') cab.doors();
-      else if (e.code === 'KeyR') cab.graph();
-      else if (e.code === 'KeyH') cab.lights = !cab.lights;
-      else if (e.code === 'KeyN') metro.sound?.horn();
-      else if (e.code === 'KeyA' || e.code === 'KeyD' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
-        bus.emit('toast', { message: 'The signals set the route: this train runs on to the next station.' });
-      }
-      else if (e.code === 'KeyQ') cab.acknowledge();
-      else if (e.code === 'KeyC') camMgr.cabOutside = !camMgr.cabOutside;
-      else if (e.code === 'KeyG' || e.code === 'KeyE') {
-        leaveCab();
-      }
+      if (!e.repeat) workDesk(e.code);
       return;
     }
     // Nothing else is done from the desk but closing what is open.
@@ -562,6 +546,23 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       });
     }
   });
+  /** What each key of a train's desk does; on touch the desk's own buttons send the same. */
+  function workDesk(code: string) {
+    const { cab } = railway;
+    if (!cab) return;
+    if (code === 'KeyW' || code === 'ArrowUp') cab.power(1);
+    else if (code === 'KeyS' || code === 'ArrowDown') cab.power(-1);
+    else if (code === 'Space') cab.brakeHard();
+    else if (code === 'KeyT' || code === 'KeyF') cab.doors();
+    else if (code === 'KeyR') cab.graph();
+    else if (code === 'KeyH') cab.lights = !cab.lights;
+    else if (code === 'KeyN') metro.sound?.horn();
+    else if (code === 'KeyA' || code === 'KeyD' || code === 'ArrowLeft' || code === 'ArrowRight') {
+      bus.emit('toast', { message: 'The signals set the route: this train runs on to the next station.' });
+    } else if (code === 'KeyQ') cab.acknowledge();
+    else if (code === 'KeyC') camMgr.cabOutside = !camMgr.cabOutside;
+    else if (code === 'KeyG' || code === 'KeyE') leaveCab();
+  }
   /** Out of the driver's seat of a train, where it may be left. */
   function leaveCab() {
     const spot = railway.leaveControls();
@@ -656,10 +657,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       } else if (act === 'jump') {
         touchJump = true;
       } else if (act === 'interact') {
-        // Touch has no desk keys: in a cab this is the way out of the seat.
-        if (railway.cab) leaveCab();
-        // Nor an F key, so a car at hand comes first, unless it is on the ground below.
-        else if (metro.ride.upstairs(charCtrl.position) || !toggleVehicle()) handleContextualInteract();
+        // Touch has no F key, so a car at hand comes first, unless it is on the ground below.
+        if (metro.ride.upstairs(charCtrl.position) || !toggleVehicle()) handleContextualInteract();
       } else if (act === 'cam') {
         camMgr.cycleThirdPersonPreset();
       }
@@ -1951,6 +1950,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         lookFrom: (from?: [number, number, number], to?: [number, number, number], fov = 55) => { heldView = from && to ? { from, to, fov } : null; },
         /** For checks: a place on a metro platform, or any height. */
         teleportTo: (x: number, y: number, z: number) => charCtrl.teleport(new Vector3(x, y, z)),
+        /** For checks: stands one of the cars at a place. */
+        standCar: (x: number, z: number) => { trafficMgr.cars[0]!.position.set(x, trafficMgr.cars[0]!.position.y, z); },
         setClock: (hour: number) => { clock.timeOfDay = hour; },
         setWeather: (kind: 'sunny' | 'cloudy' | 'rain' | 'fog') => envMgr.setWeather(kind),
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },

@@ -799,4 +799,12 @@ html:not(.js) .entry-screen { display: none; }
 #w-metro span { display: block; opacity: 0.86; }
 #w-title:not(.gone) ~ #w-metro { display: none; }
 /* Clear of the purse, which stands above it on phones. */
-@media (max-width: 760px) { #w-metro { top: 142px; } }
+@media (max-width: 760px) {
+  #w-metro { top: 142px; }
+  body:has(#w-metro) #w-toast { top: 210px !important; }
+  #w-toast { border-radius: 16px !important; }
+}
+/* In a train's cab the desk has buttons of its own, and the walking controls make way. */
+@media (pointer: coarse), (max-width: 760px) {
+  body:has(#w-cab) #w-touch, body:has(#w-cab) .r-corner.l { display: none !important; }
+}

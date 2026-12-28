@@ -18,7 +18,7 @@ const { CARS, CAR_LENGTH, carPose, dockedAt, fits, SEATS, seatPose } = await imp
 const { DOOR_US, onWalkway, walkwayStep } = await import('../src/game/transport/metro/walkways.ts');
 const { MetroRide } = await import('../src/game/transport/metro/MetroRide.ts');
 const { Passengers } = await import('../src/game/transport/metro/Passengers.ts');
-const { deckHalf, PIERS, SLIM } = await import('../src/game/transport/metro/MetroLine.ts');
+const { deckHalf, PIERS, SLIM, TOWER } = await import('../src/game/transport/metro/MetroLine.ts');
 const { frameAt } = await import('../src/game/transport/metro/MetroWay.ts');
 const land = await import('../src/game/world/land.ts');
 const { DISTRICT_ROADS } = await import('../src/game/world/Districts.ts');
@@ -302,6 +302,41 @@ test('the metro crosses clear above the road bridge and the island railway', () 
     const near = Math.min(...plan.CENTRE.points.map(([x, z]) => Math.hypot(x - at.x, z - at.z)));
     assert.ok(near > 9, `the island railway passes ${near.toFixed(1)} m from the metro`);
   }
+});
+
+test('the island flights land from the east, leave to the east and cross high above the bridge', async () => {
+  const { AirportOps, TO_ISLAND, TO_MAINLAND } = await import('../src/game/transport/AirportOps.ts');
+  const highest = Math.max(...plan.PYLONS.map((s) => frameAt(plan.CENTRE, s).y)) + TOWER;
+  for (const legs of [TO_ISLAND, TO_MAINLAND]) {
+    const ops = new AirportOps(legs, false);
+    let crossed = 0;
+    for (let f = ops.update(0.05), t = 0; !f.done && t < 400; f = ops.update(0.05), t += 0.05) {
+      // Wing tip to wing tip and the width of the deck, with room to spare.
+      if (Math.min(...plan.CENTRE.points.map(([x, z]) => Math.hypot(x - f.x, z - f.z))) > 40) continue;
+      crossed++;
+      assert.ok(f.y > highest + 10, `${f.phase} at ${f.x.toFixed(0)},${f.z.toFixed(0)} is ${f.y.toFixed(0)} m up; the pylons reach ${highest}`);
+    }
+    assert.ok(legs !== TO_ISLAND || crossed > 0, 'the flight out no longer crosses the line');
+  }
+});
+
+test('a desk worked by touch never names a key', () => {
+  const sim = new RailSim(plan.M1_TRAINS);
+  const cab = new CabDrive(sim, sim.trains[0], true);
+  cab.notch = 0;
+  cab.power(1);
+  cab.graph();
+  run(sim, 5);
+  cab.doors();
+  run(sim, 4);
+  cab.notch = 0;
+  cab.power(1);
+  let said = 0;
+  for (let text = cab.message(); text !== null; text = cab.message()) {
+    said++;
+    assert.doesNotMatch(text, /\([A-Z]\)|\b[A-Z] (shuts|gives|brakes)|Press [A-Z]\b/);
+  }
+  assert.ok(said >= 4, `${said} messages`);
 });
 
 test('a place in the train is the same place after it turns back', () => {

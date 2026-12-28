@@ -69,7 +69,10 @@ export const roundTrip = (gate: number): readonly Leg[] => [
 
 export const FLIGHT_LEGS = roundTrip(STANDS[1]);
 
-/** The island service: from gate C to the island airstrip. */
+/**
+ * The island service: from gate C to the island airstrip. It lands from the east and leaves to the
+ * east, as the metro's bridge stands across the way in from the west; over the bridge it flies high.
+ */
 export const TO_ISLAND: readonly Leg[] = [
   {
     phase: 'pushback',
@@ -84,16 +87,15 @@ export const TO_ISLAND: readonly Leg[] = [
   {
     phase: 'takeoff',
     points: [[east - 15, run, 0, 3], [east - 90, run, 0, 35], [150, run, 0, 58], [-100, run, 9, 62], [-400, run, 38, 65],
-      [-640, -700, 70, 70], [-520, -380, 80, 70], [-320, -120, 75, 70], [-100, 10, 70, 70], [180, 30, 40, 65]],
+      [-640, -700, 70, 70], [-520, -380, 80, 70], [-320, -120, 75, 70], [-100, -40, 72, 70], [300, -110, 68, 70], [640, -110, 58, 66], [800, -70, 48, 62], [830, 0, 41, 60], [770, 30, 34, 58]],
   },
   {
     phase: 'landing',
-    points: [[180, 30, 40, 60], [290, 30, 13, 50], [360, 30, 0, 45], [435, 30, 0, 18], [470, 30, 0, 6]],
+    points: [[770, 30, 34, 58], [580, 30, 8, 48], [496, 30, 0, 40], [430, 30, 0, 14], [408, 30, 0, 5]],
   },
   {
     phase: 'taxi-in',
-    points: [[470, 30, 0, 5], [478, 34, 0, 4], [473, 40, 0, 4], [455, 41, 0, 9], [405, 41, 0, 7], [ISLAND_STAND.x, 49, 0, 4],
-      [ISLAND_STAND.x, ISLAND_STAND.z, 0, 1]],
+    points: [[408, 30, 0, 5], [398, 33, 0, 4], [ISLAND_STAND.x, 42, 0, 4], [ISLAND_STAND.x, ISLAND_STAND.z, 0, 1]],
   },
 ];
 
@@ -104,15 +106,15 @@ export const TO_MAINLAND: readonly Leg[] = [
     reverse: true,
     points: [[ISLAND_STAND.x, ISLAND_STAND.z, 0, 1.5], [ISLAND_STAND.x, 40, 0, 4], [387, 32, 0, 4], [374, 30, 0, 2]],
   },
-  // Back along the strip to its east end, to take off westward.
+  // Pushed back to the west end, it is already facing the way it takes off.
   {
     phase: 'taxi-out',
-    points: [[374, 30, 0, 3], [470, 30, 0, 14], [484, 34, 0, 5], [479, 39, 0, 4], [470, 36, 0, 4], [460, 30, 0, 4]],
+    points: [[374, 30, 0, 2], [380, 30, 0, 4]],
   },
   {
     phase: 'takeoff',
-    points: [[460, 30, 0, 4], [420, 30, 0, 30], [370, 30, 0, 48], [290, 30, 12, 55], [170, 20, 38, 62],
-      [200, -60, 60, 70], [520, -240, 75, 70], [980, -560, 80, 70], [1100, run, 72, 62]],
+    points: [[380, 30, 0, 4], [410, 30, 0, 26], [496, 30, 0, 48], [590, 30, 14, 55], [720, 10, 34, 62],
+      [850, -90, 52, 68], [930, -260, 66, 70], [980, -560, 80, 70], [1100, run, 72, 62]],
   },
   {
     phase: 'landing',

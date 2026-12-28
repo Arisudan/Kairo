@@ -53,13 +53,14 @@ export class CabDrive {
   private readonly messages: string[] = [];
   private result: Leg | null = null;
 
-  constructor(private readonly sim: RailSim, readonly train: Train) {
+  /** `touch`: driven from the buttons of the desk on screen, so nothing said names a key. */
+  constructor(private readonly sim: RailSim, readonly train: Train, private readonly touch = false) {
     train.manual = (dt, input) => this.step(dt, input);
     train.phase = 'dwell';
     train.doors = 1;
     train.speed = 0;
     this.face();
-    this.say(`You have the ${train.plan.name}. ${train.plan.electric ? 'F' : 'T'} shuts the doors, W gives power, S brakes.`);
+    this.say(`You have the ${train.plan.name}. ${touch ? 'Shut the doors, then give power.' : `${train.plan.electric ? 'F' : 'T'} shuts the doors, W gives power, S brakes.`}`);
   }
 
   get doorsOpen() {
@@ -112,10 +113,10 @@ export class CabDrive {
     this.notch = Math.min(NOTCHES, Math.max(-NOTCHES, this.notch + step));
     if (this.notch > 0 && this.doorsOpen) {
       this.notch = 0;
-      this.say(`Shut the doors first (${this.train.plan.electric ? 'F' : 'T'}).`);
+      this.say(`Shut the doors first${this.key(this.train.plan.electric ? 'F' : 'T')}.`);
     } else if (this.notch > 0 && !this.powered) {
       this.notch = 0;
-      this.say(this.sim.live ? 'No traction power: raise the pantograph (R).' : 'No traction power: the overhead line is dead.');
+      this.say(this.sim.live ? `No traction power: raise the pantograph${this.key('R')}.` : 'No traction power: the overhead line is dead.');
     }
   }
 
@@ -183,6 +184,10 @@ export class CabDrive {
   /** Puts the driver at whichever end of the train leads to the next stop. */
   private face() {
     if (!this.train.plan.line.closed) this.train.dir = this.target.s >= this.train.s ? 1 : -1;
+  }
+
+  private key(name: string) {
+    return this.touch ? '' : ` (${name})`;
   }
 
   private say(text: string) {
@@ -258,7 +263,7 @@ export class CabDrive {
       if (!this.warned) {
         this.warned = true;
         this.warning = ACK_SECONDS;
-        this.say('Warning: signal against you. Press Q.');
+        this.say(`Warning: signal against you. ${this.touch ? 'Acknowledge it' : 'Press Q'}.`);
       }
     } else if (signal === null) this.warned = false;
     if (this.warning !== null && (this.warning -= dt) <= 0) {
