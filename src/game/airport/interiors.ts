@@ -114,7 +114,7 @@ export class Instruments {
 }
 
 const TRIM = 0xb9c0c5;
-const CLOTH: Record<string, number> = { a350: 0x7c1f2e, b787: 0x24365f, a320neo: 0x3b5478, b737: 0x1c6d75, atr72: 0x33557d };
+const CLOTH: Record<string, number> = { auralis: 0x7c1f2e, caelora: 0x24365f, lumera: 0x3b5478, solenne: 0x1c6d75, pelora: 0x33557d };
 
 /** A seat facing the nose: cushion, back and head rest. */
 function seat(s: Surfaces, parts: Parts, x: number, floor: number, z: number, cloth: number, wide = 0.46) {
@@ -184,7 +184,7 @@ function helicopterCabin(s: Surfaces, spec: CraftSpec, to: Group) {
   const floor = spec.door.y + 0.02;
   const top = floor + 1.72;
   const [z0, z1] = [eye.z - 1.9, spec.pilot.z - 0.75];
-  const wall: Look = { material: s.paint, color: spec.model === 'h160' ? 0xd9dcdb : 0x6d7362 };
+  const wall: Look = { material: s.paint, color: spec.model === 'sival' ? 0xd9dcdb : 0x6d7362 };
   parts.flat(s.look.carpet, -wide, wide, z0, z1, floor);
   parts.quad(wall, [-wide, top, z0], [wide, top, z0], [wide, top, z1], [-wide, top, z1]);
   parts.box(wall, -wide, wide, floor, top, z0 - 0.05, z0);
@@ -267,7 +267,7 @@ function deck(s: Surfaces, spec: CraftSpec, live: Instruments, to: Group) {
   const reach = heli ? 1.35 : 1.42;
   const point = (a: number, y: number, k = 1): P3 => [Math.sin(a) * wide * k, y, middle + Math.cos(a) * reach * k];
   const angles = Array.from({ length: 17 }, (_, i) => -1.62 + (3.24 * i) / 16);
-  const wall: Look = { material: s.paint, color: heli && spec.model !== 'h160' ? 0x5d6455 : 0x87919a };
+  const wall: Look = { material: s.paint, color: heli && spec.model !== 'sival' ? 0x5d6455 : 0x87919a };
   parts.sheet(wall, [floor, sill].map((y) => angles.map((a) => point(a, y))), true);
   parts.sheet(wall, [head, head + 0.26].map((y, i) => angles.map((a) => point(a, y, 1 - i * 0.16))), true);
   for (const a of heli ? [-1.5, -0.86, 0, 0.86, 1.5] : [-1.55, -1.0, -0.52, 0, 0.52, 1.0, 1.55]) parts.strut(wall, point(a, sill - 0.02), point(a, head + 0.02, 0.98), a ? 0.055 : 0.07, 0.07);

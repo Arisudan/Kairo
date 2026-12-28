@@ -229,9 +229,9 @@ const parts = {
   /** On foot to each craft in turn, in, and out again. */
   async boarding() {
     await signIn();
-    for (const [id, x, z, face] of [['kairo-a350', 166, -698, -1.6], ['kairo-b787', -84, -699, -1.6], ['kairo-a320', 104, -711, -1.6], ['kairo-b737', 290, -699, -0.9], ['kairo-atr', 324, -696, -1.6],
-      ['wing-rafale', -665, -656, 0.8], ['wing-f22', -619.5, -657, 0.8], ['wing-su30', -573.5, -657, 0.8], ['wing-fa18', -527.5, -657, 0.8], ['wing-tejas', -481, -656, 0.8],
-      ['heli-h160', 427, -656, 0.6], ['heli-dhruv', 457, -656, 0.6], ['heli-uh60', 486, -655, 0.6]]) {
+    for (const [id, x, z, face] of [['kairo-auralis', 166, -698, -1.6], ['kairo-caelora', -84, -699, -1.6], ['kairo-lumera', 104, -711, -1.6], ['kairo-solenne', 290, -699, -0.9], ['kairo-pelora', 324, -696, -1.6],
+      ['wing-zephrin', -665, -656, 0.8], ['wing-umbrix', -619.5, -657, 0.8], ['wing-draxen', -573.5, -657, 0.8], ['wing-veylan', -527.5, -657, 0.8], ['wing-isken', -481, -656, 0.8],
+      ['heli-sival', 427, -656, 0.6], ['heli-tulva', 457, -656, 0.6], ['heli-orrin', 486, -655, 0.6]]) {
       await stand(x, z, face, 1500);
       const labels = await menu(id);
       await shot(`menu-${id}`, 0.1);
@@ -250,7 +250,7 @@ const parts = {
     }
   },
   async helicopter() {
-    const id = 'heli-h160';
+    const id = 'heli-sival';
     await board(id, 427, -656, 0.6, 2, /Pilot/);
     await ev(async (id) => { const S = window.__QA_FLEET__; S.press('ArrowUp', true); await S.run(6); S.clear(); }, id);
     assert.equal((await craft(id)).spin, 0, 'the rotor turned under the roof');
@@ -297,7 +297,7 @@ const parts = {
   },
   /** Lands on the wooded headland, where nobody can walk, and gets out. */
   async headland() {
-    const id = 'heli-uh60';
+    const id = 'heli-orrin';
     await board(id, 486, -655, 0.6, 2, /Pilot/);
     await setDown(id, -50, -1210);
     const down = await craft(id);
@@ -313,7 +313,7 @@ const parts = {
   },
   /** Lands on the park hill in town, where E and the prompt have to work well above the flat ground. */
   async hill() {
-    const id = 'heli-h160';
+    const id = 'heli-sival';
     const prompt = () => ev(() => { const p = document.getElementById('w-prompt'); return p.classList.contains('on') ? p.textContent : ''; });
     await board(id, 427, -656, 0.6, 2, /Pilot/);
     await setDown(id, -94, 5.5, 3);
@@ -337,7 +337,7 @@ const parts = {
     await leave(id, 2);
   },
   async airliner() {
-    const id = 'kairo-a320';
+    const id = 'kairo-lumera';
     await board(id, 106, -708, -1.6, 2, /Pilot/);
     await tap('KeyC');
     await shot('airliner-pilot');
@@ -352,7 +352,7 @@ const parts = {
     await leave(id, 2);
   },
   async jet() {
-    const id = 'wing-tejas';
+    const id = 'wing-isken';
     await signIn();
     await board(id, -481, -656, 0.8, 2, /Pilot/);
     await tap('KeyC');
@@ -371,7 +371,7 @@ const parts = {
   },
   /** A jet coming out of the link and turning east, as an airliner that has just landed waits to go in by it. */
   async meet() {
-    const id = 'wing-tejas';
+    const id = 'wing-isken';
     await signIn();
     await board(id, -481, -656, 0.8, 2, /Pilot/);
     await tap('KeyC');
@@ -393,7 +393,7 @@ const parts = {
     assert.ok(await ev(async () => (await window.__QA_FLEET__.run(120, () => window.__KAIRO__.flight.atGate !== null)) < 120), 'the airliner never reached its gate');
   },
   async tour() {
-    const id = 'kairo-b737';
+    const id = 'kairo-solenne';
     await board(id, 290, -699, -0.9, 3, /passenger/);
     assert.equal((await fleet()).view, 'window');
     await shot('passenger-window-gate');
@@ -409,12 +409,12 @@ const parts = {
     await shot('passenger-off');
   },
   async hop() {
-    await board('heli-dhruv', 457, -656, 0.6, 3, /Contributor Island/);
+    await board('heli-tulva', 457, -656, 0.6, 3, /Contributor Island/);
     assert.ok(await ev(async () => (await window.__QA_FLEET__.run(500, () => !window.__KAIRO__.fleet.aboard)) < 500), 'the hop never ends');
     await run(1);
     assert.equal(await ev(() => window.__KAIRO__.islandId), 'contributor_island');
     await shot('island-pad');
-    assert.match((await menu('heli-dhruv'))[2], /KAIRO Airport/);
+    assert.match((await menu('heli-tulva'))[2], /KAIRO Airport/);
     await tap('Escape');
   },
   async cars() {

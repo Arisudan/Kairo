@@ -121,16 +121,16 @@ test('what is offered depends on the craft, on where it is and on who asks', () 
   const { fleet, said, run, person } = world();
   const of = (id) => fleet.crafts.find((c) => c.spec.id === id);
   const names = (c) => fleet.choices(c).map((o) => o.action);
-  assert.deepEqual(names(of('kairo-a350')), ['enter', 'pilot', 'passenger', 'inspect']);
-  assert.deepEqual(names(of('wing-rafale')), ['enter', 'pilot', 'inspect'], 'a single-seater takes no passengers');
-  assert.equal(fleet.choose(of('wing-rafale'), 'pilot', person), false);
+  assert.deepEqual(names(of('kairo-auralis')), ['enter', 'pilot', 'passenger', 'inspect']);
+  assert.deepEqual(names(of('wing-zephrin')), ['enter', 'pilot', 'inspect'], 'a single-seater takes no passengers');
+  assert.equal(fleet.choose(of('wing-zephrin'), 'pilot', person), false);
   assert.match(said.at(-1), /guard post/);
   fleet.signIn();
-  assert.ok(fleet.choose(of('wing-rafale'), 'pilot', fleet.footIn(of('wing-rafale'))));
+  assert.ok(fleet.choose(of('wing-zephrin'), 'pilot', fleet.footIn(of('wing-zephrin'))));
   run(12, {}, () => fleet.seated);
   assert.ok(fleet.piloting);
-  assert.deepEqual(names(of('wing-rafale')), ['stand', 'exit']);
-  assert.equal(fleet.state(of('wing-rafale')), 'occupied');
+  assert.deepEqual(names(of('wing-zephrin')), ['stand', 'exit']);
+  assert.equal(fleet.state(of('wing-zephrin')), 'occupied');
 });
 
 test('every craft is boarded on foot and left on foot, beside its steps', () => {
@@ -232,22 +232,22 @@ test('passengers are carried through nothing solid and let off at the other end'
 test('nothing is flown through: a jet stops at its hangar wall and a helicopter starts outside', () => {
   const jet = world();
   jet.fleet.cleared = true;
-  const rafale = jet.board('wing-rafale', 'pilot');
+  const zephrin = jet.board('wing-zephrin', 'pilot');
   jet.run(14, { power: 0.5, turn: 1 });
-  assert.equal(jet.space.hits(rafale.spec, rafale.pose), false);
+  assert.equal(jet.space.hits(zephrin.spec, zephrin.pose), false);
   const heli = world();
-  const h160 = heli.board('heli-h160', 'pilot');
+  const sival = heli.board('heli-sival', 'pilot');
   heli.run(12, { climb: 1 });
-  assert.equal(h160.spin, 0, 'its rotor turns under the roof');
-  heli.run(60, { power: 1 }, () => h160.pose.z < HELIPORT.building.minZ - 14);
+  assert.equal(sival.spin, 0, 'its rotor turns under the roof');
+  heli.run(60, { power: 1 }, () => sival.pose.z < HELIPORT.building.minZ - 14);
   heli.run(14, { climb: 1 });
-  assert.ok(h160.airborne && h160.pose.y > 10);
+  assert.ok(sival.airborne && sival.pose.y > 10);
 });
 
 test('an aircraft in the sea stays there and is brought home with its pilot', () => {
   const { fleet, board, run, out, said } = world();
   fleet.cleared = true;
-  const craft = board('wing-tejas', 'pilot');
+  const craft = board('wing-isken', 'pilot');
   craft.control.launch({ x: 0, y: 40, z: -1700, yaw: Math.PI }, 70);
   run(60, { climb: -1 }, () => !fleet.aboard);
   assert.ok(craft.home && !fleet.aboard && out.length === 1);
@@ -256,7 +256,7 @@ test('an aircraft in the sea stays there and is brought home with its pilot', ()
 
 test('an aircraft left on the runway does not close it for good', () => {
   const { fleet, runway, board, run, person } = world();
-  const craft = board('kairo-b737', 'pilot');
+  const craft = board('kairo-solenne', 'pilot');
   craft.control.place({ x: 100, z: -877, yaw: Math.PI / 2 });
   run(1);
   fleet.choose(craft, 'exit', person);
@@ -271,7 +271,7 @@ test('an aircraft left on the runway does not close it for good', () => {
 
 test('someone who lands where nobody can walk is brought back, not left there', () => {
   const { fleet, board, run, out, said } = world();
-  const craft = board('heli-h160', 'pilot');
+  const craft = board('heli-sival', 'pilot');
   const at = { x: -50, z: -1210 };
   assert.ok(groundAt(at.x, at.z).y > 5 && !isOnLand(at.x, at.z, 0), 'this is not the headland');
   craft.control.place({ ...at, y: groundAt(at.x, at.z).y, yaw: 0 });
@@ -286,14 +286,14 @@ test('someone who lands where nobody can walk is brought back, not left there', 
 test('a fade that ends after the player has gone elsewhere changes nothing', () => {
   const dark = [];
   const { fleet, out } = world((then) => dark.push(then));
-  const craft = fleet.crafts.find((c) => c.spec.id === 'kairo-a320');
+  const craft = fleet.crafts.find((c) => c.spec.id === 'kairo-lumera');
   assert.ok(fleet.choose(craft, 'pilot', { x: 0, y: 0, z: 0 }, true));
   fleet.quit();
   dark.pop()();
   assert.equal(fleet.aboard, false);
   assert.equal(fleet.role, 'seated');
   // The same for one who lands on the headland, gets out, and travels away before it is dark.
-  const heli = fleet.crafts.find((c) => c.spec.id === 'heli-h160');
+  const heli = fleet.crafts.find((c) => c.spec.id === 'heli-sival');
   fleet.craft = heli;
   heli.control.place({ x: -50, z: -1210, y: groundAt(-50, -1210).y, yaw: 0 });
   heli.follow();
@@ -305,7 +305,7 @@ test('a fade that ends after the player has gone elsewhere changes nothing', () 
 
 test('a pilot on the taxiway lets a waiting flight go first, and has the runway from the link on', () => {
   const { runway, board, run } = world();
-  const craft = board('kairo-b737', 'pilot');
+  const craft = board('kairo-solenne', 'pilot');
   craft.control.place({ x: 100, z: -792, yaw: Math.PI / 2 });
   run(1);
   const flight = {};
@@ -385,6 +385,6 @@ test('models are fetched only when someone comes near, one at a time', async () 
     assert.ok(asked.length <= before + 1);
     await new Promise((done) => setImmediate(done));
   }
-  assert.ok(asked.length >= 5 && !asked.some((u) => /h160|dhruv|uh60/.test(u)), asked.join());
+  assert.ok(asked.length >= 5 && !asked.some((u) => /sival|tulva|orrin/.test(u)), asked.join());
   assert.ok(groundAt(0, -877).y > 0 && !groundAt(0, -877).rough);
 });
