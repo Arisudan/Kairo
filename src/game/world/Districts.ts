@@ -30,6 +30,7 @@ import {
   AIRSIDE_COLUMNS, APRON, BENCHES, bridgeAt, BRIDGE_FEET, CAR_PARK, CAROUSEL, COLUMN_FOOT, CONNECTORS, DESK, HALL_COLUMNS, HALL_TREES, HANGARS,
   ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, LAWN_TREES, MASTS, PARKED_VEHICLES, RUNWAY,
   SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
+  FREIGHT_TERMINAL, GA, KERB_PILLARS, KERB_RAMP, MOVER, MOVER_POSTS, PARKED_CARS,
   CHECK_IN_ROW, CHECK_IN_ROWS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
@@ -334,7 +335,8 @@ function terminal(kit: Kit) {
   for (const [x, at] of TABLES) kit.solid('PROP_Table', x - 0.45, x + 0.45, at - 0.45, at + 0.45, 0.8);
   for (const x of PALMS.xs) kit.solid('PROP_Planter', x - 1, x + 1, PALMS.z - 1, PALMS.z + 1, 1);
   kit.solid('PROP_Planter', GARDEN.x - GARDEN.rx, GARDEN.x + GARDEN.rx, GARDEN.z - GARDEN.rz, GARDEN.z + GARDEN.rz, 1);
-  for (const e of ESCALATORS) kit.solid('PROP_Escalator', e.x0 - 1.4, e.x1 + 1.6, e.z0, e.z1, 4.5);
+  // From the comb plate inwards: the foot is walked onto.
+  for (const e of ESCALATORS) kit.solid('PROP_Escalator', e.x0, e.x1 + 1.6, e.z0, e.z1, 4.5);
   kit.solid('PROP_Lift', LIFT.minX, LIFT.maxX, LIFT.minZ, LIFT.maxZ, 6);
   for (const x of MEZZANINE_POSTS.xs) kit.solid('PROP_HallColumn', x - 0.3, x + 0.3, MEZZANINE_POSTS.z - 0.3, MEZZANINE_POSTS.z + 0.3, 4.5);
   for (const [x, at] of [[-24, -603], [14, -611], [52, -603], [28, -624], [-60, -630], [120, -630]]) {
@@ -349,6 +351,24 @@ function terminal(kit: Kit) {
   }
   for (const [x, at] of LAWN_TREES) kit.solid('PROP_Tree', x - 0.35, x + 0.35, at - 0.35, at + 0.35, 3);
   for (const x of KERB_TREES.xs) kit.solid('PROP_Planter', x - 2.4, x + 2.4, KERB_TREES.z - 1.1, KERB_TREES.z + 1.1, 1);
+}
+
+/** The deck's pillars, the car park's cars, the guideway's posts, the club and the freight shed. */
+function facilities(kit: Kit) {
+  const pillar = (x: number, z: number, r: number, high: number) => kit.solid('PROP_Pillar', x - r, x + r, z - r, z + r, high);
+  for (const x of KERB_PILLARS.xs) for (const z of KERB_PILLARS.zs) pillar(x, z, 0.35, 5);
+  const { minX, maxX, minZ, maxZ } = KERB_RAMP;
+  // Solid where it is too low to walk under.
+  kit.solid('PROP_Ramp', (minX + maxX) / 2, maxX, minZ, maxZ, 2.6);
+  for (const { x, z } of PARKED_CARS) kit.solid('PROP_ParkedCar', x - 1, x + 1, z - 2.2, z + 2.2, 1.5);
+  for (const { x } of MOVER.stations) for (const dx of [-2.6, 2.6]) pillar(x + dx, MOVER.z, 0.3, 5.3);
+  for (const x of MOVER_POSTS) pillar(x, MOVER.z, 0.4, 5.3);
+  const h = GA.hangar;
+  kit.solid('BLD_ClubHangar', h.minX, h.maxX, h.minZ, h.maxZ, 6.5);
+  for (const { x, z } of GA.planes) kit.solid('PROP_LightPlane', x - 5.6, x + 5.6, z - 2.6, z + 3.8, 2.4);
+  const f = FREIGHT_TERMINAL.shed;
+  kit.solid('BLD_CargoShed', f.minX, f.maxX, f.minZ, f.maxZ, 9.5);
+  for (const { x, z } of FREIGHT_TERMINAL.containers) kit.solid('PROP_Container', x - 1.5, x + 1.5, z - 1.3, z + 1.3, 2.3);
 }
 
 /** Contributor Island's strip: a short runway, an apron and a shelter. */
@@ -488,6 +508,7 @@ function airport(kit: Kit) {
   // Forecourt, where passengers arrive.
   kit.flat(0xa3a6a8, { minX: -130, maxX: 210, minZ: -600, maxZ: -578 }, 0.165);
   carPark(kit);
+  facilities(kit);
   terminal(kit);
   // Every stand's bridge stands on two columns, with the crew's steps beside them.
   for (const stand of STANDS) {

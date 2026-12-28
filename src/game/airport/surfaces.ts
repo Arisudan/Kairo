@@ -309,7 +309,7 @@ class Lettering {
 const WORDS = [
   'A', 'B', 'C', 'D', 'E', 'F', 'GATE A', 'GATE B', 'GATE C', 'GATE D', 'GATE E', 'GATE F', '27', '09', 'NO ENTRY', 'KEEP CLEAR', 'STOP',
   'T1', 'T2', 'T3', '09-27', '27-09', 'DEPARTURES', 'ARRIVALS', 'TAXI', 'STAFF ONLY', 'FIRE', 'AIR RESCUE', 'KAIRO', 'International Airport', 'HANGAR 1',
-  'HANGAR 2', 'HANGAR 3', 'HANGAR 4', 'HANGAR 5', 'SERVICE 1', 'SERVICE 2', 'SERVICE 3', 'G', 'H', 'BAY 1', 'BAY 2', 'BAY 3', 'AIR WING', 'HELIPORT', 'RESTRICTED AREA', 'SIGN IN', 'SLOW 20', 'FUEL', 'AIR CARGO', 'BAGGAGE',
+  'HANGAR 2', 'HANGAR 3', 'HANGAR 4', 'HANGAR 5', 'SERVICE 1', 'SERVICE 2', 'SERVICE 3', 'G', 'H', 'BAY 1', 'BAY 2', 'BAY 3', 'AIR WING', 'HELIPORT', 'RESTRICTED AREA', 'SIGN IN', 'SLOW 20', 'FUEL', 'AIR CARGO', 'BAGGAGE', 'TAXIS', 'SHUTTLE', 'PEOPLE MOVER', 'FLYING CLUB', 'KAIRO CARGO',
 ];
 
 /** Signs inside the terminal, on a sheet of their own. */

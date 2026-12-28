@@ -3,7 +3,7 @@
  * while flying a strip with speed, height, heading and power. Nothing floats over a craft itself.
  */
 import type { CraftSpec } from '../../data/airportFleet.ts';
-import type { Action, Choice, CraftState } from '../vehicles/Fleet.ts';
+import type { Action, CraftState, Choice as CraftChoice } from '../vehicles/Fleet.ts';
 
 const KIND: Record<CraftSpec['category'], string> = { commercial: 'Airliner', fighter: 'Fast jet', helicopter: 'Helicopter' };
 const STATE: Record<CraftState, string> = { parked: 'Parked', occupied: 'You are aboard', moving: 'Moving', airborne: 'Airborne' };
@@ -17,36 +17,38 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...pa
 
 export type Flying = { name: string; speed: number; height: number; heading: number; power: number; rise: number; view: string; keys: string; note: string; helicopter: boolean };
 
+type Choice<A> = Omit<CraftChoice, 'action'> & { action: A };
 type Card = { id: string; over: string; name: string; note: string; facts: [string, string][] };
 
-export class VehiclePanel {
+export class VehiclePanel<A extends string = Action> {
   private readonly card = el('section', 'v-card');
   private readonly strip = el('div', 'v-strip');
   private shown = '';
   private flown = '';
-  private choices: Choice[] = [];
+  private choices: Choice<A>[] = [];
   private at = 0;
   open = false;
-  private readonly chosen: (action: Action) => void;
+  private readonly chosen: (action: A) => void;
 
-  constructor(chosen: (action: Action) => void) {
+  constructor(chosen: (action: A) => void, id = 'w-vehicle', label = 'Vehicle') {
     this.chosen = chosen;
-    this.card.id = 'w-vehicle';
+    this.card.id = id;
+    this.card.className = 'v-card';
     this.card.hidden = this.strip.hidden = true;
     this.card.setAttribute('role', 'dialog');
-    this.card.setAttribute('aria-label', 'Vehicle');
+    this.card.setAttribute('aria-label', label);
     this.strip.id = 'w-flight';
     document.body.append(this.card, this.strip);
   }
 
-  showCraft(spec: CraftSpec, state: CraftState, choices: Choice[]) {
+  showCraft(spec: CraftSpec, state: CraftState, choices: Choice<A>[]) {
     this.show({
       id: spec.id, over: `${KIND[spec.category]} · ${spec.stand}`, name: spec.name, note: spec.note,
       facts: [['State', STATE[state]], [spec.category === 'helicopter' ? 'Rotor' : 'Wingspan', `${spec.span} m`], ['Seats', String(spec.seats)]],
     }, choices);
   }
 
-  show(card: Card, choices: Choice[]) {
+  show(card: Card, choices: Choice<A>[]) {
     const key = JSON.stringify([card.id, card.facts, choices]);
     this.open = true;
     this.card.hidden = false;

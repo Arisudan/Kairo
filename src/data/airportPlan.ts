@@ -165,3 +165,42 @@ export const PARKED_VEHICLES: { kind: 'baggage' | 'fuel' | 'catering' | 'loader'
   { kind: 'baggage', x: 214, z: -678, yaw: Math.PI / 2, half: [1.5, 1] },
   { kind: 'tug', x: -186, z: -690, yaw: 0.0, half: [1.4, 2.9] },
 ];
+
+/** Lanes of the escalators: up on one side, down on the other. */
+export const LANE_HALF = 0.5;
+export const escalatorLanes = () => ESCALATORS.flatMap((e) => [
+  { x0: e.x0, x1: e.x1, z: e.z0 + 0.7, speed: 0.7 },
+  { x0: e.x0, x1: e.x1, z: e.z1 - 0.7, speed: -0.7 },
+]);
+
+/** The upper level of the kerb: a departures deck over the road, and the footbridge to it from the mezzanine. */
+export const KERB_DECK = { minX: -30, maxX: 70, minZ: -597, maxZ: -585.3, footway: -592.2 };
+export const FOOTBRIDGE = { minX: 28, maxX: 32 };
+/** The ramp traffic takes up to the deck, clear of the road below. */
+export const KERB_RAMP = { minX: 70, maxX: 130, minZ: -585.6, maxZ: -579.6 };
+/** The bus turns round between x 44 and 64, so no pillar stands there. */
+export const KERB_PILLARS = { xs: [-29, -12, 6, 24, 42, 69], zs: [-596.7, -585.45] };
+
+/** Where to wait for a cab into town, and for the free shuttle round to the car park. */
+export const TAXI_RANK = { x: 50, z: -583 };
+export const SHUTTLE_STOPS = [{ x: 58, z: -583 }, { x: 140, z: -560.9 }] as const;
+
+/** The people mover: a guideway along the south of the car park, with a station at each end. */
+export const MOVER = { z: -561, y: 6, stations: [{ x: 70 }, { x: 196 }] } as const;
+export const MOVER_POSTS = [84, 100, 116, 132, 156, 172, 184];
+
+/** General aviation: the club's hangar and its light aircraft. */
+export const GA = {
+  hangar: { minX: 354, maxX: 398, minZ: -622, maxZ: -602 },
+  planes: [{ x: 352, z: -650 }, { x: 370, z: -650 }, { x: 388, z: -650 }],
+};
+/** Air freight: the warehouse with its docks, and containers waiting on the apron. */
+export const FREIGHT_TERMINAL = {
+  shed: { minX: 544, maxX: 624, minZ: -650, maxZ: -622 },
+  containers: [548, 556, 564, 572, 596, 604, 612].map((x, i) => ({ x, z: -668 - (i % 2) * 5 })),
+  forklift: { x0: 550, x1: 618, z: -658 },
+};
+
+/** Cars standing on the car park's ground floor: a row of bays on each side of the aisle. */
+export const PARKED_CARS = [-575.6, -566.6].flatMap((z, row) =>
+  Array.from({ length: 30 }, (_, i) => ({ x: CAR_PARK.minX + 3 + i * 3.1, z })).filter((_, i) => (i * 7 + row * 3) % 5 > 1 && (i < 14 || i > 18)));

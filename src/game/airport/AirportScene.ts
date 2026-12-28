@@ -13,6 +13,7 @@ import { hangars, services, tower, trees } from './landmarks.ts';
 import { hallAt, ROOFS, roofUnder } from './roofline.ts';
 import { surfaces, type Surfaces } from './surfaces.ts';
 import { concourse } from './concourse.ts';
+import { facilities } from './facilities.ts';
 import { shell, walls } from './terminal.ts';
 import { Travellers } from './Travellers.ts';
 import { shape } from './vehicles.ts';
@@ -67,6 +68,7 @@ export class AirportScene {
       () => { this.bridges = new Bridges(s()); this.group.add(this.bridges.group); },
       () => { tower(s(), this.group); hangars(s(), this.group); },
       () => services(s(), this.detail),
+      () => facilities(s(), this.group),
       () => { trees(s(), this.detail, this.upper); this.standing(s()); },
       () => hills(this.group, this.low),
       () => ready(s()),

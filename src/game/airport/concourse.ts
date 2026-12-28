@@ -5,10 +5,11 @@
  */
 import type { Group } from 'three';
 import {
-  ATRIUM, BENCHES, CAROUSEL, CHECK_IN_ROW, CHECK_IN_ROWS, DESK, ESCALATORS, galleryEdge, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, HALL_COLUMNS,
+  ATRIUM, BENCHES, CAROUSEL, CHECK_IN_ROW, CHECK_IN_ROWS, DESK, ESCALATORS, FOOTBRIDGE, galleryEdge, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, HALL_COLUMNS,
   HALL_TREES, LIFT, MEZZANINE_BACK, MEZZANINE_POSTS, mezzanineEdge, PALMS, queues, SCREENS, SECURITY, SHOPS, TABLES, TERMINAL, UPPER,
   WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
+import { EAST_SHOPS, WEST_SHOPS } from '../../data/airportShops.ts';
 import { Parts, random, type Look, type P3 } from './build.ts';
 import { hallAt, roofUnder } from './roofline.ts';
 import type { Surfaces } from './surfaces.ts';
@@ -164,11 +165,6 @@ function escalators(s: Surfaces, low: Parts, high: Parts) {
       low.box(look.steel, x0 - 1.3, x0, GROUND, GROUND + 0.05, lane - 0.55, lane + 0.55);
       high.box(look.steel, x1, x1 + 1.5, top - 0.3, top + 0.02, lane - 0.55, lane + 0.55);
       high.strut(look.steel, [x0, GROUND - 0.1, lane], [x1, top - 0.28, lane], 1.1, 0.5);
-      const n = 26;
-      for (let i = 0; i < n; i++) {
-        const [x, y] = [x0 + ((x1 - x0) * i) / n, GROUND + ((top - GROUND) * i) / n];
-        high.box(i % 2 ? look.dark : look.frame, x, x + (x1 - x0) / n + 0.02, y, y + (top - GROUND) / n, lane - 0.5, lane + 0.5);
-      }
       for (const side of [-0.6, 0.6]) {
         const at = lane + side;
         high.quad(look.glass, [x0 - 0.9, GROUND, at], [x0, GROUND, at], [x0, GROUND + 0.95, at], [x0 - 0.9, GROUND + 0.95, at]);
@@ -203,11 +199,7 @@ function lift(s: Surfaces, low: Parts, high: Parts) {
   for (const z of [z0 + 0.1, z1 - 0.1]) high.quad(look.glass, [x0, GROUND, z], [x1, GROUND, z], [x1, top, z], [x0, top, z]);
   for (const x of [x0 + 0.1, x1 - 0.1]) high.quad(look.glass, [x, GROUND, z0], [x, GROUND, z1], [x, top, z1], [x, top, z0]);
   high.box(look.white, x0 - 0.2, x1 + 0.2, top, top + 0.35, z0 - 0.2, z1 + 0.2);
-  // The car, waiting at the bottom.
-  low.box(look.brass, x0 + 0.4, x1 - 0.4, GROUND, GROUND + 0.1, z0 + 0.4, z1 - 0.4);
-  high.box(look.white, x0 + 0.4, x1 - 0.4, 2.7, 2.85, z0 + 0.4, z1 - 0.4);
-  high.box(look.lamp, x0 + 0.8, x1 - 0.8, 2.66, 2.7, z0 + 0.8, z1 - 0.8);
-  for (const x of [x0 + 1, x1 - 1.1]) high.box(look.steel, x, x + 0.05, 2.85, top, (z0 + z1) / 2, (z0 + z1) / 2 + 0.05);
+  // The car is `AirportLife`'s: it moves.
   s.write(high, 'Lift', [(x0 + x1) / 2, 3.35, z0 - 0.03], [-1, 0, 0], [0, 1, 0], 0.5);
 }
 
@@ -259,8 +251,6 @@ function checkIn(s: Surfaces, low: Parts, high: Parts) {
   }
 }
 
-const NAMES = ['BOOKS', 'FASHION', 'CAFÉ', 'PHARMACY', 'NEWS', 'WATCHES', 'BAKERY', 'GIFTS', 'TECH', 'TRAVEL'];
-const EAST_NAMES = ['DUTY FREE', 'DUTY FREE', 'WATCHES', 'FASHION', 'CAFÉ', 'SUSHI', 'BOOKS', 'JUICE BAR', 'GIFTS', 'NEWS', 'PHARMACY', 'TECH', 'BAKERY', 'TRAVEL', 'FASHION', 'CAFÉ'];
 const GOODS = [0xc4452f, 0xe6b832, 0x2c6e7a, 0xf0e9d6, 0x5f8f4e, 0x8a5a9c, 0xd98a4a, 0x35586b];
 
 /** Open shopfronts on the gate side: lit, with stock on the shelves, under a dark fascia. */
@@ -268,7 +258,7 @@ function shops(s: Surfaces, low: Parts, high: Parts) {
   const { look } = s;
   const cloth = (color: number): Look => ({ material: s.paint, color });
   SHOPS.forEach((shop, n) => {
-    const names = n ? EAST_NAMES : NAMES;
+    const names = n ? EAST_SHOPS : WEST_SHOPS;
     const bay = (shop.maxX - shop.minX) / names.length;
     const [front, back] = [shop.minZ, shop.minZ + 2.3];
     // The side towards security keeps its painted windows.
@@ -405,9 +395,11 @@ function upstairs(s: Surfaces, high: Parts) {
     high.lathe(look.stone, x + 4.4, minZ + 2.6, [[0.42, y + 0.6], [0.44, y + 0.66], [0.001, y + 0.66]], 12);
     high.post(look.steel, x + 4.4, minZ + 2.6, y, y + 0.6, 0.05, 6);
   }
-  // Glass towards the check-in side, and posts down to the hall.
-  high.quad(look.glass, [UPPER.minX, y, MEZZANINE_BACK], [UPPER.maxX, y, MEZZANINE_BACK], [UPPER.maxX, y + 1.02, MEZZANINE_BACK], [UPPER.minX, y + 1.02, MEZZANINE_BACK]);
-  high.box(look.brass, UPPER.minX, UPPER.maxX, y + 1.03, y + 1.1, MEZZANINE_BACK - 0.03, MEZZANINE_BACK + 0.03);
+  // Glass towards the check-in side, open where the footbridge leaves it.
+  for (const [x0, x1] of [[UPPER.minX, FOOTBRIDGE.minX], [FOOTBRIDGE.maxX, UPPER.maxX]] as const) {
+    high.quad(look.glass, [x0, y, MEZZANINE_BACK], [x1, y, MEZZANINE_BACK], [x1, y + 1.02, MEZZANINE_BACK], [x0, y + 1.02, MEZZANINE_BACK]);
+    high.box(look.brass, x0, x1, y + 1.03, y + 1.1, MEZZANINE_BACK - 0.03, MEZZANINE_BACK + 0.03);
+  }
   high.box(look.timber, UPPER.minX, UPPER.maxX, y - 0.7, y + 0.06, MEZZANINE_BACK, MEZZANINE_BACK + 0.06);
 }
 

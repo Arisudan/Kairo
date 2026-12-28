@@ -98,6 +98,10 @@ import { VehicleController } from '../vehicles/VehicleController';
 import { AIR_WING, HANGAR, HELIPORT, RAMP_FLEET } from '../../data/airportFleet.ts';
 import { VIEW_NAMES } from '../camera/CraftCamera.ts';
 import { fade, VehiclePanel } from '../ui/VehiclePanel.ts';
+import { shopAt } from '../../data/airportShops.ts';
+import { buy } from '../economy/Shops.ts';
+import { AtcRadio, callsign, FREQUENCY } from '../transport/AtcRadio.ts';
+import { LIFT, MOVER, SHUTTLE_STOPS, TAXI_RANK } from '../../data/airportPlan';
 import { Fleet, type Action } from '../vehicles/Fleet.ts';
 import { FleetScene } from '../vehicles/FleetScene.ts';
 import { Airspace, groundAt, type Block } from '../vehicles/flight/airspace.ts';
@@ -232,7 +236,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const crowd = new Crowd();
   const airside = new AirsideWatch();
   let wasInHall = false;
-  const aboard = () => rides.active || airfield.flying || railway.riding || fleet.aboard;
+  const aboard = () => rides.active || airfield.flying || railway.riding || fleet.aboard || airfield.life.lift.riding || airfield.life.mover.riding;
   const ferryBoat = new Ferry();
   const airfield = new Airfield(coarse);
   const signals = new SignalClient();
@@ -582,6 +586,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
     // Nothing else is done from the desk but closing what is open.
     if (railway.cab && e.code !== 'Escape') return;
+    if (shopPanel.open && shopPanel.key(e.code)) {
+      e.preventDefault();
+      return;
+    }
     if (vehiclePanel.open && vehiclePanel.key(e.code)) {
       e.preventDefault();
       return;
@@ -611,8 +619,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (e.code === 'KeyE') {
       handleContextualInteract();
     }
-    if (e.code === 'KeyF') toggleVehicle();
-    if (e.code === 'KeyR' && camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving && !aboard()) {
+    if (e.code === 'KeyF' && charCtrl.position.y < 1.5) toggleVehicle();
+    if (e.code === 'KeyR' && camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving && !aboard() && charCtrl.position.y < 1.5) {
       void charCtrl.triggerRagdoll().catch((error) => {
         console.error('Could not initialize ragdoll physics:', error);
         bus.emit('toast', { message: 'Ragdoll physics could not be initialized.' });
@@ -1130,7 +1138,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   /** A building that appears around the player would otherwise pin them in place. */
   function unstickPlayer() {
     const { x, y, z } = charCtrl.position;
-    if (vehicleCtrl.isDriving || !nav.isPointBlocked(x, z)) return;
+    if (vehicleCtrl.isDriving || y > 1 || !nav.isPointBlocked(x, z)) return;
     const [nx, nz] = nav.snapToWalkable(x, z);
     charCtrl.teleport(new Vector3(nx, y, nz));
   }
@@ -1364,7 +1372,107 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     police.steer(car?.kind === 'police' ? { x: car.position.x, z: car.position.z, yaw: car.yaw } : null);
   }
 
+  // The terminal's lift, the people mover, the cab rank, the shuttle and the shops.
+  const liftDoors = [{ x: (LIFT.minX + LIFT.maxX) / 2, y: 0.16, z: LIFT.minZ - 1.6 }, { x: (LIFT.minX + LIFT.maxX) / 2, y: 5.4, z: LIFT.maxZ + 2 }] as const;
+  const platforms = MOVER.stations.map(({ x }) => ({ x, y: 0.16, z: MOVER.z - 1.7 }));
+  const shopPanel = new VehiclePanel<string>((id) => {
+    buy(save, bus, id);
+    showShop();
+  }, 'w-shop', 'Shop');
+  function showShop() {
+    const shop = shopAt(charCtrl.position);
+    if (!shop) return shopPanel.close();
+    const { currency, shopping = {} } = save.data;
+    shopPanel.show({
+      id: shop.name, over: 'KAIRO Airport shops', name: shop.name, note: 'Paid for in town coins.',
+      facts: [['Your coins', String(currency)], ['Bought here', String(shop.items.reduce((n, i) => n + (shopping[i.id] ?? 0), 0))]],
+    }, shop.items.map((i) => ({ action: i.id, label: `${i.name} · ${i.price}`, ...(currency < i.price && { blocked: 'Not enough coins' }) })));
+  }
+  const within = (at: { x: number; y?: number; z: number }, reach: number) =>
+    Math.hypot(charCtrl.position.x - at.x, charCtrl.position.z - at.z) < reach && Math.abs(charCtrl.position.y - (at.y ?? 0.16)) < 1;
+  function facilityAction(): { label: string; run: () => void } | null {
+    if (aboard() || vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive') return null;
+    const { lift, mover } = airfield.life;
+    for (const [carriage, doors, what, reach] of [[lift, liftDoors, 'lift', 2.2], [mover, platforms, 'people mover', 2.8]] as const) {
+      const stop = doors.findIndex((d) => within(d, reach)) as -1 | 0 | 1;
+      if (stop < 0) continue;
+      const here = carriage.at === stop;
+      return {
+        label: carriage.moving ? `The ${what} is on its way` : here ? `Take the ${what}` : `Call the ${what}`,
+        run: () => {
+          if (carriage.press(stop as 0 | 1) === 'boarded') keys.clear();
+        },
+      };
+    }
+    if (within(TAXI_RANK, 3)) {
+      return {
+        label: 'Take a cab into town (25 coins)',
+        run: () => {
+          const currency = save.data.currency - 25;
+          if (currency < 0) return void bus.emit('toast', { message: 'A cab into town costs 25 coins' });
+          if (!save.commit({ currency })) return void bus.emit('toast', { message: 'Could not save, the cab did not leave' });
+          bus.emit('economy:changed', { currency, reputation: save.data.reputation });
+          fade(() => charCtrl.teleport(new Vector3(-3.6, 0.16, 6.6)));
+        },
+      };
+    }
+    const at = SHUTTLE_STOPS.findIndex((s) => within(s, 3));
+    if (at >= 0) {
+      const to = SHUTTLE_STOPS[1 - at]!;
+      return {
+        label: `Free shuttle to the ${at ? 'terminal' : 'car park'}`,
+        run: () => fade(() => charCtrl.teleport(new Vector3(to.x, 0.16, to.z - 1.4))),
+      };
+    }
+    const shop = shopAt(charCtrl.position);
+    if (shop) return { label: `Shop at ${shop.name}`, run: () => (shopPanel.open ? shopPanel.close() : showShop()) };
+    return null;
+  }
+
+  // The tower, heard by anyone at the airport.
+  const radio = new AtcRadio();
+  const radioEl = document.createElement('div');
+  radioEl.id = 'w-atc';
+  radioEl.hidden = true;
+  const radioText = document.createElement('span');
+  const radioSwitch = document.createElement('button');
+  radioSwitch.type = 'button';
+  radioSwitch.textContent = 'Radio off';
+  radioSwitch.addEventListener('click', () => {
+    radio.on = !radio.on;
+    radioSwitch.textContent = radio.on ? 'Radio off' : 'Radio on';
+    radioText.textContent = radio.on ? `Tower ${FREQUENCY}` : '';
+    if (!radio.on) window.speechSynthesis?.cancel();
+  });
+  radioEl.append(radioText, radioSwitch);
+  document.body.append(radioEl);
+  function listen(dt: number) {
+    const heard = radio.update(dt, [
+      ...([['KA 317', airfield.second], ['KA 204', airfield.flight], ['KA 101', airfield.ride]] as const)
+        .flatMap(([code, state]) => (state ? [{ id: code, name: callsign(code), phase: state.phase }] : [])),
+      ...fleet.crafts.map((c) => ({ id: c.spec.id, name: c.spec.name, phase: fleet.state(c) })),
+    ]);
+    const near = charCtrl.position.z < -540;
+    radioEl.hidden = !near;
+    if (!near || !heard) return;
+    radioText.textContent = `Tower ${FREQUENCY} · ${heard}`;
+    if (!audio.isMuted && window.speechSynthesis) {
+      const voice = new SpeechSynthesisUtterance(heard);
+      voice.rate = 1.15;
+      voice.volume = 0.7;
+      window.speechSynthesis.speak(voice);
+    }
+  }
+
   const atGuardPost = () => !aboard() && !vehicleCtrl.isDriving && Math.hypot(charCtrl.position.x - AIR_WING.guard.x, charCtrl.position.z - (AIR_WING.guard.z - 2.6)) < 2.6;
+
+  /** Where a game saved in the lift or the people mover resumes: the doors it left from. */
+  function carriageDoor() {
+    const { lift, mover } = airfield.life;
+    if (lift.riding) return liftDoors[lift.at < 0.5 ? 0 : 1];
+    if (mover.riding) return platforms[mover.at < 0.5 ? 0 : 1];
+    return undefined;
+  }
 
   function handleContextualInteract() {
     if (fleet.inspecting) {
@@ -1380,6 +1488,14 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       else showVehicle();
       return;
     }
+    const facility = facilityAction();
+    if (facility) {
+      charCtrl.triggerInteract();
+      facility.run();
+      return;
+    }
+    // Upstairs, nothing on the floor below is within reach.
+    if (charCtrl.position.y > 1.5 && !aboard()) return;
     if (atGuardPost()) {
       charCtrl.triggerInteract();
       fleet.signIn();
@@ -1769,9 +1885,21 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         charCtrl.position.copy(carPos);
       }
       charCtrl.updateInactivePartner(dt, nav);
+    } else if (airfield.life.lift.riding || airfield.life.mover.riding) {
+      const carriage = airfield.life.lift.riding ? airfield.life.lift : airfield.life.mover;
+      const arrived = carriage.update(dt);
+      if (arrived === null) charCtrl.ride(dt, carriage.position, charCtrl.yaw);
+      else {
+        const door = carriage === airfield.life.lift ? liftDoors[arrived] : platforms[arrived]!;
+        charCtrl.alight(new Vector3(door.x, door.y, door.z));
+      }
+      charCtrl.updateInactivePartner(dt, nav);
     } else {
       charCtrl.update(dt, nav, input, camMgr.adventureYaw, nearestNpc?.position ?? null);
     }
+    // A car that was called travels empty.
+    for (const carriage of [airfield.life.lift, airfield.life.mover]) if (!carriage.riding) carriage.update(dt);
+    listen(dt);
     crowd.update(dt, {
       x: charCtrl.position.x, z: charCtrl.position.z, hour: clock.timeOfDay, signals: signals.state,
       crossingClosed: railway.sim.crossings.get('road')!.closed,
@@ -1940,7 +2068,14 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         ? trafficMgr.getNearestAvailable(charCtrl.position, 4.5)
         : null;
       const atHand = vehicleAtHand();
-      if (fleet.walk) {
+      const facility = facilityAction();
+      if (shopPanel.open && !shopAt(charCtrl.position)) shopPanel.close();
+      if (airfield.life.lift.riding || airfield.life.mover.riding) {
+        promptEl.classList.remove('on');
+      } else if (facility || (charCtrl.position.y > 1.5 && !aboard())) {
+        promptEl.textContent = facility ? `${coarse ? 'Interact' : 'Press E'} — ${facility.label}` : '';
+        promptEl.classList.toggle('on', Boolean(facility) && !shopPanel.open && !card?.classList.contains('on'));
+      } else if (fleet.walk) {
         promptEl.textContent = fleet.role === 'seated' && fleet.walk.pace ? 'On foot…' : '';
         promptEl.classList.toggle('on', false);
       } else if (fleet.aboard) {
@@ -2257,7 +2392,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       // A game saved mid-crossing resumes at the pier it left from.
       // A game saved in the air resumes where the flight was boarded.
       const boarded = airfield.destination === 'contributor_island' ? GATE : ISLAND_BOARD;
-      const at = airfield.flying ? { x: boarded.x, y: 0.16, z: boarded.z } : fleet.safeSpot ?? rides.departure ?? (railway.safeSpot ? { x: railway.safeSpot.x, y: 0.16, z: railway.safeSpot.z } : charCtrl.position);
+      const at = airfield.flying ? { x: boarded.x, y: 0.16, z: boarded.z } : fleet.safeSpot ?? carriageDoor() ?? rides.departure ?? (railway.safeSpot ? { x: railway.safeSpot.x, y: 0.16, z: railway.safeSpot.z } : charCtrl.position);
       save.update({
         position: [
           Number(at.x.toFixed(2)),

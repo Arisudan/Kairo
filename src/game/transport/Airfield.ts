@@ -4,6 +4,7 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, RAMP_POST, STANDS, STAND_Z } from '../../data/airportPlan.ts';
 import { CARGO_RUNS } from '../../data/deliveryRuns.ts';
 import { AirportDressing } from './AirportDressing.ts';
+import { AirportLife } from './AirportLife.ts';
 import { Dispatch } from './Dispatch.ts';
 import { AirportScene } from '../airport/AirportScene.ts';
 import type { Surfaces } from '../airport/surfaces.ts';
@@ -64,6 +65,7 @@ export class Airfield {
   islandTaken = false;
   readonly dispatch = new Dispatch();
   private readonly dressing = new AirportDressing();
+  readonly life = new AirportLife();
   /** The buildings, paving and bridges, which are made as the player comes near. */
   readonly airport: AirportScene;
   private polish: Surfaces | null = null;
@@ -84,7 +86,7 @@ export class Airfield {
     }
     this.moor('main_city');
     this.group.add(this.airport.group);
-    this.group.add(this.dressing.group);
+    this.group.add(this.dressing.group, this.life.group);
   }
 
   /** The aircraft reflect the same sky as the terminal's glass, once both have been made. */
@@ -247,6 +249,9 @@ export class Airfield {
     // timetable, gate C while the island service is on the mainland.
     this.airport.update(dt, person, eye, [this.second.atGate !== null, atGate, !this.trip && this.service.position.z === STAND_Z, ...this.docked], hour);
     this.dressing.update(dt, this.flight, this.ride, this.bagWaiting, this.second);
+    // Gate A, gate B, then the island service at gate C.
+    const atC = !this.trip && this.service.position.z === STAND_Z ? { x: STANDS[2]!, z: STAND_Z, atGate: 'C' } : this.ride;
+    this.life.update(dt, eye, Math.hypot(person.x - 40, person.z + 640) < 900, [this.second, this.flight, atC]);
     this.dressing.showBoard(this.listings().map((flight) => listing(flight, hour)));
     this.dressing.showCrews(this.dispatch.poses, this.dispatch.emergency);
     this.dressing.showFreight(this.freightWaiting);
