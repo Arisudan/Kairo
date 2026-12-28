@@ -1,7 +1,7 @@
 /**
  * Boards and flies the airport's craft in a browser with real key presses, and checks what happens.
  *   node scripts/qa_fleet.mjs <url> [part,part] [folder for pictures]
- * Parts: hangars, boarding, helicopter, headland, airliner, jet, tour, hop, cars. The simulation is stepped,
+ * Parts: hangars, boarding, helicopter, headland, hill, airliner, jet, tour, hop, cars. The simulation is stepped,
  * half a second a frame, so a five-minute flight takes seconds. Needs Chromium; HEADED=1 shows it.
  */
 import assert from 'node:assert/strict';
@@ -160,6 +160,36 @@ const leave = async (id, key) => {
   const at = await ev(() => window.__KAIRO__.playerPos);
   assert.ok(await ev(([x, , z]) => window.__KAIRO__.isWalkable(x, z), at), `${id}: put down at ${at}`);
 };
+/** Tows a helicopter out, flies it to a place and sets it down there. */
+const setDown = async (id, x, z, within = 12) => {
+  await ev(async ([id, x, z, within]) => {
+    const S = window.__QA_FLEET__;
+    S.press('KeyW', true);
+    await S.run(40, () => S.craft(id).z < -700);
+    S.clear();
+    await S.run(1);
+    S.press('ArrowUp', true);
+    await S.run(60, () => S.craft(id).y > 90);
+    S.clear();
+    await S.run(180, (i) => {
+      const c = S.craft(id);
+      const d = Math.hypot(x - c.x, z - c.z);
+      if (d < within && c.speed < 2) return true;
+      S.steer(c, d > 6 ? Math.atan2(x - c.x, z - c.z) : c.yaw, i, 0.06);
+      const want = Math.min(40, d * 0.2);
+      S.press('KeyW', Math.sin(c.yaw) * (x - c.x) + Math.cos(c.yaw) * (z - c.z) > 1 && c.speed < want);
+      S.press('Space', c.speed > want * 1.2 + 0.5);
+    });
+    S.clear();
+    S.press('Space', true);
+    await S.run(3);
+    S.clear();
+    S.press('ArrowDown', true);
+    await S.run(90, () => S.craft(id).state !== 'airborne');
+    S.clear();
+    await S.run(2);
+  }, [id, x, z, within]);
+};
 const signIn = async () => {
   await stand(-445, -656.8, 0, 500);
   if (!(await fleet()).cleared) await tap('KeyE');
@@ -268,34 +298,7 @@ const parts = {
   async headland() {
     const id = 'heli-uh60';
     await board(id, 486, -655, 0.6, 2, /Pilot/);
-    await ev(async (id) => {
-      const S = window.__QA_FLEET__;
-      S.press('KeyW', true);
-      await S.run(40, () => S.craft(id).z < -700);
-      S.clear();
-      await S.run(1);
-      S.press('ArrowUp', true);
-      await S.run(60, () => S.craft(id).y > 90);
-      S.clear();
-      const [x, z] = [-50, -1210];
-      await S.run(180, (i) => {
-        const c = S.craft(id);
-        const d = Math.hypot(x - c.x, z - c.z);
-        if (d < 12 && c.speed < 2) return true;
-        S.steer(c, d > 6 ? Math.atan2(x - c.x, z - c.z) : c.yaw, i, 0.06);
-        const want = Math.min(40, d * 0.2);
-        S.press('KeyW', c.speed < want);
-        S.press('Space', c.speed > want * 1.2 + 0.5);
-      });
-      S.clear();
-      S.press('Space', true);
-      await S.run(3);
-      S.clear();
-      S.press('ArrowDown', true);
-      await S.run(90, () => S.craft(id).state !== 'airborne');
-      S.clear();
-      await S.run(2);
-    }, id);
+    await setDown(id, -50, -1210);
     const down = await craft(id);
     assert.ok(down.state === 'occupied' && down.y > 5, `not down on the headland: ${JSON.stringify(down)}`);
     await menu(id);
@@ -306,6 +309,31 @@ const parts = {
     assert.equal((await craft(id)).home, true, 'it was not brought back');
     const at = await ev(() => window.__KAIRO__.playerPos);
     assert.ok(await ev(([x, , z]) => window.__KAIRO__.isWalkable(x, z), at), `put down at ${at}`);
+  },
+  /** Lands on the park hill in town, where E and the prompt have to work well above the flat ground. */
+  async hill() {
+    const id = 'heli-h160';
+    const prompt = () => ev(() => { const p = document.getElementById('w-prompt'); return p.classList.contains('on') ? p.textContent : ''; });
+    await board(id, 427, -656, 0.6, 2, /Pilot/);
+    await setDown(id, -94, 5.5, 3);
+    const down = await craft(id);
+    assert.ok(down.state === 'occupied' && down.y > 1.5, `not down on the hill: ${JSON.stringify(down)}`);
+    await leave(id, 2);
+    const at = await ev(() => window.__KAIRO__.playerPos);
+    assert.ok(at[1] > 1.5, `put down off the hill, at ${at}`);
+    await shot('helicopter-on-hill', 0.2);
+    assert.match(await prompt(), /Press E/, 'no prompt beside the helicopter');
+    // Falling over beside it and getting up again leaves the player on the hill, with the keys still working.
+    await tap('KeyR');
+    await page.waitForFunction(() => window.__KAIRO__.ragdollState !== 'inactive', null, { timeout: 15_000 });
+    assert.ok(await ev(async () => (await window.__QA_FLEET__.run(20, () => window.__KAIRO__.ragdollState === 'inactive')) < 20), 'never got up');
+    const up = await ev(() => window.__KAIRO__.playerPos);
+    assert.ok(up[1] > 0.1 && Math.hypot(up[0] - at[0], up[2] - at[2]) < 6, `got up at ${up}`);
+    await menu(id);
+    await tap('Digit2');
+    await run(0.4);
+    assert.ok(await ev(async () => (await window.__QA_FLEET__.run(15, () => { const f = window.__KAIRO__.fleet; return f.aboard && !f.walking; })) < 15), 'could not board again on the hill');
+    await leave(id, 2);
   },
   async airliner() {
     const id = 'kairo-a320';
