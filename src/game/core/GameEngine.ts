@@ -523,6 +523,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let touchRight = false;
   let touchHandbrake = false;
   let touchCrouch = false;
+  /** The interact control, as this screen names it. */
+  const USE = coarse ? 'Interact' : 'Press E';
   /** Breath for running; only the touch screen shows it, and only there does it run out. */
   let breath = { level: 1, spent: false };
 
@@ -1952,17 +1954,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const onMetro = vehicleCtrl.isDriving ? null : metro.action(charCtrl.position);
       if (onMetro) {
         const show = Boolean(onMetro.label) && !railway.cab && !card?.classList.contains('on');
-        promptEl.textContent = show ? `${coarse ? 'Interact' : 'Press E'} — ${onMetro.label}` : '';
+        promptEl.textContent = show ? `${USE} — ${onMetro.label}` : '';
         promptEl.classList.toggle('on', show);
       } else if (railway.riding) {
         promptEl.textContent = railway.cab ? '' : railway.ridePrompt;
         promptEl.classList.add('on');
       } else if (airfield.flying) {
-        promptEl.textContent = `Flight to ${getIslandConfig(airfield.destination!).name} — Press E to skip`;
+        promptEl.textContent = `Flight to ${getIslandConfig(airfield.destination!).name} — ${USE} to skip`;
         promptEl.classList.add('on');
       } else if (rides.active) {
         const view = camMgr.currentMode === 'adventure' ? `, C to change view (${camMgr.rideView})` : '';
-        promptEl.textContent = `Ferry to ${getIslandConfig(ferryDestination).name} — Press E to skip${view}`;
+        promptEl.textContent = `Ferry to ${getIslandConfig(ferryDestination).name} — ${USE} to skip${view}`;
         promptEl.classList.add('on');
       } else if (vehicleCtrl.isDriving) {
         promptEl.textContent = coarse ? 'Driving — Exit to get out' : 'Driving — Press F to exit vehicle';
@@ -1971,36 +1973,36 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         promptEl.textContent = `${coarse ? 'Interact' : 'Press F'} — Drive ${VEHICLES[nearCar.kind].name}`;
         promptEl.classList.add('on');
       } else if (ramp.jobAt(airfield.stands, charCtrl.position) && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press E — ${RAMP_JOBS[ramp.jobAt(airfield.stands, charCtrl.position)!.job].do}`;
+        promptEl.textContent = `${USE} — ${RAMP_JOBS[ramp.jobAt(airfield.stands, charCtrl.position)!.job].do}`;
         promptEl.classList.add('on');
       } else if (freight.prompt(charCtrl.position) && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press E — ${freight.prompt(charCtrl.position)![0]!.toUpperCase()}${freight.prompt(charCtrl.position)!.slice(1)}`;
+        promptEl.textContent = `${USE} — ${freight.prompt(charCtrl.position)![0]!.toUpperCase()}${freight.prompt(charCtrl.position)!.slice(1)}`;
         promptEl.classList.add('on');
       } else if (airSpotAt(charCtrl.position) && !card?.classList.contains('on')) {
         const spot = airSpotAt(charCtrl.position);
         promptEl.textContent = spot === 'ramp'
-          ? (ramp.onShift ? 'Press E — Sign off the ramp' : 'Press E — Sign on for ramp duty')
+          ? (ramp.onShift ? `${USE} — Sign off the ramp` : `${USE} — Sign on for ramp duty`)
           : spot === 'cargo'
           ? (deliveries.active ? 'Air cargo: finish your current delivery first'
-            : airfield.freightWaiting ? `Press E — Take ${airfield.freight.title.toLowerCase()} to ${airfield.freight.place} (+${airfield.freight.coins})`
+            : airfield.freightWaiting ? `${USE} — Take ${airfield.freight.title.toLowerCase()} to ${airfield.freight.place} (+${airfield.freight.coins})`
             : 'Air cargo: waiting for the next flight')
-          : spot === 'baggage' ? (airfield.bagWaiting ? 'Press E — Collect your bag' : 'Baggage claim')
-          : spot === 'check-in' ? (airfield.checkedIn ? 'Checked in — boarding at gate C' : 'Press E — Check in')
-          : spot === 'island' ? 'Press E — Board the flight to KAIRO Central'
-          : airfield.checkedIn ? 'Press E — Board the flight to Contributor Island' : 'Gate C — check in at the desk first';
+          : spot === 'baggage' ? (airfield.bagWaiting ? `${USE} — Collect your bag` : 'Baggage claim')
+          : spot === 'check-in' ? (airfield.checkedIn ? 'Checked in — boarding at gate C' : `${USE} — Check in`)
+          : spot === 'island' ? `${USE} — Board the flight to KAIRO Central`
+          : airfield.checkedIn ? `${USE} — Board the flight to Contributor Island` : 'Gate C — check in at the desk first';
         promptEl.classList.add('on');
       } else if (railway.stationAt(charCtrl.position) && !card?.classList.contains('on')) {
         const service = railway.service(railway.stationAt(charCtrl.position)!)!;
-        promptEl.textContent = service.open ? `Press E — Board the ${service.train.plan.name}${railway.drivable(railway.stationAt(charCtrl.position)) ? ' · G to drive it' : ''}` : service.seconds < 5 ? `${service.train.plan.name} arriving` : `${service.train.plan.name} in ${Math.ceil(service.seconds / 10) * 10} s`;
+        promptEl.textContent = service.open ? `${USE} — Board the ${service.train.plan.name}${railway.drivable(railway.stationAt(charCtrl.position)) ? ' · G to drive it' : ''}` : service.seconds < 5 ? `${service.train.plan.name} arriving` : `${service.train.plan.name} in ${Math.ceil(service.seconds / 10) * 10} s`;
         promptEl.classList.add('on');
       } else if (ferry?.to && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press E — Ferry to ${getIslandConfig(ferry.to).name}`;
+        promptEl.textContent = `${USE} — Ferry to ${getIslandConfig(ferry.to).name}`;
         promptEl.classList.add('on');
       } else if (nearestNpc && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press E — Talk to ${nearestNpc.def.name}`;
+        promptEl.textContent = `${USE} — Talk to ${nearestNpc.def.name}`;
         promptEl.classList.add('on');
       } else if (best && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press E to inspect ${best.pin.title}`;
+        promptEl.textContent = `${USE} to inspect ${best.pin.title}`;
         promptEl.classList.add('on');
       } else {
         promptEl.classList.remove('on');

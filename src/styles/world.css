@@ -808,3 +808,8 @@ html:not(.js) .entry-screen { display: none; }
 @media (pointer: coarse), (max-width: 760px) {
   body:has(#w-cab) #w-touch, body:has(#w-cab) .r-corner.l { display: none !important; }
 }
+
+/* The two Explorers, shown whole, side by side. */
+.entry-avatar-option { position: relative; flex-direction: column; text-align: center; }
+.entry-portrait { width: auto; height: clamp(96px, 26vh, 190px); object-fit: contain; border-radius: 10px; background: linear-gradient(#5b6474, #2c3340); }
+.entry-avatar-option > i { position: absolute; top: 8px; right: 10px; }

@@ -73,3 +73,5 @@ Adapted with `blender/scripts/import_rail_downloads.py` (cut, reduced, textures 
 
 ## Metro line M1
 The metro's trains, stations, bridge, track and signs are original KAIRO work built in code (`src/game/transport/metro/`), as are its sounds. They add no third-party assets.
+
+**Explorer portraits** (`public/images/explorers/male.webp`, `female.webp`): cropped from `docs/images/explorers/turnaround.jpg`, this project's own renders of its Explorer models; same terms as the models.
