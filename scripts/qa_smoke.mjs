@@ -1170,12 +1170,22 @@ try {
   // In-world mobile evidence: a settled scene, on screen, movable by touch joystick.
   await mPage.waitForFunction(() => window.__KAIRO__.authoredAvatarReady, null, { timeout: 120000 });
   await mPage.locator('#entry-screen').waitFor({ state: 'hidden' });
+  // Held upright, a phone shows only the way to turn it or leave, and the world holds still.
+  assert(await mPage.locator('#w-rotate').isVisible(), 'An upright phone should be asked to turn');
+  const held = await mPage.evaluate(() => window.__KAIRO__.playerPos);
+  await mPage.keyboard.down('w');
+  await mPage.waitForTimeout(600);
+  await mPage.keyboard.up('w');
+  assert((await mPage.evaluate(() => window.__KAIRO__.playerPos)).every((v, i) => v === held[i]),
+    'The explorer moved while the phone was upright');
+  await mPage.setViewportSize({ width: 844, height: 390 });
+  await mPage.locator('#w-rotate').waitFor({ state: 'hidden' });
   await openTouchMenu(mPage);
   await mPage.click('#w-mode-adv');
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const canvas = await mPage.locator('#world-canvas').boundingBox();
   assert(await mPage.locator('#world-canvas').isVisible() && canvas && canvas.width > 0 && canvas.height > 0 &&
-    canvas.x >= 0 && canvas.y >= 0 && canvas.x + canvas.width <= 390.5 && canvas.y + canvas.height <= 844.5,
+    canvas.x >= 0 && canvas.y >= 0 && canvas.x + canvas.width <= 844.5 && canvas.y + canvas.height <= 390.5,
     `Mobile canvas is not inside the viewport: ${JSON.stringify(canvas)}`);
   const joy = await mPage.locator('#w-touch .joy').boundingBox();
   assert(joy, 'Touch joystick is not visible on mobile');
@@ -1216,7 +1226,7 @@ try {
   await mPage.evaluate(() => window.__KAIRO__.stepSimulation(120, 0.05));
   await mPage.screenshot({ path: path.join(OUT, 'walk-blocked-mobile.png') });
   const notice = await mPage.locator('.wblocked').boundingBox();
-  assert(notice && notice.x >= 0 && notice.x + notice.width <= 390, `Blocked notice off screen: ${JSON.stringify(notice)}`);
+  assert(notice && notice.x >= 0 && notice.x + notice.width <= 844, `Blocked notice off screen: ${JSON.stringify(notice)}`);
   await mPage.evaluate(() => window.__KAIRO__.stepSimulation(160, 0.05));
   const said = await mPage.evaluate(() => window.__blockedSaid);
   assert(said.length === 1 && said[0].startsWith('Path blocked'), `Expected one blocked notice, got ${JSON.stringify(said)}`);
@@ -1241,7 +1251,20 @@ try {
   // The way out of the 3D world stays visible, uncovered and finger-sized on phones, both ways up (issue #40).
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(false));
   const exits = [];
-  for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
+  for (const [width, height] of [[320, 568], [390, 844]]) {
+    await mPage.setViewportSize({ width, height });
+    await mPage.waitForTimeout(400);
+    const leave = await mPage.evaluate(() => {
+      const button = document.getElementById('w-rotate-leave');
+      const { x, y, width: w, height: h } = button.getBoundingClientRect();
+      return { w, h, inside: x >= 0 && y >= 0 && x + w <= innerWidth && y + h <= innerHeight,
+        uncovered: document.elementFromPoint(x + w / 2, y + h / 2) === button };
+    });
+    assert(leave.inside && leave.uncovered && leave.w >= 44 && leave.h >= 44,
+      `Upright phone has no usable way out at ${width}x${height}: ${JSON.stringify(leave)}`);
+    exits.push(`${width}x${height}-upright`);
+  }
+  for (const [width, height] of [[568, 320], [844, 390]]) {
     await mPage.setViewportSize({ width, height });
     for (const mode of ['town', 'adv']) {
       await openTouchMenu(mPage);
@@ -1277,14 +1300,16 @@ try {
   // Leaving on a phone must show the plain page itself, readable and uncovered, and offer the way back.
   for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
     await pPage.setViewportSize({ width, height });
-    for (const mode of ['town', 'adv']) {
+    for (const mode of width < height ? ['upright'] : ['town', 'adv']) {
       if (!(await pPage.evaluate(() => document.documentElement.classList.contains('world-on')))) {
         await pPage.click('#mode-toggle');
         await pPage.click('#entry-play');
       }
-      await openTouchMenu(pPage);
-      await pPage.click(`#w-mode-${mode}`);
-      await pPage.tap('#w-plain');
+      if (mode !== 'upright') {
+        await openTouchMenu(pPage);
+        await pPage.click(`#w-mode-${mode}`);
+      }
+      await pPage.tap(mode === 'upright' ? '#w-rotate-leave' : '#w-plain');
       await pPage.waitForTimeout(300);
       const plain = await pPage.evaluate(() => {
         const heading = document.querySelector('#main h1, #main h2');
@@ -1315,7 +1340,7 @@ try {
   assert(await pPage.evaluate(() => document.documentElement.classList.contains('world-on')), 'Resume did not return to the 3D world');
 
   // Phone: the same for a card and for the welcome screen, and the ring survives forced colours.
-  await pPage.setViewportSize({ width: 390, height: 844 });
+  await pPage.setViewportSize({ width: 844, height: 390 });
   const escaped = async () => {
     const seen = [];
     for (let i = 0; i < 25; i++) {

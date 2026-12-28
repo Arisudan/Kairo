@@ -77,6 +77,7 @@ import { Railway } from '../transport/Railway';
 import { Crowd } from '../crowd/Crowd';
 import { addWaves, meadow, skyDome } from '../world/Nature';
 import { CabHUD } from '../ui/CabHUD';
+import { Minimap } from '../ui/Minimap';
 import { TouchHUD } from '../ui/TouchHUD';
 import { stickVector } from '../ui/touchInput';
 import { AirsideWatch } from '../transport/airside';
@@ -495,6 +496,31 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let touchGas = false;
   let touchBack = false;
 
+  /** What a key at the driving desk does. */
+  function deskKey(code: string) {
+    const cab = railway.cab;
+    if (!cab) return;
+    if (code === 'KeyW' || code === 'ArrowUp') cab.power(1);
+    else if (code === 'KeyS' || code === 'ArrowDown') cab.power(-1);
+    else if (code === 'Space') cab.brakeHard();
+    else if (code === 'KeyT') cab.doors();
+    else if (code === 'KeyQ') cab.acknowledge();
+    else if (code === 'KeyC') camMgr.cabOutside = !camMgr.cabOutside;
+    else if (code === 'KeyG') {
+      const spot = railway.leaveControls();
+      if (spot) charCtrl.alight(new Vector3(spot.x, 0.16, spot.z));
+      else bus.emit('toast', { message: 'Stop at a station and open the doors first.' });
+    }
+  }
+  /** Takes over the train standing at this platform. False when there is none to take. */
+  function takeTrain(): boolean {
+    if (vehicleCtrl.isDriving || aboard() || !railway.takeControls(railway.stationAt(charCtrl.position))) return false;
+    if (camMgr.currentMode !== 'adventure') setMode('adventure');
+    camMgr.cabOutside = false;
+    keys.clear();
+    return true;
+  }
+
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target instanceof Element ? e.target : null;
@@ -505,35 +531,19 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (entryOverlay && !entryOverlay.hidden && !entryOverlay.classList.contains('is-exiting')) return;
     if (!document.documentElement.classList.contains('world-on')) return; // reading the plain page
     if (worldMap.isOpen) return; // the map has the keyboard
+    if (touchHud?.blocked) return; // the phone is upright
     // In a train's cab the keys work the desk.
     // Only the desk's own keys are taken: Tab, Enter, Esc and the browser's keys carry on as usual.
     if (railway.cab && DESK_KEYS.has(e.code)) {
-      const cab = railway.cab;
       e.preventDefault();
-      if (e.repeat) return;
-      if (e.code === 'KeyW' || e.code === 'ArrowUp') cab.power(1);
-      else if (e.code === 'KeyS' || e.code === 'ArrowDown') cab.power(-1);
-      else if (e.code === 'Space') cab.brakeHard();
-      else if (e.code === 'KeyT') cab.doors();
-      else if (e.code === 'KeyQ') cab.acknowledge();
-      else if (e.code === 'KeyC') camMgr.cabOutside = !camMgr.cabOutside;
-      else if (e.code === 'KeyG') {
-        const spot = railway.leaveControls();
-        if (spot) charCtrl.alight(new Vector3(spot.x, 0.16, spot.z));
-        else bus.emit('toast', { message: 'Stop at a station and open the doors first.' });
-      }
+      if (!e.repeat) deskKey(e.code);
       return;
     }
     // Nothing else is done from the desk but closing what is open.
     if (railway.cab && e.code !== 'Escape') return;
     keys.add(e.code);
     if (e.repeat) return;
-    if (e.code === 'KeyG' && !vehicleCtrl.isDriving && !aboard() && railway.takeControls(railway.stationAt(charCtrl.position))) {
-      if (camMgr.currentMode !== 'adventure') setMode('adventure');
-      camMgr.cabOutside = false;
-      keys.clear();
-      return;
-    }
+    if (e.code === 'KeyG' && takeTrain()) return;
     if (e.code === 'Escape') {
       closeCard();
       toggleWorkMenu(false);
@@ -664,7 +674,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
 
   const worldEl = $('world');
-  const touchHud = worldEl ? new TouchHUD(worldEl, () => releaseInput()) : null;
+  const minimap = new Minimap({
+    obstacles: () => nav.getObstacles(),
+    places: () => markerEls.map((m) => m.anchor.position),
+    player: () => ({ x: charCtrl.position.x, z: charCtrl.position.z, yaw: charCtrl.yaw }),
+  }, () => worldMap.open());
+  const touchHud = worldEl ? new TouchHUD(
+    worldEl,
+    () => releaseInput(),
+    (key) => (railway.cab ? deskKey(key) : key === 'KeyG' && takeTrain()),
+    minimap,
+  ) : null;
 
   // Pointer Pan / Orbit / Point-and-Click
   const raycaster = new Raycaster();
@@ -1704,6 +1724,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     worldMap.tick();
     const mission = missions.getActiveMission();
     touchHud?.update({
+      cab: Boolean(railway.cab),
+      trainHere: camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving && !aboard()
+        && Boolean(railway.drivable(railway.stationAt(charCtrl.position))),
+      mapped: camMgr.currentMode === 'adventure' && !railway.riding,
       driving: vehicleCtrl.isDriving,
       aboard: aboard(),
       speed: vehicleCtrl.isDriving ? vehicleCtrl.forwardSpeed : 0,
@@ -2125,6 +2149,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     rafId = requestAnimationFrame(loop);
     const rawDtMs = now - prev;
     prev = now;
+    // An upright phone holds the world still, once there has been a first picture of it.
+    if (touchHud?.blocked && firstRenderSent) return;
     const dt = Math.min(0.08, rawDtMs / 1000);
     const t = now / 1000;
     stepFrame(dt, t, rawDtMs);

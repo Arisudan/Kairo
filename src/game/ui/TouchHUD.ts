@@ -3,9 +3,25 @@
  * a drawer. The buttons themselves are the page's own, moved in and out, so they keep working as
  * they do on a desktop.
  */
+import type { Minimap } from './Minimap';
 import { DEFAULT_TOUCH_PREFS, TOUCH_LIMITS, TOUCH_PREFS_KEY, parseTouchPrefs, type TouchPrefs } from './touchInput';
 
+/** A phone held upright: too narrow to play on. Tablets are left alone. */
+export const UPRIGHT_PHONE = '(pointer: coarse) and (orientation: portrait) and (max-width: 600px)';
+
+/** The driving desk's buttons, by the key each one stands for. */
+const DESK = [
+  ['KeyW', 'Power'], ['KeyS', 'Brake'], ['KeyT', 'Doors'], ['KeyQ', 'Signal · Q'],
+  ['KeyC', 'View'], ['KeyG', 'Leave'], ['Space', 'Stop'],
+] as const;
+
 export type TouchView = {
+  /** At a train's driving desk. */
+  cab: boolean;
+  /** Standing where a train can be taken over. */
+  trainHere: boolean;
+  /** On foot or at the wheel, in Adventure Mode. */
+  mapped: boolean;
   /** At the wheel of a car. */
   driving: boolean;
   /** Carried by a ferry, a flight or a train. */
@@ -41,12 +57,21 @@ export class TouchHUD {
   private readonly slot = make('div', 'w-touch-slot');
   private readonly objective = button('w-objective', 'Current objective');
   private readonly speed = make('output', 'w-speed');
+  private readonly upright = matchMedia(UPRIGHT_PHONE);
+  private readonly gate = make('div', 'w-rotate');
+  private readonly desk = make('div', 'w-desk');
+  private readonly drive = button('w-drive-train', 'Drive train', 'Drive train');
   private readonly homes = new Map<Element, Comment>();
   private shown = '';
   private collapsed = false;
 
   /** `released` is called whenever a held control may have lost its release. */
-  constructor(private readonly world: HTMLElement, private readonly released: () => void) {
+  constructor(
+    private readonly world: HTMLElement,
+    private readonly released: () => void,
+    press: (key: string) => void,
+    private readonly minimap: Minimap,
+  ) {
     let stored: string | null = null;
     try { stored = localStorage.getItem(TOUCH_PREFS_KEY); } catch { /* Storage may be off. */ }
     this.prefs = parseTouchPrefs(stored);
@@ -60,8 +85,21 @@ export class TouchHUD {
     const close = button('w-touch-close', 'Close menu', '×');
     this.drawer.append(make('header', '', make('b', '', 'KAIRO'), close), this.slot, this.settings());
 
-    const rotate = button('w-rotate', 'Dismiss', 'Turn your phone sideways to play · OK');
-    rotate.addEventListener('click', () => rotate.remove());
+    const full = button('w-rotate-full', 'Play full screen', 'Play full screen');
+    full.addEventListener('click', () => void this.lockLandscape());
+    const leave = button('w-rotate-leave', 'Leave the game', 'Leave the game');
+    leave.addEventListener('click', () => document.dispatchEvent(new CustomEvent('kairo:open-menu')));
+    this.gate.setAttribute('role', 'alertdialog');
+    this.gate.setAttribute('aria-label', 'Turn your phone sideways');
+    this.gate.append(make('b', '', 'Turn your phone sideways'), make('p', '', 'KAIRO plays in landscape.'), full, leave);
+
+    for (const [key, label] of DESK) {
+      const control = button('', label, label);
+      control.dataset.desk = key;
+      control.addEventListener('click', () => press(key));
+      this.desk.append(control);
+    }
+    this.drive.addEventListener('click', () => press('KeyG'));
 
     this.menu.addEventListener('click', () => this.open(Boolean(this.drawer.hidden)));
     close.addEventListener('click', () => this.open(false));
@@ -88,12 +126,33 @@ export class TouchHUD {
       this.objective.classList.toggle('collapsed', this.collapsed);
     });
     addEventListener('orientationchange', () => this.released());
+    this.upright.addEventListener('change', () => this.turned());
 
     this.speed.setAttribute('aria-label', 'Speed');
-    this.world.append(this.menu, this.objective, this.speed, this.drawer, rotate);
+    this.world.append(this.menu, this.objective, this.speed, this.minimap.element, this.drive, this.desk, this.drawer, this.gate);
     this.coarse.addEventListener('change', () => this.arrange());
     this.arrange();
     this.apply();
+    this.turned();
+  }
+
+  /** True while the phone is upright, when nothing may move. */
+  get blocked() {
+    return this.upright.matches;
+  }
+
+  private turned() {
+    document.documentElement.classList.toggle('touch-gate', this.blocked);
+    this.released();
+    if (this.blocked) this.open(false);
+  }
+
+  /** Browsers that allow it only do so in full screen, and some not at all: the gate stays either way. */
+  private async lockLandscape() {
+    try {
+      await document.documentElement.requestFullscreen();
+      await (screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> }).lock?.('landscape');
+    } catch { /* Turning the phone by hand still works. */ }
   }
 
   get active() {
@@ -111,6 +170,10 @@ export class TouchHUD {
     const touch = document.getElementById('w-touch');
     touch?.classList.toggle('driving', view.driving);
     touch?.classList.toggle('aboard', view.aboard);
+    document.documentElement.classList.toggle('touch-cab', view.cab);
+    document.documentElement.classList.toggle('touch-mapped', view.mapped);
+    this.drive.hidden = !view.trainHere;
+    if (this.active && view.mapped) this.minimap.draw();
     document.documentElement.classList.toggle('touch-driving', view.driving);
     const use = touch?.querySelector('button[data-action="interact"]');
     const label = view.driving ? 'Exit' : 'Interact';
