@@ -66,4 +66,7 @@ Adapted with `blender/scripts/import_rail_downloads.py` (cut, reduced, textures 
 - **Source**: https://kenney.nl/assets/train-kit (downloaded from https://opengameart.org/content/train-kit)
 - **Creator**: Kenney (www.kenney.nl), with Guus Vermeulen and Tony Schaer
 - **License**: CC0 1.0 Universal
-- **Used**: eight electric carriage models, a diesel locomotive, a flatbed wagon and their colour map, unmodified, in `public/models/trains/`
+- **Used**: electric carriage models (the two subway ones are no longer shown), a diesel locomotive, a flatbed wagon and their colour map, unmodified, in `public/models/trains/`
+
+## Metro line M1
+The metro's trains, stations, bridge, track and signs are original KAIRO work built in code (`src/game/transport/metro/`), as are its sounds. They add no third-party assets.

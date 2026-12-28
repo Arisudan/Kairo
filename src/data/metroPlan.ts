@@ -241,10 +241,10 @@ export const METRO_SOLIDS: (Box & { name: string; height: number })[] = STATIONS
     // Glass walls, open at the west end and half way down each side.
     ...[-1, 1].flatMap((side) => {
       const [a, b] = side < 0 ? [-half - 0.15, -half + 0.15] : [half - 0.15, half + 0.15];
-      return [at('BLD_MetroWall', u0, -26, a, b, 6), at('BLD_MetroWall', -20, u1, a, b, 6)];
+      return [at('PROP_MetroWall', u0, -26, a, b, 6), at('PROP_MetroWall', -20, u1, a, b, 6)];
     }),
-    at('BLD_MetroWall', u1 - 0.15, u1 + 0.15, -half, half, 6),
-    at('BLD_MetroWall', u0 - 0.15, u0 + 0.15, -half, -3.5, 6), at('BLD_MetroWall', u0 - 0.15, u0 + 0.15, 3.5, half, 6),
+    at('PROP_MetroWall', u1 - 0.15, u1 + 0.15, -half, half, 6),
+    at('PROP_MetroWall', u0 - 0.15, u0 + 0.15, -half, -3.5, 6), at('PROP_MetroWall', u0 - 0.15, u0 + 0.15, 3.5, half, 6),
     // The fare line, closed at its sides, with walkways between the cabinets.
     ...GATE_POSTS.map((v) => at('PROP_Gate', GATES_U - 0.9, GATES_U + 0.9, v - 0.16, v + 0.16, 1.1)),
     ...[-1, 1].map((side) => at('PROP_Rail', GATES_U - 0.1, GATES_U + 0.1, Math.min(side * 7.3, side * half), Math.max(side * 7.3, side * half), 1.1)),

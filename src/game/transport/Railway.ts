@@ -16,7 +16,7 @@ import { DISTRICT_ROADS, ROAD_PADS } from '../world/Districts';
 import { board } from './AirportDressing.ts';
 import { carPose } from './metro/consist.ts';
 import { dressCar, Metro } from './metro/Metro.ts';
-import { slide as slideDoors, type MetroCar } from './metro/MetroTrain.ts';
+import { detail, slide as slideDoors, type MetroCar } from './metro/MetroTrain.ts';
 import { frameAt, MetroWay, pier } from './metro/MetroWay.ts';
 import { Shape } from './metro/shape.ts';
 import { along, RailSim, type Path, type Train } from './RailSim.ts';
@@ -732,8 +732,7 @@ export class Railway {
     this.metro.update(dt, eye, this.sky.dark, this.sky.wet, driven ? driven.notch / NOTCHES : null);
     this.ringWay?.update(eye.x, eye.z);
     for (const { cars } of this.trains) for (const car of cars) if (car.metro) {
-      const near = Math.hypot(car.group.position.x - eye.x, car.group.position.z - eye.z) < 200;
-      for (const mesh of car.metro.detail) mesh.visible = near;
+      detail(car.metro, Math.hypot(car.group.position.x - eye.x, car.group.position.z - eye.z));
     }
   }
 

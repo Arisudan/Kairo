@@ -49,8 +49,9 @@ export type MetroCar = {
   group: Group;
   /** Leaves that slide forwards and back along the car, on each side: [x negative, x positive]. */
   leaves: { mesh: Mesh; side: 1 | -1; way: 1 | -1 }[];
-  /** Hidden when the car is far off. */
-  detail: Mesh[];
+  /** Everything seen close to, and the one mesh that stands in for it from far away. */
+  close: Group;
+  far: Mesh;
   lamps: { mesh: Mesh; end: 1 | -1; tail: boolean }[];
   /** Shows the destination over the windscreen. */
   display: { write(text: string): void } | null;
@@ -68,6 +69,8 @@ function buildShell(length: number, cabAt: 0 | 1 | -1) {
   const glass = new Shape();
   const screen = new Shape();
   const lamp = new Shape();
+  // The whole car as one closed skin, for when it is far away.
+  const distant = new Shape();
   // The shell runs straight up to where the nose starts to curve.
   const front = cabAt > 0 ? half - 2.9 : half;
   const back = cabAt < 0 ? -half + 2.9 : -half;
@@ -91,7 +94,7 @@ function buildShell(length: number, cabAt: 0 | 1 | -1) {
     for (let r = 1; r < ROWS.length; r++) {
       const [y0, y1] = [ROWS[r - 1]!, ROWS[r]!];
       const y = (y0 + y1) / 2;
-      if (door && y > CAR_FLOOR && y < DOOR_TOP) continue;
+      const gone = door && y > CAR_FLOOR && y < DOOR_TOP;
       const open = pane && y > SILL && y < HEAD;
       const [w0, w1] = [width(y0), width(y1)];
       const out0 = y > 3.05 ? slope(y0) : [1, 0];
@@ -99,9 +102,13 @@ function buildShell(length: number, cabAt: 0 | 1 | -1) {
       for (const side of [-1, 1] as const) {
         const a: P3 = [side * w0, y0, z0], b: P3 = [side * w0, y0, z1], c: P3 = [side * w1, y1, z1], d: P3 = [side * w1, y1, z0];
         const n0: P3 = [side * out0[0]!, out0[1]!, 0], n1: P3 = [side * out1[0]!, out1[1]!, 0];
-        const to = open ? glass : shell;
-        if (side > 0) to.quad(paint(y), b, a, d, c, [n0, n0, n1, n1]);
-        else to.quad(paint(y), a, b, c, d, [n0, n0, n1, n1]);
+        const skin = (to: Shape, hex: number) => {
+          if (side > 0) to.quad(hex, b, a, d, c, [n0, n0, n1, n1]);
+          else to.quad(hex, a, b, c, d, [n0, n0, n1, n1]);
+        };
+        skin(distant, (open || gone) && y > SILL && y < HEAD ? 0x55606b : paint(y));
+        if (gone) continue;
+        skin(open ? glass : shell, paint(y));
         // The lining inside.
         if (!open && y > CAR_FLOOR && y < 3.6) {
           const k = 0.93;
@@ -126,7 +133,7 @@ function buildShell(length: number, cabAt: 0 | 1 | -1) {
 
   // Ends: the nose at a cab, a flat wall with a gangway at the others.
   for (const end of [-1, 1] as const) {
-    if (end === cabAt) buildNose(shell, screen, lamp, inside, half, end);
+    if (end === cabAt) buildNose(shell, screen, lamp, inside, distant, half, end);
     else buildGangway(shell, inside, end * half, end);
   }
 
@@ -162,13 +169,16 @@ function buildShell(length: number, cabAt: 0 | 1 | -1) {
     shell.span(0x474d55, 0.2, 1.18, 0.42, 0.86, z + 0.2, z + 1.8);
     for (let k = 0; k < 4; k++) shell.span(BLACK, 1.18, 1.195, 0.48, 0.8, z + 0.35 + k * 0.36, z + 0.55 + k * 0.36);
   }
-  for (const z of [-spread, spread]) bogie(shell, z);
+  for (const z of [-spread, spread]) {
+    bogie(shell, z);
+    distant.span(0x2f343a, -0.85, 0.85, 0.05, 0.8, z - 1.5, z + 1.5);
+  }
   // On the roof: two air-conditioning units with grilles.
   for (const z of [-length * 0.27, length * 0.27]) {
     shell.span(0x9299a1, -0.66, 0.66, CAR_TOP - 0.1, CAR_TOP + 0.13, z - 1.5, z + 1.5);
     for (let k = 0; k < 6; k++) shell.span(DARK, -0.5, 0.5, CAR_TOP + 0.13, CAR_TOP + 0.145, z - 1.25 + k * 0.44, z - 1.02 + k * 0.44);
   }
-  return { shell, inside, glass, screen, lamp, doors };
+  return { shell, inside, glass, screen, lamp, distant, doors };
 }
 
 /** The way a shoulder strip faces at a height. */
@@ -206,7 +216,7 @@ function bogie(to: Shape, z: number) {
   }
 }
 
-function buildNose(shell: Shape, screen: Shape, lamp: Shape, inside: Shape, half: number, end: 1 | -1) {
+function buildNose(shell: Shape, screen: Shape, lamp: Shape, inside: Shape, distant: Shape, half: number, end: 1 | -1) {
   const across = Array.from({ length: 15 }, (_, i) => -1 + i / 7);
   const rows = [0.5, 0.66, 0.8, 0.95, 1.1, 1.24, 1.36, 1.5, 1.64, 1.76, 1.9, 2.05, 2.25, 2.5, 2.75, 2.92, 3.05, 3.24, 3.44, 3.6, 3.72, 3.8, CAR_TOP];
   const point = (y: number, t: number): P3 => [t * width(y) * end, y, nose(half, y, t) * end];
@@ -231,7 +241,7 @@ function buildNose(shell: Shape, screen: Shape, lamp: Shape, inside: Shape, half
       const colour = y > 3.44 ? SHADE : y > 0.95 && t < 0.86 ? BLACK : y > 1.36 && y < 1.76 ? BLUE : y < 0.66 ? DARK : t > 0.86 && y > 1.76 ? BLACK : SILVER;
       const corners: [P3, P3, P3, P3] = [point(y0, t0), point(y0, t1), point(y1, t1), point(y1, t0)];
       const normals: [P3, P3, P3, P3] = [facing(y0, t0), facing(y0, t1), facing(y1, t1), facing(y1, t0)];
-      (windscreen ? screen : shell).quad(colour, ...corners, normals);
+      for (const to of [windscreen ? screen : shell, distant]) to.quad(colour, ...corners, normals);
     }
     // Sides, from the nose's edge back to the straight shell, with a cab window in each.
     for (const side of [-1, 1] as const) {
@@ -241,10 +251,12 @@ function buildNose(shell: Shape, screen: Shape, lamp: Shape, inside: Shape, half
       const n0 = y > 3.05 ? slope(y0) : [1, 0];
       const n1 = y > 3.05 ? slope(y1) : [1, 0];
       const na: P3 = [side * n0[0]!, n0[1]!, 0], nb: P3 = [side * n1[0]!, n1[1]!, 0];
-      const quad = (to: Shape, colour: number, za0: number, za1: number, zb0: number, zb1: number) => {
+      const quad = (first: Shape, colour: number, za0: number, za1: number, zb0: number, zb1: number) => {
         const a: P3 = [w0, y0, za0], b: P3 = [w0, y0, zb0], c: P3 = [w1, y1, zb1], d: P3 = [w1, y1, za1];
-        if (side * end > 0) to.quad(colour, b, a, d, c, [na, na, nb, nb]);
-        else to.quad(colour, a, b, c, d, [na, na, nb, nb]);
+        for (const to of [first, distant]) {
+          if (side * end > 0) to.quad(colour, b, a, d, c, [na, na, nb, nb]);
+          else to.quad(colour, a, b, c, d, [na, na, nb, nb]);
+        }
       };
       const colour = paint(y);
       if (y > 1.98 && y < 2.92) {
@@ -258,7 +270,7 @@ function buildNose(shell: Shape, screen: Shape, lamp: Shape, inside: Shape, half
   // Lamps set into the cheeks, a light bar over the screen, wipers, the coupler and its skirt.
   const z = (y: number, t: number, out = 0.02) => (nose(half, y, t) + out) * end;
   for (const side of [-1, 1]) {
-    shell.bar(BLACK, [side * 0.55, 1.95, z(1.95, 0.4)], [side * 0.12, 2.62, z(2.62, 0.1)], 0.035);
+    shell.bar(BLACK, [side * 0.55, 1.95, z(1.95, 0.4)], [side * 0.12, 2.62, z(2.62, 0.1)], 0.018);
     for (const h of [0.95, 1.05]) shell.bar(STEEL, [side * 0.35, h - 0.35, z(h, 0.25, 0)], [side * 0.35, h - 0.35, z(h, 0.25, 0.06)], 0.1);
   }
   lamp.span(0xfff0cf, -0.32, 0.32, 3.3, 3.34, Math.min(z(3.32, 0.2, 0), z(3.32, 0.2, 0.05)), Math.max(z(3.32, 0.2, 0), z(3.32, 0.2, 0.05)));
@@ -437,7 +449,7 @@ export type CarKind = { length: number; cabAt: 0 | 1 | -1; pantograph?: boolean 
 
 /** Cars share geometry: one set for each length and end. */
 export class MetroCars {
-  private readonly shells = new Map<string, { shell: BufferGeometry; inside: BufferGeometry; glass: BufferGeometry; screen: BufferGeometry | null; lamp: BufferGeometry; doors: number[]; leaves: { geometry: BufferGeometry; side: 1 | -1; way: 1 | -1 }[] }>();
+  private readonly shells = new Map<string, { shell: BufferGeometry; inside: BufferGeometry; glass: BufferGeometry; screen: BufferGeometry | null; lamp: BufferGeometry; distant: BufferGeometry; doors: number[]; leaves: { geometry: BufferGeometry; side: 1 | -1; way: 1 | -1 }[] }>();
   private lampGeometry: BufferGeometry | null = null;
 
   constructor(private readonly looks: Looks) {}
@@ -447,14 +459,18 @@ export class MetroCars {
     const key = `${length.toFixed(2)}|${cabAt}`;
     let made = this.shells.get(key);
     if (!made) {
-      const { shell, inside, glass, screen, lamp, doors } = buildShell(length, cabAt);
+      const { shell, inside, glass, screen, lamp, distant, doors } = buildShell(length, cabAt);
       made = {
-        shell: shell.build(), inside: inside.build(), glass: glass.build(), screen: screen.empty ? null : screen.build(), lamp: lamp.build(), doors,
+        shell: shell.build(), inside: inside.build(), glass: glass.build(), screen: screen.empty ? null : screen.build(), lamp: lamp.build(), distant: distant.build(), doors,
         leaves: ([-1, 1] as const).flatMap((side) => ([-1, 1] as const).map((way) => ({ geometry: leaves(doors, side, way), side, way }))),
       };
       this.shells.set(key, made);
     }
+    const outer = new Group();
     const group = new Group();
+    const far = new Mesh(made.distant, looks.steel);
+    far.visible = false;
+    outer.add(group, far);
     const add = (geometry: BufferGeometry, material: Material, shadow = false) => {
       const mesh = new Mesh(geometry, material);
       mesh.castShadow = shadow;
@@ -463,7 +479,7 @@ export class MetroCars {
       return mesh;
     };
     add(made.shell, looks.steel, true).name = 'MetroShell';
-    const inside = add(made.inside, looks.inside);
+    add(made.inside, looks.inside);
     const glass = add(made.glass, looks.glass);
     glass.renderOrder = 2;
     if (made.screen) add(made.screen, looks.tinted).renderOrder = 3;
@@ -509,11 +525,19 @@ export class MetroCars {
       arm.position.y = CAR_TOP + 0.02;
       group.add(arm);
     }
-    return { group, leaves: slides, detail: [inside], lamps, display, pantograph: arm, cabAt, length, doors: made.doors };
+    return { group: outer, close: group, far, leaves: slides, lamps, display, pantograph: arm, cabAt, length, doors: made.doors };
   }
 }
 
 /** Slides a car's doors: `open` for each side, 0 to 1. */
 export function slide(car: MetroCar, left: number, right: number) {
   for (const { mesh, side, way } of car.leaves) mesh.position.z = way * (side < 0 ? left : right) * (DOOR_HALF - 0.04);
+}
+
+/** Beyond this a car is drawn as one mesh. */
+const NEAR = 150;
+/** Chooses how much of a car to draw from `away` metres. */
+export function detail(car: MetroCar, away: number) {
+  car.close.visible = away < NEAR;
+  car.far.visible = !car.close.visible;
 }

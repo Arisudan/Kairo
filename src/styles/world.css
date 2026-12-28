@@ -790,12 +790,12 @@ html:not(.js) .entry-screen { display: none; }
 
 /* Metro passenger strip */
 #w-metro {
-  position: fixed; left: 50%; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 108px); transform: translateX(-50%); z-index: 29;
-  display: flex; gap: 12px; align-items: center; max-width: min(92vw, 560px); padding: 9px 16px 9px 10px;
+  position: fixed; left: 16px; top: 76px; z-index: 29;
+  display: flex; gap: 12px; align-items: center; max-width: min(92vw, 420px); padding: 9px 16px 9px 10px;
   border-radius: 14px; background: #12285cee; color: #fff; font: 500 13px/1.4 system-ui, sans-serif; pointer-events: none;
 }
 #w-metro > b { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 8px; background: #2f73f0; font-size: 20px; }
 #w-metro strong { display: block; font-size: 15px; }
 #w-metro span { display: block; opacity: 0.86; }
 #w-title:not(.gone) ~ #w-metro { display: none; }
-@media (max-width: 760px) { #w-metro { bottom: 212px; } }
+@media (max-width: 760px) { #w-metro { top: 112px; } }

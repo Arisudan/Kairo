@@ -77,3 +77,20 @@ the code-built world is constructed, so they arrive while the main thread is bus
 
 CI runners differ far more than that: the same code measured a p75 of 5344 ms in one run and
 7925 ms in another (runs 52051265291 and 52055159361).
+
+## Metro line M1 (2026-12-28)
+
+`main` at 55b833b against the metro branch, production builds, headless Chromium with SwiftShader,
+1280x720, one run each, the same held camera at 13:00. Draw calls and triangles vary a little with
+the crowd and traffic in view. No frame rate is given: this is a software renderer.
+
+| View | Draw calls, before | After | Triangles, before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Start | 618 | 671 | 421,850 | 526,546 |
+| Central District station | 804 | 997 | 375,830 | 612,262 |
+| Sea bridge | 209 | 259 | 193,048 | 246,064 |
+| Island terminal | 212 | 303 | 200,288 | 258,856 |
+| City ring | 1,021 | 1,135 | 981,180 | 733,692 |
+| Town | 1,758 | 1,879 | 1,381,880 | 1,400,208 |
+
+The ring view's fall in triangles was not investigated.

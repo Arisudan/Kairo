@@ -73,3 +73,6 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 ## Outer districts
 
 The hospital, railway station, airport, beach, port and harbour are original geometry generated in `src/game/world/Districts.ts`. No third-party models or textures.
+
+## Metro line M1
+Trains, stations, sea bridge, track, overhead line, signs and sounds: original KAIRO work, built in code in `src/game/transport/metro/`. No model, texture or audio files were added. The look follows a concept image supplied by the owner, which is not included in the repository.

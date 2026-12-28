@@ -1560,8 +1560,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     // The player on the line, on foot or at the wheel, stops the train.
     const hour = clock.timeOfDay;
     const arrived = railway.update(dt, airfield.flying || rides.active ? null : charCtrl.position, trafficPaused ? [] : trafficMgr.cars, {
-      dark: hour < 5 || hour >= 19 ? 1 : hour < 7 ? (7 - hour) / 2 : hour >= 17 ? (hour - 17) / 2 : 0, wet: envMgr.weather === 'rain' ? 1 : 0,
+      dark: hour < 5 || hour >= 19 ? 1 : hour < 7 ? (7 - hour) / 2 : hour >= 17 ? (hour - 17) / 2 : 0,
+      wet: envMgr.weather === 'rain' ? 1 : 0,
     });
+    const dusk = hour < 5 || hour >= 20 ? 1 : hour < 7 ? (7 - hour) / 2 : hour >= 17 ? (hour - 17) / 3 : 0;
     const inLift = metro.ride.updateLifts(dt);
     if (arrived) {
       charCtrl.alight(new Vector3(arrived.spot.x, 0.16, arrived.spot.z));
@@ -1708,7 +1710,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         airfield.moor(here);
       }
     }
-    camMgr.indoors = metro.ride.train ? 1.5 : null;
+    camMgr.indoors = metro.ride.boom(charCtrl.position, camMgr.adventureYaw);
     camMgr.seated = metro.ride.seat !== null;
     camMgr.setRide(inAir ?? (metro.aboard ? (metro.ride.driving ? { ...railway.seat, reach: 1.6 } : null) : railway.riding ? { ...railway.seat, reach: 1.4 } : ride && !ride.finished ? ride.vehicle : null));
     const needsThirdPerson = vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive';
@@ -1722,7 +1724,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     // Aiming turns the explorer to face the way the camera looks.
     if (camMgr.aiming && !needsThirdPerson && !aboard()) charCtrl.yaw = camMgr.lookHeading;
     const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders, needsThirdPerson);
-    if (heldView) camMgr.hold(heldView.from, heldView.to, heldView.fov);
+    if (heldView) {
+      camMgr.hold(heldView.from, heldView.to, heldView.fov);
+      lookPt.set(...heldView.from);
+    }
     streamWorld();
     charCtrl.setBodyHidden(airfield.flying || (railway.riding && !metro.aboard) || metro.ride.driving || camMgr.isAtEyes(needsThirdPerson));
     envMgr.update(dt, t, clock, lookPt);
@@ -1731,7 +1736,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     sky.position.copy(charCtrl.position);
     sky.material.uniforms.uSky.value.copy(scene.background as Color);
     sky.material.uniforms.uCover.value = envMgr.weather === 'sunny' ? 0.45 : envMgr.weather === 'cloudy' ? 0.68 : 0.8;
-    sky.material.uniforms.uLight.value = clock.isNight ? 0.1 : 1;
+    sky.material.uniforms.uLight.value = (0.1 + 0.9 * (1 - dusk)) * (envMgr.weather === 'rain' ? 0.45 : 1);
     if (!reduce) sky.material.uniforms.uTime.value = seaTime.value = t;
     sun.target.position.copy(lookPt);
     sun.position.copy(lookPt).add(new Vector3(36, 52, 28));
@@ -2181,6 +2186,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
     for (const { el, anchor } of markerEls) {
       const p = projectToScreen(anchor.position);
+      if (metro.ride.aboard) p.visible = false; // pins would show through the carriage
       el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
       el.style.opacity = p.visible ? '1' : '0';
       el.style.pointerEvents = p.visible ? 'auto' : 'none';

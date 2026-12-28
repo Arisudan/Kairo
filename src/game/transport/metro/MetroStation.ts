@@ -429,15 +429,15 @@ export class MetroStation {
       for (const flip of [0, 1]) this.hang(board(w, h, lines, '#12285c').mesh, u + (along ? 0 : flip ? 0.02 : -0.02), y, v + (along ? (flip ? -0.02 : 0.02) : 0), (along ? 0 : -Math.PI / 2) + flip * Math.PI, this.fine);
     };
     both(5.2, 0.6, ['↑  M1 trains · stairs and lift'], GATES_U, 3.2, 0);
-    both(3.4, 0.5, ['Way out  ←'], -11, TOP + 2.5, 0);
     const [service, spare] = [plan.side, -plan.side];
+    both(2.4, 0.42, ['Way out ↓'], RISE.top + 1, TOP + 2.55, spare * 3.1);
     for (const u of [-20, 23]) {
       both(4.2, 0.55, [`Platform 1  ·  to ${other}`], u, TOP + 2.65, service * 3, true);
       both(4.2, 0.55, ['Platform 2  ·  No service'], u, TOP + 2.65, spare * 3, true);
       both(4.6, 0.5, [name], u + 5, TOP + 2.65, service * 3, true);
     }
     // Live departures: in the hall, and twice on the platform.
-    for (const [u, y, v, turn] of [[GATES_U - 1.2, 4.3, 0, -Math.PI / 2], [-13, TOP + 2.6, 0, Math.PI / 2], [-13.1, TOP + 2.6, 0, -Math.PI / 2], [11.5, TOP + 2.6, 0, -Math.PI / 2], [11.6, TOP + 2.6, 0, Math.PI / 2]] as const) {
+    for (const [u, y, v, turn] of [[GATES_U - 1.2, 4.3, 0, -Math.PI / 2], [-13, TOP + 3.2, 0, Math.PI / 2], [-13.1, TOP + 3.2, 0, -Math.PI / 2], [12.6, TOP + 3.2, 0, -Math.PI / 2], [12.7, TOP + 3.2, 0, Math.PI / 2]] as const) {
       const made = board(4.6, 1.5, ['METRO M1'], '#0a0c10', '#ffb21f');
       this.hang(made.mesh, u, y, v, turn, y > TOP ? this.fine : this.group);
       this.boards.push({ write: made.write, shown: '' });

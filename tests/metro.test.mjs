@@ -300,3 +300,15 @@ test('a place in the train is the same place after it turns back', () => {
   const after = seatPose(t, { u: -12, v: -0.4 });
   assert.ok(Math.hypot(before.x - after.x, before.z - after.z) < 0.05, JSON.stringify([before, after]));
 });
+
+test('the view behind a player on the platform stays off the tracks', () => {
+  const sim = new RailSim(plan.M1_TRAINS);
+  const ride = new MetroRide(sim, sim.trains);
+  for (const station of plan.STATIONS) for (const v of [-3.9, 0, 3.9]) for (let yaw = 0; yaw < 6.3; yaw += 0.2) {
+    const p = { x: station.x + 20, y: plan.PLATFORM.top, z: station.z + v };
+    const back = ride.boom(p, yaw);
+    // At the very edge the view closes up on the player, but no closer than their shoulder.
+    assert.ok(back === 1.4 || Math.abs(v + Math.cos(yaw) * back) <= plan.PLATFORM.halfWidth + 0.11);
+  }
+  assert.equal(ride.boom({ x: 0, y: 0.16, z: 0 }, 1), null);
+});

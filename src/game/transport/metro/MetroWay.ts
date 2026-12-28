@@ -117,7 +117,7 @@ export class MetroWay {
       } else {
         // A box girder: wings, sloping webs and a flat soffit.
         sweep(body, CONCRETE, frames, (f) => {
-          const h = half(f.s);
+          const h = half(f.s) - 0.03; // inside the parapets' outer faces
           return [[-h, d - 0.5], [-h, d - 0.2], [h, d - 0.2], [h, d - 0.5], [h * 0.52, d - 0.8], [h * 0.4, d - 2], [-h * 0.4, d - 2], [-h * 0.52, d - 0.8]];
         }, true);
         for (const side of [-1, 1]) {

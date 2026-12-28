@@ -8,7 +8,7 @@ import type { RailSim, Train, TrainPhase } from '../RailSim.ts';
 import { BRAKE, PICK_UP } from '../RailSim.ts';
 import { CARS, CAR_LENGTH, carPose, dockedAt, seatPose } from './consist.ts';
 import { Looks } from './looks.ts';
-import { MetroCars, poseGraph, slide, CAB, CAR_TOP, type MetroCar } from './MetroTrain.ts';
+import { detail, MetroCars, poseGraph, slide, CAB, CAR_TOP, type MetroCar } from './MetroTrain.ts';
 import { MetroLine } from './MetroLine.ts';
 import { MetroRide } from './MetroRide.ts';
 import type { MetroSound } from './MetroSound.ts';
@@ -18,7 +18,6 @@ import { doorAt, entranceOf, stationHere, type Spot } from './walkways.ts';
 
 export type MetroAction = { label: string; run?: () => void };
 export type MetroStatus = { title: string; lines: string[] };
-const FAR = 260;
 const kmh = (speed: number) => Math.round(speed * 3.6);
 
 /** Lights the end lamps for the way a train is heading and lifts its pantograph to the wire. */
@@ -203,7 +202,7 @@ export class Metro {
         car.group.rotation.set(0, at.yaw, 0);
         const far = Math.hypot(at.x - eye.x, at.z - eye.z);
         close = Math.min(close, far);
-        for (const mesh of car.detail) mesh.visible = far < FAR;
+        detail(car, far);
         // The platform is on the left of a train at both stations.
         slide(car, train.doors, 0);
         car.display?.write(to);

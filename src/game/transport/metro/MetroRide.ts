@@ -213,6 +213,16 @@ export class MetroRide {
     return onWalkway(p) && p.y > 1;
   }
 
+  /** How far behind the player the view may stand: short in a car, and never off the platform into a train. */
+  boom(p: Spot, yaw: number): number | null {
+    if (this.train) return 1.5;
+    if (!this.upstairs(p)) return null;
+    const { v } = stationHere(p)!;
+    const across = Math.cos(yaw);
+    const room = PLATFORM.halfWidth + 0.1 - v * Math.sign(across);
+    return Math.max(1.4, Math.min(7, room / Math.max(0.05, Math.abs(across))));
+  }
+
   /** The power switch: at the far end of each platform. */
   switchAt(p: Spot): boolean {
     const here = stationHere(p);

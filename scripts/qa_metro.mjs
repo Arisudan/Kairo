@@ -68,7 +68,7 @@ if (part === 'ride' || part === 'all') {
   await check('nothing below is reached from the platform', (await at())[1] > 9);
   await shot('platform');
   await until(open('m1-central'), 200);
-  const door = CENTRAL.x - 7.0;
+  const door = CENTRAL.x - 7.77;
   await put(door, 9.1, CENTRAL.z + 3.4);
   const near = await prompt();
   await check('offers to board', /Board the metro to Contributor Island/.test(near));
@@ -85,7 +85,12 @@ if (part === 'ride' || part === 'all') {
   await page.keyboard.up('KeyD');
   const after = (await metro()).at.u;
   await check(`walks along the moving train (${before.toFixed(1)} to ${after.toFixed(1)})`, Math.abs(after - before) > 0.4);
-  for (let i = 0; i < 8 && !/Sit/.test(await prompt()); i++) { await page.keyboard.down('KeyD'); await step(5); await page.keyboard.up('KeyD'); }
+  for (let i = 0; i < 40 && !/Sit/.test(await prompt()); i++) {
+    // To the middle of the bench in the middle car.
+    await page.evaluate(() => { const { u } = window.__KAIRO__.metro.at; const { v } = window.__KAIRO__.metro.at; window.__KAIRO__.metroWalk(Math.abs(v) > 0.4 ? 0 : Math.sign(-5.2 - u) || 1, -Math.sign(v) * (Math.abs(v) > 0.2 ? 1 : 0)); });
+    await step(3);
+  }
+  await page.evaluate(() => window.__KAIRO__.metroWalk(0, 0));
   await press('KeyE');
   await check('sits down', (await metro()).seat !== null);
   await until((m) => { const t = m.trains.find((o) => o.stop === 'm1-island' && o.phase === 'running'); return t && t.s > 200; }, 60);
@@ -96,7 +101,7 @@ if (part === 'ride' || part === 'all') {
   for (let i = 0; i < 40 && (await metro()).aboard; i++) {
     // Whichever way the view faces, walk for the nearest door and out of it.
     const key = await page.evaluate(() => { const m = window.__KAIRO__.metro; return m.at; });
-    const doors = [-27.3, -22.1, -16.9, -11.7, -7.1, -2.4, 2.4, 7.1, 11.7, 16.9, 22.1, 27.3].map((d) => d);
+    const doors = [-25.8, -21.39, -16.98, -12.57, -7.77, -2.59, 2.59, 7.77, 12.57, 16.98, 21.39, 25.8];
     const aim = doors.reduce((a, b) => (Math.abs(b - key.u) < Math.abs(a - key.u) ? b : a));
     await page.evaluate((side) => window.__KAIRO__.metroWalk(side.u, side.v), Math.abs(aim - key.u) > 0.35 ? { u: Math.sign(aim - key.u), v: 0 } : { u: 0, v: -1 });
     await step(6);
@@ -119,7 +124,7 @@ if (part === 'ride' || part === 'all') {
 
 if (part === 'drive' || part === 'all') {
   await until(open('m1-central'), 200);
-  await put(CENTRAL.x + 23.4, 9.1, CENTRAL.z + 3.4);
+  await put(CENTRAL.x + 25.8, 9.1, CENTRAL.z + 3.4);
   for (let i = 0; i < 12 && !(await metro()).aboard; i++) { await press('KeyE'); await step(4); }
   for (let i = 0; i < 40 && !/driver/i.test(await prompt()); i++) { await page.evaluate(() => window.__KAIRO__.metroWalk(1, window.__KAIRO__.metro.at.v < -0.2 ? 1 : 0)); await step(4); }
   await page.evaluate(() => window.__KAIRO__.metroWalk(0, 0));
@@ -179,15 +184,21 @@ if (part === 'views' && shots) {
   const look = async (name, hour, weather, from, to, fov) => {
     await page.evaluate(([h, w, a, b, f]) => { window.__KAIRO__.setClock(h); window.__KAIRO__.setWeather(w); window.__KAIRO__.lookFrom(a, b, f); }, [hour, weather, from, to, fov]);
     await step(30, 0.2);
+    counts[name] = await page.evaluate(() => [window.__KAIRO__.drawCalls, window.__KAIRO__.triangles]);
     await page.screenshot({ path: `${shots}/${name}.png` });
   };
   await put(150, 0.16, -80);
+  const counts = {};
   await until((m) => m.trains.some((t) => t.stop === 'm1-island' && t.phase === 'running' && t.s > 70), 120);
-  await look('dusk-rain', 18.9, 'rain', [214, 11.6, -70], [150, 11.5, -95], 48);
+  await look('dusk-rain', 19, 'rain', [205, 12, -84], [150, 11.2, -96], 48);
   await look('day-station', 13, 'sunny', [58, 15, -58], [112, 8, -94], 55);
   await look('bridge', 17.6, 'cloudy', [205, 26, 95], [268, 10, 10], 58);
   await look('island-terminal', 10, 'sunny', [375, 22, 172], [420, 9, 126], 55);
+  await put(110, 9.1, -91);
+  await look('platform-night', 20.5, 'rain', [88, 11, -90.8], [116, 9.6, -89.5], 60);
+  await put(60, 0.16, -60);
   await look('ring', 13, 'sunny', [40, 20, -50], [60, 13, -78], 55);
+  console.log(JSON.stringify(counts));
 }
 
 const info = await page.evaluate(() => ({ calls: window.__KAIRO__.drawCalls, triangles: window.__KAIRO__.triangles }));
