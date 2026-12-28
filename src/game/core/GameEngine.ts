@@ -80,6 +80,8 @@ import { Crowd } from '../crowd/Crowd';
 import { addWaves, meadow, skyDome } from '../world/Nature';
 import { CabHUD } from '../ui/CabHUD';
 import { CockpitHUD } from '../ui/CockpitHUD';
+import type { TrafficCar } from '../vehicles/TrafficManager';
+import { CarInterior } from '../vehicles/interior/CarInterior';
 import { stamina } from '../characters/locomotion';
 import { Minimap } from '../ui/Minimap';
 import { TouchHUD } from '../ui/TouchHUD';
@@ -525,6 +527,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let touchCrouch = false;
   /** The interact control, as this screen names it. */
   const USE = coarse ? 'Interact' : 'Press E';
+  /** Looking out from the driver's seat of a car, and the cabin that is built for it. */
+  let driverView = false;
+  let cabin: { car: TrafficCar; inside: CarInterior } | null = null;
   /** Breath for running; only the touch screen shows it, and only there does it run out. */
   let breath = { level: 1, spent: false };
 
@@ -568,7 +573,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       camMgr.cycleThirdPersonPreset();
     }
     if (e.code === 'KeyV' && camMgr.currentMode === 'adventure') {
-      camMgr.toggleFirstPerson();
+      toggleEyes();
     }
     if (e.code === 'KeyE') {
       handleContextualInteract();
@@ -700,6 +705,40 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     return mission && { title: mission.def.title, detail: `${mission.def.description} (${mission.progress}/${mission.def.target})` };
   }
 
+  /** First person: the explorer's eyes on foot, the driver's seat at the wheel. */
+  function toggleEyes() {
+    if (vehicleCtrl.isDriving) driverView = !driverView;
+    else camMgr.toggleFirstPerson();
+  }
+  /** The cabin stands in for the outside of the car while it is being looked out of. */
+  function updateCabin(dt: number, steer: number) {
+    const car = vehicleCtrl.activeCar;
+    const want = driverView && car && camMgr.currentMode === 'adventure' ? car : null;
+    if (cabin && cabin.car !== want) {
+      cabin.car.group.visible = true;
+      cabin.inside.dispose();
+      cabin = null;
+      camMgr.cab = null;
+    }
+    document.documentElement.classList.toggle('driver-view', Boolean(want));
+    if (!want) return;
+    if (!cabin) {
+      cabin = { car: want, inside: new CarInterior(want.kind, minimap.canvas) };
+      scene.add(cabin.inside.group);
+      camMgr.resetCabLook();
+    }
+    const { inside } = cabin;
+    want.group.visible = false;
+    inside.group.position.copy(want.position);
+    inside.group.rotation.y = want.yaw;
+    inside.update(dt, vehicleCtrl.forwardSpeed, steer, minimap.draw());
+    const { eye } = inside.spec;
+    const cos = Math.cos(want.yaw);
+    const sin = Math.sin(want.yaw);
+    camMgr.cabOutside = false;
+    camMgr.cab = { x: want.position.x + eye.x * cos + eye.z * sin, y: want.position.y + eye.y, z: want.position.z - eye.x * sin + eye.z * cos, yaw: want.yaw };
+  }
+
   function holdSprint(on: boolean) {
     touchRun = on;
     document.querySelector('#w-touch button[data-action="run"]')?.classList.toggle('on', on);
@@ -769,7 +808,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     (name) => {
       if (name === 'inventory') { touchHud?.open(true); hud.togglePanel(true); }
       else if (name === 'camera') camMgr.cycleThirdPersonPreset();
-      else camMgr.toggleFirstPerson();
+      else toggleEyes();
     },
   ) : null;
 
@@ -1705,6 +1744,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     cabHud?.update(railway.cab);
     cockpit?.update(railway.cab, camMgr.cabOutside);
     camMgr.cab = railway.driverEye;
+    updateCabin(dt, input.right);
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
@@ -2088,7 +2128,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         /** For checks: a place on a metro platform, or any height. */
         teleportTo: (x: number, y: number, z: number) => charCtrl.teleport(new Vector3(x, y, z)),
         /** For checks: stands one of the cars at a place. */
-        standCar: (x: number, z: number) => { trafficMgr.cars[0]!.position.set(x, trafficMgr.cars[0]!.position.y, z); },
+        standCar: (x: number, z: number, kind?: string) => { const car = trafficMgr.cars.find((c) => c.kind === kind) ?? trafficMgr.cars[0]!; car.position.set(x, 0, z); car.parked = true; car.speed = 0; return car.kind; },
         setClock: (hour: number) => { clock.timeOfDay = hour; },
         setWeather: (kind: 'sunny' | 'cloudy' | 'rain' | 'fog') => envMgr.setWeather(kind),
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },
@@ -2330,7 +2370,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
     for (const { el, anchor } of markerEls) {
       const p = projectToScreen(anchor.position);
-      if (metro.ride.aboard) p.visible = false; // pins would show through the carriage
+      if (metro.ride.aboard || cabin) p.visible = false; // pins would show through the carriage
       el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
       el.style.opacity = p.visible ? '1' : '0';
       el.style.pointerEvents = p.visible ? 'auto' : 'none';

@@ -278,6 +278,12 @@ export class CameraManager {
     this.isoGoalTarget.z = clamp(this.isoGoalTarget.z + panZ, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ);
   }
 
+  /** Looking straight ahead again, on taking a new seat. */
+  resetCabLook() {
+    this.cabLook.yaw = 0;
+    this.cabLook.pitch = 0.27;
+  }
+
   orbitThirdPerson(dx: number, dy: number) {
     this.idle = 0;
     if (this.cab && !this.cabOutside) {

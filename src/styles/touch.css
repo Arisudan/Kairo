@@ -68,7 +68,7 @@ html.touch-hud #w-map-open { right: calc(max(env(safe-area-inset-right), 17 * va
 html.touch-hud #w-top-bag { right: calc(max(env(safe-area-inset-right), 17 * var(--u)) + 3 * (max(44px, 55 * var(--u)) + 14 * var(--u))); }
 html.touch-hud #w-top-bag.news::after { content: ''; position: absolute; top: 0; right: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--orange); }
 html.touch-hud #w-top button#w-top-eye { top: calc(186 * var(--u)); right: max(env(safe-area-inset-right), calc(17 * var(--u))); }
-html.touch-hud.touch-driving #w-top button#w-top-eye { display: none; }
+html.touch-hud.touch-driving #w-top button#w-top-eye { right: max(env(safe-area-inset-right), calc(120 * var(--u))); }
 
 html.touch-hud.touch-foot #w-stamina {
   display: flex; align-items: center; gap: 6px; position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: max(env(safe-area-inset-bottom), calc(16 * var(--u))); width: calc(330 * var(--u)); color: #fff; pointer-events: none;
@@ -178,3 +178,6 @@ html.touch-hud #w-plain { background: var(--glass, rgba(18, 23, 32, .78)); color
 /* The arrivals strip: clear of the map and the controls, and out of the way at the wheel. */
 html.touch-hud #w-metro { top: calc(max(env(safe-area-inset-top), 16px * 1) + 56px) !important; bottom: auto !important; left: 50% !important; right: auto !important; transform: translateX(-50%); max-width: min(360px, calc(100% - 400px)); font-size: 11px; }
 html.touch-hud.touch-driving #w-metro { display: none !important; }
+
+/* From the driver's seat the dashboard shows the speed. */
+html.driver-view #w-speed { display: none !important; }

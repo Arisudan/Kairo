@@ -17,7 +17,8 @@ const SIZE = 192;
 
 export class Minimap {
   readonly element = document.createElement('button');
-  private readonly canvas = document.createElement('canvas');
+  /** Shared with a car's dashboard screen. */
+  readonly canvas = document.createElement('canvas');
   private drawn = '';
 
   constructor(private readonly sources: MinimapSources, open: () => void) {
@@ -30,19 +31,20 @@ export class Minimap {
   }
 
   /** Redrawn only once the explorer has moved or turned enough to show. */
-  draw() {
+  draw(): boolean {
     const at = this.sources.player();
     const route = this.sources.route?.() ?? null;
     const target = this.sources.target?.() ?? null;
     const state = `${Math.round(at.x)},${Math.round(at.z)},${Math.round(at.yaw * 10)},${Boolean(route)},${target?.x},${target?.z}`;
-    if (state === this.drawn) return;
+    if (state === this.drawn) return false;
     const ctx = this.canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) return false;
     this.drawn = state;
     const scale = SIZE / 2 / REACH;
     const px = (x: number) => SIZE / 2 + (x - at.x) * scale;
     const pz = (z: number) => SIZE / 2 + (z - at.z) * scale;
-    ctx.clearRect(0, 0, SIZE, SIZE);
+    ctx.fillStyle = '#1d2736';
+    ctx.fillRect(0, 0, SIZE, SIZE);
     ctx.fillStyle = '#8b98a8';
     for (const b of this.sources.obstacles()) {
       if (b.maxX < at.x - REACH || b.minX > at.x + REACH || b.maxZ < at.z - REACH || b.minZ > at.z + REACH) continue;
@@ -85,5 +87,6 @@ export class Minimap {
     ctx.lineTo(-8, -8);
     ctx.fill();
     ctx.restore();
+    return true;
   }
 }
