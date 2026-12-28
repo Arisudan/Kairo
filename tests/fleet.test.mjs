@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { Group, Mesh } from 'three';
+import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 
 registerHooks({
   resolve: (spec, context, next) => {
@@ -406,4 +406,36 @@ test('the sticks, levers and pedals on a flight deck follow the pilot', () => {
     made.move(reading);
     assert.ok(pose().every((at, i) => at !== rest[i]), `${id}: a control stayed still: ${pose()}`);
   }
+});
+
+test('a jet sat in before its model has loaded still gets its nose cut away', async () => {
+  const { fleet, board } = world();
+  fleet.cleared = true;
+  const jet = board('wing-isken', 'pilot');
+  const { x, y, z } = jet.spec.pilot;
+  // One triangle through the seat, one far behind it.
+  const nose = new BufferGeometry().setFromPoints([
+    [x - 0.2, y - 0.6, z], [x + 0.2, y - 0.6, z], [x, y - 0.6, z + 0.5],
+    [x - 0.2, y - 0.6, z - 6], [x + 0.2, y - 0.6, z - 6], [x, y - 0.6, z - 5.5],
+  ].map((at) => new Vector3(...at)));
+  const body = new Mesh(nose, new MeshStandardMaterial());
+  // The jet's model is held back; the others that come first are empty and arrive at once.
+  let arrive;
+  const scene = new FleetScene(fleet, { loadAsync: (url) => url.endsWith(`/${jet.spec.model}.glb`)
+    ? new Promise((done) => { arrive = () => done({ scene: new Group().add(body) }); })
+    : Promise.resolve({ scene: new Group() }) }, '');
+  scene.dress(surfaces(true));
+  const sit = () => scene.update(0.05, jet.pose, 'eyes', { cars: [] });
+  const drawn = () => body.geometry.index?.count ?? body.geometry.getAttribute('position').count;
+  for (let i = 0; i < FLEET.length && !arrive; i++) {
+    sit();
+    await new Promise((done) => setImmediate(done));
+  }
+  assert.ok(arrive, 'the model was never asked for');
+  arrive();
+  await new Promise((done) => setImmediate(done));
+  sit();
+  assert.equal(drawn(), 3, 'the triangle through the seat is still drawn');
+  scene.update(0.05, jet.pose, null, { cars: [] });
+  assert.equal(body.geometry, nose, 'the whole model is not put back on leaving');
 });

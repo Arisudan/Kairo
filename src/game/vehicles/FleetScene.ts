@@ -120,7 +120,8 @@ export class FleetScene {
    */
   private open(d: object & { craft: Craft; group: Group; near: Object3D[] }, on: boolean) {
     let cuts = this.cuts.get(d);
-    if (on && !cuts) {
+    // Not before the model is here: a list made then would be empty, and kept for good.
+    if (on && !cuts && d.near.length) {
       const { x, y, z } = d.craft.spec.pilot;
       const seat = new Box3(new Vector3(x - 0.5, y - 1.2, z - 0.5), new Vector3(x + 0.5, y - 0.13, z + 1));
       const found: Cut[] = [];

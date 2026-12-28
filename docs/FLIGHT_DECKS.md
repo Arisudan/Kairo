@@ -17,3 +17,11 @@ Blender on the build laptop). The stick and cyclic are partly below the bottom o
 time in the decks have not been tried. Photographed: Velora Lumera, Tarvok Isken, Nimora Sival, at 1440x810.
 
 ![Airliner, fast jet and helicopter: pilot view on the left, cockpit view on the right](images/vehicles/flight-decks.jpg)
+
+## Player camera, all three decks
+
+Emulated 1440x810 in headless Chromium: on foot, pilot view, controls held over (cockpit view), pilot view climbing and
+banked, and outside in flight. The control movement is hard to make out at this size; `tests/fleet.test.mjs` checks that
+the parts move. In the pilot view the radio line and key hints sit over the lower instruments.
+
+![Airliner, fast jet and helicopter from the player camera](images/vehicles/flight-deck-views.jpg)
