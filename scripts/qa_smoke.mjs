@@ -1182,6 +1182,21 @@ try {
   await mPage.locator('#w-rotate').waitFor({ state: 'hidden' });
   await openTouchMenu(mPage);
   await mPage.click('#w-mode-adv');
+  // Turned upright and back again in play, the running game holds still and then carries on.
+  await mPage.setViewportSize({ width: 390, height: 844 });
+  await mPage.locator('#w-rotate').waitFor({ state: 'visible' });
+  await mPage.setViewportSize({ width: 844, height: 390 });
+  await mPage.locator('#w-rotate').waitFor({ state: 'hidden' });
+  const resumedFrom = await mPage.evaluate(() => window.__KAIRO__.playerPos);
+  let resumed = false;
+  for (const key of ['w', 's', 'a', 'd']) {
+    await mPage.keyboard.down(key);
+    await mPage.waitForTimeout(1000);
+    await mPage.keyboard.up(key);
+    const now = await mPage.evaluate(() => window.__KAIRO__.playerPos);
+    if ((resumed = Math.hypot(now[0] - resumedFrom[0], now[2] - resumedFrom[2]) > 0.05)) break;
+  }
+  assert(resumed, 'The game did not carry on after the phone was turned back');
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const canvas = await mPage.locator('#world-canvas').boundingBox();
   assert(await mPage.locator('#world-canvas').isVisible() && canvas && canvas.width > 0 && canvas.height > 0 &&
