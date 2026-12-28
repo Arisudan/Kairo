@@ -14,7 +14,13 @@ MPFB_TEX_DIR = os.environ.get("MPFB_TEX_DIR") or os.path.join(os.path.dirname(mp
 DEFAULT_PROFILES = {
     # The two playable Explorers; their clothes and hair are built by explorer_outfit.py.
     "male": {
-        "gender": 1.0, "age": 0.47, "muscle": 0.56, "weight": 0.47, "proportions": 0.62,
+        "gender": 1.0, "age": 0.47, "muscle": 0.46, "weight": 0.36, "proportions": 0.72,
+        "face": {
+            "chin/chin-width-incr": 0.35, "chin/chin-prominent-incr": 0.25, "chin/chin-height-incr": 0.15,
+            "head/head-square": 0.20, "head/head-fat-decr": 0.35, "nose/nose-width1-decr": 0.25,
+            "nose/nose-point-width-decr": 0.25, "eyes/?-eye-scale-incr": 0.25, "cheek/?-cheek-bones-incr": 0.30,
+            "cheek/?-cheek-volume-decr": 0.25, "mouth/mouth-scale-horiz-incr": 0.10,
+        },
         "race": {"asian": 0.25, "caucasian": 0.65, "african": 0.10},
         "scale_factor": 0.76,
         "skin_rgb": (0.36, 0.19, 0.11),
@@ -22,7 +28,14 @@ DEFAULT_PROFILES = {
         "clip_set": "full",
     },
     "female": {
-        "gender": 0.0, "age": 0.45, "muscle": 0.42, "weight": 0.36, "proportions": 0.66,
+        "gender": 0.0, "age": 0.43, "muscle": 0.38, "weight": 0.26, "proportions": 0.74,
+        "face": {
+            "head/head-oval": 0.50, "head/head-fat-decr": 0.20, "chin/chin-width-decr": 0.25,
+            "nose/nose-width3-decr": 0.35, "nose/nose-width1-decr": 0.25, "nose/nose-scale-depth-decr": 0.15,
+            "eyes/?-eye-scale-incr": 0.45, "cheek/?-cheek-bones-incr": 0.25,
+            "mouth/mouth-lowerlip-volume-incr": 0.35, "mouth/mouth-upperlip-volume-incr": 0.25,
+            "mouth/mouth-angles-up": 0.30,
+        },
         "race": {"asian": 0.25, "caucasian": 0.65, "african": 0.10},
         "scale_factor": 0.73,
         "skin_rgb": (0.42, 0.23, 0.14),
@@ -149,6 +162,13 @@ def create_mpfb2_human(profile_key: str):
         for race, share in prof["race"].items():
             HumanObjectProperties.set_value(race, share, entity_reference=basemesh)
         TargetService.reapply_macro_details(basemesh)
+        targets = os.path.join(os.path.dirname(mpfb.__file__), "data", "targets")
+        for target, amount in prof["face"].items():
+            folder, name = target.split("/")
+            # "?-" stands for both sides of a paired feature.
+            for side in (("l-", "r-") if name.startswith("?-") else ("",)):
+                path = os.path.join(targets, folder, side + name.replace("?-", "") + ".target.gz")
+                TargetService.load_target(basemesh, path, weight=amount, name=side + target)
     basemesh.name = f"{profile_key}_Body"
 
     # Add Rigify metarig & generate full Rigify control + DEF skeleton BEFORE shape-key removal / decimation

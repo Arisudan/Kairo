@@ -8,6 +8,7 @@ import random
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector, noise
 from mathutils.kdtree import KDTree
 
@@ -42,9 +43,7 @@ def _palette(key, prof):
         "sole": _mat("MAT_Explorer_Sole", (0.008, 0.008, 0.009), 0.9),
         "metal": _mat("MAT_Explorer_Metal", (0.20, 0.21, 0.23), 0.35, 0.9),
         "white": _mat("MAT_Explorer_Print", (0.78, 0.78, 0.76), 0.6, two_sided=True),
-        "lip": _mat(f"MAT_{key}_Lips", tuple(c * f for c, f in zip(prof["skin_rgb"], (0.96, 0.68, 0.72))), 0.42),
-        "stubble": _mat(f"MAT_{key}_Stubble", tuple(c * 0.66 for c in prof["skin_rgb"]), 0.8),
-        "hair": _mat(f"MAT_{key}_Hair", prof["hair_rgb"], 0.55, two_sided=True),
+        "hair": _hair_mat(key, prof["hair_rgb"]),
     }
 
 
@@ -207,23 +206,29 @@ def _superellipse(cx, cz, rx, rz, y, n=16, power=2.6, flat_bottom=False):
     return ring
 
 
-def _strand(bm, points, radius, sides=4, mat=0, flat=None):
-    """A tapered tube along points. flat is an outward direction to squash it against."""
+def _strand(bm, points, radius, sides=4, mat=0, flat=None, thin=0.4, taper=0.85):
+    """A tapered tube along points. flat is the centre of the skull, to squash the tube against it."""
     loops = []
     for i, p in enumerate(points):
         ahead = points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]
         u = ahead.orthogonal().normalized()
         w = ahead.normalized().cross(u)
         if flat is not None:
-            u = ahead.normalized().cross(flat).normalized()
-            w = ahead.normalized().cross(u) * 0.4
-        r = radius * (1.0 - 0.85 * (i / (len(points) - 1)) ** 1.5)
+            u = ahead.normalized().cross(p - flat).normalized()
+            w = ahead.normalized().cross(u) * thin
+        r = radius * (1.0 - taper * (i / (len(points) - 1)) ** 1.5)
         loops.append([bm.verts.new(p + (u * math.cos(2 * math.pi * k / sides) +
                                         w * math.sin(2 * math.pi * k / sides)) * r) for k in range(sides)])
-    for a, b in zip(loops, loops[1:]):
+    uv = bm.loops.layers.uv.verify()
+    start = random.random()
+    for j, (a, b) in enumerate(zip(loops, loops[1:])):
+        v0, v1 = j / (len(loops) - 1), (j + 1) / (len(loops) - 1)
         for k in range(sides):
             f = bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
             f.material_index = mat
+            u0, u1 = start + k / sides * 0.4, start + (k + 1) / sides * 0.4
+            for loop, coords in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+                loop[uv].uv = coords
 
 
 # --- body -----------------------------------------------------------------------------------------
@@ -264,31 +269,187 @@ def _neck_cut(body, marks, c, lower=0.0):
     radial = math.hypot(c.x, c.y - neck.y)
     if radial >= 0.105:
         # Out on the shoulders nothing is cut; further up than the neck base is the head.
-        return c.z > neck.z + 0.005
+        return c.z > neck.z + 0.035
     line = neck.z - 0.025 - lower - min(0.05, max(0.0, -(c.y - neck.y)) * 0.45)
     return c.z > line
 
 
-def _face_skin(body, marks, key, mats):
-    """Lips, and stubble on the man, as their own materials on the body mesh."""
+def _srgb(linear):
+    linear = np.clip(linear, 0.0, 1.0)
+    return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
+
+
+def _textured(name, pixels, rough):
+    """A material whose colour is an image painted here; pixels are linear RGB, rows bottom up."""
+    height, width = pixels.shape[:2]
+    image = bpy.data.images.new(name, width, height, alpha=True)
+    rgba = np.ones((height, width, 4), np.float32)
+    rgba[..., :3] = _srgb(pixels)
+    image.pixels.foreach_set(rgba.ravel())
+    image.pack()
+    mat = _mat(name, (1.0, 1.0, 1.0), rough, two_sided=True)
+    node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image = image
+    mat.node_tree.links.new(node.outputs["Color"], mat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
+    return mat
+
+
+def _hair_mat(key, colour):
+    """Fine light and dark streaks along each lock."""
+    rng = np.random.default_rng(11)
+    columns = rng.uniform(0.45, 1.9, 96)
+    columns = (columns + np.roll(columns, 1)) / 2
+    shine = 1.0 + 0.9 * np.exp(-((np.linspace(0, 1, 128) - 0.42) / 0.16) ** 2)
+    pixels = np.array(colour)[None, None, :] * columns[None, :, None] * shine[:, None, None]
+    return _textured(f"MAT_{key}_Hair", pixels.astype(np.float32), 0.48)
+
+
+def _smooth(edge0, edge1, x):
+    t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def _speckle(points, frequency, seed):
+    """Repeatable 0..1 grain over a set of 3D points."""
+    cells = np.floor(points * frequency).astype(np.int64)
+    mixed = cells[..., 0] * 374761393 + cells[..., 1] * 668265263 + cells[..., 2] * 2147483647 + seed * 1442695041
+    for shift in (13, 16):
+        mixed = (mixed ^ (mixed >> shift)) * 1274126177
+    return (((mixed >> 7) & 0xFFFF) / 65535.0).astype(np.float32)
+
+
+def _segment_distance(x, z, line):
+    """Distance in the X/Z plane to a polyline, and how far along it (0..1) the nearest point is."""
+    best, along = np.full(x.shape, 9.0), np.zeros(x.shape)
+    for i, ((x0, z0), (x1, z1)) in enumerate(zip(line, line[1:])):
+        dx, dz = x1 - x0, z1 - z0
+        t = np.clip(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz), 0.0, 1.0)
+        d = np.hypot(x - x0 - t * dx, z - z0 - t * dz)
+        closer = d < best
+        best = np.where(closer, d, best)
+        along = np.where(closer, (i + t) / (len(line) - 1), along)
+    return best, along
+
+
+def _face_texture(body, marks, key, prof, size=1024):
+    """Give the head its own unwrap and paint skin, lips, brows, lashes and stubble on it."""
     me = body.mesh.data
-    me.materials.append(mats["lip"])
-    lip_index = len(me.materials) - 1
-    me.materials.append(mats["stubble"])
-    stubble_index = len(me.materials) - 1
-    lips = [body.co[i] for i, d in enumerate(body.dominant) if d.startswith("DEF-lip")]
-    mouth_z = sum(c.z for c in lips) / len(lips)
-    front = min(c.y for c in lips)
-    for poly in me.polygons:
+    eye, female = marks["eye"], key == "female"
+    lip_points = [body.co[i] for i, d in enumerate(body.dominant) if d.startswith("DEF-lip")]
+    mouth_z = sum(c.z for c in lip_points) / len(lip_points)
+    low, high = mouth_z - 0.085, body.height + 0.005
+    axis_y = eye.y + 0.085
+    head = [i for i, c in enumerate(body.co) if c.z > low and abs(c.x) < 0.12]
+    head_set = set(head)
+    uv = me.uv_layers.active or me.uv_layers.new(name="UVMap")
+    lipness = np.array([sum(w for n, w in body.weights[i] if n.startswith("DEF-lip"))
+                        for i in range(len(body.co))], np.float32)
+    position = np.zeros((size, size, 3), np.float32)
+    lips = np.zeros((size, size), np.float32)
+    covered = np.zeros((size, size), bool)
+    depth = np.zeros((size, size), np.float32)
+
+    def outward(poly):
+        c = poly.center
+        radial = Vector((c.x, c.y - axis_y, 0))
+        return radial.length < 0.03 or poly.normal.dot(radial.normalized()) > -0.15
+    face_polys = [p for p in me.polygons if all(v in head_set for v in p.vertices) and outward(p)]
+    for poly in face_polys:
         ids = list(poly.vertices)
-        lipness = sum(1 for i in ids if body.dominant[i].startswith("DEF-lip"))
-        c = sum((body.co[i] for i in ids), Vector()) / len(ids)
-        if lipness == len(ids) and abs(c.x) < 0.030 and abs(c.z - mouth_z) < 0.017 and c.y < front + 0.022:
-            poly.material_index = lip_index
-        elif key == "male" and c.y < front + 0.075 and mouth_z - 0.062 < c.z < mouth_z + 0.022 and abs(c.x) < 0.062:
-            # Jaw, chin and upper lip; the lips themselves stay clear.
-            if not (abs(c.x) < 0.026 and abs(c.z - mouth_z) < 0.012):
-                poly.material_index = stubble_index
+        # Cylindrical unwrap with the seam at the back of the head.
+        us = [0.5 + math.atan2(body.co[i].x, -(body.co[i].y - axis_y)) / (2 * math.pi) for i in ids]
+        if max(us) - min(us) > 0.5:
+            us = [u + 1.0 if u < 0.5 else u for u in us]
+        vs = [(body.co[i].z - low) / (high - low) for i in ids]
+        for loop, u, v in zip(poly.loop_indices, us, vs):
+            uv.data[loop].uv = (u, v)
+        for a, b in zip(range(1, len(ids) - 1), range(2, len(ids))):
+            tri = (0, a, b)
+            px = np.array([us[k] * size for k in tri])
+            py = np.array([vs[k] * size for k in tri])
+            area = (px[1] - px[0]) * (py[2] - py[0]) - (px[2] - px[0]) * (py[1] - py[0])
+            if abs(area) < 1e-6:
+                continue
+            gx, gy = np.meshgrid(np.arange(int(px.min()) - 1, int(px.max()) + 2),
+                                 np.arange(int(py.min()) - 1, int(py.max()) + 2))
+            cx, cy = gx + 0.5, gy + 0.5
+            w1 = ((cx - px[0]) * (py[2] - py[0]) - (px[2] - px[0]) * (cy - py[0])) / area
+            w2 = ((px[1] - px[0]) * (cy - py[0]) - (cx - px[0]) * (py[1] - py[0])) / area
+            w0 = 1 - w1 - w2
+            inside = (w0 > -0.03) & (w1 > -0.03) & (w2 > -0.03) & (gy >= 0) & (gy < size)
+            if not inside.any():
+                continue
+            row, col = gy[inside], gx[inside] % size
+            weights = np.stack([w0[inside], w1[inside], w2[inside]], 1)
+            corners = np.array([body.co[ids[k]] for k in tri], np.float32)
+            points = weights @ corners
+            radius = np.hypot(points[:, 0], points[:, 1] - axis_y)
+            nearer = radius > depth[row, col]
+            row, col, weights, points = row[nearer], col[nearer], weights[nearer], points[nearer]
+            depth[row, col] = radius[nearer]
+            position[row, col] = points
+            lips[row, col] = weights @ lipness[[ids[k] for k in tri]]
+            covered[row, col] = True
+
+    x, y, z = position[..., 0], position[..., 1], position[..., 2]
+    skin = np.array(prof["skin_rgb"], np.float32)
+    colour = np.broadcast_to(skin, (size, size, 3)).copy()
+
+    def blend(mask, target):
+        nonlocal colour
+        colour = colour + mask[..., None] * (np.array(target, np.float32) - colour)
+
+    colour *= (0.95 + 0.10 * _speckle(position, 260, 1))[..., None]
+    front = _smooth(axis_y + 0.005, axis_y - 0.035, y)
+    for sx in (-1, 1):
+        cheek = np.exp(-(((x - sx * 0.040) / 0.024) ** 2 + ((z - (eye.z - 0.035)) / 0.022) ** 2))
+        blend(cheek * front * (0.30 if female else 0.18), skin * (1.22, 0.78, 0.76))
+        socket = np.exp(-(((x - sx * abs(eye.x)) / 0.020) ** 2 + ((z - (eye.z + 0.006)) / 0.015) ** 2))
+        blend(socket * front * 0.30, skin * (0.66, 0.60, 0.60))
+    nose = np.exp(-((x / 0.015) ** 2 + ((z - (mouth_z + 0.030)) / 0.014) ** 2))
+    blend(nose * front * 0.28, skin * (1.18, 0.86, 0.82))
+
+    mouth = _smooth(0.28, 0.62, lips) * _smooth(0.034, 0.028, np.abs(x)) * _smooth(0.022, 0.014, np.abs(z - mouth_z))
+    mouth *= front
+    if not female:
+        beard = _smooth(mouth_z + 0.024, mouth_z + 0.010, z) * _smooth(0.066, 0.050, np.abs(x) + np.maximum(0, z - mouth_z) * 0.4)
+        beard *= _smooth(axis_y - 0.020, axis_y - 0.052, y) * _smooth(mouth_z - 0.075, mouth_z - 0.052, z)
+        jaw = _smooth(mouth_z + 0.050, mouth_z + 0.005, z) * _smooth(0.044, 0.060, np.abs(x))
+        jaw *= _smooth(axis_y + 0.010, axis_y - 0.030, y) * _smooth(mouth_z - 0.065, mouth_z - 0.040, z)
+        stubble = np.clip(beard + jaw * 0.9, 0, 1) * (1 - mouth)
+        grain = _speckle(position, 430, 5)
+        blend(stubble * (0.55 + 0.30 * grain), (0.030, 0.017, 0.012))
+    blend(mouth * 0.80, skin * ((1.05, 0.56, 0.62) if female else (0.92, 0.62, 0.66)))
+    seam = np.exp(-((z - mouth_z) / 0.0016) ** 2) * _smooth(0.027, 0.020, np.abs(x)) * front
+    blend(seam * 0.75, skin * (0.35, 0.24, 0.24))
+
+    brow_dark = (0.012, 0.007, 0.005)
+    hairs = 0.75 + 0.25 * _speckle(position * np.array((1.0, 1.0, 3.0), np.float32), 520, 9)
+    for sign in (-1, 1):
+        ex = abs(eye.x)
+        brow = [(sign * (ex - 0.019), eye.z + 0.0195), (sign * (ex - 0.008), eye.z + 0.0228),
+                (sign * (ex + 0.004), eye.z + 0.0242), (sign * (ex + 0.015), eye.z + 0.0232),
+                (sign * (ex + 0.024), eye.z + 0.0200)]
+        distance, along = _segment_distance(x, z, brow)
+        width = (0.0040 if female else 0.0062) * (1.0 - 0.55 * along)
+        blend(_smooth(1.15, 0.45, distance / width) * hairs * front * 0.96, brow_dark)
+        lid = [(sign * (ex - 0.014), eye.z + 0.0035), (sign * (ex - 0.004), eye.z + 0.0085),
+               (sign * (ex + 0.007), eye.z + 0.0085), (sign * (ex + 0.017), eye.z + 0.0045)]
+        distance, along = _segment_distance(x, z, lid)
+        width = (0.0026 if female else 0.0018) * (0.7 + 0.6 * along)
+        blend(_smooth(1.2, 0.4, distance / width) * front * (0.95 if female else 0.75), brow_dark)
+
+    # Spread the painted edge outwards so seams do not show the empty background.
+    for _ in range(6):
+        for shift, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+            grow = ~covered & np.roll(covered, shift, ax)
+            colour[grow] = np.roll(colour, shift, ax)[grow]
+            covered |= grow
+    colour[~covered] = skin
+    me.materials.append(_textured(f"MAT_{key}_Face", colour.astype(np.float32), 0.66))
+    index = len(me.materials) - 1
+    for poly in face_polys:
+        poly.material_index = index
 
 
 # --- clothes --------------------------------------------------------------------------------------
@@ -304,7 +465,8 @@ def _garments(body, marks, female, mats):
         c = sum((body.co[i] for i in ids), Vector()) / len(ids)
         if c.z < low - 0.03 or any(is_hand(i) for i in ids):
             return False
-        if any(body.dominant[i].startswith(("DEF-spine.006", "DEF-jaw", "DEF-chin", "DEF-lip", "DEF-ear")) for i in ids):
+        if any(body.dominant[i].startswith(("DEF-spine.006", "DEF-jaw", "DEF-chin", "DEF-lip", "DEF-ear", "DEF-cheek",
+                                              "DEF-nose", "DEF-temple", "DEF-forehead", "DEF-teeth", "DEF-tongue")) for i in ids):
             return False
         if any(body.has(i, LEG, 0.75) for i in ids) or _past_wrist(wrists, c, 0.0):
             return False
@@ -318,10 +480,24 @@ def _garments(body, marks, female, mats):
 
     neckline = (Vector((0, marks["neck"].y, marks["neck"].z - 0.025)), Vector((0, -0.42, 1)).normalized())
 
-    def clip_neck(obj):
+    def clip_neck(obj, radius):
         point, normal = neckline
-        _edit_faces(obj, remove=lambda c, n: (c - point).dot(normal) > 0
-                    and abs(c.x) < 0.135 and c.y < marks["neck"].y + 0.14)
+        middle = marks["neck"].y + 0.012
+
+        def radial(c):
+            return math.hypot(c.x, c.y - middle)
+
+        _edit_faces(obj, remove=lambda c, n: (c - point).dot(normal) > 0 and radial(c) < radius)
+        # Draw the ragged edge of the hole onto a circle, where the collar covers it.
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        for v in {v for e in bm.edges if e.is_boundary for v in e.verts}:
+            r = radial(v.co)
+            if r < radius + 0.030 and (v.co - point).dot(normal) > -0.035:
+                v.co.x *= radius / r
+                v.co.y = middle + (v.co.y - middle) * radius / r
+        bm.to_mesh(obj.data)
+        bm.free()
 
     def clip_wrists(obj):
         _edit_faces(obj, remove=lambda c, n: abs(c.x) > 0.2 and _past_wrist(wrists, c))
@@ -329,14 +505,18 @@ def _garments(body, marks, female, mats):
     shirt = _cut(body, "Shirt", lambda ids: upper(ids, marks["waist"], 0.0) and
                  not any(body.has(i, ARM, 0.6) for i in ids), [mats["shirt"]],
                  lambda i, c: 0.0045, smooth_steps=12, planes=[neckline])
-    clip_neck(shirt)
+    clip_neck(shirt, 0.064 if female else 0.074)
 
     def jacket_offset(i, c):
         if body.has(i, ARM, 0.4):
             point, direction = wrists["L" if c.x > 0 else "R"]
             cuff = max(0.0, min(1.0, -(c - point).dot(direction) / 0.06))
-            return (0.006 + 0.012 * cuff) * ease
-        return (0.020 if female else 0.022)
+            elbow = body.head("DEF-forearm.L" if c.x > 0 else "DEF-forearm.R")
+            crease = math.sin((c - elbow).length * 260) * max(0.0, 1.0 - (c - elbow).length / 0.09)
+            return (0.007 + 0.015 * cuff + 0.0035 * crease) * ease
+        gather = max(0.0, min(1.0, (c.z - marks["hem"]) / 0.09))
+        fold = 0.0040 * noise.noise(Vector((c.x * 22, c.y * 22, c.z * 48)))
+        return (0.022 if female else 0.026) * (0.62 + 0.38 * gather) + fold
 
     # The front opening narrows from the collar bones down to the hem.
     top_z, low_z = marks["neck"].z, marks["hem"]
@@ -358,7 +538,7 @@ def _garments(body, marks, female, mats):
     jacket = _cut(body, "Jacket", lambda ids: upper(ids, marks["hem"]), [mats["jacket"], mats["orange"]],
                   jacket_offset, smooth_steps=30, relax=5 if female else 2,
                   planes=[hem, *wrist_planes, *edge_planes(0.0), *edge_planes(0.011), *panel, neckline])
-    clip_neck(jacket)
+    clip_neck(jacket, 0.078 if female else 0.092)
     clip_below(jacket, marks["hem"])
     clip_wrists(jacket)
 
@@ -388,8 +568,10 @@ def _garments(body, marks, female, mats):
     def leg_offset(i, c):
         cuff = max(0.0, min(1.0, (c.z - marks["ankle"]) / 0.10))
         below = max(0.0, min(1.0, (marks["knee"] + 0.08 - c.z) / 0.16))
-        fold = 0.0035 * noise.noise(Vector((c.x * 30, c.y * 30, c.z * 55)))
-        loose = (0.010 + 0.015 * below) * ease * cuff + 0.006
+        fold = 0.0060 * noise.noise(Vector((c.x * 24, c.y * 24, c.z * 60)))
+        behind_knee = math.sin(c.z * 230) * max(0.0, 1.0 - abs(c.z - marks["knee"]) / 0.07)
+        fold += 0.0028 * behind_knee
+        loose = (0.010 + 0.016 * below) * ease * cuff + 0.007
         if abs(c.x) < 0.035 and c.z > marks["crotch"] - 0.02:
             loose = min(loose, 0.009)
         return loose + fold * cuff
@@ -429,6 +611,156 @@ def _garments(body, marks, female, mats):
     belt_weights = body.weights_at(Vector((0, front_y, hip - 0.016)))
     _weigh(obj, lambda co: belt_weights)
     return shirt, jacket, trousers
+
+
+def _around(target, centre, z, angle, gap, reach=0.6):
+    """The outermost point of target at height z in the direction angle (0 = front), pushed out by gap."""
+    direction = Vector((math.sin(angle), -math.cos(angle), 0))
+    origin = Vector((centre.x, centre.y, z))
+    hit, location, _, _ = target.ray_cast(origin + direction * reach, -direction)
+    return location + direction * gap if hit else None
+
+
+def _ring_piece(name, rings, mat, body, closed=False):
+    bm = bmesh.new()
+    loops = [[bm.verts.new(p) for p in ring] for ring in rings]
+    n = len(loops[0])
+    for a, b in zip(loops, loops[1:]):
+        for i in range(n if closed else n - 1):
+            bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    obj = _new_object(name, bm, [mat], body.rig)
+    _weigh(obj, body.weights_at)
+    return obj
+
+
+def _tailoring(body, marks, female, shirt, jacket, mats):
+    """The parts that make it read as a jacket: collar, neckband, zips, cuffs, hem and pockets."""
+    neck = marks["neck"]
+    centre = Vector((0, neck.y + 0.012, 0))
+
+    def neck_radius(angle, z):
+        direction = Vector((math.sin(angle), -math.cos(angle), 0))
+        near = [(c - Vector((centre.x, centre.y, c.z))).dot(direction) for c in body.co
+                if abs(c.z - z) < 0.012 and abs(c.x) < 0.09
+                and (c - Vector((centre.x, centre.y, c.z))).normalized().dot(direction) > 0.93]
+        return max(near) if near else 0.055
+
+    def neckline(angle):
+        # Higher at the back than at the front, like the hems cut into the garments.
+        return neck.z - 0.028 - 0.020 * max(0.0, math.cos(angle))
+
+    middle = neck.y + 0.012
+
+    def ring_at(angle, lift, radius):
+        z = neckline(angle) + lift
+        return Vector((math.sin(angle) * radius, middle - math.cos(angle) * radius, z))
+
+    around = [2 * math.pi * i / 40 for i in range(40)]
+    inner = 0.064 if female else 0.074
+    outer = 0.078 if female else 0.092
+
+    def skin(angle, lift, gap):
+        return neck_radius(angle, neckline(angle) + lift) + gap
+
+    _ring_piece("Neckband", [[ring_at(a, -0.004, inner + 0.006) for a in around],
+                             [ring_at(a, 0.010, skin(a, 0.010, 0.008)) for a in around],
+                             [ring_at(a, 0.016, skin(a, 0.016, 0.003)) for a in around]],
+                mats["shirt"], body, closed=True)
+    # Stand-up collar, open at the front.
+    open_angle = math.radians(40)
+    sweep = [open_angle + (2 * math.pi - 2 * open_angle) * i / 36 for i in range(37)]
+    _ring_piece("Collar", [[ring_at(a, -0.022, outer + 0.022) for a in sweep],
+                           [ring_at(a, 0.004, outer + 0.004) for a in sweep],
+                           [ring_at(a, 0.046, skin(a, 0.040, 0.022)) for a in sweep],
+                           [ring_at(a, 0.046, skin(a, 0.040, 0.014)) for a in sweep],
+                           [ring_at(a, 0.000, skin(a, 0.000, 0.012)) for a in sweep]], mats["jacket"], body)
+
+    def collar(angle, lift, gap):
+        return ring_at(angle, 0.047, skin(angle, 0.040, 0.0225))
+
+    piping = bmesh.new()
+    _strand_even(piping, [collar(a, 0.031, 0.0205) for a in sweep], 0.0028)
+    obj = _new_object("CollarPiping", piping, [mats["orange"]], body.rig)
+    _weigh(obj, body.weights_at)
+
+    def line(name, points, radius, mat):
+        points = [p for p in points if p]
+        if len(points) > 1:
+            bm = bmesh.new()
+            _strand_even(bm, points, radius)
+            obj = _new_object(name, bm, [mat], body.rig)
+            _weigh(obj, body.weights_at)
+
+    top_z, low_z = neck.z - 0.05, marks["hem"] + 0.006
+    top_w, low_w = (0.052, 0.030) if female else (0.064, 0.036)
+
+    def front(x, z, gap=0.003):
+        return _on_surface(jacket, x, z, -1.0, 1, gap)
+
+    steps = [low_z + (top_z - low_z) * i / 14 for i in range(15)]
+    for sign in (-1, 1):
+        line(f"Zip{sign}", [front(sign * (low_w + (top_w - low_w) * (z - marks["hem"]) / (neck.z - marks["hem"]) + 0.015), z)
+                           for z in steps], 0.0022, mats["metal"])
+        # Zipped hand pockets, slanting down towards the sides.
+        pocket = [(sign * (0.062 + 0.030 * t), marks["hem"] + 0.095 - 0.055 * t) for t in (i / 6 for i in range(7))]
+        line(f"HandPocket{sign}", [front(x, z) for x, z in pocket], 0.0030, mats["strap"])
+    chest = neck.z - (0.185 if female else 0.21)
+    line("ChestZip", [front(-0.062 - 0.008 * i, chest + 0.001 * i) for i in range(6)], 0.0026, mats["orange"])
+
+    # Ribbed hem and cuffs.
+    hem_rings = []
+    for lift, gap in ((-0.004, 0.001), (0.002, 0.006), (0.022, 0.004)):
+        ring = [_around(jacket, Vector((0, neck.y, 0)), marks["hem"] + max(0.003, lift), 2 * math.pi * i / 48, gap, 0.3)
+                for i in range(48)]
+        if all(ring):
+            hem_rings.append([p + Vector((0, 0, min(0.0, lift))) for p in ring])
+    if len(hem_rings) > 1:
+        _ring_piece("Hem", hem_rings, mats["strap"], body, closed=True)
+    for side in ("L", "R"):
+        elbow, hand = body.head(f"DEF-forearm.{side}"), body.head(f"DEF-hand.{side}")
+        axis = (hand - elbow).normalized()
+        u = axis.orthogonal().normalized()
+        w = axis.cross(u)
+        rings = []
+        for along, grow in ((0.76, 0.010), (0.80, 0.013), (0.905, 0.009)):
+            base = elbow.lerp(hand, along)
+            near = [(c - base) for c in body.co if abs((c - base).dot(axis)) < 0.014 and (c - base).length < 0.06]
+            spread = [d - axis * d.dot(axis) for d in near]
+            middle = sum(spread, Vector()) / len(spread)
+            radius = sum((d - middle).length for d in spread) / len(spread) + grow
+            rings.append([base + middle + (u * math.cos(a) + w * math.sin(a)) * radius
+                          for a in (2 * math.pi * i / 20 for i in range(20))])
+        _ring_piece(f"Cuff_{side}", rings, mats["strap"], body, closed=True)
+    # Elastic gathered at each ankle.
+    for side, sign in (("L", 1), ("R", -1)):
+        foot = body.head(f"DEF-foot.{side}")
+        rings = []
+        for lift, grow in ((0.000, 0.012), (0.014, 0.022), (0.030, 0.014)):
+            z = marks["ankle"] + lift
+            near = [c for c in body.co if c.x * sign > 0 and abs(c.z - z) < 0.014]
+            middle = Vector((sum(c.x for c in near) / len(near), sum(c.y for c in near) / len(near), z))
+            radius = sum((Vector((c.x, c.y, z)) - middle).length for c in near) / len(near) + grow
+            rings.append([middle + Vector((math.cos(a), math.sin(a), 0)) * radius
+                          for a in (2 * math.pi * i / 20 for i in range(20))])
+        _ring_piece(f"Ankle_{side}", rings, mats["strap"], body, closed=True)
+
+
+def _strand_even(bm, points, radius, sides=5):
+    """A tube of constant thickness."""
+    loops = []
+    for i, p in enumerate(points):
+        ahead = (points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]).normalized()
+        u = ahead.orthogonal().normalized()
+        if loops:
+            u = (last - ahead * last.dot(ahead)).normalized()
+        last = u
+        w = ahead.cross(u)
+        loops.append([bm.verts.new(p + (u * math.cos(2 * math.pi * k / sides) +
+                                        w * math.sin(2 * math.pi * k / sides)) * radius) for k in range(sides)])
+    for a, b in zip(loops, loops[1:]):
+        for k in range(sides):
+            bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
 
 
 def _hide_covered_skin(body, marks):
@@ -509,7 +841,8 @@ def _scalp(body, marks, female):
     eye = marks["eye"]
 
     def line(y):
-        stops = [(eye.y - 0.02, 0.066), (eye.y + 0.035, 0.052), (eye.y + 0.065, 0.026),
+        lift = 0.012 if female else 0.0
+        stops = [(eye.y - 0.02, 0.066 + lift), (eye.y + 0.035, 0.052 + lift / 2), (eye.y + 0.065, 0.026),
                  (eye.y + 0.095, 0.034), (eye.y + 0.13, -0.030), (eye.y + 0.19, -0.055)]
         if y <= stops[0][0]:
             return eye.z + stops[0][1]
@@ -537,75 +870,81 @@ def _hair(body, marks, female, mats):
         crown = max(0.0, min(1.0, (c.z - eye.z) / (top - eye.z)))
         wave = noise.noise(Vector((c.x * 42, c.y * 42, c.z * 42)))
         if female:
-            return 0.008 + 0.008 * crown + 0.002 * wave
-        return 0.008 + 0.020 * crown ** 2 + 0.006 * wave
+            return 0.011 + 0.010 * crown + 0.0008 * wave
+        return 0.007 + 0.022 * crown ** 2 + 0.005 * wave
 
-    cap = _cut(body, "HairCap", keep, [mats["hair"]], lift, smooth_steps=1)
+    cap = _cut(body, "HairCap", keep, [mats["hair"]], lift, smooth_steps=6 if female else 2, relax=3 if female else 0)
+    cap_uv = cap.data.uv_layers.active
+    for loop in cap.data.loops:
+        co = cap.data.vertices[loop.vertex_index].co
+        cap_uv.data[loop.index].uv = (co.x * 7, 0.25 + co.z)
     normals = [(v.co.copy(), v.normal.copy()) for v in cap.data.vertices]
 
     bm = bmesh.new()
-    roots = [(p, n) for p, n in normals if female or p.z > eye.z + 0.045]
+    roots = [(p, n) for p, n in normals if female or p.z > eye.z + 0.030]
     rng.shuffle(roots)
-    back = Vector((0, 1, -0.25)).normalized()
+    centre = Vector((0, eye.y + 0.085, eye.z + 0.005))
     if female:
-        tie = Vector((0, max(p.y for p, n in normals) + 0.012, eye.z + 0.030))
-        # A few fine locks follow the skull back to the tie, over the smooth cap.
-        centre = Vector((0, eye.y + 0.085, eye.z + 0.005))
-        for p, n in roots[:60]:
-            r0, r1 = (p - centre), (tie - centre)
-            points = []
-            for k in range(9):
-                t = k / 8
-                direction = r0.normalized().slerp(r1.normalized(), t, r0.normalized())
-                length = r0.length + (r1.length - r0.length) * t + 0.002 * math.sin(math.pi * t)
-                points.append(centre + direction * length)
-            points[-1] = tie
-            _strand(bm, points, 0.0032, sides=3)
-        # Ponytail: gathered at the tie, waving down to the shoulder blades.
-        for i in range(70):
+        tie = Vector((0, max(p.y for p, n in normals) + 0.016, eye.z + 0.048))
+        # Streaks on the cap run into the tie, so it reads as hair combed back.
+        pole = (tie - centre).normalized()
+        u_axis = pole.orthogonal().normalized()
+        w_axis = pole.cross(u_axis)
+        for poly in cap.data.polygons:
+            values = []
+            for i in poly.loop_indices:
+                d = (cap.data.vertices[cap.data.loops[i].vertex_index].co - centre).normalized()
+                values.append((math.atan2(d.dot(w_axis), d.dot(u_axis)) / (2 * math.pi), pole.angle(d) / math.pi))
+            wraps = max(u for u, _ in values) - min(u for u, _ in values) > 0.5
+            for i, (u, v) in zip(poly.loop_indices, values):
+                cap_uv.data[i].uv = ((u + 1.0 if wraps and u < 0 else u) * 3.0, v * 0.6)
+        # A full ponytail, waving down past the shoulders.
+        for i in range(64):
             a, r = rng.uniform(0, 2 * math.pi), rng.uniform(0, 1) ** 0.5
-            spread = Vector((math.cos(a) * r * 0.050, abs(math.sin(a)) * r * 0.030, math.sin(a) * r * 0.020))
-            length = rng.uniform(0.20, 0.30)
-            phase = rng.uniform(0, 6.28)
+            spread = Vector((math.cos(a) * r * 0.062, abs(math.sin(a)) * r * 0.042, math.sin(a) * r * 0.026))
+            length = rng.uniform(0.24, 0.36)
+            phase = rng.uniform(-0.7, 0.7)
             points = []
-            for k in range(8):
-                t = k / 7
-                swell = math.sin(math.pi * min(1.0, t * 0.85 + 0.05))
+            for k in range(11):
+                t = k / 10
+                swell = math.sin(math.pi * min(1.0, t * 0.82 + 0.06))
                 points.append(tie + spread * swell + Vector((
-                    0.010 * math.sin(t * 9 + phase) * t,
-                    0.052 * math.sin(math.pi * min(1.0, t * 1.1)) + 0.020 * t,
-                    -length * t)))
-            _strand(bm, points, 0.0115)
+                    0.017 * math.sin(t * 10 + phase) * t,
+                    0.070 * math.sin(math.pi * min(1.0, t * 1.05)) + 0.022 * t + 0.012 * math.cos(t * 10 + phase) * t,
+                    0.026 * math.sin(math.pi * min(1.0, t * 2.2)) - length * t)))
+            _strand(bm, points, rng.uniform(0.0100, 0.0145), sides=4)
         band = bmesh.new()
         bmesh.ops.create_icosphere(band, subdivisions=2, radius=0.028)
         bmesh.ops.scale(band, vec=(1.0, 0.8, 0.85), verts=band.verts)
         bmesh.ops.translate(band, vec=tie, verts=band.verts)
-        # Loose lengths that frame the face.
+        # Two soft lengths falling each side of the face.
         for sign in (1, -1):
-            for i in range(7):
-                start = Vector((sign * (0.020 + 0.006 * i), eye.y + 0.028 + 0.006 * i, eye.z + 0.090 - 0.003 * i))
-                end = Vector((sign * (0.082 + rng.uniform(-0.004, 0.008)), eye.y + 0.040 + 0.006 * i,
-                              eye.z - rng.uniform(0.04, 0.10)))
-                _strand(bm, [start,
-                             start.lerp(end, 0.25) + Vector((sign * 0.030, -0.014, 0.006)),
-                             start.lerp(end, 0.55) + Vector((sign * 0.022, -0.008, 0)),
-                             start.lerp(end, 0.8) + Vector((sign * 0.004, -0.004, 0)),
-                             end], 0.0055)
+            for i in range(3):
+                start = Vector((sign * (0.014 + 0.014 * i), eye.y + 0.030 + 0.012 * i, eye.z + 0.092 - 0.004 * i))
+                end = Vector((sign * (0.070 + 0.006 * i), eye.y + 0.030 + 0.022 * i, eye.z - 0.105 + 0.020 * i))
+                points = []
+                for k in range(11):
+                    t = k / 10
+                    bow = math.sin(math.pi * min(1.0, t * 1.15))
+                    points.append(start.lerp(end, t) + Vector((
+                        sign * 0.036 * bow + 0.008 * math.sin(t * 13 + i), -0.020 * bow, 0.008 * (1 - t))))
+                _strand(bm, points, 0.0080 - 0.0012 * i, sides=4)
     else:
-        # Thick, wavy, pushed up and across from a parting.
-        for p, n in roots[:300]:
-            flow = Vector((-0.75 if p.x < 0.035 else 0.8, 0.55 if p.y > eye.y + 0.05 else 0.20, 0.05))
+        # Thick waves lifted off the forehead and swept across and back.
+        for p, n in roots[:250]:
+            crown = max(0.0, min(1.0, (p.z - eye.z - 0.03) / (top - eye.z - 0.03)))
+            fringe = 1.0 if p.y < eye.y + 0.055 else 0.0
+            flow = Vector((-0.55 if p.x < 0.030 else 0.70, 0.75, 0.30 * fringe - 0.35 * (1 - crown)))
             flow = (flow - n * flow.dot(n)).normalized()
             side = n.cross(flow)
-            crown = max(0.0, min(1.0, (p.z - eye.z - 0.04) / (top - eye.z - 0.04)))
-            length = rng.uniform(0.035, 0.060) * (0.7 + 0.6 * crown)
-            curl = rng.uniform(-1, 1)
-            points = [p - n * 0.004]
-            for k in range(1, 5):
-                t = k / 4
-                points.append(p + flow * (length * t) + n * (0.016 * math.sin(math.pi * t * 0.9) * (0.4 + crown))
-                              + side * (0.011 * math.sin(t * 5.5 + curl * 3) * t))
-            _strand(bm, points, rng.uniform(0.0080, 0.0105), sides=3, flat=n)
+            length = rng.uniform(0.060, 0.085) * (0.55 + 0.60 * crown)
+            phase = rng.uniform(-0.5, 0.5) + p.x * 45
+            points = [p - n * 0.005]
+            for k in range(1, 9):
+                t = k / 8
+                rise = math.sin(math.pi * t ** 0.8) * (0.004 + 0.022 * crown * (0.4 + 0.8 * fringe)) * rng.uniform(0.6, 1.3)
+                points.append(p + flow * (length * t) + n * rise + side * (0.012 * math.sin(t * 5.0 + phase) * t))
+            _strand(bm, points, rng.uniform(0.0095, 0.0135), sides=3, flat=centre, thin=0.22, taper=0.9)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     locks = _new_object("HairLocks", bm, [mats["hair"]], body.rig)
     head = [("DEF-spine.006", 1.0)]
@@ -620,27 +959,6 @@ def _hair(body, marks, female, mats):
     if female:
         tie_obj = _new_object("HairTie", band, [mats["strap"]], body.rig)
         _weigh(tie_obj, lambda co: head)
-
-
-def _brows(body, marks, female, mats):
-    for side in ("L", "R"):
-        eye = body.head(f"DEF-eye.{side}")
-        sign = 1 if side == "L" else -1
-        bm = bmesh.new()
-        points = []
-        for k in range(7):
-            t = k / 6
-            x = eye.x + sign * (-0.017 + 0.038 * t)
-            z = eye.z + 0.0185 + 0.0050 * math.sin(math.pi * min(1.0, t * 0.85)) - 0.002 * t
-            # Sit on whatever skin is in front of the eye at this height.
-            near = [c.y for c in body.co if abs(c.x - x) < 0.008 and abs(c.z - z) < 0.008 and c.y < eye.y + 0.03]
-            y = (min(near) if near else eye.y - 0.016) - 0.0012
-            points.append(Vector((x, y, z)))
-        _strand(bm, points, 0.0030 if female else 0.0040, sides=5)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        obj = _new_object(f"Brow_{side}", bm, [mats["hair"]], body.rig)
-        bone = f"DEF-brow.T.{side}"
-        _weigh(obj, lambda co: [(bone, 1.0)])
 
 
 # --- gear -----------------------------------------------------------------------------------------
@@ -695,9 +1013,9 @@ def _logo(name, targets, centre, width, direction, body, mats):
 
 
 def _backpack(body, marks, female, jacket, mats):
-    top = marks["neck"].z - 0.085
-    low = marks["waist"] + (0.075 if female else 0.085)
-    half = 0.105 if female else 0.125
+    top = marks["neck"].z - 0.060
+    low = marks["waist"] + (0.040 if female else 0.050)
+    half = 0.128 if female else 0.152
     height = top - low
     # Start from the jacket's own back, so the pack rests on it.
     back = max(v.co.y for v in jacket.data.vertices
@@ -723,12 +1041,25 @@ def _backpack(body, marks, female, jacket, mats):
         _weigh(obj, lambda co: weights)
         return obj
 
-    depth = 0.085 if female else 0.100
+    depth = 0.115 if female else 0.135
     pack = block("Pack", low, top, half, back, depth, mats["strap"], 0.16)
     pocket = block("PackPocket", low + height * 0.08, low + height * 0.52, half * 0.72,
                    back + depth * 0.86, 0.032, mats["jacket"], 0.05)
     block("PackZip", low + height * 0.50, low + height * 0.535, half * 0.66,
           back + depth * 0.90, 0.030, mats["orange"], 0.0)
+    for sign in (-1, 1):
+        side = block("PackSide", low + height * 0.06, low + height * 0.46, half * 0.16,
+                     back + depth * 0.24, depth * 0.48, mats["jacket"], 0.05)
+        for v in side.data.vertices:
+            v.co.x += sign * half * 0.98
+    block("PackZipTop", low + height * 0.83, low + height * 0.850, half * 0.74,
+          back + depth * 0.62, depth * 0.40, mats["metal"], 0.0)
+    handle = bmesh.new()
+    _strand_even(handle, [Vector((0.042 * math.cos(math.pi * i / 8), back + 0.030,
+                                  top - 0.008 + 0.030 * math.sin(math.pi * i / 8))) for i in range(9)], 0.008)
+    obj = _new_object("PackHandle", handle, [mats["strap"]], body.rig)
+    weights = body.weights_at(Vector((0, back, top)))
+    _weigh(obj, lambda co: weights)
     _logo("PackLogo", [pack, pocket], Vector((0, back + depth, low + height * 0.68)), half * 0.95, -1, body, mats)
 
     # Shoulder straps: a band of the jacket, lifted off it.
@@ -802,7 +1133,7 @@ def _join(rig, basemesh, key):
     parts = [o for o in bpy.context.scene.collection.objects
              if o.type == "MESH" and o.parent == rig and o != basemesh
              and not o.name.startswith(("WGT-", f"{key}_Eye", f"{key}_Pupil"))]
-    verts, faces, face_mats, smooth, mats, weights = [], [], [], [], [], []
+    verts, faces, face_mats, smooth, mats, weights, uvs = [], [], [], [], [], [], []
     for obj in parts:
         me, base = obj.data, len(verts)
         names = [g.name for g in obj.vertex_groups]
@@ -811,7 +1142,9 @@ def _join(rig, basemesh, key):
             top = sorted(((g.weight, names[g.group]) for g in v.groups if g.weight > 0), reverse=True)[:4]
             total = sum(w for w, _ in top)
             weights.append([(n, w / total) for w, n in top] if total else [("DEF-spine.003", 1.0)])
+        layer = me.uv_layers.active
         for poly in me.polygons:
+            uvs.extend(tuple(layer.data[i].uv) if layer else (0.0, 0.0) for i in poly.loop_indices)
             mat = me.materials[poly.material_index]
             if mat not in mats:
                 mats.append(mat)
@@ -825,6 +1158,9 @@ def _join(rig, basemesh, key):
     for poly, index, soft in zip(mesh.polygons, face_mats, smooth):
         poly.material_index = index
         poly.use_smooth = soft
+    layer = mesh.uv_layers.new(name="UVMap")
+    for loop, coords in zip(layer.data, uvs):
+        loop.uv = coords
     for obj in parts:
         bpy.data.objects.remove(obj)
     worn = bpy.data.objects.new(f"{key}_Explorer", mesh)
@@ -848,15 +1184,15 @@ def dress_explorer(basemesh, rig, key, prof):
             bpy.data.objects.remove(old)
     body = Body(basemesh, rig)
     marks = _landmarks(body, female)
-    _face_skin(body, marks, key, mats)
-    _, jacket, _ = _garments(body, marks, female, mats)
+    shirt, jacket, _ = _garments(body, marks, female, mats)
+    _tailoring(body, marks, female, shirt, jacket, mats)
     _hair(body, marks, female, mats)
-    _brows(body, marks, female, mats)
     _shoes(body, marks, mats)
     _logo("ChestLogo", [jacket], Vector((0.077 if female else 0.092, marks["neck"].y - 0.3,
                                          marks["neck"].z - (0.135 if female else 0.155))),
           0.040 if female else 0.046, 1, body, mats)
     _backpack(body, marks, female, jacket, mats)
     _watch(body, mats)
+    _face_texture(body, marks, key, prof)
     _hide_covered_skin(body, marks)
     _join(rig, basemesh, key)
