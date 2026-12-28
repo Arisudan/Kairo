@@ -162,6 +162,8 @@ export class CabDrive {
   /** Hands the train back to the timetable. */
   leave() {
     this.train.manual = undefined;
+    // The timetable never raises a pantograph the driver left folded, and cannot run without it.
+    this.train.raise = true;
     // Left between stops, it runs on to the next one.
     this.sim.to(this.train, this.underWay ? 'running' : 'dwell');
   }

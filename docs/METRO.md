@@ -29,7 +29,8 @@ player's train obey the same sections.
 ## Not built
 - No station part way: the line is 460 m between platforms, nearly all over water.
 - Platform 2 at each terminal has track and wire but no booked service.
-- A driver cannot choose a direction or a route, and there are no touch or gamepad driving controls.
+- A driver cannot choose a direction or a route, and there are no touch or gamepad driving controls
+  (on a phone the seat can be taken and, with Interact, left again).
 - Passengers are the crowd's simple figures even close to; their number is fixed at 28.
 - Only the M1 trains can be walked about in. The ring is still ridden from its stair towers.
 - No measurements on real graphics hardware yet.

@@ -236,6 +236,19 @@ test('lowering the pantograph takes the power away, and only while standing', ()
   assert.ok(cab.powered);
 });
 
+test('a train left with its pantograph folded goes back to the timetable', () => {
+  const sim = new RailSim(plan.M1_TRAINS);
+  const [left, other] = sim.trains;
+  const cab = new CabDrive(sim, left);
+  cab.graph();
+  run(sim, 5);
+  assert.equal(left.pantograph, 0);
+  assert.ok(cab.canLeave);
+  cab.leave();
+  assert.ok(run(sim, 140, () => dockedAt(left) === island) !== null, 'it never reached the island');
+  assert.ok(run(sim, 140, () => dockedAt(other) === central) !== null, 'the train behind it was blocked');
+});
+
 test('passengers come in, board, ride to the other station and leave, never through a wall', () => {
   const sim = new RailSim(plan.M1_TRAINS);
   const passengers = new Passengers(sim.trains);

@@ -527,10 +527,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       else if (e.code === 'KeyQ') cab.acknowledge();
       else if (e.code === 'KeyC') camMgr.cabOutside = !camMgr.cabOutside;
       else if (e.code === 'KeyG' || e.code === 'KeyE') {
-        const spot = railway.leaveControls();
-        if (spot === 'aboard') bus.emit('toast', { message: 'You are back in the passenger car. The timetable has the train.' });
-        else if (spot) charCtrl.alight(new Vector3(spot.x, 0.16, spot.z));
-        else bus.emit('toast', { message: 'Stop at a station and open the doors first.' });
+        leaveCab();
       }
       return;
     }
@@ -565,6 +562,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       });
     }
   });
+  /** Out of the driver's seat of a train, where it may be left. */
+  function leaveCab() {
+    const spot = railway.leaveControls();
+    if (spot === 'aboard') bus.emit('toast', { message: 'You are back in the passenger car. The timetable has the train.' });
+    else if (spot) charCtrl.alight(new Vector3(spot.x, 0.16, spot.z));
+    else bus.emit('toast', { message: 'Stop at a station and open the doors first.' });
+  }
   /** Gets into the car at hand, or out of the one being driven. False when there is neither. */
   function toggleVehicle(): boolean {
     if (camMgr.currentMode !== 'adventure' || aboard()) return false;
@@ -652,8 +656,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       } else if (act === 'jump') {
         touchJump = true;
       } else if (act === 'interact') {
-        // Touch has no F key, so a car at hand comes first.
-        if (!toggleVehicle()) handleContextualInteract();
+        // Touch has no desk keys: in a cab this is the way out of the seat.
+        if (railway.cab) leaveCab();
+        // Nor an F key, so a car at hand comes first, unless it is on the ground below.
+        else if (metro.ride.upstairs(charCtrl.position) || !toggleVehicle()) handleContextualInteract();
       } else if (act === 'cam') {
         camMgr.cycleThirdPersonPreset();
       }

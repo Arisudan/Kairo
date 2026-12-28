@@ -798,4 +798,5 @@ html:not(.js) .entry-screen { display: none; }
 #w-metro strong { display: block; font-size: 15px; }
 #w-metro span { display: block; opacity: 0.86; }
 #w-title:not(.gone) ~ #w-metro { display: none; }
-@media (max-width: 760px) { #w-metro { top: 112px; } }
+/* Clear of the purse, which stands above it on phones. */
+@media (max-width: 760px) { #w-metro { top: 142px; } }

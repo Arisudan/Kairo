@@ -1,8 +1,8 @@
 // Plays metro line M1 in a real browser: in from the street, up, aboard, over the bridge, and at the controls.
-// Run `npm run build && npm run preview`, then: node scripts/qa_metro.mjs [url] [ride|drive|views|all] [screenshot dir]
+// Run `npm run build && npm run preview`, then: node scripts/qa_metro.mjs [url] [ride|drive|phone|views|all] [screenshot dir]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:4321/Kairo/';
 const part = process.argv[3] ?? 'all';
@@ -11,7 +11,8 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 // Full Chromium: Playwright's headless shell grows without limit while slow frames block the page.
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-swiftshader'] });
-const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+// `phone` is a part of its own: the touch layout is chosen as the page loads.
+const context = await browser.newContext(part === 'phone' ? devices['iPhone 13'] : { viewport: { width: 1280, height: 720 } });
 await context.addInitScript(() => localStorage.setItem('kairo_profile_v1', JSON.stringify({ version: 1, name: 'QA Scout', gender: 'male' })));
 const page = await context.newPage();
 const errors = [];
@@ -178,6 +179,28 @@ if (part === 'drive' || part === 'all') {
   await boot();
   await step(20);
   await check('a game closed on the train opens at the station', (await at())[0] > 370 && (await at())[1] < 1 && !(await metro()).aboard);
+}
+
+if (part === 'phone') {
+  const interact = async () => { await page.locator('#w-touch button[data-action="interact"]').dispatchEvent('pointerdown'); await step(2); };
+  await until(open('m1-central'), 200);
+  await put(CENTRAL.x + 25.8, 9.1, CENTRAL.z + 3.4);
+  const [strip, purse] = await page.evaluate(() => ['w-metro', 'w-game-hud'].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()));
+  await check('the metro strip stands clear of the purse', strip.top >= purse.bottom);
+  await step(30);
+  await shot('phone-platform');
+  if (!(await metro()).aboard) await interact();
+  await check('Interact boards the train', (await metro()).aboard);
+  await check("offers the driver's seat", /driver/i.test(await prompt()));
+  await interact();
+  await check('takes the seat', (await metro()).driving);
+  await shot('phone-cab');
+  await interact();
+  await check('Interact leaves the seat again', !(await metro()).driving && (await metro()).aboard);
+  // The player is still aboard, so their own place says which train it was.
+  for (let i = 0; i < 200 && (await at())[0] < 380; i++) await step(20);
+  await until(open('m1-island'), 60);
+  await check('and that train goes on to the island', (await at())[0] > 380);
 }
 
 if (part === 'views' && shots) {
