@@ -93,10 +93,11 @@ import { Ferry } from '../transport/Ferry';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
 import { footprintOf, TrafficManager, VEHICLES } from '../vehicles/TrafficManager';
-import { isOnRaisedGround } from '../world/terrain';
+import { isAboveGround, isOnRaisedGround, terrainHeight } from '../world/terrain';
 import { VehicleController } from '../vehicles/VehicleController';
 import { AIR_WING, HANGAR, HELIPORT, RAMP_FLEET } from '../../data/airportFleet.ts';
 import { VIEW_NAMES } from '../camera/CraftCamera.ts';
+import { CAB_FARE, QuickRide } from '../transport/QuickRide.ts';
 import { fade, VehiclePanel } from '../ui/VehiclePanel.ts';
 import { shopAt } from '../../data/airportShops.ts';
 import { buy } from '../economy/Shops.ts';
@@ -619,8 +620,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (e.code === 'KeyE') {
       handleContextualInteract();
     }
-    if (e.code === 'KeyF' && charCtrl.position.y < 1.5) toggleVehicle();
-    if (e.code === 'KeyR' && camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving && !aboard() && charCtrl.position.y < 1.5) {
+    if (e.code === 'KeyF' && !isAboveGround(charCtrl.position)) toggleVehicle();
+    if (e.code === 'KeyR' && camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving && !aboard() && !quickRide.due && !isAboveGround(charCtrl.position)) {
       void charCtrl.triggerRagdoll().catch((error) => {
         console.error('Could not initialize ragdoll physics:', error);
         bus.emit('toast', { message: 'Ragdoll physics could not be initialized.' });
@@ -695,7 +696,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   /** Gets into the car at hand, or out of the one being driven. False when there is neither. */
   function toggleVehicle(): boolean {
-    if (camMgr.currentMode !== 'adventure' || aboard()) return false;
+    if (camMgr.currentMode !== 'adventure' || aboard() || quickRide.due) return false;
     if (vehicleCtrl.isDriving) {
       const exitPos = vehicleCtrl.exit();
       if (exitPos) {
@@ -1138,9 +1139,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   /** A building that appears around the player would otherwise pin them in place. */
   function unstickPlayer() {
     const { x, y, z } = charCtrl.position;
-    if (vehicleCtrl.isDriving || y > 1 || !nav.isPointBlocked(x, z)) return;
+    if (vehicleCtrl.isDriving || isAboveGround(charCtrl.position) || !nav.isPointBlocked(x, z)) return;
     const [nx, nz] = nav.snapToWalkable(x, z);
-    charCtrl.teleport(new Vector3(nx, y, nz));
+    charCtrl.teleport(new Vector3(nx, y - terrainHeight(x, z) + terrainHeight(nx, nz), nz));
   }
 
   function travelToIsland(islandId: 'main_city' | 'contributor_island') {
@@ -1373,6 +1374,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   }
 
   // The terminal's lift, the people mover, the cab rank, the shuttle and the shops.
+  const quickRide = new QuickRide(fade);
   const liftDoors = [{ x: (LIFT.minX + LIFT.maxX) / 2, y: 0.16, z: LIFT.minZ - 1.6 }, { x: (LIFT.minX + LIFT.maxX) / 2, y: 5.4, z: LIFT.maxZ + 2 }] as const;
   const platforms = MOVER.stations.map(({ x }) => ({ x, y: 0.16, z: MOVER.z - 1.7 }));
   const shopPanel = new VehiclePanel<string>((id) => {
@@ -1391,6 +1393,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const within = (at: { x: number; y?: number; z: number }, reach: number) =>
     Math.hypot(charCtrl.position.x - at.x, charCtrl.position.z - at.z) < reach && Math.abs(charCtrl.position.y - (at.y ?? 0.16)) < 1;
   function facilityAction(): { label: string; run: () => void } | null {
+    if (quickRide.due) return { label: 'On the way', run: () => {} };
     if (aboard() || vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive') return null;
     const { lift, mover } = airfield.life;
     for (const [carriage, doors, what, reach] of [[lift, liftDoors, 'lift', 2.2], [mover, platforms, 'people mover', 2.8]] as const) {
@@ -1406,14 +1409,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
     if (within(TAXI_RANK, 3)) {
       return {
-        label: 'Take a cab into town (25 coins)',
-        run: () => {
-          const currency = save.data.currency - 25;
-          if (currency < 0) return void bus.emit('toast', { message: 'A cab into town costs 25 coins' });
-          if (!save.commit({ currency })) return void bus.emit('toast', { message: 'Could not save, the cab did not leave' });
-          bus.emit('economy:changed', { currency, reputation: save.data.reputation });
-          fade(() => charCtrl.teleport(new Vector3(-3.6, 0.16, 6.6)));
-        },
+        label: `Take a cab into town (${CAB_FARE} coins)`,
+        run: () => void quickRide.cab(save, bus, () => charCtrl.teleport(new Vector3(-3.6, 0.16, 6.6))),
       };
     }
     const at = SHUTTLE_STOPS.findIndex((s) => within(s, 3));
@@ -1421,7 +1418,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const to = SHUTTLE_STOPS[1 - at]!;
       return {
         label: `Free shuttle to the ${at ? 'terminal' : 'car park'}`,
-        run: () => fade(() => charCtrl.teleport(new Vector3(to.x, 0.16, to.z - 1.4))),
+        run: () => void quickRide.go(() => charCtrl.teleport(new Vector3(to.x, 0.16, to.z - 1.4))),
       };
     }
     const shop = shopAt(charCtrl.position);
@@ -1495,7 +1492,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       return;
     }
     // Upstairs, nothing on the floor below is within reach.
-    if (charCtrl.position.y > 1.5 && !aboard()) return;
+    if (isAboveGround(charCtrl.position) && !aboard()) return;
     if (atGuardPost()) {
       charCtrl.triggerInteract();
       fleet.signIn();
@@ -2072,7 +2069,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (shopPanel.open && !shopAt(charCtrl.position)) shopPanel.close();
       if (airfield.life.lift.riding || airfield.life.mover.riding) {
         promptEl.classList.remove('on');
-      } else if (facility || (charCtrl.position.y > 1.5 && !aboard())) {
+      } else if (facility || (isAboveGround(charCtrl.position) && !aboard())) {
         promptEl.textContent = facility ? `${coarse ? 'Interact' : 'Press E'} — ${facility.label}` : '';
         promptEl.classList.toggle('on', Boolean(facility) && !shopPanel.open && !card?.classList.contains('on'));
       } else if (fleet.walk) {

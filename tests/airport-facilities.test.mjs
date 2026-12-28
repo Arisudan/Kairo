@@ -18,6 +18,8 @@ const { buy } = await import('../src/game/economy/Shops.ts');
 const { shopAt, RANGES, WEST_SHOPS, EAST_SHOPS, ITEMS } = await import('../src/data/airportShops.ts');
 const { AtcRadio, callsign } = await import('../src/game/transport/AtcRadio.ts');
 const { marshal, papiWhites, PAPIS } = await import('../src/game/transport/AirportLife.ts');
+const { QuickRide, CAB_FARE } = await import('../src/game/transport/QuickRide.ts');
+const { PARK_HILL, BEACH_DUNES, terrainHeight, isAboveGround } = await import('../src/game/world/terrain.ts');
 const plan = await import('../src/data/airportPlan.ts');
 
 /** Walks by `dx`, `dz` a second until off the decks or `seconds` have passed. */
@@ -162,4 +164,34 @@ test('what was bought survives a reload, and a tampered save cannot invent goods
   assert.deepEqual(new SaveManager().data.shopping, { coffee: 3, watch: 99 });
   store.set('kairo_save_v1', JSON.stringify({ version: 6 }));
   assert.equal(new SaveManager().data.shopping, undefined);
+});
+
+test('standing on a hill is being on the ground, and upstairs is not', () => {
+  for (const { x, z } of [PARK_HILL, ...BEACH_DUNES]) {
+    assert.ok(!isAboveGround({ x, y: FLOOR + terrainHeight(x, z), z }), `${x}, ${z}`);
+  }
+  assert.ok(terrainHeight(PARK_HILL.x, PARK_HILL.z) > 1.5, 'the hill is higher than the limit on flat ground');
+  assert.ok(isAboveGround({ x: 30, y: DECK, z: -619 }));
+  assert.ok(!isAboveGround({ x: 30, y: FLOOR, z: -619 }));
+});
+
+test('a cab is paid for once however often the key is pressed, and can be taken again', () => {
+  const waiting = [];
+  const ride = new QuickRide((then) => waiting.push(then));
+  const save = till(60);
+  let arrivals = 0;
+  const press = () => ride.cab(save, bus, () => arrivals++);
+  assert.deepEqual([press(), press(), press()], [true, false, false]);
+  assert.ok(!ride.go(() => arrivals++), 'nor does the shuttle leave meanwhile');
+  assert.equal(save.data.currency, 60 - CAB_FARE);
+  assert.equal(waiting.length, 1);
+  waiting.pop()();
+  assert.equal(arrivals, 1);
+  assert.ok(press());
+  waiting.pop()();
+  assert.ok(!press(), 'ten coins do not buy a cab');
+  assert.deepEqual([save.data.currency, arrivals, ride.due], [10, 2, false]);
+  const broken = till(100, false);
+  assert.ok(!ride.cab(broken, bus, () => arrivals++));
+  assert.deepEqual([broken.data.currency, waiting.length, ride.due], [100, 0, false]);
 });

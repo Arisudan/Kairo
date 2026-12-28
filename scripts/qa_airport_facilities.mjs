@@ -81,10 +81,14 @@ await page.keyboard.press('Escape');
 // Cab, shuttle and people mover.
 await go(50, -583);
 await check('offers a cab', /cab/i.test(await prompt()));
-await press();
+const before = (await coins()).currency;
+// Three presses before the picture has faded.
+await page.evaluate(() => { for (let i = 0; i < 3; i++) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })); });
 await page.waitForTimeout(800);
 await step(10);
 await check('cab arrives in town', (await at())[2] > -20);
+const paid = before - (await coins()).currency;
+await check(`three presses pay for one cab (${paid} coins)`, paid === 25);
 await go(58, -583);
 await press();
 await page.waitForTimeout(800);
@@ -97,6 +101,15 @@ await step(140);
 await shot('people-mover');
 await step(200);
 await check('people mover reaches the other station', (await at())[0] > 190 && (await at())[1] < 1);
+
+// The keys work on the park hill as they do on the flat.
+await go(-82, 9.5);
+const ragdoll = () => page.evaluate(() => window.__KAIRO__.ragdollState);
+await check('stands on the park hill', (await at())[1] > 3);
+await page.keyboard.press('KeyR');
+await page.waitForFunction(() => window.__KAIRO__.ragdollState !== 'inactive', null, { timeout: 15000 }).catch(() => {});
+await check(`R works on the hill (${await ragdoll()})`, (await ragdoll()) !== 'inactive');
+await step(200);
 
 // Views for a person to judge.
 await go(40, -640);
