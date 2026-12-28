@@ -41,3 +41,9 @@ laptop (2026-12-28); frame time in the browser has not been measured.
 No Blender sources: Windows on the build laptop blocks Blender from starting, so the shapes are written in
 TypeScript. The finish is well below the reference pictures: plain materials, no stitching or textures.
 No passenger camera, no look-around beyond the driver's own, no rider or driver hands.
+
+## In the game
+
+Sedan, taxi, van, school bus, police car, sports car, coupé (desktop, 1280x720):
+
+![Road cabins](images/vehicles/road-cabins.jpg)
