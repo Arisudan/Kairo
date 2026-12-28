@@ -4,6 +4,7 @@
  * only from close to, and all of it goes once the haze would hide it.
  */
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { UPSTAIRS, UPSTAIRS_FRONT } from '../../data/airportShops.ts';
 import { MEZZANINE_BACK, PARKED_VEHICLES, TERMINAL, TOWER, UPPER } from '../../data/airportPlan.ts';
 import { markings, paving } from './airfieldGround.ts';
 import { Bridges } from './bridges.ts';
@@ -152,6 +153,7 @@ function cameraWalls(): Mesh[] {
     block('TerminalEast', maxX - 0.2, maxX + 0.2, 0, 11, minZ, maxZ),
     block('Gallery', minX, maxX, UPPER.y - 0.7, UPPER.y + 0.1, minZ, minZ + 9),
     block('Mezzanine', minX, maxX, UPPER.y - 0.7, UPPER.y + 0.1, -621.5, MEZZANINE_BACK),
+    ...UPSTAIRS.map((r) => block(r.name.replace(' ', ''), r.minX, r.maxX, UPPER.y, UPPER.y + 3.6, UPSTAIRS_FRONT, MEZZANINE_BACK)),
     block('TowerShaft', TOWER.x - 2.4, TOWER.x + 2.4, 0, 33, TOWER.z - 2.4, TOWER.z + 2.4),
   ];
 }

@@ -7,6 +7,7 @@
 import {
   ESCALATORS, escalatorLanes, FOOTBRIDGE, galleryEdge, KERB_DECK, LANE_HALF, MEZZANINE_BACK, mezzanineEdge, TERMINAL, UPPER,
 } from '../../data/airportPlan.ts';
+import { UPSTAIRS, UPSTAIRS_FRONT } from '../../data/airportShops.ts';
 
 export const FLOOR = 0.16;
 /** Height of the walking surface upstairs. */
@@ -33,8 +34,9 @@ const [east, west] = ESCALATORS as [(typeof ESCALATORS)[number], (typeof ESCALAT
 const SURFACES: Surface[] = [
   // The gallery along the airfield glass, clear of its seats and planters.
   flat(UPPER.minX + 1, UPPER.maxX - 1, () => TERMINAL.minZ + 4.4, (x) => galleryEdge(x) - 1.1),
-  // The mezzanine over the shops.
-  flat(UPPER.minX + 1, UPPER.maxX - 1, (x) => mezzanineEdge(x) + 1.1, () => MEZZANINE_BACK - 0.35),
+  // The mezzanine over the shops, up to the counters of the two rooms on it.
+  flat(UPPER.minX + 1, UPPER.maxX - 1, (x) => mezzanineEdge(x) + 1.1,
+    (x) => (UPSTAIRS.some((r) => x > r.minX - 0.4 && x < r.maxX + 0.4) ? UPSTAIRS_FRONT - 0.4 : MEZZANINE_BACK - 0.35)),
   // Off the top of each pair of escalators.
   flat(east.x1, east.x1 + 1.5, () => east.z0, (x) => mezzanineEdge(x) + 1.3),
   flat(west.x1, west.x1 + 1.5, (x) => galleryEdge(x) - 1.3, () => west.z1),

@@ -44,7 +44,7 @@ const check = async (name, ok) => {
 await go(63, -624.2);
 await walk(90, -624.2, 7);
 await check('escalator carries the walker upstairs', (await at())[1] > 5);
-await walk(79, -619, 4);
+await walk(77, -619.5, 4);
 await check('walks on the mezzanine', (await at())[1] > 5 && (await at())[2] > -621);
 await shot('mezzanine');
 // Along it to the footbridge and out to the departures deck.

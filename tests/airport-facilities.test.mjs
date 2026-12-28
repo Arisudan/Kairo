@@ -61,6 +61,15 @@ test('the upper floors are reached from the escalator tops and cannot be walked 
   }
 });
 
+test('the rooms upstairs are walked up to, not through', () => {
+  for (const x of [-80, 135]) {
+    const end = walk({ x, y: DECK, z: -620 }, 0, 3, 5);
+    assert.ok(end.z < -617.6 && shopAt(end), `${end.z}`);
+  }
+  // Along the back of the mezzanine, a room's side wall stops the walker.
+  assert.ok(walk({ x: 75, y: DECK, z: -615 }, 3, 0, 8).x < 84);
+});
+
 test('the footbridge leads from the mezzanine to the departures deck, short of the traffic', () => {
   const x = (plan.FOOTBRIDGE.minX + plan.FOOTBRIDGE.maxX) / 2;
   const end = walk({ x, y: DECK, z: -618 }, 0, 3, 20);
