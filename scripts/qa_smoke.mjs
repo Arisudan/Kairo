@@ -42,7 +42,6 @@ async function enterGame(page) {
 
 // On a touch screen the modes and the World, Build and Community buttons are in the menu drawer.
 async function openTouchMenu(page) {
-  console.log('touch', await page.evaluate(() => JSON.stringify([document.documentElement.className, matchMedia('(pointer: coarse)').matches, matchMedia('(any-pointer: coarse)').matches, navigator.maxTouchPoints, innerWidth])));
   if (await page.locator('#w-touch-drawer').isHidden()) await page.click('#w-touch-menu');
 }
 
