@@ -39,7 +39,7 @@ The sedan, taxi and van (`public/models/vehicles/sedan.glb`, `taxi.glb`, `van.gl
 
 The airliner (`public/models/vehicles/airliner.glb`) is original KAIRO work generated with Blender; it contains no third-party material.
 
-The boardable aircraft and helicopters (`public/models/vehicles/fleet/`, thirteen files) are original KAIRO work generated with Blender from `blender/scripts/build_fleet.py` and `fleet_kit.py`; they contain no third-party meshes or textures. They are shaped from published overall dimensions of real aircraft, and the game names those aircraft and their makers. The names belong to their owners: KAIRO claims no affiliation or endorsement, and no trademark clearance has been obtained.
+The boardable aircraft and helicopters (`public/models/vehicles/fleet/`, thirteen files) are original KAIRO work generated with Blender from `blender/scripts/build_fleet.py` and `fleet_kit.py`; they contain no third-party meshes or textures. They are original meshes modelled on the look of real aircraft. Their names and makers in the game are invented. KAIRO claims no affiliation or endorsement, and no clearance of names or designs has been obtained.
 
 The district architecture kit (`public/models/district_architecture.glb`) is original KAIRO work generated with Blender; it contains no third-party material.
 
