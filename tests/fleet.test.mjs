@@ -388,3 +388,22 @@ test('models are fetched only when someone comes near, one at a time', async () 
   assert.ok(asked.length >= 5 && !asked.some((u) => /sival|tulva|orrin/.test(u)), asked.join());
   assert.ok(groundAt(0, -877).y > 0 && !groundAt(0, -877).rough);
 });
+
+test('the sticks, levers and pedals on a flight deck follow the pilot', () => {
+  const s = surfaces(true);
+  const live = new Instruments();
+  const reading = { speed: 0, height: 0, heading: 0, pitch: 0, roll: 0, power: 1, rise: 0, gear: true, hands: { power: 1, turn: 1, climb: 1, slide: 1, brake: false, free: false } };
+  for (const id of ['kairo-lumera', 'wing-isken', 'heli-sival']) {
+    const made = interior(s, FLEET.find((spec) => spec.id === id), live);
+    const pose = () => {
+      const out = [];
+      made.deck.traverse((o) => { if (/^(Stick|Yoke|Wheel|Throttle|Collective|Pedal)$/.test(o.name)) out.push([o.name, o.position.z, o.rotation.x, o.rotation.z].join()); });
+      return out;
+    };
+    made.move({ ...reading, power: 0.5, hands: undefined });
+    const rest = pose();
+    assert.ok(rest.length >= 3, `${id}: no controls to move`);
+    made.move(reading);
+    assert.ok(pose().every((at, i) => at !== rest[i]), `${id}: a control stayed still: ${pose()}`);
+  }
+});
