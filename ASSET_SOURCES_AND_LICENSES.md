@@ -19,8 +19,9 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 | Asset / Pack | Source URL | Creator / Org | License | Commercial & Redistribution | Usage in Project |
 |---|---|---|---|---|---|
 | **MPFB2 Base Human Mesh (`base.obj`) & Targets** | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** (Assets) | Permitted without restriction (per `LICENSE.md` Sec. C & D) | Base anatomical geometry and morph targets for Male/Female player characters and 4 NPC archetypes |
-| **MPFB2 Bundled Facial & Skin Textures** (`mpfb_face.jpg`, `mpfb_eyelids.jpg`, `mpfb_lips.jpg`, `mpfb_ears.jpg`, `sss.png`) | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** | Permitted without restriction | Packed into character `.blend` / `.glb` PBR skin, eye, and lip materials |
+| **MPFB2 Bundled Facial & Skin Textures** (`mpfb_face.jpg`, `mpfb_eyelids.jpg`, `mpfb_lips.jpg`, `mpfb_ears.jpg`, `sss.png`) | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** | Permitted without restriction | `sss.png` drives resident skin roughness (packed into the resident `.blend` / `.glb`); the playable Explorers use flat materials with no textures |
 | **Custom Stylized Hair, Clothing & Accessory Meshes** | Authored in-repo (`blender/characters/shared/rig_common.py`) | Project Author | Project License (MIT / Original) | Full rights | Fitted jackets, shirts, trousers, shoes, glasses/ID badges, backpacks, sculpted hair |
+| **KAIRO Explorer outfit, hair, gear and chest/pack print** (`public/models/characters/male.glb`, `female.glb`) | Authored in-repo (`blender/characters/shared/explorer_outfit.py`) | Project Author | Project License (MIT / Original) | Full rights | Original meshes for the two playable characters: jacket, shirt, cargo trousers, belt, trail shoes, daypack, watch, hair and brows. The "KAIRO" lettering is converted to mesh from Blender's bundled default font. Look follows an owner-supplied concept sheet; no image from it is used in the models |
 
 ---
 

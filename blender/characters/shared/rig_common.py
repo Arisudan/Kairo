@@ -12,30 +12,21 @@ from bl_ext.user_default.mpfb.entities.objectproperties import HumanObjectProper
 MPFB_TEX_DIR = os.environ.get("MPFB_TEX_DIR") or os.path.join(os.path.dirname(mpfb.__file__), "data", "textures")
 
 DEFAULT_PROFILES = {
+    # The two playable Explorers; their clothes and hair are built by explorer_outfit.py.
     "male": {
-        "gender": 0.92, "age": 0.45, "muscle": 0.62, "weight": 0.48, "proportions": 0.55,
+        "gender": 1.0, "age": 0.47, "muscle": 0.56, "weight": 0.47, "proportions": 0.62,
+        "race": {"asian": 0.25, "caucasian": 0.65, "african": 0.10},
         "scale_factor": 0.76,
-        "skin_rgb": (0.78, 0.58, 0.46),
-        "jacket_rgb": (0.17, 0.37, 0.54),
-        "pants_rgb": (0.16, 0.19, 0.24),
-        "shoes_rgb": (0.90, 0.88, 0.84),
-        "hair_rgb": (0.10, 0.08, 0.07),
-        "hair_style": "short_parted",
-        "has_backpack": True,
-        "has_glasses": False,
+        "skin_rgb": (0.36, 0.19, 0.11),
+        "hair_rgb": (0.022, 0.014, 0.010),
         "clip_set": "full",
     },
     "female": {
-        "gender": 0.08, "age": 0.44, "muscle": 0.35, "weight": 0.42, "proportions": 0.48,
+        "gender": 0.0, "age": 0.45, "muscle": 0.42, "weight": 0.36, "proportions": 0.66,
+        "race": {"asian": 0.25, "caucasian": 0.65, "african": 0.10},
         "scale_factor": 0.73,
-        "skin_rgb": (0.82, 0.62, 0.50),
-        "jacket_rgb": (0.76, 0.27, 0.22),
-        "pants_rgb": (0.19, 0.22, 0.28),
-        "shoes_rgb": (0.92, 0.90, 0.86),
-        "hair_rgb": (0.22, 0.12, 0.08),
-        "hair_style": "ponytail",
-        "has_backpack": True,
-        "has_glasses": False,
+        "skin_rgb": (0.42, 0.23, 0.14),
+        "hair_rgb": (0.026, 0.015, 0.010),
         "clip_set": "full",
     },
     "npc_male_eng": {
@@ -152,6 +143,12 @@ def create_mpfb2_human(profile_key: str):
     HumanObjectProperties.set_value("muscle", prof["muscle"], entity_reference=basemesh)
     HumanObjectProperties.set_value("weight", prof["weight"], entity_reference=basemesh)
     HumanObjectProperties.set_value("proportions", prof["proportions"], entity_reference=basemesh)
+    if profile_key in ("male", "female"):
+        # Without this the macro values above never reach the mesh. It must run before the rig is fitted.
+        from bl_ext.user_default.mpfb.services.targetservice import TargetService
+        for race, share in prof["race"].items():
+            HumanObjectProperties.set_value(race, share, entity_reference=basemesh)
+        TargetService.reapply_macro_details(basemesh)
     basemesh.name = f"{profile_key}_Body"
 
     # Add Rigify metarig & generate full Rigify control + DEF skeleton BEFORE shape-key removal / decimation
@@ -208,7 +205,11 @@ def create_mpfb2_human(profile_key: str):
     bpy.ops.object.shade_smooth()
 
     # Assign natural PBR skin material
-    skin_mat = make_skin_mat(f"MAT_{profile_key}_Skin", prof["skin_rgb"])
+    if profile_key in ("male", "female"):
+        # Flat and matte: the roughness map reads as wet plastic on darker skin.
+        skin_mat = make_mat(f"MAT_{profile_key}_Skin", prof["skin_rgb"], roughness=0.74)
+    else:
+        skin_mat = make_skin_mat(f"MAT_{profile_key}_Skin", prof["skin_rgb"])
     basemesh.data.materials.clear()
     basemesh.data.materials.append(skin_mat)
 
@@ -257,6 +258,7 @@ def add_facial_shape_keys(basemesh):
 
     def add_key(name, deltas_by_vg):
         sk = basemesh.shape_key_add(name=name, from_mix=False)
+        sk.value = 0.0  # Blender 5 creates keys at 1.0, which exports every expression switched on
         for vg_names, (dx, dy, dz) in deltas_by_vg:
             weights = vert_weights(vg_names)
             for vi, w in weights.items():
@@ -290,6 +292,10 @@ def add_eyes_and_brows(rig, profile_key: str):
     """Add crisp stylized-realistic eyeballs, irises, and eyebrows seated at DEF-eye bone sockets."""
     mat_sclera = make_mat("MAT_EyeSclera", (0.95, 0.94, 0.92), roughness=0.18)
     mat_iris = make_mat(f"MAT_{profile_key}_Iris", (0.14, 0.11, 0.09), roughness=0.12)
+    if profile_key in ("male", "female"):
+        bsdf = mat_iris.node_tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Base Color"].default_value = (0.022, 0.010, 0.004, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.4
     mat_brow = make_mat(f"MAT_{profile_key}_Hair", DEFAULT_PROFILES[profile_key]["hair_rgb"], roughness=0.72)
 
     # Read actual DEF-eye.{side} bone head positions so sockets align per-archetype (male faces -Y in MPFB2)
@@ -519,6 +525,10 @@ def add_sneaker(rig, name: str, foot_bounds: tuple, mat_upper, mat_sole, bone_na
 
 
 def dress_character(basemesh, rig, profile_key: str):
+    if profile_key in ("male", "female"):
+        import explorer_outfit
+        explorer_outfit.dress_explorer(basemesh, rig, profile_key, DEFAULT_PROFILES[profile_key])
+        return
     prof = DEFAULT_PROFILES[profile_key]
     mat_jacket = make_mat(f"MAT_{profile_key}_Jacket", prof["jacket_rgb"], roughness=0.68)
     mat_pants = make_mat(f"MAT_{profile_key}_Pants", prof["pants_rgb"], roughness=0.78)
@@ -615,6 +625,14 @@ def _key_controls(rig, frame: int):
             pb.keyframe_insert(data_path="location", frame=frame)
 
 
+def _fcurves(act):
+    """F-curves of an action, for both legacy (4.2) and layered (5.x) actions."""
+    if hasattr(act, "fcurves"):
+        return list(act.fcurves)
+    return [fc for layer in act.layers for strip in layer.strips
+            for bag in strip.channelbags for fc in bag.fcurves]
+
+
 def bake_action_nla(rig, name: str, fn, frames: int):
     act = bpy.data.actions.new(name=name)
     if not rig.animation_data:
@@ -632,7 +650,11 @@ def bake_action_nla(rig, name: str, fn, frames: int):
     rig.select_set(True)
     bpy.ops.object.mode_set(mode="POSE")
     for pb in rig.pose.bones:
-        pb.bone.select = pb.name.startswith("DEF-")
+        # Blender 5 moved pose-bone selection from Bone to PoseBone.
+        if hasattr(pb, "select"):
+            pb.select = pb.name.startswith("DEF-")
+        else:
+            pb.bone.select = pb.name.startswith("DEF-")
     bpy.ops.nla.bake(
         frame_start=1,
         frame_end=frames,
@@ -645,7 +667,7 @@ def bake_action_nla(rig, name: str, fn, frames: int):
     )
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    for fc in act.fcurves:
+    for fc in _fcurves(act):
         for kp in fc.keyframe_points:
             kp.interpolation = "BEZIER"
 
