@@ -58,7 +58,13 @@ html.touch-hud #w-top button {
 #w-top svg, #w-touch-menu svg { width: 55%; height: 55%; }
 html.touch-hud #w-top-gear { right: max(env(safe-area-inset-right), calc(17 * var(--u))); }
 html.touch-hud #w-top-camera { right: calc(max(env(safe-area-inset-right), 17 * var(--u)) + max(44px, 55 * var(--u)) + 14 * var(--u)); }
-html.touch-hud #w-top-map { right: calc(max(env(safe-area-inset-right), 17 * var(--u)) + 2 * (max(44px, 55 * var(--u)) + 14 * var(--u))); }
+html.touch-hud #w-map-open {
+  position: absolute; z-index: 6; width: max(44px, calc(55 * var(--u))); height: max(44px, calc(55 * var(--u))); min-width: 0; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center;
+  top: max(env(safe-area-inset-top), calc(16 * var(--u))); border-radius: 50%; border: 1px solid rgba(255, 255, 255, .2); background: var(--glass); color: #fff; box-shadow: none;
+}
+#w-map-open svg { width: 55%; height: 55%; }
+html.touch-hud.cockpit-on #w-map-open { display: none !important; }
+html.touch-hud #w-map-open { right: calc(max(env(safe-area-inset-right), 17 * var(--u)) + 2 * (max(44px, 55 * var(--u)) + 14 * var(--u))); }
 html.touch-hud #w-top-bag { right: calc(max(env(safe-area-inset-right), 17 * var(--u)) + 3 * (max(44px, 55 * var(--u)) + 14 * var(--u))); }
 html.touch-hud #w-top-bag.news::after { content: ''; position: absolute; top: 0; right: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--orange); }
 html.touch-hud #w-top button#w-top-eye { top: calc(186 * var(--u)); right: max(env(safe-area-inset-right), calc(17 * var(--u))); }
@@ -73,7 +79,6 @@ html.touch-hud.touch-foot #w-stamina {
 #w-stamina.spent b { background: #ff6b5e; }
 
 html.touch-hud .r-corner.l { display: contents; }
-html.touch-hud #w-map-open { display: none; }
 html.touch-hud .r-name { display: none; }
 /* The way out of the 3D world stays on screen on a phone (issue #40). */
 html.touch-hud #w-plain { position: absolute; z-index: 5; min-width: 56px; top: calc(max(env(safe-area-inset-top), 16 * var(--u)) + max(44px, 55 * var(--u)) + 8px); right: calc(max(env(safe-area-inset-right), 17 * var(--u)) + max(44px, 55 * var(--u)) + 14 * var(--u)); }

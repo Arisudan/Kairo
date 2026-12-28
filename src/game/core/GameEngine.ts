@@ -765,8 +765,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     (key) => (railway.cab ? workDesk(key) : key === 'KeyG' && takeTrain()),
     minimap,
     (name) => {
-      if (name === 'map') worldMap.open();
-      else if (name === 'inventory') { touchHud?.open(true); hud.togglePanel(true); }
+      if (name === 'inventory') { touchHud?.open(true); hud.togglePanel(true); }
       else if (name === 'camera') camMgr.cycleThirdPersonPreset();
       else camMgr.toggleFirstPerson();
     },

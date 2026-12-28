@@ -35,7 +35,7 @@ export type TouchView = {
   ready: boolean;
 };
 
-export type TouchCommand = 'inventory' | 'map' | 'camera' | 'eye';
+export type TouchCommand = 'inventory' | 'camera' | 'eye';
 
 /** The pictures on the page's own touch buttons. */
 const FACES: Record<string, string> = {
@@ -79,6 +79,7 @@ export class TouchHUD {
   private readonly drive = button('w-drive-train', 'Drive train', 'Drive train');
   private readonly homes = new Map<Element, Comment>();
   private shown = '';
+  private mapLabel: string | null = null;
   private collapsed = false;
 
   /** `released` is called whenever a held control may have lost its release. */
@@ -120,7 +121,6 @@ export class TouchHUD {
     };
     this.top.append(
       round('w-top-bag', 'Inventory', ICONS.bag, () => command('inventory')),
-      round('w-top-map', 'Map', ICONS.map, () => command('map')),
       round('w-top-camera', 'Camera distance', ICONS.camera, () => command('camera')),
       round('w-top-gear', 'Settings', ICONS.gear, () => {
         this.open(true);
@@ -246,6 +246,14 @@ export class TouchHUD {
     const touch = this.coarse.matches;
     document.documentElement.classList.toggle('touch-hud', touch);
     if (!touch) this.open(false);
+    // The page's own map button wears the icon on a touch screen.
+    const map = document.getElementById('w-map-open');
+    if (map) {
+      this.mapLabel ??= map.innerHTML;
+      map.innerHTML = touch ? ICONS.map : this.mapLabel;
+      if (touch) map.setAttribute('aria-label', 'Map');
+      else map.removeAttribute('aria-label');
+    }
     for (const selector of RELOCATED) {
       const node = this.world.querySelector(selector);
       if (!node) continue;
