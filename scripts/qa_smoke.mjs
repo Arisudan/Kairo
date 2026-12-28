@@ -1165,7 +1165,8 @@ try {
   const mobilePanel = await mPage.locator('.entry-panel').boundingBox();
   assert(mobilePanel && mobilePanel.x >= 0 && mobilePanel.x + mobilePanel.width <= 390,
     'Entry profile panel overflowed the 390px mobile viewport');
-  await mPage.screenshot({ path: path.join(OUT, 'entry-mobile.png'), fullPage: true });
+  // Viewport only: a full-page capture can drop the emulated touch screen on CI runners.
+  await mPage.screenshot({ path: path.join(OUT, 'entry-mobile.png') });
   await enterGame(mPage);
   // In-world mobile evidence: a settled scene, on screen, movable by touch joystick.
   await mPage.waitForFunction(() => window.__KAIRO__.authoredAvatarReady, null, { timeout: 120000 });
