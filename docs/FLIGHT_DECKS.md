@@ -22,6 +22,12 @@ time in the decks have not been tried. Photographed: Velora Lumera, Tarvok Isken
 
 Emulated 1440x810 in headless Chromium: on foot, pilot view, controls held over (cockpit view), pilot view climbing and
 banked, and outside in flight. The control movement is hard to make out at this size; `tests/fleet.test.mjs` checks that
-the parts move. In the pilot view the radio line and key hints sit over the lower instruments.
+the parts move.
 
 ![Airliner, fast jet and helicopter from the player camera](images/vehicles/flight-deck-views.jpg)
+
+The picture above was taken when the radio line and key hints still sat over the lower instruments. From inside, on a
+window over 1000px wide with a mouse, they now stand to the left (Velora Lumera, 1440x810, below). Narrower windows and
+touch screens are unchanged.
+
+![Airliner pilot view with the radio line and key hints to the left](images/vehicles/flight-deck-overlay.jpg)
