@@ -1,5 +1,14 @@
 # Terminal interior and headland: evidence
 
+> **A snapshot from before the airport facilities were built.** It was published with commit `93f1a9d`
+> (28 December 2026); the exact commit of the "Now" build was not written down at the time. Nothing below has been
+> remeasured since. From `74c7fdf` on the upper floors became walkable, the escalators and lift began to run and the shops
+> began to sell, so the lines below that say otherwise are out of date, and **the frame times, including the 56 ms at
+> check-in, do not describe the airport as it is now**. For what is built today see
+> [`AIRPORT_PLAN.md`](../../AIRPORT_PLAN.md) and the [facilities pictures](../airport-facilities/). The fleet, added in
+> between, was measured on a laptop with Intel UHD graphics in [`PERF_BASELINE.md`](../../PERF_BASELINE.md). A laptop comparison
+> of `main` with the finished redesign has not been done yet.
+
 Before is `286d916` (the redesign before its interior was fitted out). All `played-*` pictures use the
 game's own third-person camera, by `scripts/qa_airport_views.mjs`; `hills` is a free camera by the runway.
 `played-hall` was taken before the travellers had finished loading, so it shows the hall without them.
