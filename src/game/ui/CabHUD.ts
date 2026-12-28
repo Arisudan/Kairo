@@ -19,7 +19,8 @@ export class CabHUD {
   private readonly dials = document.createElement('div');
   private shown = '';
 
-  update(drive: CabDrive | null) {
+  /** `inside`: looking out from the seat, so the panel sits over the sky and leaves the desk in view. */
+  update(drive: CabDrive | null, inside = false) {
     if (!drive) {
       this.root?.remove();
       this.root = null;
@@ -28,13 +29,15 @@ export class CabHUD {
     }
     if (!this.root) {
       this.root = document.createElement('div');
-      this.root.id = 'w-cab';
+      this.root.id = 'w-desk';
       this.root.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);z-index:30;background:#16323aee;color:#fff;bottom:64px;'
         + 'border-radius:14px;padding:10px 16px;font:600 13px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;width:min(92vw,620px);'
         + 'box-sizing:border-box';
       this.root.append(this.dials);
       document.body.append(this.root);
     }
+    this.root.style.top = inside ? '68px' : '';
+    this.root.style.bottom = inside ? '' : '64px';
     const speed = kmh(drive.train.speed);
     const limit = kmh(drive.limit);
     const signal = drive.signal;

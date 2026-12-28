@@ -6,9 +6,10 @@
 |---|---|---|
 | Sedan, taxi, van, school bus, police car, sports car, coupé | `TrafficManager` | Built in code, driver's view (this document) |
 | Hatchback | has a type but no car of it is in traffic | cabin exists, cannot be reached in play |
-| Metro M1 | `transport/metro`, `CabDrive` | cab frame and desk on touch screens (`CockpitHUD`); no modelled cab |
-| Heritage train | `Railway`, `CabDrive` | as the metro on touch; none on desktop |
-| 5 airliners, 5 fast jets, 3 helicopters, tug | airport branches, not on `main` | not started |
+| Metro M1 | `transport/metro`, `CabDrive` | cab in the train model; live screens on its desk (computer); drawn cab (touch) |
+| Heritage train | `Railway`, `CabDrive` | cab built in `interior/TrainCab.ts` (computer); drawn cab (touch) |
+| 5 airliners, 5 fast jets, 3 helicopters | airport branches, not on `main` | decks with screens; furnished further in draft PR #169 |
+| Ramp tug and ramp cars | airport branches | none |
 
 There is no operable business jet, SUV, jeep, truck, motorcycle, boat or ship. The ferry only carries passengers.
 
@@ -47,3 +48,10 @@ No passenger camera, no look-around beyond the driver's own, no rider or driver 
 Sedan, taxi, van, school bus, police car, sports car, coupé (desktop, 1280x720):
 
 ![Road cabins](images/vehicles/road-cabins.jpg)
+
+## Train cabs
+
+Screens (speed and limit, line, destination, distance, lamps), the power and brake handle on the heritage train
+and its wipers in rain follow the game. The metro model's own handle and buttons do not move.
+
+![Heritage train cab](images/vehicles/heritage-cab.png)

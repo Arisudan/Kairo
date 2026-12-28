@@ -82,6 +82,7 @@ import { CabHUD } from '../ui/CabHUD';
 import { CockpitHUD } from '../ui/CockpitHUD';
 import type { TrafficCar } from '../vehicles/TrafficManager';
 import { CarInterior } from '../vehicles/interior/CarInterior';
+import { TrainCab } from '../vehicles/interior/TrainCab';
 import { stamina } from '../characters/locomotion';
 import { Minimap } from '../ui/Minimap';
 import { TouchHUD } from '../ui/TouchHUD';
@@ -527,6 +528,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let touchCrouch = false;
   /** The interact control, as this screen names it. */
   const USE = coarse ? 'Interact' : 'Press E';
+  /** The train's cab, on a computer; a touch screen draws its own over the view. */
+  let trainCab: TrainCab | null = null;
   /** Looking out from the driver's seat of a car, and the cabin that is built for it. */
   let driverView = false;
   let cabin: { car: TrafficCar; inside: CarInterior } | null = null;
@@ -710,6 +713,29 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (vehicleCtrl.isDriving) driverView = !driverView;
     else camMgr.toggleFirstPerson();
   }
+  function updateTrainCab(dt: number) {
+    const drive = railway.cab;
+    const eye = camMgr.cab;
+    if (!drive || !eye || camMgr.cabOutside) {
+      if (trainCab) trainCab.group.visible = false;
+      if (!drive) {
+        trainCab?.dispose();
+        trainCab = null;
+      }
+      return;
+    }
+    const metroCab = metro.ride.driving;
+    if (trainCab && trainCab.metro !== metroCab) {
+      trainCab.dispose();
+      trainCab = null;
+    }
+    if (!trainCab) scene.add((trainCab = new TrainCab(metroCab)).group);
+    trainCab.group.visible = true;
+    trainCab.group.position.set(eye.x, eye.y, eye.z);
+    trainCab.group.rotation.y = eye.yaw;
+    trainCab.update(dt, drive, envMgr.weather === 'rain');
+  }
+
   /** The cabin stands in for the outside of the car while it is being looked out of. */
   function updateCabin(dt: number, steer: number) {
     const car = vehicleCtrl.activeCar;
@@ -1741,9 +1767,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const currency = save.data.currency + Math.round(leg.score / 4);
       if (save.commit({ currency })) bus.emit('economy:changed', { currency, reputation: save.data.reputation });
     }
-    cabHud?.update(railway.cab);
+    cabHud?.update(railway.cab, !camMgr.cabOutside);
     cockpit?.update(railway.cab, camMgr.cabOutside);
     camMgr.cab = railway.driverEye;
+    if (!coarse) updateTrainCab(dt);
     updateCabin(dt, input.right);
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];

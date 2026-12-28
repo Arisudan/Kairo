@@ -16,7 +16,7 @@ type Turn = [x: number, y: number, z: number];
 type Paint = 'leather' | 'trim' | 'accent' | 'seats' | 'metal' | 'black' | 'liner' | 'paint' | 'glow';
 
 /** Collects shapes by material, so a whole cabin is a handful of draw calls. */
-class Shapes {
+export class Shapes {
   private readonly parts = new Map<Paint, BufferGeometry[]>();
 
   private add(paint: Paint, shape: BufferGeometry, at: At, turn: Turn) {
@@ -53,7 +53,7 @@ class Shapes {
   }
 }
 
-function materials(spec: CabinSpec): Record<Paint, MeshStandardMaterial | MeshBasicMaterial> {
+export function materials(spec: Pick<CabinSpec, 'leather' | 'trim' | 'accent' | 'seats' | 'paint'>): Record<Paint, MeshStandardMaterial | MeshBasicMaterial> {
   // A little of their own colour shows even where the sun does not reach, as under a roof.
   const skin = (color: number, roughness: number, metalness = 0) =>
     new MeshStandardMaterial({ color, roughness, metalness, emissive: new Color(color).multiplyScalar(0.55) });
