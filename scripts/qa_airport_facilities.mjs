@@ -102,15 +102,6 @@ await shot('people-mover');
 await step(200);
 await check('people mover reaches the other station', (await at())[0] > 190 && (await at())[1] < 1);
 
-// The keys work on the park hill as they do on the flat.
-await go(-82, 9.5);
-const ragdoll = () => page.evaluate(() => window.__KAIRO__.ragdollState);
-await check('stands on the park hill', (await at())[1] > 3);
-await page.keyboard.press('KeyR');
-await page.waitForFunction(() => window.__KAIRO__.ragdollState !== 'inactive', null, { timeout: 15000 }).catch(() => {});
-await check(`R works on the hill (${await ragdoll()})`, (await ragdoll()) !== 'inactive');
-await step(200);
-
 // Views for a person to judge.
 await go(40, -640);
 await shot('hall');

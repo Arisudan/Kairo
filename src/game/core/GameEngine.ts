@@ -2166,6 +2166,16 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         travelToIsland,
       teleportPlayer: (x: number, z: number) => charCtrl.teleport(new Vector3(x, 0.16, z)),
       setPlayerGender: (gender: 'male' | 'female') => setCharacter(gender),
+      /** For browser checks: stands a resident, or parks a free car, beside the player. */
+      bringToPlayer: (what: 'npc' | 'car') => {
+        const { x, z } = charCtrl.position;
+        if (what === 'npc') npcMgr.getAll()[0]!.position.set(x + 1.5, 0.16, z);
+        else {
+          const car = trafficMgr.cars.find((c) => c.kind === 'sedan' && !c.occupiedByPlayer)!;
+          car.parked = true;
+          car.position.set(x + 3, car.position.y, z);
+        }
+      },
       walkPlayerTo: (x: number, z: number) => {
         const path = nav.findPath(charCtrl.position, new Vector3(x, 0.16, z));
         charCtrl.setPath(path);
