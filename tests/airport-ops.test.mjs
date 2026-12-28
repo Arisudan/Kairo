@@ -10,10 +10,13 @@ registerHooks({
     }
   },
 });
-const { AirportOps, FLIGHT_LEGS, Runway, TO_ISLAND, TO_MAINLAND } = await import('../src/game/transport/AirportOps.ts');
+const { AirportOps, FLIGHT_LEGS, roundTrip, Runway, TO_ISLAND, TO_MAINLAND } = await import('../src/game/transport/AirportOps.ts');
 const { DRIVE, JOBS, serviceAt } = await import('../src/game/transport/Turnaround.ts');
 const { AirsideWatch, GRACE } = await import('../src/game/transport/airside.ts');
 const { RUNWAY, STANDS, STAND_Z, TAXIWAY } = await import('../src/data/airportPlan.ts');
+const { Fleet } = await import('../src/game/vehicles/Fleet.ts');
+const { Airspace } = await import('../src/game/vehicles/flight/airspace.ts');
+const { HANDS_OFF } = await import('../src/game/vehicles/flight/pilot.ts');
 
 const onMain = (f) => f.visible && f.y < 2 && f.z < RUNWAY.maxZ && f.x > RUNWAY.minX && f.x < RUNWAY.maxX;
 
@@ -77,5 +80,84 @@ test('two aircraft keep apart on the taxiway, whenever the passenger flight leav
       }
       assert.ok(done, `the passenger flight never arrived (delay ${delay})`);
     }
+  }
+});
+
+/** A fast jet taxiing out by the middle link, among the two scheduled aircraft as `Airfield.ts` runs them. */
+function field(warm) {
+  const space = new Airspace();
+  const runway = new Runway();
+  const fleet = new Fleet(runway, space, { say() {}, fade: (then) => then(), footing: () => true, route: () => [], alight() {} });
+  const ops = [1, 0].map((stand) => new AirportOps(roundTrip(STANDS[stand]), true, runway));
+  let flights = [];
+  const own = space.others;
+  space.others = (self) => [...own(self), ...flights.filter((f) => f.visible).flatMap(({ x, y, z, yaw }) => [
+    { x, z, yaw, halfWidth: 1.9, halfLength: 16, y0: y, y1: y + 5 },
+    { x, z, yaw, halfWidth: 15, halfLength: 3, y0: y + 1.6, y1: y + 3.4 },
+  ])];
+  const jet = fleet.crafts.filter((c) => c.spec.category === 'fighter').sort((a, b) => b.spec.home.x - a.spec.home.x)[0];
+  const step = (keys = {}) => {
+    runway.update(0.05);
+    fleet.update(0.05, { ...HANDS_OFF, ...keys }, jet.pose);
+    flights = ops.map((o) => o.update(0.05, fleet.aboard ? jet.pose : { x: 0, z: 0 }));
+    return flights;
+  };
+  for (let t = 0; t < warm; t += 0.05) step();
+  fleet.cleared = true;
+  fleet.choose(jet, 'pilot', fleet.footIn(jet));
+  while (!fleet.seated) step();
+  return { fleet, jet, step };
+}
+
+/** Taxis there by the pilot's own controls; false when it takes longer than `limit` seconds. */
+function taxi({ jet, step }, x, z, limit = 90) {
+  for (let i = 0; i < limit * 20; i++) {
+    const [dx, dz] = [x - jet.pose.x, z - jet.pose.z];
+    if (Math.hypot(dx, dz) < 5) return true;
+    const off = Math.atan2(Math.sin(Math.atan2(dx, dz) - jet.pose.yaw), Math.cos(Math.atan2(dx, dz) - jet.pose.yaw));
+    const turn = Math.abs(off) > 0.02 && (i % 8) / 8 < Math.min(1, Math.abs(off) / 0.4) ? -Math.sign(off) : 0;
+    step({ turn, power: jet.speed < 5.5 && jet.spin < 0.2 ? 1 : jet.spin > 0.27 ? -1 : 0 });
+  }
+  return false;
+}
+
+test('a jet and an arriving airliner never block each other in the link', () => {
+  let met = 0;
+  for (let warm = 240; warm <= 300; warm += 3) {
+    const at = field(warm);
+    for (const [x, z] of [[-478, -690], [-490, -722], [-550, -726], [-571, -750], [-545, -790], [-230, -792], [-200, -815], [-200, -858], [-225, -877.5], [-260, -877.5]]) {
+      assert.ok(taxi(at, x, z), `jet stuck at ${at.jet.pose.x.toFixed(0)},${at.jet.pose.z.toFixed(0)} on its way to ${x},${z} (boarded after ${warm} s)`);
+    }
+    // The way is clear again, so whoever had landed goes in to its gate.
+    at.fleet.quit();
+    let flights = at.step();
+    const landed = flights.findIndex((f) => f.phase === 'taxi-in');
+    if (landed < 0) continue;
+    met++;
+    for (let t = 0; t < 150 && flights[landed].atGate === null; t += 0.05) flights = at.step();
+    assert.notEqual(flights[landed].atGate, null, `the airliner never parked (boarded after ${warm} s)`);
+  }
+  assert.ok(met > 3, `only ${met} of the runs met an arriving airliner`);
+});
+
+test('an arriving airliner waits short of the link for whoever is in it, and backs out if they meet inside', () => {
+  const link = -200;
+  for (const meet of [false, true]) {
+    const ops = new AirportOps(FLIGHT_LEGS);
+    let f = ops.update(0.05);
+    const until = (done, person, limit = 400) => {
+      for (let t = 0; t < limit; t += 0.05) if (done(f = ops.update(0.05, person))) return;
+      assert.fail(`still ${f.phase} at ${f.x.toFixed(0)},${f.z.toFixed(0)}`);
+    };
+    until((s) => (meet ? s.phase === 'taxi-in' && s.z > -850 : s.phase === 'landing'));
+    const person = { x: link, z: -812 };
+    until((s) => s.held && s.x > link + 60, person);
+    // Time to finish backing out.
+    for (let t = 0; t < 10; t += 0.05) f = ops.update(0.05, person);
+    const { x, z } = f;
+    assert.ok(x > link + 60 && Math.abs(z + 877.5) < 1, `it waits at ${x.toFixed(0)},${z.toFixed(0)}`);
+    for (let t = 0; t < 30; t += 0.05) f = ops.update(0.05, person);
+    assert.ok(f.held && f.x === x && f.z === z, 'it did not wait there');
+    until((s) => s.atGate !== null);
   }
 });

@@ -34,6 +34,11 @@ const taxi = (TAXIWAY.minZ + TAXIWAY.maxZ) / 2;
 const run = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
 const [, middle, east] = CONNECTORS.map((c) => (c.minX + c.maxX) / 2);
 
+/** How far east of the middle link an arriving aircraft waits: room for another to come out and turn. */
+const SHORT = 75;
+/** Someone in the middle link, or in the mouth of it at either end. Two aircraft cannot pass there. */
+const inLink = (p: { x: number; z: number }) => Math.abs(p.x - middle) < 14 && p.z > RUNWAY.minZ && p.z < TAXIWAY.maxZ;
+
 /** A scheduled aircraft's round from the stand at `gate` and back to it. */
 export const roundTrip = (gate: number): readonly Leg[] => [
   { phase: 'gate', seconds: 40 },
@@ -57,11 +62,11 @@ export const roundTrip = (gate: number): readonly Leg[] => [
   {
     phase: 'landing',
     points: [[1000, run, 62, 65], [780, run, 28, 58], [640, run, 6, 50], [560, run, 0, 48], [200, run, 0, 30],
-      [middle + 18, run, 0, 6]],
+      [middle + SHORT, run, 0, 11]],
   },
   {
     phase: 'taxi-in',
-    points: [[middle + 18, run, 0, 5], [middle + 5, run + 3, 0, 4], [middle, run + 13, 0, 7], [middle, taxi - 12, 0, 8],
+    points: [[middle + SHORT, run, 0, 11], [middle + 18, run, 0, 5], [middle + 5, run + 3, 0, 4], [middle, run + 13, 0, 7], [middle, taxi - 12, 0, 8],
       [middle + 6, taxi - 4, 0, 6], [middle + 30, taxi, 0, 18], [gate - 30, taxi, 0, 12], [gate - 5, taxi + 5, 0, 5],
       [gate, taxi + 15, 0, 6], [gate, STAND_Z, 0, 1]],
   },
@@ -169,6 +174,9 @@ const onField = (leg: Leg) => 'points' in leg && leg.points.some((p) => p[1] <= 
 const length = (a: Waypoint, b: Waypoint) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 /** An aircraft on the ground stops short of anyone this far ahead of its middle. */
 const LOOK_AHEAD = 30;
+/** Seconds nose to nose in the link before it backs out, and how fast it does. */
+const PATIENCE = 3;
+const BACKING = 3;
 
 export class AirportOps {
   private leg = 0;
@@ -177,6 +185,9 @@ export class AirportOps {
   private waited = 0;
   private yaw = 0;
   private done = false;
+  /** Seconds it has been stopped by someone in the link, and whether it is now letting them out. */
+  private blocked = 0;
+  private yielding = false;
   private readonly legs: readonly Leg[];
   private readonly loop: boolean;
 
@@ -277,7 +288,8 @@ export class AirportOps {
       const ahead = dx * Math.sin(way) + dz * Math.cos(way);
       held = ahead > 0 && ahead < LOOK_AHEAD && Math.abs(dx * Math.cos(way) - dz * Math.sin(way)) < 8;
     }
-    if (!held) {
+    if (person && leg.phase === 'taxi-in' && this.letsOut(dt, leg, person, held)) held = true;
+    else if (!held) {
       this.along += (a[3] + (b[3] - a[3]) * t) * dt;
       while (this.along >= length(leg.points[this.segment], leg.points[this.segment + 1])) {
         this.along -= length(leg.points[this.segment], leg.points[this.segment + 1]);
@@ -296,11 +308,37 @@ export class AirportOps {
     return this.state(leg.phase, x, z, y, pitch, true, held);
   }
 
+  /**
+   * The link between runway and taxiway is too narrow to pass in. An aircraft that has just landed
+   * waits on the runway for whoever is in it, and backs out again if they meet inside: standing
+   * nose to nose, neither would ever move.
+   */
+  private letsOut(dt: number, leg: Extract<Leg, { points: Waypoint[] }>, person: { x: number; z: number }, held: boolean) {
+    const [first, second] = [leg.points[0]!, leg.points[1]!];
+    // Only a route that starts on the runway and turns off it into the link.
+    if (first[1] !== run || second[1] !== run) return false;
+    const there = inLink(person);
+    const waiting = this.segment === 0 && this.along === 0;
+    this.blocked = held && there ? this.blocked + dt : 0;
+    if (!there) this.yielding = false;
+    else if (waiting || this.blocked > PATIENCE) this.yielding = true;
+    if (!this.yielding) return false;
+    this.along -= BACKING * dt;
+    while (this.along < 0 && this.segment > 0) {
+      this.segment--;
+      this.along += length(leg.points[this.segment]!, leg.points[this.segment + 1]!);
+    }
+    this.along = Math.max(0, this.along);
+    return true;
+  }
+
   private next() {
     this.leg = (this.leg + 1) % this.legs.length;
     this.segment = 0;
     this.along = 0;
     this.waited = 0;
+    this.blocked = 0;
+    this.yielding = false;
     // Coming back from away it appears already lined up with the runway.
     if (this.loop && this.legs[this.leg].phase === 'landing') this.yaw = -Math.PI / 2;
   }
