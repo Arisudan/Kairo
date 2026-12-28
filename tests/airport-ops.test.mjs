@@ -121,23 +121,50 @@ function taxi({ jet, step }, x, z, limit = 90) {
   return false;
 }
 
-test('a jet and an arriving airliner never block each other in the link', () => {
-  let met = 0;
-  for (let warm = 240; warm <= 300; warm += 3) {
-    const at = field(warm);
-    for (const [x, z] of [[-478, -690], [-490, -722], [-550, -726], [-571, -750], [-545, -790], [-230, -792], [-200, -815], [-200, -858], [-225, -877.5], [-260, -877.5]]) {
-      assert.ok(taxi(at, x, z), `jet stuck at ${at.jet.pose.x.toFixed(0)},${at.jet.pose.z.toFixed(0)} on its way to ${x},${z} (boarded after ${warm} s)`);
+const OUT = [[-478, -690], [-490, -722], [-550, -726], [-571, -750], [-545, -790], [-230, -792], [-200, -815], [-200, -858]];
+for (const [way, on] of [['west', [[-225, -877.5], [-260, -877.5]]], ['east', [[-175, -877.5], [-60, -877.5], [60, -877.5], [400, -877.5]]]]) {
+  test(`a jet turning ${way} out of the link and an arriving airliner never block each other`, () => {
+    let met = 0;
+    for (let warm = 240; warm <= 300; warm += 3) {
+      const at = field(warm);
+      for (const [x, z] of [...OUT, ...on]) {
+        assert.ok(taxi(at, x, z, 150), `jet stuck at ${at.jet.pose.x.toFixed(0)},${at.jet.pose.z.toFixed(0)} on its way to ${x},${z} (boarded after ${warm} s)`);
+      }
+      // The way is clear again, so whoever had landed goes in to its gate.
+      at.fleet.quit();
+      let flights = at.step();
+      const landed = flights.findIndex((f) => f.phase === 'taxi-in');
+      if (landed < 0) continue;
+      met++;
+      for (let t = 0; t < 150 && flights[landed].atGate === null; t += 0.05) flights = at.step();
+      assert.notEqual(flights[landed].atGate, null, `the airliner never parked (boarded after ${warm} s)`);
     }
-    // The way is clear again, so whoever had landed goes in to its gate.
-    at.fleet.quit();
-    let flights = at.step();
-    const landed = flights.findIndex((f) => f.phase === 'taxi-in');
-    if (landed < 0) continue;
-    met++;
-    for (let t = 0; t < 150 && flights[landed].atGate === null; t += 0.05) flights = at.step();
-    assert.notEqual(flights[landed].atGate, null, `the airliner never parked (boarded after ${warm} s)`);
+    assert.ok(met > 3, `only ${met} of the runs met an arriving airliner`);
+  });
+}
+
+test('an airliner stays off the runway, or lined up at its end, while someone is on it', () => {
+  for (const lined of [false, true]) {
+    const ops = new AirportOps(FLIGHT_LEGS);
+    let f = ops.update(0.05);
+    const ready = (s) => (lined ? s.phase === 'gate' && s.z < RUNWAY.maxZ : s.phase === 'taxi-out');
+    while (!ready(f)) f = ops.update(0.05);
+    for (let t = 0; t < 120; t += 0.05) f = ops.update(0.05, { x: 0, z: -877.5 });
+    assert.ok(f.held && f.y === 0, `${f.phase} at ${f.x.toFixed(0)},${f.z.toFixed(0)}`);
+    assert.ok(lined ? f.x > 560 : f.z - 16 > RUNWAY.maxZ, `it waits at ${f.x.toFixed(0)},${f.z.toFixed(0)}`);
+    for (let t = 0; t < 90 && f.phase !== 'away'; t += 0.05) f = ops.update(0.05, { x: 0, z: -600 });
+    assert.equal(f.phase, 'away');
   }
-  assert.ok(met > 3, `only ${met} of the runs met an arriving airliner`);
+});
+
+test('no airliner lands while someone is on the runway, and it comes in once they are off', () => {
+  const ops = new AirportOps(FLIGHT_LEGS);
+  let f = ops.update(0.05);
+  while (f.phase !== 'away') f = ops.update(0.05);
+  for (let t = 0; t < 60; t += 0.05) f = ops.update(0.05, { x: 100, z: -877.5 });
+  assert.ok(f.phase === 'landing' && f.queued && !f.visible);
+  for (let t = 0; t < 120 && f.atGate === null; t += 0.05) f = ops.update(0.05, { x: 100, z: -600 });
+  assert.notEqual(f.atGate, null);
 });
 
 test('an arriving airliner waits short of the link for whoever is in it, and backs out if they meet inside', () => {
@@ -155,7 +182,7 @@ test('an arriving airliner waits short of the link for whoever is in it, and bac
     // Time to finish backing out.
     for (let t = 0; t < 10; t += 0.05) f = ops.update(0.05, person);
     const { x, z } = f;
-    assert.ok(x > link + 60 && Math.abs(z + 877.5) < 1, `it waits at ${x.toFixed(0)},${z.toFixed(0)}`);
+    assert.ok(x > link + 60 && Math.abs(z + 900.5) < 1, `it waits at ${x.toFixed(0)},${z.toFixed(0)}`);
     for (let t = 0; t < 30; t += 0.05) f = ops.update(0.05, person);
     assert.ok(f.held && f.x === x && f.z === z, 'it did not wait there');
     until((s) => s.atGate !== null);

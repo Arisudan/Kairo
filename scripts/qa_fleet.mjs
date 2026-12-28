@@ -369,6 +369,29 @@ const parts = {
     await shot('jet-back-in-hangar');
     await leave(id, 2);
   },
+  /** A jet coming out of the link and turning east, as an airliner that has just landed waits to go in by it. */
+  async meet() {
+    const id = 'wing-tejas';
+    await signIn();
+    await board(id, -481, -656, 0.8, 2, /Pilot/);
+    await tap('KeyC');
+    // One airliner about to land and the other rolling: they reach the link together.
+    const waited = await ev(() => window.__QA_FLEET__.run(400, () => {
+      const [first, second] = ['KA 204', 'KA 317'].map((code) => window.__KAIRO__.flightBoard.find((f) => f.code === code));
+      return first.state.phase === 'landing' && second.state.phase === 'takeoff' && second.untilParked <= 138;
+    }));
+    assert.ok(waited < 400, 'no airliner came in');
+    const flight = () => ev(() => window.__KAIRO__.flight);
+    await ev((id) => window.__QA_FLEET__.taxi(id, [[-478, -690], [-490, -722], [-550, -726], [-571, -750], [-545, -790], [-230, -792], [-200, -815], [-200, -858]]), id);
+    const waiting = await flight();
+    assert.ok(waiting.phase === 'taxi-in' && waiting.held && waiting.x > -150 && waiting.z < -895, `it is not waiting at the edge of the runway: ${JSON.stringify(waiting)}`);
+    await ev((id) => window.__QA_FLEET__.taxi(id, [[-185, -870]]), id);
+    await shot('meet-waiting', 0.1);
+    await ev((id) => window.__QA_FLEET__.taxi(id, [[-175, -877.5], [-140, -877.5]]), id);
+    await shot('meet-passing', 0.1);
+    await ev((id) => window.__QA_FLEET__.taxi(id, [[-60, -877.5], [60, -877.5]]), id);
+    assert.ok(await ev(async () => (await window.__QA_FLEET__.run(120, () => window.__KAIRO__.flight.atGate !== null)) < 120), 'the airliner never reached its gate');
+  },
   async tour() {
     const id = 'kairo-b737';
     await board(id, 290, -699, -0.9, 3, /passenger/);
