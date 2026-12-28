@@ -39,16 +39,16 @@ Eight zones, from west to east. Positions are in `src/data/airportFleet.ts`.
 
 | Zone | Where (x) | What is there |
 | --- | --- | --- |
-| Air wing hangars, restricted | -706 to -440 | Rafale, F-22, Su-30MKI, F/A-18E and Tejas Mk1A, a hangar each, all unarmed; fence, gate and guard post |
+| Air wing hangars, restricted | -706 to -440 | Zephrin, Umbrix, Draxen, Veylan and Isken, a hangar each, all unarmed; fence, gate and guard post |
 | Wing apron and taxi link | -700 to -446 | The hangars' own way to the taxiway |
 | Service hangars | -390 to -220 | Maintenance |
-| Terminal and gates A to F | -120 to 200 | Flights at A to C; 787-9 at D, A320neo at E, A350-900 at F, each with a bridge set to its door |
+| Terminal and gates A to F | -120 to 200 | Flights at A to C; Caelora at D, Lumera at E, Auralis at F, each with a bridge set to its door |
 | Fire station, tower, fuel | 200 to 340 | Crews and ground vehicles |
-| Remote stands G and H | 262 to 340 | 737 MAX 8 and ATR 72-600, boarded by steps |
-| Heliport | 400 to 524 | H160, Dhruv and UH-60 in bays of one hangar; apron and pad |
+| Remote stands G and H | 262 to 340 | Solenne and Pelora, boarded by steps |
+| Heliport | 400 to 524 | Sival, Tulva and Orrin in bays of one hangar; apron and pad |
 | Runway, taxiway and service road | -800 to 600 | Join all of the above |
 
-Liveries take after airline colours but carry KAIRO's own name.
+The aircraft and their makers have invented names, and the liveries carry KAIRO's own.
 
 **Boarding.** Walk up, press E, choose from the card. The player walks to the steps, climbs in, and the
 camera travels to the seat. From inside the terminal a gate leads down the bridge. The fast jets ask for
@@ -68,7 +68,7 @@ a sign-in at the guard post first. E again gives the choices on board; a craft m
 
 On a phone the stick steers and gives power on the ground and climbs in the air; for helicopters Jump rises and Run sinks.
 
-**Passengers.** The A350, 787, A320 and 737 fly a tour of the city and bay and return to the gate; the ATR and
+**Passengers.** The Auralis, Caelora, Lumera and Solenne fly a tour of the city and bay and return to the gate; the Pelora and
 the helicopters fly to Contributor Island and back. They share the runway with the scheduled flights.
 
 | File | What it does |
