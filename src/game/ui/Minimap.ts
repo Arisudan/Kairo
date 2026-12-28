@@ -5,6 +5,10 @@ export type MinimapSources = {
   obstacles: () => readonly Box[];
   places: () => readonly Point[];
   player: () => Point & { yaw: number };
+  /** The line being driven, as points on the ground. */
+  route?: () => readonly (readonly (number | undefined)[])[] | null;
+  /** Where the explorer is heading. */
+  target?: () => Point | null;
 };
 
 /** Metres from the explorer to the rim. */
@@ -28,7 +32,9 @@ export class Minimap {
   /** Redrawn only once the explorer has moved or turned enough to show. */
   draw() {
     const at = this.sources.player();
-    const state = `${Math.round(at.x)},${Math.round(at.z)},${Math.round(at.yaw * 10)}`;
+    const route = this.sources.route?.() ?? null;
+    const target = this.sources.target?.() ?? null;
+    const state = `${Math.round(at.x)},${Math.round(at.z)},${Math.round(at.yaw * 10)},${Boolean(route)},${target?.x},${target?.z}`;
     if (state === this.drawn) return;
     const ctx = this.canvas.getContext('2d');
     if (!ctx) return;
@@ -48,11 +54,31 @@ export class Minimap {
       ctx.arc(px(place.x), pz(place.z), 5, 0, Math.PI * 2);
       ctx.fill();
     }
+    if (route) {
+      ctx.strokeStyle = '#ffb52e';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      route.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo'](px(x!), pz(z!)));
+      ctx.stroke();
+    }
+    if (target) {
+      // Held on the rim when it is farther off than the map reaches.
+      const away = Math.hypot(target.x - at.x, target.z - at.z);
+      const k = away > REACH * 0.86 ? (REACH * 0.86) / away : 1;
+      ctx.fillStyle = '#ffd23d';
+      ctx.strokeStyle = '#1b2029';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(px(at.x + (target.x - at.x) * k), pz(at.z + (target.z - at.z) * k), 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.save();
     ctx.translate(SIZE / 2, SIZE / 2);
     // Yaw 0 faces +z, which is down the map.
     ctx.rotate(-at.yaw);
-    ctx.fillStyle = '#fff';
+    ctx.scale(1.4, 1.4);
+    ctx.fillStyle = '#f7941d';
     ctx.beginPath();
     ctx.moveTo(0, 13);
     ctx.lineTo(8, -8);

@@ -11,6 +11,7 @@ import type { RagdollController } from '../physics/RagdollController';
 import { AnimationManager } from './AnimationManager';
 import { alignment, approachSpeed, gait, headingTo, turnToward } from './locomotion';
 import { FacialAnimationManager, type FacialEmotion } from './FacialAnimationManager';
+import { CrouchPose } from './CrouchPose';
 import { FootIKController } from './FootIKController';
 import { SecondaryMotionManager } from './SecondaryMotionManager';
 
@@ -19,6 +20,7 @@ type RigBundle = {
   anim: AnimationManager;
   facial: FacialAnimationManager;
   footIK: FootIKController;
+  crouch: CrouchPose;
   secondary: SecondaryMotionManager;
 };
 
@@ -27,6 +29,8 @@ export type InputState = {
   right: number;
   run: boolean;
   jump: boolean;
+  /** Held down: walk low, or slide out of a run. */
+  crouch?: boolean;
 };
 
 export class CharacterController {
@@ -50,6 +54,11 @@ export class CharacterController {
   private grounded = true;
   private groundY = 0.16;
   private speedNow = 0;
+  /** How far down the explorer is, 0 to 1, and how much of a slide is left in seconds. */
+  private crouchAmount = 0;
+  private slideTimer = 0;
+  private wasCrouched = false;
+  get speed() { return this.speedNow; }
   private prevSpeed = 0;
   private yawDelta = 0;
   private interactTimer = 0;
@@ -243,13 +252,15 @@ export class CharacterController {
       facial.bind(root);
       const footIK = new FootIKController();
       footIK.bind(root);
+      const crouch = new CrouchPose();
+      crouch.bind(root);
       const secondary = new SecondaryMotionManager();
       secondary.bind(root);
 
       // Keep a streamed inactive avatar hidden until the player switches to it.
       root.visible = false;
       this.group.add(root);
-      this.rigs[gender] = { root, anim, facial, footIK, secondary };
+      this.rigs[gender] = { root, anim, facial, footIK, secondary, crouch };
       this.syncRigTransforms();
     })();
 
@@ -370,6 +381,7 @@ export class CharacterController {
       rig.facial.offsets.revert();
       rig.secondary.offsets.revert();
       rig.footIK.offsets.revert();
+      rig.crouch.offsets.revert();
     }
   }
 
@@ -573,6 +585,13 @@ export class CharacterController {
       }
     }
 
+    const crouched = Boolean(input.crouch) && this.grounded && !this.sitting && !input.jump;
+    if (crouched && !this.wasCrouched && this.speedNow > 4.2) this.slideTimer = 0.8;
+    this.wasCrouched = crouched;
+    this.slideTimer = crouched ? Math.max(0, this.slideTimer - dt) : 0;
+    this.crouchAmount += ((crouched ? 1 : 0) - this.crouchAmount) * (1 - Math.exp(-12 * dt));
+    // A slide carries the run on and dies away; after it, or from a walk, the pace is slow.
+    if (crouched && targetSpeed > 0) targetSpeed = this.slideTimer > 0 ? 1.6 + 4.6 * (this.slideTimer / 0.8) : Math.min(targetSpeed, 1.6);
     this.prevSpeed = this.speedNow;
     this.speedNow = approachSpeed(this.speedNow, targetSpeed, dt, 16, 20);
 
@@ -717,6 +736,8 @@ export class CharacterController {
       rig.root.rotation.set(0, this.yaw, 0);
       rig.anim.update(dt);
       rig.footIK.update(dt, this.phys, rig.root, this.grounded, this.speedNow, this.charPhys?.colliderHandle);
+      rig.crouch.offsets.revert();
+      rig.crouch.apply(rig.root, this.crouchAmount);
       rig.secondary.update(dt, this.speedNow, this.vy, this.yawDelta);
       rig.facial.update(dt, this.position, this.yaw, gazeTarget);
     }

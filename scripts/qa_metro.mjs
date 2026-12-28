@@ -12,7 +12,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 // Full Chromium: Playwright's headless shell grows without limit while slow frames block the page.
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-swiftshader'] });
 // `phone` is a part of its own: the touch layout is chosen as the page loads.
-const context = await browser.newContext(part === 'phone' ? devices['iPhone 13'] : { viewport: { width: 1280, height: 720 } });
+const context = await browser.newContext(part === 'phone' ? devices['iPhone 13 landscape'] : { viewport: { width: 1280, height: 720 } });
 await context.addInitScript(() => localStorage.setItem('kairo_profile_v1', JSON.stringify({ version: 1, name: 'QA Scout', gender: 'male' })));
 const page = await context.newPage();
 const errors = [];
@@ -186,7 +186,7 @@ if (part === 'phone') {
   // A real touch at the middle of the button, so anything lying over it would take it instead.
   const desk = async (code) => { const b = await box(`#w-cab button[data-desk="${code}"]`); await page.touchscreen.tap((b.x + b.right) / 2, (b.y + b.bottom) / 2); await step(2); };
   const box = (sel) => page.evaluate((q) => { const e = document.querySelector(q); const r = e?.getBoundingClientRect(); return r && r.width ? { x: r.x, y: r.y, right: r.right, bottom: r.bottom } : null; }, sel);
-  const onScreen = (b) => b && b.x >= 0 && b.y >= 0 && b.right <= 390 && b.bottom <= page.viewportSize().height;
+  const onScreen = (b) => b && b.x >= 0 && b.y >= 0 && b.right <= page.viewportSize().width && b.bottom <= page.viewportSize().height;
   // A car on the ground right under the platform, 9 m below, is out of reach.
   await put(CENTRAL.x - 25, 9.1, CENTRAL.z);
   const got = await page.evaluate(([x, z]) => {
@@ -198,7 +198,7 @@ if (part === 'phone') {
   await until(open('m1-central'), 200);
   await put(CENTRAL.x + 25.8, 9.1, CENTRAL.z + 3.4);
   const [strip, purse] = [await box('#w-metro'), await box('#w-game-hud')];
-  await check('the metro strip stands clear of the purse', strip.y >= purse.bottom);
+  await check("the metro strip stands clear of the purse", !purse || strip.y >= purse.bottom);
   await step(30);
   await shot('phone-platform');
   if (!(await metro()).aboard) await interact();

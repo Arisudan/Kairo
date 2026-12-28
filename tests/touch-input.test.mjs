@@ -20,5 +20,5 @@ test('a diagonal is no faster than straight, and up is forward', () => {
 test('stored touch settings are kept within range, and damage falls back to the defaults', () => {
   for (const raw of [null, '', '{', 'null', '7']) assert.deepEqual(parseTouchPrefs(raw), DEFAULT_TOUCH_PREFS);
   assert.deepEqual(parseTouchPrefs(JSON.stringify({ size: 9, opacity: 0, look: 'fast', invertY: true })),
-    { size: 1.3, opacity: 0.4, look: 1, invertY: true });
+    { ...DEFAULT_TOUCH_PREFS, size: 1.3, opacity: 0.4, invertY: true });
 });
