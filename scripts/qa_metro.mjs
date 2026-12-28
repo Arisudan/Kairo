@@ -1,0 +1,197 @@
+// Plays metro line M1 in a real browser: in from the street, up, aboard, over the bridge, and at the controls.
+// Run `npm run build && npm run preview`, then: node scripts/qa_metro.mjs [url] [ride|drive|views|all] [screenshot dir]
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const url = process.argv[2] ?? 'http://127.0.0.1:4321/Kairo/';
+const part = process.argv[3] ?? 'all';
+const shots = process.argv[4];
+if (shots) mkdirSync(shots, { recursive: true });
+
+// Full Chromium: Playwright's headless shell grows without limit while slow frames block the page.
+const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-swiftshader'] });
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+await context.addInitScript(() => localStorage.setItem('kairo_profile_v1', JSON.stringify({ version: 1, name: 'QA Scout', gender: 'male' })));
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+const boot = async () => {
+  await page.locator('#entry-play').click();
+  await page.waitForFunction(() => window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready'), null, { timeout: 90000 });
+  for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure'; i++) {
+    await page.locator('#w-mode-adv').click({ force: true });
+    await page.waitForTimeout(300);
+  }
+};
+await page.goto(url);
+await boot();
+
+const step = (n, dt = 0.05) => page.evaluate(([count, each]) => { window.__KAIRO__.stepSimulation(count, each); }, [n, dt]);
+const at = () => page.evaluate(() => window.__KAIRO__.playerPos);
+const metro = () => page.evaluate(() => window.__KAIRO__.metro);
+const walk = async (x, z, seconds) => { await page.evaluate(([a, b]) => window.__KAIRO__.walkStraightTo(a, b), [x, z]); await step(Math.round(seconds / 0.05)); };
+const put = async (x, y, z) => { await page.evaluate((p) => window.__KAIRO__.teleportTo(...p), [x, y, z]); await step(2); };
+const prompt = () => page.evaluate(() => { const p = document.getElementById('w-prompt'); return p.classList.contains('on') ? p.textContent : ''; });
+const press = async (code) => { await page.evaluate((c) => { for (const kind of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(kind, { code: c, bubbles: true })); }, code); await step(1); };
+const shot = async (name) => { if (shots) { await step(1); await page.screenshot({ path: `${shots}/${name}.png` }); } };
+const results = [];
+const check = async (name, ok) => {
+  const [x, y, z] = await at();
+  results.push(Boolean(ok));
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}; "${await prompt()}")`);
+};
+/** Steps until `test` holds for the metro's state, for at most `seconds` of game time. */
+const until = async (test, seconds) => {
+  for (let t = 0; t < seconds; t += 1) {
+    const m = await metro();
+    if (test(m)) return m;
+    await step(20);
+  }
+  return null;
+};
+const CENTRAL = { x: 110, z: -94 }, ISLAND = { x: 420, z: 128 };
+const open = (station) => (m) => m.trains.find((t) => t.stop === station && t.phase === 'dwell' && t.doors === 1);
+
+if (part === 'ride' || part === 'all') {
+  // In from the street, through the gates and up the escalator.
+  await put(CENTRAL.x - 38, 0.16, CENTRAL.z);
+  await walk(CENTRAL.x - 19, CENTRAL.z, 7);
+  await walk(CENTRAL.x - 15, CENTRAL.z, 2);
+  await check('walks in from the street and through the gates', (await at())[0] > CENTRAL.x - 16);
+  await shot('hall');
+  await walk(CENTRAL.x - 10.5, CENTRAL.z + 0.32, 2.5);
+  await walk(CENTRAL.x + 9.3, CENTRAL.z + 0.32, 7);
+  await check('the escalator leads up to the platform', (await at())[1] > 9);
+  await press('KeyF');
+  await check('nothing below is reached from the platform', (await at())[1] > 9);
+  await shot('platform');
+  await until(open('m1-central'), 200);
+  const door = CENTRAL.x - 7.0;
+  await put(door, 9.1, CENTRAL.z + 3.4);
+  const near = await prompt();
+  await check('offers to board', /Board the metro to Contributor Island/.test(near));
+  await shot('boarding');
+  await press('KeyE');
+  await check('is aboard', (await metro()).aboard);
+  await step(10);
+  await shot('aboard');
+  // Walk about while it runs, then sit.
+  await until((m) => m.trains.some((t) => t.speed > 8 && t.stop === 'm1-island'), 60);
+  const before = (await metro()).at.u;
+  await page.keyboard.down('KeyD');
+  await step(12);
+  await page.keyboard.up('KeyD');
+  const after = (await metro()).at.u;
+  await check(`walks along the moving train (${before.toFixed(1)} to ${after.toFixed(1)})`, Math.abs(after - before) > 0.4);
+  for (let i = 0; i < 8 && !/Sit/.test(await prompt()); i++) { await page.keyboard.down('KeyD'); await step(5); await page.keyboard.up('KeyD'); }
+  await press('KeyE');
+  await check('sits down', (await metro()).seat !== null);
+  await until((m) => { const t = m.trains.find((o) => o.stop === 'm1-island' && o.phase === 'running'); return t && t.s > 200; }, 60);
+  await shot('riding');
+  await until(open('m1-island'), 90);
+  await check('comes to the island terminal', (await at())[0] > 380);
+  await press('KeyE');
+  for (let i = 0; i < 40 && (await metro()).aboard; i++) {
+    // Whichever way the view faces, walk for the nearest door and out of it.
+    const key = await page.evaluate(() => { const m = window.__KAIRO__.metro; return m.at; });
+    const doors = [-27.3, -22.1, -16.9, -11.7, -7.1, -2.4, 2.4, 7.1, 11.7, 16.9, 22.1, 27.3].map((d) => d);
+    const aim = doors.reduce((a, b) => (Math.abs(b - key.u) < Math.abs(a - key.u) ? b : a));
+    await page.evaluate((side) => window.__KAIRO__.metroWalk(side.u, side.v), Math.abs(aim - key.u) > 0.35 ? { u: Math.sign(aim - key.u), v: 0 } : { u: 0, v: -1 });
+    await step(6);
+  }
+  await page.evaluate(() => window.__KAIRO__.metroWalk(0, 0));
+  await check('walks off onto the island platform', !(await metro()).aboard && (await at())[1] > 9);
+  // Down in the lift and out into the island.
+  await put(ISLAND.x + 18.3, 9.1, ISLAND.z);
+  await check('offers the lift', /Lift down/i.test(await prompt()) || /Call the lift/i.test(await prompt()));
+  await press('KeyE');
+  await step(170);
+  if ((await at())[1] > 5) { await press('KeyE'); await step(170); }
+  await check('the lift reaches the hall', (await at())[1] < 1);
+  await put(ISLAND.x - 23, 0.16, ISLAND.z - 5);
+  await walk(ISLAND.x - 23, ISLAND.z - 28, 9);
+  await check('walks out to the island on foot', (await at())[2] < 108);
+  const people = (await metro()).people;
+  await check(`passengers are using the line (${people.filter((p) => p.phase !== 'away').length} about)`, people.filter((p) => p.phase !== 'away').length > 8);
+}
+
+if (part === 'drive' || part === 'all') {
+  await until(open('m1-central'), 200);
+  await put(CENTRAL.x + 23.4, 9.1, CENTRAL.z + 3.4);
+  for (let i = 0; i < 12 && !(await metro()).aboard; i++) { await press('KeyE'); await step(4); }
+  for (let i = 0; i < 40 && !/driver/i.test(await prompt()); i++) { await page.evaluate(() => window.__KAIRO__.metroWalk(1, window.__KAIRO__.metro.at.v < -0.2 ? 1 : 0)); await step(4); }
+  await page.evaluate(() => window.__KAIRO__.metroWalk(0, 0));
+  await check("offers the driver's seat", /driver/i.test(await prompt()));
+  await press('KeyE');
+  await check('is driving', (await metro()).driving);
+  await step(20);
+  await shot('cab');
+  await press('KeyR');
+  await step(100);
+  await check('the pantograph folds', (await metro()).trains.some((t) => t.pantograph === 0));
+  await press('KeyF');
+  await step(50);
+  await press('KeyW');
+  await check('no traction without it', (await page.evaluate(() => window.__KAIRO__.cab.notch)) <= 0);
+  await press('KeyR');
+  await step(100);
+  let top = 0, tried = false;
+  let bridge = false;
+  for (let i = 0; i < 900; i++) {
+    const cab = await page.evaluate(() => window.__KAIRO__.cab);
+    if (!cab) break;
+    top = Math.max(top, cab.speed);
+    if (!tried && cab.speed > 5) {
+      tried = true;
+      await press('KeyE');
+      await check('cannot leave the cab on the move', (await metro()).driving);
+    }
+    if (!bridge && cab.distance < 260) {
+      bridge = true;
+      await shot('driving');
+      await press('KeyC');
+      await step(6);
+      await shot('driving-outside');
+      await press('KeyC');
+    }
+    if (cab.distance < 2.5 && cab.speed === 0) break;
+    const want = Math.min(cab.limit - 0.5, Math.sqrt(2 * 0.7 * Math.max(0, cab.distance - 0.5)));
+    const notch = cab.speed < want - 0.5 ? 4 : cab.speed > want ? -3 : 0;
+    const codes = Array.from({ length: Math.abs(notch - cab.notch) }, () => (notch > cab.notch ? 'KeyW' : 'KeyS'));
+    await page.evaluate((list) => { for (const code of [...list, 'KeyQ']) dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); window.__KAIRO__.stepSimulation(6, 0.05); }, codes);
+  }
+  await press('KeyF');
+  await step(60);
+  await check(`drove to the island, reaching ${(top * 3.6).toFixed(0)} km/h`, (await metro()).trains.some((t) => t.stop === 'm1-island' && t.doors === 1) && (await at())[0] > 380);
+  await press('KeyE');
+  await check('leaves the seat there', !(await metro()).driving && (await metro()).aboard);
+  await step(40);
+  // Saved on the train: the game opens again outside the station.
+  await page.reload();
+  await boot();
+  await step(20);
+  await check('a game closed on the train opens at the station', (await at())[0] > 370 && (await at())[1] < 1 && !(await metro()).aboard);
+}
+
+if (part === 'views' && shots) {
+  const look = async (name, hour, weather, from, to, fov) => {
+    await page.evaluate(([h, w, a, b, f]) => { window.__KAIRO__.setClock(h); window.__KAIRO__.setWeather(w); window.__KAIRO__.lookFrom(a, b, f); }, [hour, weather, from, to, fov]);
+    await step(30, 0.2);
+    await page.screenshot({ path: `${shots}/${name}.png` });
+  };
+  await put(150, 0.16, -80);
+  await until((m) => m.trains.some((t) => t.stop === 'm1-island' && t.phase === 'running' && t.s > 70), 120);
+  await look('dusk-rain', 18.9, 'rain', [214, 11.6, -70], [150, 11.5, -95], 48);
+  await look('day-station', 13, 'sunny', [58, 15, -58], [112, 8, -94], 55);
+  await look('bridge', 17.6, 'cloudy', [205, 26, 95], [268, 10, 10], 58);
+  await look('island-terminal', 10, 'sunny', [375, 22, 172], [420, 9, 126], 55);
+  await look('ring', 13, 'sunny', [40, 20, -50], [60, 13, -78], 55);
+}
+
+const info = await page.evaluate(() => ({ calls: window.__KAIRO__.drawCalls, triangles: window.__KAIRO__.triangles }));
+console.log(JSON.stringify(info), errors.length ? `console errors: ${errors.slice(0, 4).join(' | ')}` : 'no console errors');
+await browser.close();
+console.log(`${results.filter(Boolean).length} of ${results.length} checks passed`);
+assert.ok(results.every(Boolean) && !errors.length);

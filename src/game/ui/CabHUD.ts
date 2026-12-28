@@ -39,8 +39,10 @@ export class CabHUD {
     const ahead = signal === null ? 'clear' : `${Math.round(signal)} m`;
     const stop = `${drive.target.name} · ${Math.round(drive.distance)} m · time ${clock(drive.due - drive.elapsed)} · doors ${drive.doorsOpen ? 'OPEN' : 'shut'}`;
     const warning = drive.warning !== null;
+    const electric = Boolean(drive.train.plan?.electric);
+    const supply = !electric ? '' : `Line M1 · ${drive.powered ? 'power on' : drive.train.raise ? 'NO POWER' : 'NO POWER, pantograph down'} · pantograph ${drive.train.pantograph === 1 ? 'up' : drive.train.pantograph === 0 ? 'down' : 'moving'} · headlights ${drive.lights ? 'on' : 'off'}`;
     // Rebuild only when something on the desk changes.
-    const state = JSON.stringify([speed, limit, handle, drive.aspect, ahead, stop, warning]);
+    const state = JSON.stringify([speed, limit, handle, drive.aspect, ahead, stop, warning, supply]);
     if (state === this.shown) return;
     this.shown = state;
     this.root.replaceChildren(
@@ -49,8 +51,11 @@ export class CabHUD {
         el('span', 'align-self:center', handle),
         el('span', 'align-self:center', el('b', `color:${drive.aspect === 'red' ? '#ff5a4a' : '#5fe07a'}`, '●'), ` ${ahead}`)),
       el('div', '', stop),
+      ...(supply ? [el('div', `color:${drive.powered ? '#9fd8ff' : '#ffc53d'}`, supply)] : []),
       ...(warning ? [el('div', 'color:#ffc53d;font-size:16px', '⚠ PRESS Q')] : []),
-      el('div', 'opacity:.7;font-weight:500', 'W power · S brake · Space emergency · T doors · Q acknowledge · C view · G leave at a station'),
+      el('div', 'opacity:.7;font-weight:500', electric
+        ? 'W power · S brake · Space emergency · F doors · R pantograph · H headlights · N horn · Q acknowledge · C view · E leave the seat'
+        : 'W power · S brake · Space emergency · T doors · Q acknowledge · C view · G leave at a station'),
     );
   }
 }

@@ -6,6 +6,7 @@ import { COASTLINE, type ShorePlan, type ShoreSide } from '../../data/worldPlan.
  */
 import { ISLAND_APRON, ISLAND_STRIP } from '../../data/airportPlan.ts';
 import { CARGO_LAND, CARGO_ROAD } from '../../data/portPlan.ts';
+import { ISLAND_TERMINAL_LAND } from '../../data/metroPlan.ts';
 import { HALTS } from '../../data/railPlan.ts';
 import { HALL_LAND } from '../../data/undergroundPlan.ts';
 
@@ -54,7 +55,7 @@ export const HALT_LAND: Land[] = HALTS.map((h) => h.platform);
 export const MAINLAND: Land[] = [
   CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, AIRPORT_LINK, CARGO_LAND, ...CARGO_ROAD, HALL_LAND, PORT_LAND, WEST_PARK_LAND, ...HARBOUR_PIERS,
 ];
-export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY, ISLAND_STRIP, ISLAND_APRON];
+export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY, ISLAND_STRIP, ISLAND_APRON, ISLAND_TERMINAL_LAND];
 /**
  * The road bridge from the port to Contributor Island: out east, south, then in to the west
  * shore. It is walked and driven on like land but takes no part in the coastline.

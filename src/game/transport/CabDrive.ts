@@ -48,6 +48,8 @@ export class CabDrive {
   /** Set out and not yet arrived. */
   private underWay = false;
   private fouled?: RailInput['fouled'];
+  /** Headlights: on, unless the driver puts them out. */
+  lights = true;
   private readonly messages: string[] = [];
   private result: Leg | null = null;
 
@@ -57,7 +59,7 @@ export class CabDrive {
     train.doors = 1;
     train.speed = 0;
     this.face();
-    this.say(`You have the ${train.plan.name}. T shuts the doors, W gives power, S brakes.`);
+    this.say(`You have the ${train.plan.name}. ${train.plan.electric ? 'F' : 'T'} shuts the doors, W gives power, S brakes.`);
   }
 
   get doorsOpen() {
@@ -74,7 +76,13 @@ export class CabDrive {
   get distance() {
     const { train } = this;
     if (this.underWay) return this.sim.gap(train, train.s, this.target.s);
-    return Math.abs(this.target.s - train.s);
+    const { line } = train.plan;
+    return line.closed ? (this.target.s - train.s + line.total) % line.total : Math.abs(this.target.s - train.s);
+  }
+
+  /** Whether the motors have power from the wire. */
+  get powered() {
+    return this.sim.traction(this.train);
   }
 
   get limit() {
@@ -104,8 +112,20 @@ export class CabDrive {
     this.notch = Math.min(NOTCHES, Math.max(-NOTCHES, this.notch + step));
     if (this.notch > 0 && this.doorsOpen) {
       this.notch = 0;
-      this.say('Shut the doors first (T).');
+      this.say(`Shut the doors first (${this.train.plan.electric ? 'F' : 'T'}).`);
+    } else if (this.notch > 0 && !this.powered) {
+      this.notch = 0;
+      this.say(this.sim.live ? 'No traction power: raise the pantograph (R).' : 'No traction power: the overhead line is dead.');
     }
+  }
+
+  /** Raises or folds the pantograph, which is only done standing still. */
+  graph() {
+    const { train } = this;
+    if (!train.plan.electric) return;
+    if (train.speed > 0) return this.say('Not while moving.');
+    train.raise = !train.raise;
+    this.say(train.raise ? 'Raising the pantograph.' : 'Pantograph down: no traction power.');
   }
 
   brakeHard() {
@@ -187,6 +207,12 @@ export class CabDrive {
     const { train } = this;
     if (train.phase === 'opening') {
       train.doors = Math.min(1, train.timer / DOOR_TIME);
+      if (train.plan.termini) {
+        // The last of the way to the mark, so that the train's doors meet the platform's.
+        const left = this.sim.gap(train, train.s, train.plan.stops[train.stop]!.s);
+        train.s += Math.max(0, left) * Math.min(1, dt * 3);
+        if (train.doors === 1) train.s = train.plan.stops[train.stop]!.s;
+      }
       if (train.doors === 1) this.sim.to(train, 'dwell');
     } else if (train.phase === 'closing') {
       train.doors = Math.max(0, 1 - train.timer / DOOR_TIME);
@@ -245,7 +271,7 @@ export class CabDrive {
       this.fault('Overspeed.');
     }
 
-    const push = this.notch > 0 ? (this.notch / NOTCHES) * POWER : (this.notch / NOTCHES) * BRAKING;
+    const push = this.notch > 0 ? (this.powered ? (this.notch / NOTCHES) * POWER : 0) : (this.notch / NOTCHES) * BRAKING;
     train.speed = Math.max(0, train.speed + (this.emergency ? -EMERGENCY : push - (train.speed > 0 ? DRAG : 0)) * dt);
     const step = train.speed * dt;
     // The signal itself: go past one and the brakes come on, and the train stops at it.
@@ -262,7 +288,7 @@ export class CabDrive {
         this.say(`Next stop: ${this.target.name}.`);
       }
     } else {
-      const room = this.distance + BUFFERS;
+      const room = this.distance + (train.plan.termini ? 0 : BUFFERS);
       train.s += Math.min(step, Math.max(0, room)) * train.dir;
       if (step > room) {
         if (train.speed > 1) this.fault('Hit the buffers.');
