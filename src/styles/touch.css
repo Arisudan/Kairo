@@ -1,0 +1,76 @@
+/* Touch screens: the world first, with only what the current activity needs on top of it. */
+#w-touch-menu, #w-objective, #w-speed, #w-touch-drawer, #w-rotate { display: none; }
+
+#w-touch .joy { width: calc(116px * var(--touch-size, 1)); height: calc(116px * var(--touch-size, 1)); flex: none; }
+#w-touch .btns { grid-template-columns: repeat(2, calc(60px * var(--touch-size, 1))); }
+#w-touch button { height: calc(54px * var(--touch-size, 1)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#w-touch .joy, #w-touch .btns { opacity: var(--touch-opacity, 1); }
+#w-touch .drive-only { display: none; }
+#w-touch.driving .drive-only { display: block; }
+#w-touch.driving .walk-only, #w-touch.aboard .walk-only { display: none; }
+#w-touch.driving button[data-action='gas'] { grid-column: 2; grid-row: 1 / span 2; height: auto; }
+
+html.touch-hud .r-corner.l { display: contents; }
+html.touch-hud #w-map-open { position: absolute; z-index: 5; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
+html.touch-hud .r-name { display: none; }
+/* The way out of the 3D world stays on screen on a phone (issue #40). */
+html.touch-hud #w-plain { position: absolute; z-index: 5; min-width: 56px; top: max(10px, env(safe-area-inset-top)); right: calc(max(10px, env(safe-area-inset-right)) + 66px); }
+html.touch-hud.adventure-on .r-corner.r { display: none; }
+html.touch-hud:not(.adventure-on) .r-corner.r { right: max(10px, env(safe-area-inset-right)); }
+html.touch-hud #w-touch { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+
+html.touch-hud #w-touch-menu {
+  display: block; position: absolute; z-index: 9; height: 44px; padding: 0 14px;
+  top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+}
+html.touch-hud #w-objective:not([hidden]) {
+  display: block; position: absolute; z-index: 4; left: 50%; transform: translateX(-50%);
+  top: max(10px, env(safe-area-inset-top)); max-width: calc(100% - 340px); min-height: 40px; padding: 0 16px;
+  font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html.touch-hud #w-objective.collapsed { font-size: 0 !important; width: 44px; padding: 0; }
+html.touch-hud #w-objective.collapsed::after { content: '◎'; font-size: 20px; }
+/* The first card, an open card and driving each have the screen to themselves. */
+html.touch-hud #w-title:not(.gone) ~ #w-objective, html.touch-hud #w-card.on ~ #w-objective { display: none; }
+
+html.touch-hud.touch-driving #w-speed {
+  display: block; position: absolute; z-index: 4; left: 50%; transform: translateX(-50%);
+  bottom: max(14px, env(safe-area-inset-bottom)); padding: 8px 16px; border-radius: 14px;
+  background: rgba(20, 26, 36, .82); color: #fff6e3; font: 700 18px var(--font-mono); pointer-events: none;
+}
+
+html.touch-hud #w-touch-drawer:not([hidden]) {
+  display: flex; flex-direction: column; gap: 10px; position: absolute; z-index: 9;
+  top: max(62px, calc(env(safe-area-inset-top) + 52px)); left: max(10px, env(safe-area-inset-left));
+  width: min(320px, calc(100% - 20px)); max-height: calc(100% - 72px); overflow-y: auto; touch-action: pan-y; padding: 12px;
+}
+#w-touch-drawer header { display: flex; justify-content: space-between; align-items: center; }
+#w-touch-drawer header b { letter-spacing: .14em; }
+#w-touch-close { width: 40px; height: 40px; font-size: 20px; }
+#w-touch-slot { display: flex; flex-direction: column; gap: 10px; }
+html.touch-hud #w-touch-slot > * {
+  position: static !important; transform: none !important; max-width: none !important; width: auto !important;
+  display: flex; flex-wrap: wrap; gap: 6px; box-shadow: none; background: #f1eadd;
+}
+html.touch-hud #w-touch-slot button { min-height: 40px; }
+#w-touch-settings summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; }
+#w-touch-settings label { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; }
+#w-touch-settings input[type='range'] { width: 160px; }
+#w-touch-settings input[type='checkbox'] { width: 22px; height: 22px; }
+#w-touch-reset { min-height: 40px; padding: 0 14px; border-radius: 12px; background: #2a2521 !important; color: #fff6e3 !important; }
+
+html.touch-hud #w-card.on ~ #w-touch-drawer { display: none; }
+html.touch-hud #w-work-menu { z-index: 10; top: 10px; max-height: calc(100% - 20px); touch-action: pan-y; }
+html.touch-hud #w-ops-panel { top: 62px; bottom: auto !important; max-height: calc(100% - 72px) !important; touch-action: pan-y; }
+
+@media (orientation: portrait) {
+  html.touch-hud #w-rotate {
+    display: block; position: absolute; z-index: 7; left: 50%; transform: translateX(-50%); top: 62px;
+    width: max-content; max-width: calc(100% - 20px); padding: 9px 14px; font-size: 12.5px;
+  }
+  html.touch-hud #w-objective:not([hidden]) { top: 112px; max-width: calc(100% - 40px); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  html.touch-hud #w-prompt { bottom: max(14px, env(safe-area-inset-bottom)) !important; max-width: calc(100% - 320px); }
+  html.touch-hud.touch-driving #w-prompt { display: none; }
+}

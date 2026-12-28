@@ -40,6 +40,11 @@ async function enterGame(page) {
     `Exactly one of stand-in or authored avatar should represent the player: ${JSON.stringify(player)}`);
 }
 
+// On a touch screen the modes and the World, Build and Community buttons are in the menu drawer.
+async function openTouchMenu(page) {
+  if (await page.locator('#w-touch-drawer').isHidden()) await page.click('#w-touch-menu');
+}
+
 // Tab stays inside the dialog, and closing gives focus back to whatever opened it.
 async function checkMapFocus(page, label) {
   await page.locator('#w-map-open').press('Enter');
@@ -1164,6 +1169,7 @@ try {
   // In-world mobile evidence: a settled scene, on screen, movable by touch joystick.
   await mPage.waitForFunction(() => window.__KAIRO__.authoredAvatarReady, null, { timeout: 120000 });
   await mPage.locator('#entry-screen').waitFor({ state: 'hidden' });
+  await openTouchMenu(mPage);
   await mPage.click('#w-mode-adv');
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const canvas = await mPage.locator('#world-canvas').boundingBox();
@@ -1228,6 +1234,7 @@ try {
   assert(ragdollRequests.length > 0, 'Ragdoll chunk should load on demand after the request');
   results.checks.ragdollOnDemand = { initialRequests: ragdollBeforeRequest ? 1 : 0, requestsAfterInput: ragdollRequests.length };
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  await openTouchMenu(mPage);
   await mPage.click('#w-nav-community');
 
   // The way out of the 3D world stays visible, uncovered and finger-sized on phones, both ways up (issue #40).
@@ -1236,6 +1243,7 @@ try {
   for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
     await mPage.setViewportSize({ width, height });
     for (const mode of ['town', 'adv']) {
+      await openTouchMenu(mPage);
       await mPage.click(`#w-mode-${mode}`);
       await mPage.waitForTimeout(400);
       const exit = await mPage.evaluate(() => {
@@ -1273,6 +1281,7 @@ try {
         await pPage.click('#mode-toggle');
         await pPage.click('#entry-play');
       }
+      await openTouchMenu(pPage);
       await pPage.click(`#w-mode-${mode}`);
       await pPage.tap('#w-plain');
       await pPage.waitForTimeout(300);
@@ -1319,6 +1328,7 @@ try {
     }
     return seen.filter(Boolean);
   };
+  await openTouchMenu(pPage);
   await pPage.click('#w-work');
   await pPage.click('#w-about');
   await pPage.waitForFunction(() => document.activeElement?.matches('#w-card .c-close'));
@@ -1334,6 +1344,7 @@ try {
   assert(leaked.length === 0, `Phone: Tab reached the page behind the welcome screen: ${leaked}`);
   await pPage.click('#entry-play');
   await pPage.emulateMedia({ forcedColors: 'active' });
+  await openTouchMenu(pPage);
   await pPage.focus('#w-work');
   await pPage.keyboard.press('Shift+Tab');
   await pPage.keyboard.press('Tab');
