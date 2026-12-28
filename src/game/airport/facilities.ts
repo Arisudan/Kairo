@@ -19,7 +19,11 @@ function kerb(s: Surfaces, parts: Parts) {
   const y = UPPER.y;
   const { minX, maxX, minZ, maxZ, footway } = KERB_DECK;
   parts.box(look.pale, minX, maxX, y - 0.5, y - 0.02, minZ, maxZ);
-  parts.flat(look.stone, minX, maxX, minZ, footway, y);
+  // Concrete paving, with a darker band across every ten metres and a warning strip along the kerb.
+  // Large level areas are never plain paint: in full sun it washes out to white.
+  parts.flat(look.slab, minX, maxX, minZ, footway, y);
+  for (let x = minX + 5; x < maxX; x += 10) parts.flat(look.inlay, x - 0.15, x + 0.15, minZ, footway - 0.7, y + 0.002);
+  parts.flat(look.yellow, minX, maxX, footway - 0.7, footway - 0.4, y + 0.002);
   parts.flat(look.dark, minX, maxX, footway, maxZ, y - 0.01);
   for (let x = minX + 2; x < maxX - 2; x += 5) parts.flat(look.white, x, x + 2.4, (footway + maxZ) / 2 - 0.08, (footway + maxZ) / 2 + 0.08, y);
   // Parapet over the road, and the rail between walkers and cabs.
@@ -48,8 +52,11 @@ function kerb(s: Surfaces, parts: Parts) {
 function landings(s: Surfaces, parts: Parts) {
   const y = UPPER.y;
   const [east, west] = ESCALATORS as [(typeof ESCALATORS)[number], (typeof ESCALATORS)[number]];
-  parts.box(s.look.stone, east.x1, east.x1 + 1.5, y - 0.3, y + 0.012, east.z0, mezzanineEdge(east.x1) + 1.3);
-  parts.box(s.look.stone, west.x1, west.x1 + 1.5, y - 0.3, y + 0.012, galleryEdge(west.x1) - 1.3, west.z1);
+  for (const [{ x1: x, z0, z1 }, lo, hi] of [[east, east.z0, mezzanineEdge(east.x1) + 1.3], [west, galleryEdge(west.x1) - 1.3, west.z1]] as const) {
+    parts.box(s.look.stone, x, x + 1.5, y - 0.3, y - 0.01, lo, hi);
+    // The same stone as the floors they lead to, laid round the steel plate at the top of each lane.
+    for (const [a, b] of [[lo, z0 + 0.15], [z0 + 1.25, z1 - 1.25], [z1 - 0.15, hi]] as const) parts.flat(s.look.floor, x, x + 1.5, a, b, y + 0.012);
+  }
 }
 
 /** A parked car seen from above and the side: body, glazed cabin, four wheels. */
@@ -118,7 +125,7 @@ function lightPlane(s: Surfaces, parts: Parts, x: number, z: number, color: numb
 function club(s: Surfaces, parts: Parts) {
   const { look } = s;
   const { minX, maxX, minZ, maxZ } = GA.hangar;
-  parts.flat(look.pale, minX - 12, maxX + 4, -660, minZ, GROUND);
+  parts.flat(look.slab, minX - 12, maxX + 4, -660, minZ, GROUND);
   parts.box(look.white, minX, minX + 0.4, GROUND, 6, minZ, maxZ);
   parts.box(look.white, maxX - 0.4, maxX, GROUND, 6, minZ, maxZ);
   parts.box(look.white, minX, maxX, GROUND, 6, maxZ - 0.4, maxZ);
@@ -131,7 +138,7 @@ function club(s: Surfaces, parts: Parts) {
 function freight(s: Surfaces, parts: Parts) {
   const { look } = s;
   const { minX, maxX, minZ, maxZ } = FREIGHT_TERMINAL.shed;
-  parts.flat(look.pale, minX - 14, maxX + 14, -684, minZ, GROUND);
+  parts.flat(look.slab, minX - 14, maxX + 14, -684, minZ, GROUND);
   parts.box(look.pale, minX, maxX, GROUND, 9, minZ, maxZ);
   parts.box(look.steel, minX - 0.4, maxX + 0.4, 9, 9.5, minZ - 1.8, maxZ + 0.4);
   // Roller doors along the airside face, over a loading dock.

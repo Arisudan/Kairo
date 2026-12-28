@@ -35,6 +35,11 @@ const walk = async (x, z, seconds) => { await page.evaluate(([a, b]) => window._
 const prompt = () => page.evaluate(() => { const p = document.getElementById('w-prompt'); return p.classList.contains('on') ? p.textContent : ''; });
 const press = async () => { await page.keyboard.press('KeyE'); await step(2); };
 const shot = async (name) => { if (shots) { await step(2); await page.screenshot({ path: `${shots}/${name}.png` }); } };
+/** Turns the game's own camera to look along `heading` (0 is south), `tilt` pixels off its steepest angle. */
+const look = async (heading, tilt) => {
+  await page.evaluate(([h, t]) => { window.__KAIRO__.faceCamera(h, 2000); window.__KAIRO__.faceCamera(h, t); }, [heading, tilt - 195]);
+  await step(8);
+};
 const results = [];
 const check = async (name, ok) => {
   const [x, y, z] = await at();
@@ -49,6 +54,8 @@ await check('escalator carries the walker upstairs', (await at())[1] > 5);
 await walk(77, -619.5, 4);
 await check('walks on the mezzanine', (await at())[1] > 5 && (await at())[2] > -621);
 await shot('mezzanine');
+await look(-Math.PI / 2, -40);
+await shot('mezzanine-along');
 // Along it to the footbridge and out to the departures deck.
 await walk(30, -619, 20);
 await walk(30, -594, 10);
@@ -56,6 +63,8 @@ await check('crosses the footbridge to the departures deck', (await at())[1] > 5
 await walk(5, -594.5, 10);
 await check('walks along the deck', (await at())[1] > 5 && (await at())[0] < 8);
 await shot('departures-deck');
+await look(Math.PI / 2, -40);
+await shot('departures-deck-along');
 
 // The lift, up and down.
 await go(60.7, -628);
@@ -107,10 +116,15 @@ await check('people mover reaches the other station', (await at())[0] > 190 && (
 // Views for a person to judge.
 await go(40, -640);
 await shot('hall');
-await go(378, -668);
+await go(376, -664);
+await look(0, -80);
 await shot('flying-club');
 await go(584, -690);
+await look(0, -80);
 await shot('cargo');
+await go(536, -676);
+await look(0.95, -80);
+await shot('cargo-dock');
 await go(-40, -700);
 await step(200);
 await shot('gates');

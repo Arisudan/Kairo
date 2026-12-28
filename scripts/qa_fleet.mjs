@@ -10,7 +10,8 @@ import { chromium } from 'playwright';
 
 const [url = 'http://127.0.0.1:4321/Kairo/', only = '', folder = ''] = process.argv.slice(2);
 if (folder) mkdirSync(folder, { recursive: true });
-const browser = await chromium.launch({ headless: !process.env.HEADED });
+// Full Chromium rather than the headless shell, which runs out of memory on slow frames; see `qa_airport_facilities.mjs`.
+const browser = await chromium.launch({ channel: 'chromium', headless: !process.env.HEADED });
 const context = await browser.newContext({ viewport: { width: 1440, height: 810 } });
 await context.addInitScript(() => {
   localStorage.setItem('kairo_profile_v1', JSON.stringify({ version: 1, name: 'QA Scout', gender: 'male' }));
