@@ -6,7 +6,7 @@ The airport stands on its own ground north of the city, a causeway road away fro
 ## Built
 1. Three flights sharing one field under first-come ground control; timetable board.
 2. Passengers on the apron, weather delays, ramp duty job, freight, crews and security.
-
+3. The rest of the owner's specification, as far as the table at the end says.
 4. The Concept 5 redesign, below.
 5. The boardable fleet, below.
 
@@ -87,14 +87,40 @@ Not simulated: fuel, flaps, engine failures, wind. There are no weapons.
 Checks: `tests/fleet.test.mjs` and `node scripts/qa_fleet.mjs <url>` (boards everything, flies a helicopter, an airliner
 and a jet with key presses, takes the passenger trips). Pictures: `docs/images/airport-fleet/`.
 
-## Still to do, from the owner's full specification
-In rough order:
-1. Security states: screened passenger, authorised crew (uniform, licence), graduated breach.
-2. Terminal: self-service kiosks, shops that sell, working escalators and lift, walkable upper floors.
-3. Marshallers at every gate.
-4. Taxiway edge lights and working approach-slope lights.
-5. Landside: two-level kerbside, taxis and shuttles, multi-storey car park, people mover.
-6. General aviation ramp, cargo bays.
-7. ATC radio for pilots.
+## The owner's full specification: where it stands
+
+### Implemented
+| Item | What there is |
+| --- | --- |
+| Walkable upper floors | Gallery and mezzanine, and a footbridge to a departures deck |
+| Escalators and lift | Two moving pairs; a lift that is called and ridden with E |
+| Shops that sell | Both floors, for town coins; purchases are saved. What is bought has no further use |
+| Taxiway edge and approach-slope lights | Blue edge lights; four red and white lamps beside each runway end |
+| Taxis, shuttles, people mover | A cab into town, a free shuttle to the car park, a two-station people mover |
+
+### Partial
+| Item | Done | Not done |
+| --- | --- | --- |
+| Marshallers at every gate | Gates A to C | Gates D to F and remote stands G and H |
+| Two-level kerbside | A walkable footway on the upper deck | The traffic on it is decoration; no one is dropped off or picked up there |
+| Multi-storey car park | Two decks; parked cars are solid on the ground floor | The upper deck is scenery and cannot be reached |
+| General aviation ramp | Flying club hangar and three light aircraft | The aircraft cannot be boarded |
+| Cargo bays | Warehouse, containers, a moving forklift | The bay doors do not open and no freight is worked there |
+| ATC radio for pilots | Tower calls as aircraft change state, with an off switch | One way only, and heard only within the airport's area |
+
+### Not implemented
+- Security states: screened passenger, authorised crew (uniform, licence), graduated breach.
+- Self-service kiosks.
 
 Not planned without the owner saying so: firearms (the game has none).
+
+| File | What it does |
+| --- | --- |
+| `airport/decks.ts`, `carriage.ts` | Walking above the ground; the lift and people mover |
+| `airport/facilities.ts` | Departures deck, parked cars, guideway, flying club, cargo |
+| `transport/AirportLife.ts` | Moving steps and cars, marshallers, lights |
+| `transport/AtcRadio.ts`, `economy/Shops.ts` | Tower calls; buying |
+
+Checks: `tests/airport-facilities.test.mjs` and `node scripts/qa_airport_facilities.mjs <url>` (upper floors, lift,
+a purchase, cab, shuttle, people mover, reload upstairs; it does not check marshallers, lights or radio, which only
+have unit tests). Pictures: `docs/images/airport-facilities/`.
