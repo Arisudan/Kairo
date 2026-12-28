@@ -99,6 +99,8 @@ export type FleetHost = {
   fade(then: () => void): void;
   /** A way on foot round what is in between, ending at `to`. */
   route(from: Place, to: { x: number; z: number }): Place[];
+  /** True when someone set down here could walk away: not on the wooded headland, for one. */
+  footing(at: { x: number; z: number }): boolean;
   /** Puts the player on their feet. */
   alight(at: Place, yaw: number): void;
 };
@@ -303,8 +305,11 @@ export class Fleet {
     this.person = { ...from };
     if (inside) {
       // Down the bridge, which has no floor to walk on from here: the picture goes dark for a moment.
-      this.walk = { path: [], pace: 0, then: () => {} };
+      const walk: Walk = { path: [], pace: 0, then: () => {} };
+      this.walk = walk;
       this.host.fade(() => {
+        // Gone somewhere else while it was dark.
+        if (this.walk !== walk) return;
         this.walk = null;
         sit();
       });
@@ -324,6 +329,11 @@ export class Fleet {
     this.role = 'seated';
     const foot = this.footIn(c);
     const beyond = onCraft(c.pose, { x: footOf(c.spec).x + 0.9, z: c.spec.door.z });
+    if (!this.host.footing(beyond)) {
+      this.host.say('There is no way on foot from here. The crew are taking you back.');
+      this.bringBack(c);
+      return;
+    }
     this.person = c.at(c.spec.door);
     this.walk = {
       path: [this.person, foot, { ...beyond, y: c.pose.y }], pace: 2.2,
@@ -332,6 +342,18 @@ export class Fleet {
         this.host.alight({ ...beyond, y: c.pose.y }, this.yaw);
       },
     };
+  }
+
+  /** In the dark, puts craft and player back at its stand. */
+  private bringBack(c: Craft) {
+    this.lost = true;
+    this.host.fade(() => {
+      this.lost = false;
+      if (this.craft !== c) return;
+      this.quit();
+      this.host.alight(this.footIn(c), 0);
+      this.host.say(`The ${c.spec.name} has been brought back to ${c.spec.stand}.`);
+    });
   }
 
   private depart(c: Craft) {
@@ -490,20 +512,8 @@ export class Fleet {
       if (this.bumped <= 0) say('Something is in the way.');
       this.bumped = 3;
     } else if ((h === 'accident' || h === 'ditched') && !this.lost) {
-      this.lost = true;
       say(h === 'ditched' ? 'Down in the water. The rescue boat has you.' : 'That is as far as it goes. Nobody is hurt.');
-      this.host.fade(() => {
-        this.lost = false;
-        this.runway.release(c);
-        c.send(c.spec.home);
-        c.steps = 1;
-        this.craft = null;
-        this.walk = null;
-        this.role = 'seated';
-        const foot = this.footIn(c);
-        this.host.alight(foot, 0);
-        say(`The ${c.spec.name} has been brought back to ${c.spec.stand}.`);
-      });
+      this.bringBack(c);
     }
   }
 
@@ -552,7 +562,10 @@ export class Fleet {
   /** Where a game saved now should put the player: beside the craft at rest, or at its stand. */
   get safeSpot(): Place | null {
     if (!this.craft) return null;
-    if (!this.craft.moving && !this.craft.travel) return this.footIn(this.craft);
+    if (!this.craft.moving && !this.craft.travel) {
+      const foot = this.footIn(this.craft);
+      if (this.host.footing(foot)) return foot;
+    }
     const { home } = this.craft.spec;
     const foot = onCraft(home, footOf(this.craft.spec));
     return { ...foot, y: GROUND };

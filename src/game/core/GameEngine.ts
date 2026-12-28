@@ -263,6 +263,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       });
       return nav.findPath(new Vector3(from.x, from.y, from.z), new Vector3(to.x, 0.16, to.z), body).map((p) => ({ x: p.x, y: from.y, z: p.z }));
     },
+    footing: (at) => !nav.isPointBlocked(...nav.snapToWalkable(at.x, at.z)),
     alight: (at, yaw) => {
       const [x, z] = nav.snapToWalkable(at.x, at.z);
       charCtrl.alight(new Vector3(x, at.y, z));

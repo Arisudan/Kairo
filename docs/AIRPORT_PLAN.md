@@ -80,7 +80,8 @@ the helicopters fly to Contributor Island and back. They share the runway with t
 | `camera/CraftCamera.ts`, `ui/VehiclePanel.ts` | Views; card and pilot's strip |
 | `blender/scripts/build_fleet.py` | Builds the thirteen models |
 
-A crash hurts nobody: the picture fades and the craft is back on its stand. A craft left about for 45 s is towed home.
+A crash hurts nobody: the picture fades and the craft is back on its stand. The same
+happens to anyone who gets out where nobody can walk, such as the headland. A craft left about for 45 s is towed home.
 Not simulated: fuel, flaps, engine failures, wind. There are no weapons.
 
 Checks: `tests/fleet.test.mjs` and `node scripts/qa_fleet.mjs <url>` (boards everything, flies a helicopter, an airliner

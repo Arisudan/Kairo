@@ -1,7 +1,7 @@
 /**
  * Boards and flies the airport's craft in a browser with real key presses, and checks what happens.
  *   node scripts/qa_fleet.mjs <url> [part,part] [folder for pictures]
- * Parts: hangars, boarding, helicopter, airliner, jet, tour, hop, cars. The simulation is stepped,
+ * Parts: hangars, boarding, helicopter, headland, airliner, jet, tour, hop, cars. The simulation is stepped,
  * half a second a frame, so a five-minute flight takes seconds. Needs Chromium; HEADED=1 shows it.
  */
 import assert from 'node:assert/strict';
@@ -263,6 +263,49 @@ const parts = {
     assert.ok(down.state === 'occupied' && Math.hypot(down.x - 462, down.z + 728) < 5, `it came down at ${down.x},${down.z}`);
     await shot('helicopter-landed');
     await leave(id, 2);
+  },
+  /** Lands on the wooded headland, where nobody can walk, and gets out. */
+  async headland() {
+    const id = 'heli-uh60';
+    await board(id, 486, -655, 0.6, 2, /Pilot/);
+    await ev(async (id) => {
+      const S = window.__QA_FLEET__;
+      S.press('KeyW', true);
+      await S.run(40, () => S.craft(id).z < -700);
+      S.clear();
+      await S.run(1);
+      S.press('ArrowUp', true);
+      await S.run(60, () => S.craft(id).y > 90);
+      S.clear();
+      const [x, z] = [-50, -1210];
+      await S.run(180, (i) => {
+        const c = S.craft(id);
+        const d = Math.hypot(x - c.x, z - c.z);
+        if (d < 12 && c.speed < 2) return true;
+        S.steer(c, d > 6 ? Math.atan2(x - c.x, z - c.z) : c.yaw, i, 0.06);
+        const want = Math.min(40, d * 0.2);
+        S.press('KeyW', c.speed < want);
+        S.press('Space', c.speed > want * 1.2 + 0.5);
+      });
+      S.clear();
+      S.press('Space', true);
+      await S.run(3);
+      S.clear();
+      S.press('ArrowDown', true);
+      await S.run(90, () => S.craft(id).state !== 'airborne');
+      S.clear();
+      await S.run(2);
+    }, id);
+    const down = await craft(id);
+    assert.ok(down.state === 'occupied' && down.y > 5, `not down on the headland: ${JSON.stringify(down)}`);
+    await menu(id);
+    await tap('Digit2');
+    await page.waitForTimeout(1500);
+    await run(2);
+    assert.equal((await fleet()).aboard, null);
+    assert.equal((await craft(id)).home, true, 'it was not brought back');
+    const at = await ev(() => window.__KAIRO__.playerPos);
+    assert.ok(await ev(([x, , z]) => window.__KAIRO__.isWalkable(x, z), at), `put down at ${at}`);
   },
   async airliner() {
     const id = 'kairo-a320';
