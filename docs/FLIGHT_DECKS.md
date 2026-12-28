@@ -23,8 +23,9 @@ time in the decks have not been tried. Photographed: Velora Lumera, Tarvok Isken
 Emulated 1440x810 in headless Chromium, taken after the radio line and key hints were moved: pilot view on the ground,
 cockpit view with the controls held over, pilot and cockpit views climbing and banked, and outside in flight. The control
 movement is hard to make out at this size; `tests/fleet.test.mjs` checks that the parts move. A change of view takes
-0.9 s to travel, and the pictures are taken after it. In the pilot view the round buttons at the right edge still cover
-part of the right-hand screen.
+0.9 s to travel, and the pictures are taken after it. The round zoom and overview buttons at the right edge of these
+pictures covered part of the right-hand screen (airliner and helicopter; a fighter has one screen, in the middle).
+They do nothing from inside an aircraft, so they are now hidden in the pilot and cockpit views and are back outside.
 
 ![Airliner, fast jet and helicopter from the player camera](images/vehicles/flight-deck-views.jpg)
 
@@ -32,3 +33,8 @@ From inside, on a window over 1000px wide with a mouse, the radio line and key h
 1440x810, below). Narrower windows and touch screens are unchanged.
 
 ![Airliner pilot view with the radio line and key hints to the left](images/vehicles/flight-deck-overlay.jpg)
+
+All five fighters, pilot view (left) and cockpit view (right), on the ground; no nose shows through any of them. Taken
+before the buttons were hidden.
+
+![The five fighters from the pilot and cockpit views](images/vehicles/flight-deck-fighters.jpg)

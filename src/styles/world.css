@@ -832,6 +832,8 @@ html.playing:has(#w-touch.on) #w-atc { bottom: 234px; }
 #w-atc[hidden] { display: none; }
 #w-atc span:empty { display: none; }
 #w-atc button { flex: none; min-height: 28px; border: 0; border-radius: 999px; padding: 2px 10px; background: #ffffff26; color: inherit; font: inherit; cursor: pointer; }
+/* The zoom and overview buttons do nothing from inside an aircraft, and they stood over the right-hand screen. */
+html:has(#w-flight.v-inside:not([hidden])) .r-corner.r { display: none; }
 /* From inside an aircraft the screens are low in the middle, so on a desktop the words and the radio stand to the left. */
 @media (min-width: 1001px) and (pointer: fine) {
   #w-flight.v-inside { left: max(20px, env(safe-area-inset-left)); bottom: 72px; transform: none; width: min(280px, 24vw); padding: 8px 12px; text-align: left; }
