@@ -45,7 +45,8 @@ await page.goto(url);
 await page.locator('#entry-play').click();
 await page.waitForFunction(() => window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready'), null, { timeout: 180000 });
 for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure'; i++) {
-  await page.locator('#w-mode-adv').click({ force: true });
+  // The first frame of Adventure Mode is slow without a GPU, more so with both halves running.
+  await page.locator('#w-mode-adv').click({ force: true, timeout: 180000 });
   await page.waitForTimeout(500);
 }
 const step = (steps) => page.evaluate((n) => { window.__KAIRO__.stepSimulation(n, 0.05); }, steps);
