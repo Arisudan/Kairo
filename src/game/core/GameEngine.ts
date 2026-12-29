@@ -1846,6 +1846,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get character() { return charCtrl.gender; },
         get isDriving() { return vehicleCtrl.isDriving; },
         get driverView() { return driverView.active; },
+        get seatLook() { return camMgr.seatLook; },
         get flight() { return airfield.flight && { ...airfield.flight }; },
         get flightBoard() { return airfield.listings(); },
         get crews() { return { emergency: airfield.dispatch.emergency, ...structuredClone(airfield.dispatch.poses) }; },

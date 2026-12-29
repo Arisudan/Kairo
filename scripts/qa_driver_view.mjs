@@ -1,4 +1,5 @@
-// Drives every kind of road vehicle and looks out of it, by keyboard on a desktop and by touch on a phone held sideways.
+// Drives every kind of road vehicle and looks out of it, by keyboard on a desktop and by touch on a phone held sideways,
+// then takes a train's controls to see that the cab starts with its own level look.
 // Run `npm run build && npm run preview`, then: node scripts/qa_driver_view.mjs [url] [out folder]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -76,6 +77,48 @@ for (const [name, options, touch] of [
       failures.push(`${name} ${kind}: ${error.message}`);
       console.log(`FAIL ${name} ${kind}: ${error.message}`);
       if (await driving()) await key('KeyF');
+    }
+  }
+  // The train's cab shares the look with the driver's seat: turn the head in a car, get out, then take a train.
+  if (!touch) {
+    try {
+      const look = () => page.evaluate(() => window.__KAIRO__.seatLook);
+      await page.evaluate((id) => {
+        const car = window.__KAIRO__.cars.find((c) => c.id === id);
+        window.__KAIRO__.teleportPlayer(car.pos[0], car.pos[1]);
+        dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }));
+        dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyF' }));
+      }, kinds.get('sedan'));
+      await frames();
+      if (!(await inside())) await press('view', 'KeyV');
+      await page.mouse.move(640, 300);
+      await page.mouse.down();
+      await page.mouse.move(880, 380, { steps: 8 });
+      await page.mouse.up();
+      await frames();
+      const turned = await look();
+      assert.ok(Math.abs(turned.yaw) > 0.3, `dragging did not turn the head: ${turned.yaw}`);
+      await key('KeyF');
+      await frames();
+      assert.equal(await driving(), false, 'did not get out');
+      // A train standing with its doors open at one of its drivable stations.
+      const stations = { west: ['central-1', 14, -107], express: ['central-2', 14, -116], local: ['central-3', 14, -124] };
+      const found = await page.waitForFunction((stations) => {
+        const t = window.__KAIRO__.rail.trains.find((t) => t.phase === 'dwell' && stations[t.id]?.[0] === t.stop);
+        if (!t) return null;
+        window.__KAIRO__.teleportPlayer(stations[t.id][1], stations[t.id][2]);
+        dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyG' }));
+        dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyG' }));
+        return window.__KAIRO__.cab ? t.id : null;
+      }, stations, { polling: 500, timeout: 420000 });
+      await frames();
+      const cab = await look();
+      assert.ok(Math.abs(cab.yaw) < 1e-9 && Math.abs(cab.pitch - 0.05) < 1e-9 && !cab.outside, `train cab look ${JSON.stringify(cab)}`);
+      await shot('train-cab-after-car');
+      console.log(`ok   ${name} train cab after driver's view (${await found.jsonValue()})`);
+    } catch (error) {
+      failures.push(`${name} train cab: ${error.message}`);
+      console.log(`FAIL ${name} train cab: ${error.message}`);
     }
   }
   if (errors.length) failures.push(`${name} console: ${errors.join(' | ')}`);
