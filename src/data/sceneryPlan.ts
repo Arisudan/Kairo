@@ -13,7 +13,7 @@ export const TREES: Record<'TreeBroad' | 'TreePine' | 'TreePlane', Spot[]> = {
 };
 
 export const PARKED_BIKES: [x: number, z: number, yaw: number][] = [
-  [-29, -34.5, 0.3], [-27.4, -34.5, 0.3], [20, -598.4, 1.6], [-117, -37, -0.4],
+  [-29, -34.5, 0.3], [-27.4, -34.5, 0.3], [23.4, -598.4, 1.6], [-117, -37, -0.4],
 ];
 
 /** `[model, x, z, yaw]`; the models are the nodes of `roadworks.glb`. */
