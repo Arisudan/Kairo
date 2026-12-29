@@ -31,6 +31,8 @@ export class Craft {
   /** Shown and drawn: smoothed where a route turns a corner. */
   readonly pose: Attitude;
   spin = 0;
+  /** What the pilot is doing with the controls, for the flight deck to show. */
+  hands: Controls = HANDS_OFF;
   gear = true;
   speed = 0;
   airborne = false;
@@ -388,6 +390,7 @@ export class Fleet {
     if (this.inspecting && (this.inspecting.moving || this.inspecting.from(person) > 30)) this.inspecting = null;
     if (this.walk) this.stride(dt);
     for (const c of this.crafts) {
+      c.hands = HANDS_OFF;
       if (c.travel) this.carry(dt, c);
       else if (c === this.craft && this.role === 'pilot' && !this.walk) this.fly(dt, c, controls);
       else if (c.control.spin > 0 || c.control.speed > 0) {
@@ -485,6 +488,7 @@ export class Fleet {
     if (this.roofed) hands = { ...hands, climb: 0 };
     if (pose.y > LIMITS.top) hands = { ...hands, climb: Math.min(hands.climb, -0.4) };
     const { spec } = c;
+    c.hands = hands;
     const happened = c.control.update(dt, hands, { ground: groundAt, hits: (at) => this.space.hits(spec, at) });
     c.follow();
     this.bumped -= dt;
