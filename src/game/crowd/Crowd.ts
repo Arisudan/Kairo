@@ -175,6 +175,11 @@ export class Crowd {
   /** How many are drawn with a rigged model now. */
   rigged = 0;
 
+  /** Where everyone is, in a fixed order, null while indoors: for browser checks. */
+  positions(): ([number, number] | null)[] {
+    return Array.from({ length: COUNT }, (_, i) => (this.now[i * STRIDE + 5] ? [this.now[i * STRIDE]!, this.now[i * STRIDE + 1]!] : null));
+  }
+
   /** Lets the closest people use the residents' models once those have loaded. */
   useRigs(bundles: ReadonlyMap<NPCArchetypeId, RigBundle>) {
     this.rigs = new CrowdRigs(bundles);

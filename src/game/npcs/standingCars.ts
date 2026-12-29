@@ -8,7 +8,11 @@ export const CAR_CLEARANCE = 0.3;
 const covers = (o: AABB2D, x: number, z: number) =>
   x > o.minX - CAR_CLEARANCE && x < o.maxX + CAR_CLEARANCE && z > o.minZ - CAR_CLEARANCE && z < o.maxZ + CAR_CLEARANCE;
 
-export const inCar = (boxes: AABB2D[], x: number, z: number): boolean => boxes.some((o) => covers(o, x, z));
+// A plain loop: the crowd asks this for everyone beside a vehicle, on every step.
+export function inCar(boxes: AABB2D[], x: number, z: number): boolean {
+  for (let i = 0; i < boxes.length; i++) if (covers(boxes[i]!, x, z)) return true;
+  return false;
+}
 
 /**
  * For someone a vehicle has stopped over: the nearest open spot beside it, or null when

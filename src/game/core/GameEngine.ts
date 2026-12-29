@@ -1846,6 +1846,27 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get cab() { const c = railway.cab; return c && { speed: c.train.speed, notch: c.notch, distance: c.distance, doors: c.train.doors, limit: c.limit }; },
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },
         get crowd() { return { count: crowd.count, rigged: crowd.rigged }; },
+        get townspeople() { return crowd.positions(); },
+        /** Leaves a car standing where a browser check wants one. */
+        parkCar: (id: string, x: number, z: number, yaw: number) => {
+          const car = trafficMgr.cars.find((c) => c.id === id);
+          if (!car) return false;
+          car.parked = true;
+          car.vx = car.vz = 0;
+          car.position.x = x;
+          car.position.z = z;
+          car.yaw = yaw;
+          car.group.position.copy(car.position);
+          car.group.rotation.y = yaw;
+          return true;
+        },
+        /** Puts the town camera over a spot, for a picture of it. */
+        lookAt: (x: number, z: number, zoom: number) => {
+          camMgr.setMode('town');
+          camMgr.focusPoint(x, z, zoom);
+          camMgr.isoTarget.set(x, 1, z);
+          camMgr.isoZoom = zoom;
+        },
         get passengerFlight() { return airfield.ride && { ...airfield.ride }; },
         get isRiding() { return rides.active; },
         get rideView() { return camMgr.rideView; },

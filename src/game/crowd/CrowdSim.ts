@@ -4,6 +4,7 @@
  */
 import type { AABB2D } from '../navigation/NavigationManager';
 import { CAR_CLEARANCE, inCar, wayOut } from '../npcs/standingCars.ts';
+import { OBSTACLE_SPEED } from '../vehicles/speeds.ts';
 
 export const ARCHETYPE = { COMMUTER: 0, SHOPKEEPER: 1, WORKER: 2, TOURIST: 3 } as const;
 export const STATE = { HOME: 0, WALK: 1, WAIT: 2, USE: 3, YIELD: 4, FLEE: 5, TALK: 6 } as const;
@@ -77,7 +78,7 @@ export type CrowdInput = {
   /** Signal bytes, four per junction, and whether the level crossing is shut. */
   signals: Uint8Array;
   crossingClosed: boolean;
-  /** Ground covered by vehicles standing still: nobody walks into these. */
+  /** Ground covered by stopped and creeping vehicles: nobody walks into these. */
   standing?: AABB2D[];
 };
 
@@ -111,6 +112,8 @@ export class CrowdSim {
   private search = 0;
   /** Cells under a standing vehicle, for the search whose mark they carry. */
   private readonly shut: Uint32Array;
+  /** Cells a vehicle reaches into on the step whose number they carry: only there is it looked for. */
+  private readonly carCells: Uint32Array;
   private readonly region: Int32Array;
   private readonly buckets = new Map<number, number[]>();
   private tick = 0;
@@ -139,6 +142,7 @@ export class CrowdSim {
     this.from = new Int32Array(cells);
     this.seen = new Uint32Array(cells);
     this.shut = new Uint32Array(cells);
+    this.carCells = new Uint32Array(cells);
     this.region = regions(grid);
     // A place drawn inside a wall or on a road is moved to the nearest ground beside it.
     this.objects = objects.map((o) => {
@@ -308,6 +312,23 @@ export class CrowdSim {
     }
   }
 
+  /** Marks the cells any part of which is within a vehicle's clearance, for this step. */
+  private markCars(cars: AABB2D[]) {
+    const { cols } = this.grid;
+    for (const o of cars) {
+      const first = this.cellAt(o.minX - CAR_CLEARANCE, o.minZ - CAR_CLEARANCE);
+      const last = this.cellAt(o.maxX + CAR_CLEARANCE, o.maxZ + CAR_CLEARANCE);
+      for (let r = Math.floor(first / cols); r <= Math.floor(last / cols); r++) {
+        for (let c = first % cols; c <= last % cols; c++) this.carCells[r * cols + c] = this.tick;
+      }
+    }
+  }
+
+  /** `inCar`, without trying every vehicle for the many people who are near none. */
+  private byVehicle(cars: AABB2D[], x: number, z: number) {
+    return this.carCells[this.cellAt(x, z)] === this.tick && inCar(cars, x, z);
+  }
+
   private release(id: number) {
     const held = this.entities[id]!.object;
     if (held >= 0) this.holder[held] = -1;
@@ -406,6 +427,7 @@ export class CrowdSim {
   step(dt: number, input: CrowdInput) {
     this.tick++;
     this.buckets.clear();
+    if (input.standing) this.markCars(input.standing);
     for (let id = 0; id < this.count; id++) {
       if (this.state[id] === STATE.HOME) continue;
       const key = Math.floor(this.pos[id * 2]! / 2) * 4096 + Math.floor(this.pos[id * 2 + 1]! / 2);
@@ -497,7 +519,7 @@ export class CrowdSim {
       const vx = vehicles[i + 2]!;
       const vz = vehicles[i + 3]!;
       const speed = Math.hypot(vx, vz);
-      if (speed < 1.5) continue;
+      if (speed < OBSTACLE_SPEED) continue; // Slower ones are walked round (`standing`)
       // Where it will be in half a second.
       const dx = x - (vehicles[i]! + vx * 0.5);
       const dz = z - (vehicles[i + 1]! + vz * 0.5);
@@ -518,7 +540,7 @@ export class CrowdSim {
     const cars = input.standing;
     const x = this.pos[id * 2]!;
     const z = this.pos[id * 2 + 1]!;
-    if (!cars?.length || !inCar(cars, x, z)) return false;
+    if (!cars?.length || !this.byVehicle(cars, x, z)) return false;
     const { archetype } = this.entities[id]!;
     const out = wayOut(cars, { x, z }, (px, pz) => this.allows(this.cellAt(px, pz), archetype));
     if (!out) return false;
@@ -625,8 +647,8 @@ export class CrowdSim {
     const crossing = this.grid.gates[this.cellAt(x, z)];
     const cars = input.standing ?? [];
     // Someone already against a vehicle may move, so that they can get away from it.
-    const outside = cars.length > 0 && !inCar(cars, x, z);
-    const solid = (px: number, pz: number) => outside && inCar(cars, px, pz);
+    const outside = cars.length > 0 && !this.byVehicle(cars, x, z);
+    const solid = (px: number, pz: number) => outside && this.byVehicle(cars, px, pz);
     const free = (px: number, pz: number) => {
       const cell = this.cellAt(px, pz);
       return this.allows(cell, archetype) && (crossing !== 0 || !this.gateShut(cell, input)) && !solid(px, pz);

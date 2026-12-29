@@ -5,7 +5,7 @@ import type { AABB2D } from '../navigation/NavigationManager';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { overlap, reach, type Footprint } from './footprint';
-import { MOVING_SPEED } from './speeds';
+import { OBSTACLE_SPEED, SWEEP_SECONDS } from './speeds';
 import { planRightOfWay, TURN_RATE, type LaneSize, type Plan } from './rightOfWay';
 import { BRIDGE_ROUTE, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
 import { JUNCTIONS } from '../traffic/junctions';
@@ -313,11 +313,21 @@ export class TrafficManager {
   }
 
   /**
-   * Cars that are not moving, the player's included: residents walk round these.
-   * A moving car is theirs to be bumped by (`NPCBehaviourManager.evaluateTraffic`).
+   * Ground that stopped and creeping cars take up, the player's included: people walk round it.
+   * A creeping car's box reaches forward the way it is going, so that they step aside, not ahead.
    */
   standingBoxes(): AABB2D[] {
-    return this.cars.filter((c) => Math.hypot(c.vx, c.vz) < MOVING_SPEED).map(groundBox);
+    const boxes: AABB2D[] = [];
+    for (const c of this.cars) {
+      if (Math.hypot(c.vx, c.vz) >= OBSTACLE_SPEED) continue;
+      const box = groundBox(c);
+      if (c.vx > 0) box.maxX += c.vx * SWEEP_SECONDS;
+      else box.minX += c.vx * SWEEP_SECONDS;
+      if (c.vz > 0) box.maxZ += c.vz * SWEEP_SECONDS;
+      else box.minZ += c.vz * SWEEP_SECONDS;
+      boxes.push(box);
+    }
+    return boxes;
   }
 
   /** True when `car`, standing as `pose`, would drive further into another vehicle. */
