@@ -309,7 +309,7 @@ npm run test:smoke   # Playwright smoke suite (scripts/qa_smoke.mjs) under headl
 | Enter / exit vehicle | `F` |
 | World Map | `M` or the Map button; `Escape` closes it |
 | Town View navigation | Drag to pan; scroll or pinch to zoom; click a ground point to navigate |
-| Mobile | On-screen touch controls where available |
+| Touch screens | Phones play in landscape. Left stick to move, drag to look, on-screen buttons on foot and at the wheel; the ☰ menu holds modes, World, Build, Community, Town Ops and control settings |
 
 Controls may change as the interface is redesigned. In-game prompts should always match the current implementation.
 
