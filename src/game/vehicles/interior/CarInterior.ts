@@ -77,13 +77,15 @@ function seat(s: Shapes, x: number, floor: number, z: number, width = 0.46) {
 export class CarInterior {
   readonly group = new Group();
   readonly spec: CabinSpec;
+  readonly kind: VehicleKind;
   private readonly wheel = new Group();
   private readonly dials = document.createElement('canvas');
   private readonly dialTexture: CanvasTexture;
   private shown = '';
   private turn = 0;
 
-  constructor(readonly kind: VehicleKind) {
+  constructor(kind: VehicleKind) {
+    this.kind = kind;
     const spec = (this.spec = CABINS[kind]);
     const paints = materials(spec);
     const s = new Shapes();
