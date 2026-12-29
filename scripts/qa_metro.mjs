@@ -175,12 +175,50 @@ if (part === 'drive' || part === 'all') {
   await check(`drove to the island, reaching ${(top * 3.6).toFixed(0)} km/h`, (await metro()).trains.some((t) => t.stop === 'm1-island' && t.doors === 1) && (await at())[0] > 380);
   await press('KeyE');
   await check('leaves the seat there', !(await metro()).driving && (await metro()).aboard);
+  // And back the other way: take the seat at the island and drive the return.
+  // The train turns back here, so the cab for the return is at its west end: step off, walk down
+  // the platform and board there.
+  for (let i = 0; i < 40 && (await metro()).aboard; i++) { await page.evaluate(() => window.__KAIRO__.metroWalk(0, -1)); await step(4); }
+  await page.evaluate(() => window.__KAIRO__.metroWalk(0, 0));
+  await check('steps off at the island', !(await metro()).aboard);
+  await until(open('m1-island'), 200);
+  await put(ISLAND.x - 25.8, 9.1, ISLAND.z - 3.4);
+  for (let i = 0; i < 12 && !(await metro()).aboard; i++) { await press('KeyE'); await step(4); }
+  for (let i = 0; i < 40 && !/driver/i.test(await prompt()); i++) { await page.evaluate(() => window.__KAIRO__.metroWalk(-1, window.__KAIRO__.metro.at.v < -0.2 ? 1 : 0)); await step(4); }
+  await page.evaluate(() => window.__KAIRO__.metroWalk(0, 0));
+  await check('offers the cab for the return', /driver/i.test(await prompt()) && (await at())[0] < 420);
+  await press('KeyE');
+  await check('takes the seat again for the return', (await metro()).driving);
+  await step(20);
+  const start = await page.evaluate(() => window.__KAIRO__.cab);
+  console.log('return cab', JSON.stringify(start), JSON.stringify((await metro()).trains));
+  await shot('return-cab');
+  await press('KeyF');
+  await step(60);
+  let back = 0;
+  for (let i = 0; i < 1400; i++) {
+    const cab = await page.evaluate(() => window.__KAIRO__.cab);
+    if (!cab) break;
+    back = Math.max(back, cab.speed);
+    if (cab.distance < 2.5 && cab.speed === 0 && (await at())[0] < 200) break;
+    const want = Math.min(cab.limit - 0.5, Math.sqrt(2 * 0.7 * Math.max(0, cab.distance - 0.5)));
+    const notch = cab.speed < want - 0.5 ? 4 : cab.speed > want ? -3 : 0;
+    const codes = Array.from({ length: Math.abs(notch - cab.notch) }, () => (notch > cab.notch ? 'KeyW' : 'KeyS'));
+    await page.evaluate((list) => { for (const code of [...list, 'KeyQ']) dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); window.__KAIRO__.stepSimulation(6, 0.05); }, codes);
+  }
+  await press('KeyF');
+  await step(60);
+  console.log('return end', JSON.stringify(await page.evaluate(() => window.__KAIRO__.cab)), JSON.stringify((await metro()).trains));
+  await check(`drove back to Central, reaching ${(back * 3.6).toFixed(0)} km/h`, (await metro()).trains.some((t) => t.stop === 'm1-central' && t.doors === 1) && (await at())[0] < 200);
+  await shot('return-arrived');
+  await press('KeyE');
+  await check('leaves the seat at Central', !(await metro()).driving && (await metro()).aboard);
   await step(40);
   // Saved on the train: the game opens again outside the station.
   await page.reload();
   await boot();
   await step(20);
-  await check('a game closed on the train opens at the station', (await at())[0] > 370 && (await at())[1] < 1 && !(await metro()).aboard);
+  await check('a game closed on the train opens at the station', (await at())[0] < 200 && (await at())[1] < 1 && !(await metro()).aboard);
 }
 
 if (part === 'phone') {
