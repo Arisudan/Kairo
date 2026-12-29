@@ -18,7 +18,7 @@ registerHooks({
 
 const { CITY_MODEL_SCALE } = await import('../src/game/world/scale.ts');
 const plan = await import('../src/data/roadPlan.ts');
-const { BRIDGE_ROUTE, TOWN_ROUTE, CITY_ROAD_LANES } = await import('../src/game/vehicles/RoadNetwork.ts');
+const { BRIDGE_ROUTE, TOWN_ROUTE, CITY_ROAD_LANES, CITY_RINGS } = await import('../src/game/vehicles/RoadNetwork.ts');
 const { VEHICLES } = await import('../src/game/vehicles/TrafficManager.ts');
 const { PhysicsWorld } = await import('../src/game/physics/PhysicsWorld.ts');
 const { VehicleController } = await import('../src/game/vehicles/VehicleController.ts');
@@ -321,7 +321,7 @@ test('the drawn asphalt, not only the plan, lies under every lane', () => {
     .every(([p, q]) => ((q.x - p.x) * (z - p.z) - (x - p.x) * (q.z - p.z)) / area >= -1e-4));
   // Not these: the North Quarter lays its own asphalt, and the bridge is imported.
   const elsewhere = (x, z) => [...NORTH_QUARTER_STREETS, ...BRIDGE, ...BRIDGE_CORNERS].some((r) => over(r, x, z, 0.01)) || x > MAIN_ROAD.maxX;
-  for (const lane of [...CITY_ROAD_LANES, TOWN_ROUTE, BRIDGE_ROUTE]) {
+  for (const lane of [...CITY_ROAD_LANES, TOWN_ROUTE, BRIDGE_ROUTE, ...CITY_RINGS]) {
     let checked = 0;
     for (const { at } of along(lane)) {
       if (elsewhere(at.x, at.z)) continue;
