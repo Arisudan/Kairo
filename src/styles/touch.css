@@ -103,3 +103,8 @@ html.touch-hud.touch-gate #w-rotate {
 html.touch-gate #w-cab { display: none; }
 #w-rotate button { color: #2a2521; }
 html.touch-hud.touch-cab #w-toast { top: 172px !important; }
+
+/* Flying by touch: the instruments and the radio line go to the top, clear of the stick and buttons. */
+html.touch-hud.in-craft #w-flight { top: calc(max(8px, env(safe-area-inset-top)) + 54px); bottom: auto; width: min(60vw, 480px); padding: 6px 12px; }
+html.touch-hud.in-craft #w-flight .v-keys { display: none; }
+html.touch-hud.in-craft #w-atc { top: calc(max(8px, env(safe-area-inset-top)) + 140px); bottom: auto; }

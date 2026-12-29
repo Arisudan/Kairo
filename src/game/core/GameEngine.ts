@@ -2079,7 +2079,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         && Boolean(railway.drivable(railway.stationAt(charCtrl.position))),
       mapped: camMgr.currentMode === 'adventure' && !railway.riding,
       driving: vehicleCtrl.isDriving,
-      aboard: aboard(),
+      aboard: aboard() && !fleet.piloting, // a pilot flies with Run and Jump
       speed: vehicleCtrl.isDriving ? vehicleCtrl.forwardSpeed : 0,
       objective: mission && { title: mission.def.title, progress: mission.progress, target: mission.def.target },
     });
