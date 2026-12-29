@@ -36,6 +36,9 @@ import {
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
 import { AIRPORT_ROAD, CITY_STREETS, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD } from '../../data/roadPlan.ts';
 import { buildRoads, buildSignPosts } from './Roads.ts';
+import { type Board, lettering } from './city/Boards.ts';
+import { cityStreets, downtown, uptown } from './city/City.ts';
+import { rect, Walls } from './city/Facade.ts';
 import { PARKED_BIKES, TREES } from '../../data/sceneryPlan.ts';
 import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportManager.ts';
 
@@ -71,7 +74,7 @@ export const DISTRICT_ROADS: Land[] = [
 export const ROAD_PADS: Land[] = [...PADS, ...FILLET_PADS];
 
 /** Solid things, as footprints with a height. The walker, cars and camera stay outside them. */
-export type Solid = { name: string; minX: number; maxX: number; minZ: number; maxZ: number; height: number; color?: number };
+export type Solid = { name: string; minX: number; maxX: number; minZ: number; maxZ: number; height: number; color?: number | undefined; drawn?: boolean | undefined };
 
 /** Largest side of one collision box; navigation and physics skip anything bigger. */
 const HULL = 28;
@@ -85,8 +88,13 @@ type District = {
 };
 
 /** Collects coloured parts and merges them into one mesh per colour. */
-class Kit {
+export class Kit {
   readonly parts = new Map<number, BufferGeometry[]>();
+  /** Building bodies: always drawn, however far away. */
+  readonly walls = new Walls();
+  readonly boards: Board[] = [];
+  /** Other parts that belong to the skyline, such as domes. */
+  readonly landmarks: BufferGeometry[] = [];
   readonly solids: Solid[] = [];
 
   add(color: number, geometry: BufferGeometry) {
@@ -96,6 +104,11 @@ class Kit {
       geometry.dispose();
     } else list.push(geometry);
     this.parts.set(color, list);
+  }
+
+  /** A part that stays in view from anywhere. */
+  big(color: number, geometry: BufferGeometry) {
+    this.landmarks.push(paint(geometry.index ? geometry.toNonIndexed() : geometry, color));
   }
 
   /** A box from its footprint and the heights of its underside and top. */
@@ -111,27 +124,20 @@ class Kit {
     this.add(color, new CylinderGeometry(radius, radius, y1 - y0, sides).translate(x, (y0 + y1) / 2, z));
   }
 
-  solid(name: string, minX: number, maxX: number, minZ: number, maxZ: number, height: number, color?: number) {
-    this.solids.push({ name, minX, maxX, minZ, maxZ, height, color });
+  /** `drawn` when its walls are always in view, so that it needs no silhouette. */
+  solid(name: string, minX: number, maxX: number, minZ: number, maxZ: number, height: number, color?: number, drawn?: boolean) {
+    this.solids.push({ name, minX, maxX, minZ, maxZ, height, color, drawn });
   }
 
-  /** A walled building: body, roof edge and rows of windows on all four sides. */
+  /** A walled building: rows of windows on all four sides, bands between the floors and a roof edge. */
   building(name: string, color: number, roof: number, minX: number, maxX: number, minZ: number, maxZ: number, storeys: number) {
     const top = GROUND + storeys * 3.3;
-    this.box(color, minX, maxX, GROUND, top, minZ, maxZ);
-    this.box(roof, minX - 0.3, maxX + 0.3, top, top + 0.4, minZ - 0.3, maxZ + 0.3);
-    for (let s = 0; s < storeys; s++) {
-      const y = GROUND + 1 + s * 3.3;
-      for (let x = minX + 1.4; x + 1.4 <= maxX - 1; x += 3) {
-        this.box(0x35586b, x, x + 1.4, y, y + 1.5, minZ - 0.06, minZ);
-        this.box(0x35586b, x, x + 1.4, y, y + 1.5, maxZ, maxZ + 0.06);
-      }
-      for (let z = minZ + 1.4; z + 1.4 <= maxZ - 1; z += 3) {
-        this.box(0x35586b, minX - 0.06, minX, y, y + 1.5, z, z + 1.4);
-        this.box(0x35586b, maxX, maxX + 0.06, y, y + 1.5, z, z + 1.4);
-      }
+    this.walls.prism({ wall: color, glass: 0x4a6472, bay: 3, storey: 3.3, open: [0.6, 0.62], bars: 1 }, rect(minX, maxX, minZ, maxZ), GROUND, top, { roof: 0x94938d });
+    for (let s = 1; s <= storeys; s++) {
+      const [y, out] = [GROUND + s * 3.3, s === storeys ? 0.3 : 0.12];
+      this.box(s === storeys ? roof : 0xe9e5dc, minX - out, maxX + out, y - 0.1, y + (s === storeys ? 0.4 : 0.1), minZ - out, maxZ + out);
     }
-    this.solid(name, minX, maxX, minZ, maxZ, top, color);
+    this.solid(name, minX, maxX, minZ, maxZ, top, color, true);
   }
 
   door(x: number, z: number, facing: 1 | -1, width = 2.4) {
@@ -700,7 +706,9 @@ function coastline(kit: Kit) {
 
 const DISTRICTS: District[] = [
   { name: 'Coastline', build: coastline },
-  { name: 'Roads', build: (kit) => { buildRoads(kit); buildSignPosts(kit); } },
+  { name: 'Roads', build: (kit) => { buildRoads(kit); cityStreets(kit); buildSignPosts(kit); } },
+  { name: 'Downtown', build: downtown },
+  { name: 'Uptown', build: uptown },
   { name: 'HospitalDistrict', build: hospital },
   { name: 'RailwayDistrict', build: railway },
   { name: 'AirportDistrict', build: airport },
@@ -757,6 +765,7 @@ export function buildDistricts(scene: Object3D): {
   const solids: Solid[] = [];
   const hidden = new MeshStandardMaterial();
   const raised = new Map<string, BufferGeometry[]>();
+  const boards: Board[] = [];
   for (const district of DISTRICTS) {
     const kit = new Kit();
     district.build(kit);
@@ -783,7 +792,13 @@ export function buildDistricts(scene: Object3D): {
       group.add(surface);
     }
     solids.push(...kit.solids);
+    boards.push(...kit.boards);
+    const walls = kit.walls.mesh(`${district.name}Walls`);
+    if (walls) group.add(walls);
+    if (kit.landmarks.length) group.add(merged(`${district.name}Landmarks`, kit.landmarks, true));
   }
+  const signs = lettering(boards);
+  if (signs) group.add(signs);
 
   const chunks = new Map<string, Chunk<Mesh>>();
   const chunkAt = (key: string): Chunk<Mesh> => {
@@ -830,7 +845,7 @@ export function buildDistricts(scene: Object3D): {
         chunk.solids.push(hull);
       }
     }
-    if (s.name.startsWith('BLD_')) {
+    if (s.name.startsWith('BLD_') && !s.drawn) {
       const key = chunkKey((s.minX + s.maxX) / 2, (s.minZ + s.maxZ) / 2);
       const box = new BoxGeometry(s.maxX - s.minX, s.height - GROUND, s.maxZ - s.minZ)
         .translate((s.minX + s.maxX) / 2, (s.height + GROUND) / 2, (s.minZ + s.maxZ) / 2)

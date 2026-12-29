@@ -134,6 +134,21 @@ const LAMP_SPACING = 28;
 /** The North Quarter's kerbside lamps, 6 m high, for the pavements. */
 export const QUARTER_LAMPS: readonly (readonly [x: number, z: number])[] = ([[MAIN_ROAD.maxZ + 0.45, 0], [MAIN_ROAD.minZ - 0.4, 9]] as const).flatMap(([z, offset]) =>
   Array.from({ length: 5 }, (_, i): [number, number] => [-14 + offset + i * 18, z]).filter(([x]) => x <= 70 && (x < 9 || x > 22)));
+/** Downtown's lamps: from alternate kerbs along each street, clear of the junctions, and down the promenade. */
+const CITY_LAMPS: Lamp[] = [
+  ...CITY_STREETS.flatMap((s): Lamp[] => {
+    const x = s.along === 'x';
+    const [from, to, mid] = x ? [s.minX, s.maxX, (s.minZ + s.maxZ) / 2] : [s.minZ, s.maxZ, (s.minX + s.maxX) / 2];
+    const spots = Array.from({ length: Math.floor((to - from - 12) / 22) + 1 }, (_, i) => [from + 6 + i * 22, i % 2 ? 1 : -1] as const);
+    return spots.flatMap(([v, side]): Lamp[] => {
+      const u = mid + side * (STREET.half + 0.55);
+      const at = x ? { x: v, z: u } : { x: u, z: v };
+      const corner = Object.values(CITY_CORNERS).some((c) => at.x > c.minX - 6 && at.x < c.maxX + 6 && at.z > c.minZ - 6 && at.z < c.maxZ + 6);
+      return corner ? [] : [{ ...at, height: 7, reach: 2.2, arms: [x ? (side * Math.PI) / 2 : side > 0 ? Math.PI : 0] }];
+    });
+  }),
+  ...Array.from({ length: 13 }, (_, i): Lamp => ({ x: -209.6, z: -540 + i * 28, height: 5, reach: 1.2, arms: [Math.PI] })).filter((l) => Math.abs(l.z + 265) > 8 && Math.abs(l.z + 430) > 8),
+];
 /** Twin lamps down the medians, and single ones over the bridge and the cargo road. */
 export const ROAD_LAMPS: Lamp[] = [
   ...MEDIANS.flatMap((m): Lamp[] => {
@@ -154,4 +169,5 @@ export const ROAD_LAMPS: Lamp[] = [
   ...[-14, 18, 50].map((z, i): Lamp => ({ x: i % 2 ? 347.1 : 337.5, z, height: 7, reach: 2, arms: [i % 2 ? Math.PI : 0] })),
   // The cargo road.
   ...[-265, -230, -195, -160].map((z): Lamp => ({ x: 160.3, z, height: 7, reach: 2, arms: [Math.PI] })),
+  ...CITY_LAMPS,
 ];

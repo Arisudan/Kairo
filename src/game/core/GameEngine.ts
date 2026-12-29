@@ -3,6 +3,8 @@ import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings 
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import { clearTownStreets, parkedCars, RoadLights } from '../world/Roads.ts';
+import { boardsAtNight } from '../world/city/Boards.ts';
+import { facadesAtNight } from '../world/city/Facade.ts';
 import { WorldStreamer } from '../world/WorldStreamer.ts';
 import { Color,
   AmbientLight,
@@ -1832,6 +1834,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     signals.update(dt);
     signalLights.update(signals.state);
     roadLights.update(clock.isNight);
+    facadesAtNight(clock.isNight);
+    boardsAtNight(clock.isNight);
     trafficMgr.signals = signals.state;
     npcMgr.holds = (from, to) => waitsAtKerb(CROSSINGS, signals.state, from, to);
     steerSignals();

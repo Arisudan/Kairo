@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  AIRPORT_ROAD, AIRPORT_X, ARTERIAL, CROSS_STREET, FILLETS, FORECOURT, FORECOURT_Z, FRONT_STREET, HOSPITAL_CORNER, LANE, LEVEL_CROSSING, MAIN_ROAD, MAIN_Z,
+  AIRPORT_ROAD, AIRPORT_X, ARTERIAL, CIVIC_CROSS, CROSS_STREET, FILLETS, FORECOURT, FORECOURT_Z, FRONT_STREET, HARBOUR_CROSS, HOSPITAL_CORNER, LANE, LEVEL_CROSSING, MAIN_ROAD, MAIN_Z,
   MEDIANS, NORTH_TURN_Z, PADS, PARKING_BAY, PAVEMENT, PORT_CORNER, QUARTER_LAMPS, QUARTER_ROAD, ROAD_LAMPS, SIDE_CORNER, TAPER, TOWN_CARS, TOWN_LANES, type RoadRect,
 } from '../../data/roadPlan.ts';
 import { CROSSWALK_DEPTH, STOP_SETBACK } from '../traffic/signals.ts';
@@ -41,7 +41,7 @@ type Way = { along: 'x' | 'z'; mid: number };
 const MAIN: Way = { along: 'x', mid: MAIN_Z };
 const AIRPORT: Way = { along: 'z', mid: AIRPORT_X };
 
-class Painter {
+export class Painter {
   constructor(private readonly kit: Kit) {}
 
   /** A flat strip of paint: two triangles, where a box would be twelve. */
@@ -150,12 +150,6 @@ function pavement(kit: Kit, way: Way, side: 1 | -1, from: number, to: number) {
     kit.box(PAVING, near, far, GROUND, 0.205, from, to);
     kit.box(0xe6e0d2, kerb[0]!, kerb[1]!, GROUND, 0.23, from, to);
   }
-}
-
-/** W-beam guardrail with a post every four metres. */
-function guardrail(kit: Kit, x: number, from: number, to: number) {
-  kit.box(0xb9bfc4, x - 0.05, x + 0.05, 0.62, 0.92, from, to);
-  for (let z = from; z <= to; z += 4) kit.post(0x7d858b, x, z, GROUND, 0.95, 0.06, 5);
 }
 
 /** Lane markings of a divided road between two points along it. */
@@ -293,7 +287,9 @@ export function buildRoads(kit: Kit) {
   }
   lanes(paint, MAIN, from, TAPER.from);
   lanes(paint, AIRPORT, LEVEL_CROSSING.maxZ + 4, AIRPORT_ROAD.maxZ - room);
-  lanes(paint, AIRPORT, NORTH_TURN_Z + 6, LEVEL_CROSSING.minZ - 4);
+  lanes(paint, AIRPORT, NORTH_TURN_Z + 6, CIVIC_CROSS.minZ - room);
+  lanes(paint, AIRPORT, CIVIC_CROSS.maxZ + room, HARBOUR_CROSS.minZ - room);
+  lanes(paint, AIRPORT, HARBOUR_CROSS.maxZ + room, LEVEL_CROSSING.minZ - 4);
   for (const z of [LEVEL_CROSSING.maxZ + 3, LEVEL_CROSSING.minZ - 3]) {
     const [a, b] = z > LEVEL_CROSSING.maxZ ? [-ARTERIAL.half, -ARTERIAL.median] : [ARTERIAL.median, ARTERIAL.half];
     // Drivers heading north stop on the south side of the line, on the left.
@@ -342,7 +338,10 @@ export function buildRoads(kit: Kit) {
     pavement(kit, MAIN, side, HOSPITAL_CORNER.maxX + (side < 0 ? 4.2 : 0), QUARTER_ROAD.minX);
     pavement(kit, MAIN, side, QUARTER_ROAD.maxX, side < 0 ? TAPER.from : PADS[0]!.minX);
     pavement(kit, AIRPORT, side, LEVEL_CROSSING.maxZ + 3, AIRPORT_ROAD.maxZ - 4.2);
-    pavement(kit, AIRPORT, side, -200, LEVEL_CROSSING.minZ - 3);
+    // Along the whole of downtown, but for the boulevards.
+    pavement(kit, AIRPORT, side, -556, CIVIC_CROSS.minZ);
+    pavement(kit, AIRPORT, side, CIVIC_CROSS.maxZ, HARBOUR_CROSS.minZ);
+    pavement(kit, AIRPORT, side, HARBOUR_CROSS.maxZ, LEVEL_CROSSING.minZ - 3);
   }
   pavement(kit, MAIN, 1, PADS[0]!.maxX, TAPER.from);
   // Dropped kerbs, with their rows of studs, where people step off.
@@ -352,10 +351,6 @@ export function buildRoads(kit: Kit) {
   }
 
   town(kit, paint);
-
-  // Between the causeway's edge and the sea.
-  guardrail(kit, -53.2, -556, -188);
-  guardrail(kit, -20.8, -556, -139);
 }
 
 /** Signs beside the road: `face` is the way the traffic reading them is heading. */
