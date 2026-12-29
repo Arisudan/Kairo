@@ -11,6 +11,9 @@ type Waypoint = [x: number, z: number, y: number, speed: number];
 
 export type Leg = { phase: FlightPhase; seconds: number } | { phase: FlightPhase; points: Waypoint[]; reverse?: boolean };
 
+/** The player, on foot or in a craft; `y` is their height, if it is known. */
+type Person = { x: number; z: number; y?: number };
+
 export type FlightState = {
   phase: FlightPhase;
   x: number;
@@ -181,6 +184,9 @@ const length = (a: Waypoint, b: Waypoint) => Math.hypot(b[0] - a[0], b[1] - a[1]
 const LOOK_AHEAD = 30;
 /** Seconds nose to nose in the link before it backs out, and how fast it does. */
 const PATIENCE = 3;
+/** Metres a second from which someone behind is landing or taking off, and the seconds it needs to be clear of them. */
+const FAST = 15;
+const TURN_OFF = 30;
 const BACKING = 3;
 
 export class AirportOps {
@@ -193,6 +199,8 @@ export class AirportOps {
   /** Seconds it has been stopped by someone in the link, and whether it is now letting them out. */
   private blocked = 0;
   private yielding = false;
+  /** Where the player was a step ago, for how fast they are coming down the runway. */
+  private was: { x: number; z: number } | null = null;
   private readonly legs: readonly Leg[];
   private readonly loop: boolean;
 
@@ -245,7 +253,9 @@ export class AirportOps {
   }
 
   /** Seconds are game seconds; `person` is where the player is on the ground. */
-  update(dt: number, person?: { x: number; z: number }): FlightState {
+  update(dt: number, person?: Person): FlightState {
+    const closing = person && this.was && dt > 0 ? (this.was.x - person.x) / dt : 0;
+    this.was = person ? { x: person.x, z: person.z } : null;
     const leg = this.legs[this.leg];
     if (this.done) {
       this.runway?.release(this);
@@ -302,7 +312,7 @@ export class AirportOps {
       const short = leg.phase === 'taxi-out' && a[0] === east && b[0] === east && z > RUNWAY.maxZ + 18;
       held ||= (short || (leg.phase === 'takeoff' && this.segment === 0 && this.along === 0)) && onRunway(person);
     }
-    if (person && leg.phase === 'taxi-in' && this.letsOut(dt, leg, person, held, x)) held = true;
+    if (person && leg.phase === 'taxi-in' && this.letsOut(dt, leg, person, held, x, closing)) held = true;
     else if (!held) {
       this.along += (a[3] + (b[3] - a[3]) * t) * dt;
       while (this.along >= length(leg.points[this.segment], leg.points[this.segment + 1])) {
@@ -325,13 +335,16 @@ export class AirportOps {
   /**
    * The link between runway and taxiway is too narrow to pass in. An aircraft that has just landed
    * waits at the edge of the runway for whoever is in it, or has come out of it and has yet to go
-   * by, and backs out again if they meet inside: standing nose to nose, neither would ever move.
+   * by, or is landing behind it, and backs out again if they meet inside: standing nose to nose, neither would ever move.
    */
-  private letsOut(dt: number, leg: Extract<Leg, { points: Waypoint[] }>, person: { x: number; z: number }, held: boolean, x: number) {
+  private letsOut(dt: number, leg: Extract<Leg, { points: Waypoint[] }>, person: Person, held: boolean, x: number, closing: number) {
     // Only a route that starts on the runway and turns off it into the link.
     if (leg.points[0]![1] !== side) return false;
     const passing = onRunway(person) && person.x > middle - 30 && person.x < x + 20;
-    const there = inLink(person) || passing;
+    // Landing behind it, or running down the runway: there would be no time to turn off ahead of them.
+    const coming = this.segment === 0 && closing > FAST && person.x > x && person.x - x < closing * TURN_OFF
+      && Math.abs(person.z - run) < 60 && (person.y ?? 0) < 150;
+    const there = inLink(person) || passing || coming;
     this.blocked = held && there ? this.blocked + dt : 0;
     if (!there) this.yielding = false;
     // Still at the edge, it has only to stay there.

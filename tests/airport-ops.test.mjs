@@ -143,6 +143,30 @@ for (const [way, on] of [['west', [[-225, -877.5], [-260, -877.5]]], ['east', [[
   });
 }
 
+test('an airliner that has landed waits for a jet landing behind it, whenever that comes', () => {
+  let waited = 0;
+  for (let behind = 400; behind <= 3200; behind += 100) {
+    const ops = new AirportOps(FLIGHT_LEGS);
+    let f = ops.update(0.05);
+    while (f.phase !== 'taxi-in') f = ops.update(0.05);
+    // Down at x 0, then braking to a stop; heights and speeds as a fighter's.
+    const jet = { x: f.x + behind, y: 0, z: -876 };
+    let speed = 80;
+    for (let t = 0; t < 240 && f.atGate === null; t += 0.05) {
+      if (jet.x < 0) speed = Math.max(0, speed - 8 * 0.05);
+      jet.x -= speed * 0.05;
+      jet.y = Math.max(0, jet.x * 0.06);
+      f = ops.update(0.05, speed > 0 ? jet : { x: jet.x, z: -600 });
+      if (f.held) waited++;
+      // Wing tips of both, side by side; nose and tail of both, one behind the other.
+      const near = Math.abs(jet.x - f.x) < 25 && Math.abs(jet.z - f.z) < 20 && jet.y < 6 && f.z < RUNWAY.maxZ;
+      assert.ok(!near, `met at ${f.x.toFixed(0)},${f.z.toFixed(0)} by a jet ${behind} m behind, at ${jet.x.toFixed(0)}`);
+    }
+    assert.notEqual(f.atGate, null, `never parked (${behind} m behind)`);
+  }
+  assert.ok(waited > 0);
+});
+
 test('an airliner stays off the runway, or lined up at its end, while someone is on it', () => {
   for (const lined of [false, true]) {
     const ops = new AirportOps(FLIGHT_LEGS);
