@@ -6,7 +6,7 @@
 import type { Group } from 'three';
 import {
   ATRIUM, BENCHES, CAROUSEL, CHECK_IN_ROW, CHECK_IN_ROWS, DESK, ESCALATORS, FOOTBRIDGE, galleryEdge, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, HALL_COLUMNS,
-  HALL_TREES, LIFT, MEZZANINE_BACK, MEZZANINE_POSTS, mezzanineEdge, PALMS, queues, SCREENS, SECURITY, SHOPS, TABLES, TERMINAL, UPPER,
+  HALL_TREES, KIOSKS, LIFT, MEZZANINE_BACK, MEZZANINE_POSTS, mezzanineEdge, PALMS, queues, SCREENS, SECURITY, SHOPS, TABLES, TERMINAL, UPPER,
   WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
 import { EAST_SHOPS, WEST_SHOPS } from '../../data/airportShops.ts';
@@ -251,6 +251,25 @@ function checkIn(s: Surfaces, low: Parts, high: Parts) {
   }
 }
 
+/** Self-service kiosks: a slim stand with a lit screen leaning back, a card slot and a printer. */
+function kiosks(s: Surfaces, low: Parts, high: Parts) {
+  const { look } = s;
+  const { z, xs, half: [w, d] } = KIOSKS;
+  low.flat(look.inlay, xs[0] - 1.1, xs[3] + 1.1, z - 0.9, z + 1.9, GROUND + 0.002);
+  for (const x of xs) {
+    low.box(look.dark, x - w, x + w, GROUND, GROUND + 0.08, z - d, z + d);
+    low.box(look.white, x - 0.24, x + 0.24, GROUND + 0.08, 1.02, z - 0.16, z + 0.12);
+    low.box(look.timber, x - 0.3, x + 0.3, 1.02, 1.08, z - 0.18, z + 0.24);
+    low.strut(look.dark, [x, 1.1, z + 0.08], [x, 1.62, z - 0.1], 0.6, 0.06);
+    const at = (across: number, up: number): P3 => [x + across, 1.1 + up * 0.52, z + 0.125 - up * 0.18];
+    low.quad({ material: s.glow, color: 0x2563b8 }, at(-0.26, 0.1), at(0.26, 0.1), at(0.26, 0.96), at(-0.26, 0.96));
+    low.box(look.lamp, x - 0.2, x + 0.2, 0.98, 1, z + 0.12, z + 0.13);
+    // Where the boarding pass comes out.
+    low.box(look.dark, x - 0.13, x + 0.13, 0.78, 0.84, z + 0.12, z + 0.135);
+  }
+  hanging(s, high, (xs[0] + xs[3]) / 2, z, 3.4, ['Self check-in'], 4.4, 'x');
+}
+
 const GOODS = [0xc4452f, 0xe6b832, 0x2c6e7a, 0xf0e9d6, 0x5f8f4e, 0x8a5a9c, 0xd98a4a, 0x35586b];
 
 /** Open shopfronts on the gate side: lit, with stock on the shelves, under a dark fascia. */
@@ -466,6 +485,7 @@ export function concourse(s: Surfaces, base: Group, upper: Group) {
   for (const x of HALL_COLUMNS.xs) low.flat(look.inlay, x - 0.12, x + 0.12, -650, -622, GROUND + 0.002);
   landside(s, low);
   checkIn(s, low, high);
+  kiosks(s, low, high);
   shops(s, low, high);
   lounges(s, low, high);
   for (const x of HALL_COLUMNS.xs) column(s, low, high, x, HALL_COLUMNS.z);

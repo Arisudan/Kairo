@@ -7,6 +7,7 @@ import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Me
 import {
   CONNECTORS, escalatorLanes, FREIGHT_TERMINAL, KERB_DECK, KERB_RAMP, LIFT, MOVER, RUNWAY, STANDS, STAND_Z, TAXIWAY, UPPER,
 } from '../../data/airportPlan.ts';
+import { FLEET } from '../../data/airportFleet.ts';
 import { Carriage } from '../airport/carriage.ts';
 import { FLOOR } from '../airport/decks.ts';
 
@@ -25,12 +26,21 @@ export function papiWhites(papi: (typeof PAPIS)[number], eye: { x: number; y: nu
   return PAPI_ANGLES.filter((a) => slope > a).length;
 }
 
+/** The airliners of gates D to F and stands G and H. */
+export const BOARDABLE = FLEET.filter((s) => s.category === 'commercial');
+/** Every stand with a marshaller: where its aircraft stops, and where the marshaller stands ahead of the nose:
+ * for those players fly, to one side, or the nose would hide them from the pilot. */
+export const MARSHALLED = [
+  ...STANDS.slice(0, 3).map((x) => ({ x, z: STAND_Z, side: 0, post: STAND_Z + 18 })),
+  ...BOARDABLE.map(({ home, length }) => ({ x: home.x, z: home.z, side: -3, post: home.z + length / 2 + 3 })),
+];
+
 export type Arrival = { x: number; z: number; atGate: unknown } | null;
 /** What the marshaller of a stand is doing: nothing, waving an aircraft in, or crossing wands. */
-export function marshal(stand: number, plane: Arrival, parkedFor: number): 'away' | 'wave' | 'stop' {
+export function marshal(stand: number, plane: Arrival, parkedFor: number, z = STAND_Z): 'away' | 'wave' | 'stop' {
   if (!plane) return 'away';
   if (plane.atGate !== null) return parkedFor < 6 ? 'stop' : 'away';
-  return Math.hypot(plane.x - stand, plane.z - STAND_Z) < 95 ? 'wave' : 'away';
+  return Math.hypot(plane.x - stand, plane.z - z) < 95 ? 'wave' : 'away';
 }
 
 const lit = (color: number) => new MeshBasicMaterial({ color, toneMapped: false });
@@ -97,7 +107,7 @@ export class AirportLife {
     for (const x of [-0.8, 0.8]) box(this.forklift, dark, 0.6, 0.6, 1.5, x, 0.3);
 
     const vest = paint(0xff8c1a), legs = paint(0x2b3340), skin = paint(0xc98d6b), wand = lit(0xff6a00);
-    for (const stand of STANDS.slice(0, 3)) {
+    for (const { x, side: aside, post } of MARSHALLED) {
       const root = new Group();
       for (const x of [-0.12, 0.12]) box(root, legs, 0.18, 0.85, 0.2, x, 0.42);
       box(root, vest, 0.48, 0.65, 0.28, 0, 1.18);
@@ -111,7 +121,7 @@ export class AirportLife {
         return arm;
       });
       // Ahead of the nose wheel, facing the aircraft coming in from the north.
-      root.position.set(stand, 0.17, STAND_Z + 18);
+      root.position.set(x + aside, 0.17, post);
       root.rotation.y = Math.PI;
       root.visible = false;
       this.marshallers.push({ root, arms, parked: 99 });
@@ -154,7 +164,7 @@ export class AirportLife {
     this.steps.instanceMatrix.needsUpdate = true;
   }
 
-  /** `arrivals` are the aircraft of gates A, B and C. Everything rests while nobody is near. */
+  /** `arrivals` are the aircraft of gates A, B and C, then those of `BOARDABLE`. Everything rests while nobody is near. */
   update(dt: number, eye: { x: number; y: number; z: number }, near: boolean, arrivals: readonly Arrival[]) {
     this.time += dt;
     this.group.visible = near;
@@ -165,7 +175,7 @@ export class AirportLife {
     this.marshallers.forEach((m, i) => {
       const plane = arrivals[i] ?? null;
       m.parked = plane && plane.atGate !== null ? m.parked + dt : 0;
-      const doing = marshal(STANDS[i]!, plane, m.parked);
+      const doing = marshal(MARSHALLED[i]!.x, plane, m.parked, MARSHALLED[i]!.z);
       m.root.visible = doing !== 'away';
       m.arms.forEach((arm, k) => {
         const side = k ? 1 : -1;

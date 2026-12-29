@@ -89,6 +89,21 @@ const after = await coins();
 await check(`buys a book (${after.currency} coins left)`, after.shopping?.paperback === 1);
 await page.keyboard.press('Escape');
 
+// Self check-in, and the gate that asks for it.
+await go(54, -656.6);
+await check('gate C asks for a boarding pass', /check in/i.test(await prompt()));
+await go(38.6, -604);
+await look(Math.PI, 40);
+await shot('kiosks');
+await walk(38.6, -609, 3);
+await check('a kiosk stops the walker and offers a pass', (await at())[2] > -608.8 && /self check-in/i.test(await prompt()));
+await press();
+await check('it checks the player in', /checked in/i.test(await prompt()));
+await go(-9, -605);
+await check('the desk still takes a bag', /drop a bag/i.test(await prompt()));
+await go(54, -656.6);
+await check('gate C lets them board', /board the flight/i.test(await prompt()));
+
 // Cab, shuttle and people mover.
 await go(50, -583);
 await check('offers a cab', /cab/i.test(await prompt()));
