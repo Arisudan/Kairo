@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { Box3, BoxGeometry, Group, Mesh, Vector3 } from 'three';
+import { Box3, BoxGeometry, Color, Group, Matrix4, Mesh, Vector3 } from 'three';
 
 // The game sources import each other without file extensions.
 registerHooks({
@@ -15,6 +16,7 @@ registerHooks({
   },
 });
 
+const { CITY_MODEL_SCALE } = await import('../src/game/world/scale.ts');
 const plan = await import('../src/data/roadPlan.ts');
 const { BRIDGE_ROUTE, TOWN_ROUTE, CITY_ROAD_LANES } = await import('../src/game/vehicles/RoadNetwork.ts');
 const { VEHICLES } = await import('../src/game/vehicles/TrafficManager.ts');
@@ -235,4 +237,97 @@ test('every parked car has its own name and its own body, lying along the car as
     assert.equal(across > 1.5, drawn.x > drawn.z, `${c.id}'s body lies across it`);
   });
   phys.dispose?.();
+});
+
+/**
+ * A city model as the game loads it: its real node tree and sizes, each mesh stood in for by the
+ * box of its own vertices (textures and buffers are not needed for the ground plan).
+ */
+function cityModel(name) {
+  const bytes = readFileSync(new URL(`../public/models/${name}.glb`, import.meta.url));
+  const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+  const nodes = gltf.nodes.map((node) => {
+    let object = new Group();
+    if (node.mesh !== undefined) {
+      const bounds = new Box3();
+      for (const { attributes } of gltf.meshes[node.mesh].primitives) {
+        const { min, max } = gltf.accessors[attributes.POSITION];
+        bounds.union(new Box3(new Vector3(...min), new Vector3(...max)));
+      }
+      const size = bounds.getSize(new Vector3());
+      const middle = bounds.getCenter(new Vector3());
+      object = new Mesh(new BoxGeometry(size.x, size.y, size.z).translate(middle.x, middle.y, middle.z));
+    }
+    object.name = node.name ?? '';
+    if (node.matrix) new Matrix4().fromArray(node.matrix).decompose(object.position, object.quaternion, object.scale);
+    if (node.translation) object.position.fromArray(node.translation);
+    if (node.rotation) object.quaternion.fromArray(node.rotation);
+    if (node.scale) object.scale.fromArray(node.scale);
+    return object;
+  });
+  gltf.nodes.forEach((node, i) => (node.children ?? []).forEach((child) => nodes[i].add(nodes[child])));
+  const root = new Group();
+  root.scale.setScalar(CITY_MODEL_SCALE);
+  for (const i of gltf.scenes[gltf.scene ?? 0].nodes) root.add(nodes[i]);
+  root.updateWorldMatrix(true, true);
+  return root;
+}
+
+test('the real city models keep no parked car in a traffic lane, and each has a Rapier body', async () => {
+  const roots = ['engineering', 'robotics'].map(cityModel);
+  clearTownStreets(roots);
+  const carMeshes = [];
+  for (const root of roots) root.traverse((o) => { if (o.isMesh && /^ASSET_(Car|Van)/.test(o.name)) carMeshes.push(o); });
+  assert.ok(carMeshes.length > 0, 'the models have no parked cars to check');
+  const cars = parkedCars(roots);
+  assert.equal(new Set(cars.map((c) => c.id)).size, cars.length, 'two parked cars share a name');
+  // The four that stood on the old streets each get a body. A fifth, the robotics van, stands in a
+  // yard well off any road and is left to the walking and driving footprints.
+  assert.equal(cars.length, plan.TOWN_CARS.length);
+  for (const mesh of carMeshes) {
+    if (cars.some((c) => c.id === mesh.parent.name)) continue;
+    const { x, z } = new Box3().setFromObject(mesh).getCenter(new Vector3());
+    assert.ok(!paved.some((r) => over(r, x, z, 2)), `${mesh.name} stands by a road without a body, at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+  }
+  const phys = new PhysicsWorld();
+  await phys.init();
+  for (const c of cars) phys.syncKinematicVehicle(c.id, c.x, c.y, c.z, c.yaw);
+  phys.world.step();
+  for (const root of roots) for (const c of cars) {
+    const car = root.getObjectByName(c.id);
+    if (!car) continue;
+    const drawn = new Box3().setFromObject(car);
+    const at = phys.vehicleBodies.get(c.id).body.translation();
+    const middle = drawn.getCenter(new Vector3());
+    assert.ok(Math.hypot(at.x - middle.x, at.z - middle.z) < 0.3, `${c.id}'s body is at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}, drawn at ${middle.x.toFixed(1)}, ${middle.z.toFixed(1)}`);
+    assert.ok(drawn.max.z < plan.TOWN_LANES.east - VEHICLES.van.halfExtents[0], `${c.id} reaches into the lane at z ${drawn.max.z.toFixed(1)}`);
+  }
+});
+
+test('the drawn asphalt, not only the plan, lies under every lane', () => {
+  const surface = buildDistricts(new Group()).group.getObjectByName('Roads');
+  const position = surface.geometry.getAttribute('position');
+  const color = surface.geometry.getAttribute('color');
+  const asphalt = new Color(0x565a60);
+  const triangles = [];
+  for (let i = 0; i < position.count; i += 3) {
+    if (Math.abs(color.getX(i) - asphalt.r) > 1e-4 || Math.abs(color.getZ(i) - asphalt.b) > 1e-4) continue;
+    const [a, b, c] = [0, 1, 2].map((k) => ({ x: position.getX(i + k), y: position.getY(i + k), z: position.getZ(i + k) }));
+    const area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+    if (Math.abs(area) > 1e-6) triangles.push([a, b, c, area]); // the sides of slabs have none from above
+  }
+  assert.ok(triangles.length > 0);
+  const paints = (x, z) => triangles.some(([a, b, c, area]) => [[a, b], [b, c], [c, a]]
+    .every(([p, q]) => ((q.x - p.x) * (z - p.z) - (x - p.x) * (q.z - p.z)) / area >= -1e-4));
+  // Not these: the North Quarter lays its own asphalt, and the bridge is imported.
+  const elsewhere = (x, z) => [...NORTH_QUARTER_STREETS, ...BRIDGE, ...BRIDGE_CORNERS].some((r) => over(r, x, z, 0.01)) || x > MAIN_ROAD.maxX;
+  for (const lane of [...CITY_ROAD_LANES, TOWN_ROUTE, BRIDGE_ROUTE]) {
+    let checked = 0;
+    for (const { at } of along(lane)) {
+      if (elsewhere(at.x, at.z)) continue;
+      checked++;
+      assert.ok(paints(at.x, at.z), `${lane.id} has no asphalt at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
+    }
+    assert.ok(checked > 50, `${lane.id} was hardly checked`);
+  }
 });
