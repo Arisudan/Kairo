@@ -132,7 +132,7 @@ html:not(.playing) #w-passport, html:not(.playing) #w-help-btn { display: none; 
 #w-touch .btns { display: grid; grid-template-columns: repeat(2, 56px); gap: 8px; pointer-events: auto; }
 #w-touch button { height: 52px; border: 0; border-radius: 14px; background: var(--glass); font: 700 .74rem var(--font-body); color: var(--ink); touch-action: none; }
 #w-touch button.on { background: var(--ink); color: #fff6e3; }
-#w-touch.pilot .walk-only, #w-touch:not(.pilot) .pilot-only { display: none; }
+#w-touch.pilot .walk-only, #w-touch:not(.pilot) .pilot-only, #w-touch:not(.driving) .drive-only { display: none; }
 html.playing #w-touch.on ~ #w-hint, html.playing #w-touch.on ~ #w-prompt { bottom: 150px; }
 
 @media (max-width: 760px) {
