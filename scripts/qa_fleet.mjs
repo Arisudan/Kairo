@@ -440,6 +440,9 @@ const parts = {
       const S = window.__QA_FLEET__;
       let least = Infinity;
       let said = '';
+      // The message of an earlier run stays in the element after it has faded.
+      const note = document.getElementById('w-toast');
+      if (note) note.textContent = '';
       await S.run(s, () => {
         const c = S.craft(id);
         if (!window.__KAIRO__.fleet.aboard) return true;
