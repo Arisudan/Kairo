@@ -1,6 +1,7 @@
 import { VEHICLE_MODEL_SCALE } from '../world/scale.ts';
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { LEVEL_CROSSING } from '../../data/roadPlan.ts';
 import type { AABB2D } from '../navigation/NavigationManager';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
@@ -51,7 +52,7 @@ const GAP = 3;
 /** The road over the railway, treated as something with a stop line each side. */
 const RAIL_CROSSING: Junction = {
   id: 'level_crossing',
-  box: { minX: -42.25, maxX: -32.05, minZ: -131, maxZ: -109 },
+  box: LEVEL_CROSSING,
   approaches: ['north', 'south'],
   timing: { green: 0, yellow: 0, allRed: 0, walk: 0 },
 };
@@ -246,7 +247,7 @@ export class TrafficManager {
   init(phys: PhysicsWorld) {
     const specs: { id: string; color: number; kind: TrafficCar['kind']; lane: RoadLane; wpIdx: number }[] = [
       { id: 'car_taxi', color: 0xe6b832, kind: 'taxi', lane: CITY_ROAD_LANES[0], wpIdx: 0 },
-      { id: 'car_sedan', color: 0x3b729c, kind: 'sedan', lane: CITY_ROAD_LANES[0], wpIdx: 2 },
+      { id: 'car_sedan', color: 0x3b729c, kind: 'sedan', lane: CITY_ROAD_LANES[0], wpIdx: Math.floor(CITY_ROAD_LANES[0].waypoints.length / 2) },
       { id: 'car_van', color: 0xd96b43, kind: 'van', lane: CITY_ROAD_LANES[1], wpIdx: 0 },
       // Half the route apart: one starts by the port, the other by the airport.
       { id: 'car_schoolbus', color: 0xf0b429, kind: 'schoolbus', lane: TOWN_ROUTE, wpIdx: TOWN_ROUTE.waypoints.length - 1 },

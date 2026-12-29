@@ -3,6 +3,7 @@
  * into the tunnel, two over the sea to Contributor Island) and an elevated metro round the city.
  * The trains, the track drawn and the tests all read this.
  */
+import { LEVEL_CROSSING } from './roadPlan.ts';
 import { along, path, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
 
@@ -28,7 +29,7 @@ export const HALTS = [
 /** The causeway carries the track west of here. */
 export const CAUSEWAY_FROM = -227;
 /** The level crossing: the road it carries over the three lines. */
-export const CROSSING = { minX: -42.25, maxX: -32.05, minZ: -131, maxZ: -109 };
+export const CROSSING = LEVEL_CROSSING;
 /**
  * True when a vehicle is past a stop line and not yet clear. The lines stand 6.2 m outside the
  * outermost rails, at z -105.8 and -134.2.
@@ -117,7 +118,7 @@ const RING: Point[] = [
 /** The metro's stops, and where on the ground a passenger gets on and off. */
 export const METRO_STOPS = [
   { id: 'central', name: 'Central', at: [14, -78], entrance: { x: 14, z: -73 } },
-  { id: 'port', name: 'Port', at: [140, -45], entrance: { x: 135, z: -41 } },
+  { id: 'port', name: 'Port', at: [140, -45], entrance: { x: 135, z: -32.4 } },
   { id: 'beach', name: 'Beach', at: [30, 46], entrance: { x: 30, z: 40 } },
   { id: 'hospital', name: 'Hospital', at: [-108, 8], entrance: { x: -102, z: 8 } },
   { id: 'park', name: 'West Park', at: [-150, -70], entrance: { x: -144, z: -70 } },

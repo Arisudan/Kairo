@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+import { Box3, BoxGeometry, Group, Mesh, Vector3 } from 'three';
+
+// The game sources import each other without file extensions.
+registerHooks({
+  resolve(specifier, context, next) {
+    try {
+      return next(specifier, context);
+    } catch (error) {
+      if (specifier.startsWith('.')) return next(`${specifier}.ts`, context);
+      throw error;
+    }
+  },
+});
+
+const plan = await import('../src/data/roadPlan.ts');
+const { BRIDGE_ROUTE, TOWN_ROUTE, CITY_ROAD_LANES } = await import('../src/game/vehicles/RoadNetwork.ts');
+const { VEHICLES } = await import('../src/game/vehicles/TrafficManager.ts');
+const { VehicleController } = await import('../src/game/vehicles/VehicleController.ts');
+const { overlap } = await import('../src/game/vehicles/footprint.ts');
+const { buildDistricts, DISTRICT_ROADS, ROAD_PADS } = await import('../src/game/world/Districts.ts');
+const { NORTH_QUARTER_STREETS } = await import('../src/game/world/NorthQuarter.ts');
+const { NavigationManager } = await import('../src/game/navigation/NavigationManager.ts');
+const { BRIDGE, BRIDGE_CORNERS, isOnLand } = await import('../src/game/world/land.ts');
+const { crosswalk } = await import('../src/game/traffic/signals.ts');
+const { JUNCTIONS } = await import('../src/game/traffic/junctions.ts');
+const { clearTownStreets, SIGNS } = await import('../src/game/world/Roads.ts');
+
+const { ARTERIAL, MAIN_Z, AIRPORT_X, MEDIANS, MAIN_ROAD, AIRPORT_ROAD } = plan;
+const built = buildDistricts(new Group());
+const nav = new NavigationManager();
+nav.buildFromRoots(built.collisionRoots);
+const paved = [...DISTRICT_ROADS, ...ROAD_PADS, ...NORTH_QUARTER_STREETS, ...BRIDGE, ...BRIDGE_CORNERS];
+const over = (r, x, z, pad = 0) => x > r.minX - pad && x < r.maxX + pad && z > r.minZ - pad && z < r.maxZ + pad;
+const meets = (a, b) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
+const widest = Math.max(...['sedan', 'van', 'schoolbus', 'police'].map((k) => VEHICLES[k].halfExtents[0]));
+
+test('each lane of a divided road takes the widest traffic with room on both sides', () => {
+  for (const lane of [ARTERIAL.inner, ARTERIAL.outer]) {
+    assert.ok(lane - widest - ARTERIAL.median >= 0.8, 'too near the median');
+    assert.ok(ARTERIAL.half - lane - widest >= 0.9, 'too near the kerb');
+  }
+  assert.ok(ARTERIAL.outer - ARTERIAL.inner - 2 * widest >= 1, 'side by side too close');
+  assert.ok(2 * (plan.FORECOURT_LANE - widest) >= 1, 'the forecourt meets oncoming traffic too closely');
+});
+
+test('medians stand between the lanes and leave every junction, crossing, turn and the railway open', () => {
+  assert.ok(MEDIANS.length > 8);
+  for (const m of MEDIANS) {
+    const [mid, across] = m.along === 'x' ? [MAIN_Z, [m.minZ, m.maxZ]] : [AIRPORT_X, [m.minX, m.maxX]];
+    assert.deepEqual(across.map((v) => Math.round(Math.abs(v - mid) * 100) / 100), [ARTERIAL.median, ARTERIAL.median]);
+    const open = [...JUNCTIONS.flatMap((j) => [j.box, ...j.approaches.map((a) => crosswalk(j, a))]), plan.LEVEL_CROSSING, ...plan.PADS];
+    for (const r of open) assert.ok(!meets(m, r), `median at ${m.minX}, ${m.minZ} blocks ${JSON.stringify(r)}`);
+  }
+});
+
+/** Every half metre of a route, with its heading. */
+const along = (lane) => lane.waypoints.flatMap((from, i) => {
+  const to = lane.waypoints[(i + 1) % lane.waypoints.length];
+  const steps = Math.max(1, Math.ceil(from.distanceTo(to) / 0.5));
+  const yaw = Math.atan2(to.x - from.x, to.z - from.z);
+  return Array.from({ length: steps }, (_, k) => ({ at: from.clone().lerp(to, k / steps), yaw }));
+});
+
+test('nothing solid comes within 30 cm of any traffic, medians included', () => {
+  for (const [lane, kinds] of [[TOWN_ROUTE, ['schoolbus', 'police']], [BRIDGE_ROUTE, ['sedan', 'van']]]) {
+    const near = built.solids.map((s) => ({
+      name: s.name, x: (s.minX + s.maxX) / 2, z: (s.minZ + s.maxZ) / 2, yaw: 0, halfWidth: (s.maxX - s.minX) / 2, halfLength: (s.maxZ - s.minZ) / 2,
+    }));
+    for (const kind of kinds) {
+      const [halfWidth, , halfLength] = VEHICLES[kind].halfExtents;
+      for (const { at, yaw } of along(lane)) {
+        const car = { x: at.x, z: at.z, yaw, halfWidth: halfWidth + 0.3, halfLength };
+        const hit = near.find((s) => Math.abs(s.x - at.x) < s.halfWidth + 6 && Math.abs(s.z - at.z) < s.halfLength + 6 && overlap(car, s) > 0);
+        assert.equal(hit, undefined, `${kind} on ${lane.id} at ${at.x.toFixed(1)}, ${at.z.toFixed(1)} meets ${hit?.name}`);
+      }
+    }
+  }
+});
+
+test('all traffic stays on asphalt', () => {
+  for (const { at } of along(BRIDGE_ROUTE)) assert.ok(paved.some((r) => over(r, at.x, at.z, 0.01)), `off the road at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
+});
+
+test('lamps and signs stand off the carriageway, on land', () => {
+  const carriageway = (x, z) => paved.some((r) => over(r, x, z)) && !MEDIANS.some((m) => over(m, x, z)) && !BRIDGE.some((r) => over(r, x, z));
+  for (const l of plan.ROAD_LAMPS) {
+    if (l.x > 150 && l.z < -100) continue; // on the cargo road's own edge
+    assert.ok(!carriageway(l.x, l.z), `lamp in the road at ${l.x.toFixed(1)}, ${l.z.toFixed(1)}`);
+    assert.ok(isOnLand(l.x, l.z), `lamp in the sea at ${l.x}, ${l.z}`);
+  }
+  for (const s of SIGNS) assert.ok(!carriageway(s.x, s.z) && isOnLand(s.x, s.z), `sign at ${s.x}, ${s.z}`);
+});
+
+/** Drives a player's car along `points` with the game's own steering and collisions. */
+function drive(kind, start, yaw, points, { reverse = false } = {}) {
+  const wheel = new VehicleController({ emit() {} });
+  const car = { id: 'x', kind, position: new Vector3(start[0], 0.17, start[1]), yaw, vx: 0, vz: 0, wheels: [], group: new Group() };
+  wheel.enter(car);
+  const phys = { syncKinematicVehicle() {} };
+  let bumps = 0;
+  let offRoad = 0;
+  let t = 0;
+  for (const [x, z] of points) {
+    const limit = t + 60;
+    while (Math.hypot(x - car.position.x, z - car.position.z) > 2.5) {
+      if ((t += 1 / 30) > limit) return { arrived: false, at: [car.position.x, car.position.z], bumps, offRoad, t };
+      const want = Math.atan2(x - car.position.x, z - car.position.z) + (reverse ? Math.PI : 0);
+      const off = Math.atan2(Math.sin(want - car.yaw), Math.cos(want - car.yaw));
+      const cruise = Math.abs(off) > 0.5 ? 4 : 9;
+      const speed = Math.abs(wheel.forwardSpeed);
+      const push = speed < cruise ? 0.7 : 0;
+      const before = car.position.clone();
+      // Turning the wheel one way swings the nose the other way in reverse.
+      wheel.update(1 / 30, { throttle: reverse ? -push : push, steer: Math.max(-1, Math.min(1, -off * 2.5)) * (reverse ? -1 : 1), brake: false }, nav, phys);
+      if (speed > 1 && car.position.distanceTo(before) < speed / 30 * 0.4) bumps++;
+      if (!paved.some((r) => over(r, car.position.x, car.position.z))) offRoad++;
+    }
+  }
+  return { arrived: true, bumps, offRoad, t, yaw: car.yaw };
+}
+const clean = (name, run) => {
+  assert.ok(run.arrived, `${name}: stuck at ${run.at?.map((v) => v.toFixed(1))}`);
+  assert.equal(run.bumps, 0, `${name}: hit something`);
+  assert.equal(run.offRoad, 0, `${name}: left the road`);
+};
+const { inner, outer } = ARTERIAL;
+const W = [MAIN_Z + inner, MAIN_Z + outer];
+const E = [MAIN_Z - inner, MAIN_Z - outer];
+const N = [AIRPORT_X - inner, AIRPORT_X - outer];
+const S = [AIRPORT_X + inner, AIRPORT_X + outer];
+
+test('a player can drive the whole network both ways, from the park to the island and out to the airport', () => {
+  for (const kind of ['sedan', 'van', 'schoolbus']) {
+    clean(`${kind} eastbound`, drive(kind, [-110, E[1]], Math.PI / 2, [[-20, E[1]], [120, E[1]], [158, -46], [338, -46], [345, -39], [345, 82], [350, 88], [365, 88]]));
+    clean(`${kind} westbound`, drive(kind, [165, -40.2], -Math.PI / 2, [[130, W[1]], [20, W[1]], [-110, W[1]]]));
+    clean(`${kind} north to the terminal and back`, drive(kind, [N[0], -60], Math.PI,
+      [[N[0], -300], [N[0], -585], [-32, -593.7], [40, -593.7], [56, -595], [58, -583], [40, -588.6], [-28, -588.6], [S[0], -578], [S[0], -300], [S[0], -60]]));
+  }
+});
+
+test('a player can turn every way at the junctions, reverse, and turn round through the gaps', () => {
+  clean('west to north (right)', drive('sedan', [-10, W[0]], -Math.PI / 2, [[-34, W[0]], [N[0], -46], [N[0], -70]]));
+  clean('south to east (left)', drive('sedan', [S[1], -80], 0, [[S[1], -56], [-24, E[1]], [0, E[1]]]));
+  clean('south to west (right)', drive('sedan', [S[0], -80], 0, [[S[0], -46], [-44, W[0]], [-60, W[0]]]));
+  clean('east to north (left)', drive('sedan', [-70, E[1]], Math.PI / 2, [[-48, E[1]], [N[1], -56], [N[1], -80]]));
+  clean('west into the side street (left)', drive('sedan', [40, W[1]], -Math.PI / 2, [[19, W[1]], [13.9, -32], [13.9, -20]]));
+  clean('side street to east (right)', drive('sedan', [13.9, -20], Math.PI, [[13.9, -38], [22, E[0]], [40, E[0]]]));
+  clean('reverse along the main road', drive('sedan', [60, W[1]], -Math.PI / 2, [[100, W[1]]], { reverse: true }));
+  for (const z of plan.TURN_GAPS.airport) {
+    clean(`turn round at ${z}`, drive('sedan', [N[0], z + 40], Math.PI, [[N[0], z + 3], [AIRPORT_X, z - 1.5], [S[0], z + 3], [S[0], z + 40]]));
+  }
+  for (const x of plan.TURN_GAPS.main) clean(`turn round at ${x}`, drive('van', [x + 40, W[0]], -Math.PI / 2, [[x + 3, W[0]], [x - 1.5, MAIN_Z], [x + 3, E[0]], [x + 30, E[0]]]));
+});
+
+test('a median stops a car driven at it, and lets it back away', () => {
+  const m = MEDIANS.find((r) => r.along === 'x' && r.maxX - r.minX > 20);
+  const x = (m.minX + m.maxX) / 2;
+  const wheel = new VehicleController({ emit() {} });
+  const car = { id: 'x', kind: 'sedan', position: new Vector3(x, 0.17, W[1]), yaw: Math.PI, vx: 0, vz: 0, wheels: [], group: new Group() };
+  wheel.enter(car);
+  for (let i = 0; i < 90; i++) wheel.update(1 / 30, { throttle: 1, steer: 0, brake: false }, nav, { syncKinematicVehicle() {} });
+  assert.ok(car.position.z > MAIN_Z + ARTERIAL.median + 1, `drove into the median: ${car.position.z}`);
+  for (let i = 0; i < 60; i++) wheel.update(1 / 30, { throttle: -1, steer: 0, brake: false }, nav, { syncKinematicVehicle() {} });
+  assert.ok(car.position.z > W[0] + 1.5, 'stuck against the median');
+});
+
+test('the old town streets take traffic both ways, clear of the parked cars', () => {
+  assert.equal(plan.SIDE_STREET.minZ, MAIN_ROAD.maxZ);
+  assert.equal(AIRPORT_ROAD.maxZ, MAIN_ROAD.minZ);
+  assert.deepEqual([plan.CROSS_STREET.minX, plan.CROSS_STREET.maxX], [plan.SIDE_STREET.minX, plan.SIDE_STREET.maxX]);
+  const { east, west, north, south } = plan.TOWN_LANES;
+  const [half] = VEHICLES.van.halfExtents;
+  assert.ok(west - east - 2 * half >= 0.8 && south - north - 2 * half >= 0.8, 'oncoming traffic too close');
+  for (const { to } of plan.TOWN_CARS) {
+    assert.ok(to[1] - 1.1 > plan.FRONT_STREET.minZ && to[1] + 1.1 <= plan.FRONT_STREET.minZ + plan.PARKING_BAY + 0.01, `car at ${to} is outside its bay`);
+    assert.ok(east - half - (to[1] + 1.1) >= 0.5, 'traffic brushes the parked cars');
+  }
+  // Eastbound on the town side and northbound on the west: keeping left, like the rest of the network.
+  for (const { at, yaw } of along(CITY_ROAD_LANES[0])) if (Math.sin(yaw) > 0.99) assert.ok(Math.abs(at.z - east) < 0.01);
+  for (const { at, yaw } of along(CITY_ROAD_LANES[1])) if (Math.cos(yaw) < -0.99) assert.ok(Math.abs(at.x - north) < 0.01);
+});
+
+test('the old model gives up its streets, and its parked cars go to their bays', () => {
+  const root = new Group();
+  root.scale.setScalar(3);
+  const mesh = (name, x, z) => {
+    const m = new Mesh(new BoxGeometry(0.5, 0.3, 0.3));
+    m.name = name;
+    m.position.set(x / 3, 0.2, z / 3);
+    root.add(m);
+    return m;
+  };
+  mesh('ENG_Road_Front_Asphalt', 0, 14);
+  const [first, other] = [mesh('ASSET_Car_Navy_Body.001', -7.5, 12.8), mesh('ASSET_Car_Navy_Body.002', 40, -10)];
+  const nose = mesh('ASSET_Car_Navy_Headlight', -6, 12.8);
+  clearTownStreets([root]);
+  root.updateWorldMatrix(true, true);
+  assert.ok(!root.getObjectByName('ENG_Road_Front_Asphalt'));
+  const at = new Box3().setFromObject(first).union(new Box3().setFromObject(nose)).getCenter(new Vector3());
+  assert.ok(Math.hypot(at.x - plan.TOWN_CARS[0].to[0], at.z - plan.TOWN_CARS[0].to[1]) < 0.01, `parked at ${at.x}, ${at.z}`);
+  assert.ok(Math.abs(other.getWorldPosition(new Vector3()).x - 40) < 1e-6, 'a car elsewhere was moved');
+});

@@ -2,6 +2,7 @@ import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
+import { clearTownStreets, RoadLights } from '../world/Roads.ts';
 import { WorldStreamer } from '../world/WorldStreamer.ts';
 import { Color,
   AmbientLight,
@@ -247,6 +248,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const signals = new SignalClient();
   const scenery = new Scenery();
   const signalLights = new SignalLights();
+  const roadLights = new RoadLights();
   const police = new PolicePriority(signalLights, signals);
   let ferryDestination: 'main_city' | 'contributor_island' = 'contributor_island';
   ferryBoat.moor(save.data.islandId === 'contributor_island' ? 'contributor_island' : 'main_city'); // it waits wherever the player is
@@ -372,6 +374,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   } catch (error) {
     console.warn('KAIRO: the north quarter could not be loaded', error);
   }
+  clearTownStreets(loadedRoots);
   const districtsBuilt = buildDistricts(scene);
   const quarterCollision = [...(quarter?.collisionRoots ?? []), ...districtsBuilt.collisionRoots];
   for (const l of LANDMARKS) markerAnchors.push({ pinId: l.id, position: new Vector3(l.x, 0.16, l.z) });
@@ -481,6 +484,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(railway.group);
   scene.add(crowd.group);
   scene.add(signalLights.group);
+  scene.add(roadLights.group);
   scene.add(scenery.group);
   void airfield.load(loader, cleanBase);
   const dressing = new ImportedDressing();
@@ -1837,6 +1841,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
     signals.update(dt);
     signalLights.update(signals.state);
+    roadLights.update(clock.isNight);
     trafficMgr.signals = signals.state;
     npcMgr.holds = (from, to) => waitsAtKerb(CROSSINGS, signals.state, from, to);
     steerSignals();

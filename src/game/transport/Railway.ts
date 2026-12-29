@@ -418,11 +418,13 @@ export class Railway {
       this.group.add(mesh);
       this.crossingLamps.push(material);
     };
-    for (const [x, reach] of [[-43.1, 1], [-31.2, -1]] as const) {
+    // Each arm reaches the middle of the road.
+    const pieces = Math.ceil((CROSSING.maxX - CROSSING.minX) / 2 / 1.15) + 1;
+    for (const [x, reach] of [[CROSSING.minX - 0.85, 1], [CROSSING.maxX + 0.85, -1]] as const) {
       for (const z of [CROSSING.maxZ + 1.5, CROSSING.minZ - 1.5]) {
         parts.span(0x33373d, x - 0.14, x + 0.14, GROUND, 1.4, z - 0.14, z + 0.14);
         const arm = new Parts();
-        for (let part = 0; part < 5; part++) {
+        for (let part = 0; part < pieces; part++) {
           arm.box(part % 2 ? 0xf0e9d6 : 0xc4452f, reach * (part + 0.5) * 1.15, 0, 0, 1.15, 0.16, 0.12);
         }
         const pivot = arm.into(new Group(), false);
