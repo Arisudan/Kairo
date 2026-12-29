@@ -12,7 +12,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 // Full Chromium: Playwright's headless shell grows without limit while slow frames block the page.
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-swiftshader'] });
 // `phone` is a part of its own: the touch layout is chosen as the page loads.
-const context = await browser.newContext(part === 'phone' ? devices['iPhone 13'] : { viewport: { width: 1280, height: 720 } });
+const context = await browser.newContext(part === 'phone' ? devices['iPhone 13 landscape'] : { viewport: { width: 1280, height: 720 } });
 await context.addInitScript(() => localStorage.setItem('kairo_profile_v1', JSON.stringify({ version: 1, name: 'QA Scout', gender: 'male' })));
 const page = await context.newPage();
 const errors = [];
@@ -22,6 +22,8 @@ const boot = async () => {
   await page.locator('#entry-play').click();
   await page.waitForFunction(() => window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready'), null, { timeout: 90000 });
   for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure'; i++) {
+    // On a touch screen the modes are in the menu.
+    if (await page.locator('#w-touch-menu').isVisible() && await page.locator('#w-touch-drawer').isHidden()) await page.locator('#w-touch-menu').click();
     await page.locator('#w-mode-adv').click({ force: true });
     await page.waitForTimeout(300);
   }
@@ -184,9 +186,9 @@ if (part === 'drive' || part === 'all') {
 if (part === 'phone') {
   const interact = async () => { await page.locator('#w-touch button[data-action="interact"]').dispatchEvent('pointerdown'); await step(2); };
   // A real touch at the middle of the button, so anything lying over it would take it instead.
-  const desk = async (code) => { const b = await box(`#w-cab button[data-desk="${code}"]`); await page.touchscreen.tap((b.x + b.right) / 2, (b.y + b.bottom) / 2); await step(2); };
+  const desk = async (code) => { const b = await box(`#w-desk button[data-desk="${code}"]`); await page.touchscreen.tap((b.x + b.right) / 2, (b.y + b.bottom) / 2); await step(2); };
   const box = (sel) => page.evaluate((q) => { const e = document.querySelector(q); const r = e?.getBoundingClientRect(); return r && r.width ? { x: r.x, y: r.y, right: r.right, bottom: r.bottom } : null; }, sel);
-  const onScreen = (b) => b && b.x >= 0 && b.y >= 0 && b.right <= 390 && b.bottom <= page.viewportSize().height;
+  const onScreen = (b) => b && b.x >= 0 && b.y >= 0 && b.right <= page.viewportSize().width && b.bottom <= page.viewportSize().height;
   // A car on the ground right under the platform, 9 m below, is out of reach.
   await put(CENTRAL.x - 25, 9.1, CENTRAL.z);
   const got = await page.evaluate(([x, z]) => {
@@ -197,8 +199,9 @@ if (part === 'phone') {
   await check('Interact on the platform leaves the car below alone', !got && (await at())[1] > 9);
   await until(open('m1-central'), 200);
   await put(CENTRAL.x + 25.8, 9.1, CENTRAL.z + 3.4);
-  const [strip, purse] = [await box('#w-metro'), await box('#w-game-hud')];
-  await check('the metro strip stands clear of the purse', strip.y >= purse.bottom);
+  const apart = (a, b) => a && b && (a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y);
+  const strip = await box('#w-metro');
+  await check('the metro strip stands clear of the minimap and the menu', apart(strip, await box('#w-minimap')) && apart(strip, await box('#w-touch-menu')) && apart(strip, await box('#w-plain')));
   await step(30);
   await shot('phone-platform');
   if (!(await metro()).aboard) await interact();
@@ -207,10 +210,10 @@ if (part === 'phone') {
   await interact();
   await check('takes the seat', (await metro()).driving);
   await step(4);
-  await check('the desk fits, and the walking controls make way', onScreen(await box('#w-cab')) && !(await box('#w-touch .joy')) && !(await box('#w-map-open')));
+  await check('the desk fits, and the walking controls make way', onScreen(await box('#w-cab')) && onScreen(await box('#w-desk')) && apart(await box('#w-cab'), await box('#w-desk')) && !(await box('#w-touch .joy')));
   await check('the message fits and names no key', onScreen(await box('#w-toast')) && !/\b[A-Z] (shuts|gives)/.test(await page.locator('#w-toast').textContent()));
   await shot('phone-cab');
-  await desk('KeyE');
+  await desk('KeyG');
   await check('Leave gives up the seat', !(await metro()).driving && (await metro()).aboard);
   await interact();
   await check('and it can be taken again', (await metro()).driving);
@@ -219,7 +222,7 @@ if (part === 'phone') {
   await check('the pantograph folds', (await metro()).trains.some((t) => t.pantograph === 0));
   await desk('KeyR');
   await step(100);
-  await desk('KeyF');
+  await desk('KeyT');
   await step(50);
   let far = false;
   for (let i = 0; i < 900; i++) {
@@ -229,12 +232,12 @@ if (part === 'phone') {
     const want = Math.min(cab.limit - 0.5, Math.sqrt(2 * 0.7 * Math.max(0, cab.distance - 0.5)));
     const notch = cab.speed < want - 0.5 ? 4 : cab.speed > want ? -3 : 0;
     const codes = Array.from({ length: Math.abs(notch - cab.notch) }, () => (notch > cab.notch ? 'KeyW' : 'KeyS'));
-    await page.evaluate((list) => { for (const code of [...list, 'KeyQ']) document.querySelector(`#w-cab button[data-desk="${code}"]`).click(); window.__KAIRO__.stepSimulation(6, 0.05); }, codes);
+    await page.evaluate((list) => { for (const code of [...list, 'KeyQ']) document.querySelector(`#w-desk button[data-desk="${code}"]`).click(); window.__KAIRO__.stepSimulation(6, 0.05); }, codes);
   }
-  await desk('KeyF');
+  await desk('KeyT');
   await step(60);
   await check('drove to the island by the buttons', (await at())[0] > 380 && (await metro()).trains.some((t) => t.stop === 'm1-island' && t.doors === 1));
-  await desk('KeyE');
+  await desk('KeyG');
   await check('leaves the seat there, with the walking controls back', !(await metro()).driving && (await metro()).aboard && Boolean(await box('#w-touch .joy')));
 }
 

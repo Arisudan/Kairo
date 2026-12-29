@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import { pins, intro, about } from '../data/world';
 import '../styles/world.css';
 import '../styles/map.css';
+import '../styles/touch.css';
 ---
 
 <Base
@@ -165,8 +166,11 @@ import '../styles/map.css';
     <div id="w-touch" aria-label="Adventure touch controls">
       <div class="joy" aria-label="Move"><i></i></div>
       <div class="btns">
-        <button type="button" data-action="run">Run</button>
-        <button type="button" data-action="jump">Jump</button>
+        <button type="button" class="walk-only" data-action="run">Run</button>
+        <button type="button" class="walk-only" data-action="jump">Jump</button>
+        <button type="button" class="drive-only" data-action="brake">Brake / Reverse</button>
+        <button type="button" class="drive-only" data-action="gas">Gas</button>
+        <button type="button" class="drive-only" data-action="jump">Handbrake</button>
         <button type="button" data-action="interact">Interact</button>
         <button type="button" data-action="cam">Cam</button>
         <button type="button" class="drive-only" data-action="view">View</button>

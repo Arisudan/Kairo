@@ -81,6 +81,9 @@ import { MetroHUD } from '../ui/MetroHUD';
 import { Crowd } from '../crowd/Crowd';
 import { addWaves, meadow, skyDome } from '../world/Nature';
 import { CabHUD } from '../ui/CabHUD';
+import { Minimap } from '../ui/Minimap';
+import { TouchHUD } from '../ui/TouchHUD';
+import { stickVector } from '../ui/touchInput';
 import { AirsideWatch } from '../transport/airside';
 import { buildCrowdGrid } from '../crowd/grid';
 import { Scenery } from '../world/Scenery';
@@ -236,13 +239,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const ramp = new RampDuty(save, bus);
   const transport = new TransportManager();
   const rides = new RideManager();
-  const railway = new Railway(coarse);
+  const railway = new Railway(matchMedia('(pointer: coarse)').matches);
   const metro = railway.metro;
   metro.sound = new MetroSound(audio);
   const metroHud = new MetroHUD();
   const freight = new FreightDuty(save, bus, railway.sim);
   const portDressing = new PortDressing();
-  const cabHud = new CabHUD(coarse ? workDesk : null);
+  const cabHud = new CabHUD(matchMedia('(pointer: coarse)').matches);
   const crowd = new Crowd();
   const airside = new AirsideWatch();
   let wasInHall = false;
@@ -566,8 +569,20 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const keys = new Set<string>();
   let joyX = 0;
   let joyY = 0;
+  let joySprint = false;
   let touchRun = false;
   let touchJump = false;
+  let touchGas = false;
+  let touchBack = false;
+
+  /** Takes over the train standing at this platform. False when there is none to take. */
+  function takeTrain(): boolean {
+    if (vehicleCtrl.isDriving || aboard() || !railway.takeControls(railway.stationAt(charCtrl.position))) return false;
+    if (camMgr.currentMode !== 'adventure') setMode('adventure');
+    camMgr.cabOutside = false;
+    keys.clear();
+    return true;
+  }
 
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -579,6 +594,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (entryOverlay && !entryOverlay.hidden && !entryOverlay.classList.contains('is-exiting')) return;
     if (!document.documentElement.classList.contains('world-on')) return; // reading the plain page
     if (worldMap.isOpen) return; // the map has the keyboard
+    if (touchHud?.blocked) return; // the phone is upright
     // In a train's cab the keys work the desk.
     // Only the desk's own keys are taken: Tab, Enter, Esc and the browser's keys carry on as usual.
     if (railway.cab && (DESK_KEYS.has(e.code) || (metro.ride.driving && METRO_KEYS.has(e.code)))) {
@@ -602,12 +618,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       camMgr.craft.cycle();
       return;
     }
-    if (e.code === 'KeyG' && !vehicleCtrl.isDriving && !aboard() && railway.takeControls(railway.stationAt(charCtrl.position))) {
-      if (camMgr.currentMode !== 'adventure') setMode('adventure');
-      camMgr.cabOutside = false;
-      keys.clear();
-      return;
-    }
+    if (e.code === 'KeyG' && takeTrain()) return;
     if (e.code === 'Escape') {
       closeCard();
       toggleWorkMenu(false);
@@ -630,7 +641,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       });
     }
   });
-  /** What each key of a train's desk does; on touch the desk's own buttons send the same. */
+  /** What each key of a train's desk does; the buttons of a touch screen send the same. */
   function workDesk(code: string) {
     const { cab } = railway;
     if (!cab) return;
@@ -745,8 +756,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const releaseInput = () => {
     keys.clear();
     touchJump = false;
-    joyX = 0;
-    joyY = 0;
+    touchGas = false;
+    touchBack = false;
+    resetJoy();
   };
   addEventListener('blur', releaseInput);
   document.addEventListener('visibilitychange', releaseInput);
@@ -763,21 +775,22 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   // Touch Virtual Joystick (Adventure Mode)
   const joyEl = document.querySelector('#w-touch .joy') as HTMLElement | null;
   const joyKnob = joyEl?.querySelector('i') as HTMLElement | null;
+  let joyPid: number | null = null;
+  const resetJoy = () => {
+    joyPid = null;
+    joyX = 0;
+    joyY = 0;
+    joySprint = false;
+    if (joyKnob) joyKnob.style.transform = '';
+  };
   if (joyEl && joyKnob) {
-    let joyPid: number | null = null;
     const updateJoy = (cx: number, cy: number) => {
       const r = joyEl.getBoundingClientRect();
-      const dx = cx - (r.left + r.width / 2);
-      const dy = cy - (r.top + r.height / 2);
-      const max = r.width * 0.36;
-      const dist = Math.hypot(dx, dy);
-      const clamped = Math.min(dist, max);
-      const ang = Math.atan2(dy, dx);
-      const kx = Math.cos(ang) * clamped;
-      const ky = Math.sin(ang) * clamped;
-      joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
-      joyX = kx / max;
-      joyY = -ky / max;
+      const stick = stickVector(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2), r.width * 0.36);
+      joyKnob.style.transform = `translate(${stick.knobX}px, ${stick.knobY}px)`;
+      joyX = stick.x;
+      joyY = stick.y;
+      joySprint = stick.sprint;
     };
     joyEl.addEventListener('pointerdown', (e) => {
       joyPid = e.pointerId;
@@ -788,14 +801,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (joyPid === e.pointerId) updateJoy(e.clientX, e.clientY);
     });
     const endJoy = (e: PointerEvent) => {
-      if (joyPid !== e.pointerId) return;
-      joyPid = null;
-      joyX = 0;
-      joyY = 0;
-      joyKnob.style.transform = '';
+      if (joyPid === e.pointerId) resetJoy();
     };
     joyEl.addEventListener('pointerup', endJoy);
     joyEl.addEventListener('pointercancel', endJoy);
+    joyEl.addEventListener('lostpointercapture', endJoy);
   }
 
   document.querySelectorAll<HTMLButtonElement>('#w-touch button[data-action]').forEach((btn) => {
@@ -807,6 +817,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         btn.classList.toggle('on', touchRun);
       } else if (act === 'jump') {
         touchJump = true;
+      } else if (act === 'gas') {
+        touchGas = true;
+      } else if (act === 'brake') {
+        touchBack = true;
       } else if (act === 'interact') {
         // Touch has no F key, so a car at hand comes first, unless it is on the ground below.
         if (vehicleAtHand() || fleet.inspecting || isAboveGround(charCtrl.position) || !toggleVehicle()) handleContextualInteract();
@@ -820,10 +834,28 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     });
     const release = () => {
       if (act === 'jump') touchJump = false;
+      else if (act === 'gas') touchGas = false;
+      else if (act === 'brake') touchBack = false;
     };
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointercancel', release);
+    btn.addEventListener('lostpointercapture', release);
+    // A long press must not open the browser's menu over the controls.
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
   });
+
+  const worldEl = $('world');
+  const minimap = new Minimap({
+    obstacles: () => nav.getObstacles(),
+    places: () => markerEls.map((m) => m.anchor.position),
+    player: () => ({ x: charCtrl.position.x, z: charCtrl.position.z, yaw: charCtrl.yaw }),
+  }, () => worldMap.open());
+  const touchHud = worldEl ? new TouchHUD(
+    worldEl,
+    () => releaseInput(),
+    (key) => (railway.cab ? workDesk(key) : key === 'KeyG' && takeTrain()),
+    minimap,
+  ) : null;
 
   // Pointer Pan / Orbit / Point-and-Click
   const raycaster = new Raycaster();
@@ -867,7 +899,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (camMgr.currentMode === 'town') camMgr.panTown(dx, dy);
-    else camMgr.orbitThirdPerson(dx, dy);
+    else {
+      const touch = e.pointerType === 'touch' ? touchHud?.prefs : undefined;
+      camMgr.orbitThirdPerson(dx * (touch?.look ?? 1), dy * (touch?.look ?? 1) * (touch?.invertY ? -1 : 1));
+    }
   });
 
   const endDrag = (e: PointerEvent) => {
@@ -946,6 +981,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       || document.pointerLockElement === canvas || !titleCard?.classList.contains('gone');
   };
   const holdMouse = () => {
+    // A thumb has no mouse to hold, and a held pointer would send every tap to the canvas.
+    if (matchMedia('(pointer: coarse)').matches) return;
     // Refused in some browsers and in automation: dragging still turns the view.
     void Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
   };
@@ -1831,7 +1868,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const forward =
       (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
       (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) +
-      joyY;
+      joyY +
+      (touchGas ? 1 : 0) -
+      (touchBack ? 1 : 0);
     const right =
       (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
       (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) +
@@ -1839,7 +1878,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const input: InputState = {
       forward: clamp(forward, -1, 1),
       right: clamp(right, -1, 1),
-      run: keys.has('ShiftLeft') || keys.has('ShiftRight') || touchRun,
+      run: keys.has('ShiftLeft') || keys.has('ShiftRight') || touchRun || joySprint,
       jump: keys.has('Space') || touchJump,
     };
 
@@ -2127,6 +2166,18 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       adventure: camMgr.currentMode === 'adventure',
     });
     worldMap.tick();
+    const mission = missions.getActiveMission();
+    touchHud?.update({
+      cab: Boolean(railway.cab),
+      electric: Boolean(railway.cab?.train.plan.electric),
+      trainHere: camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving && !aboard()
+        && Boolean(railway.drivable(railway.stationAt(charCtrl.position))),
+      mapped: camMgr.currentMode === 'adventure' && !railway.riding,
+      driving: vehicleCtrl.isDriving,
+      aboard: aboard() && !fleet.piloting, // a pilot flies with Run and Jump
+      speed: vehicleCtrl.isDriving ? vehicleCtrl.forwardSpeed : 0,
+      objective: mission && { title: mission.def.title, progress: mission.progress, target: mission.def.target },
+    });
     if (charCtrl.pathBlocked !== wasBlocked) {
       wasBlocked = charCtrl.pathBlocked;
       blockedFor = wasBlocked ? 4 : 0;
@@ -2214,7 +2265,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         promptEl.textContent = `Ferry to ${getIslandConfig(ferryDestination).name} — Press E to skip${view}`;
         promptEl.classList.add('on');
       } else if (vehicleCtrl.isDriving) {
-        promptEl.textContent = coarse ? 'Driving — Interact to get out' : 'Driving — Press F to exit vehicle';
+        promptEl.textContent = coarse ? 'Driving — Exit to get out' : 'Driving — Press F to exit vehicle';
         promptEl.classList.add('on');
       } else if (nearCar && !card?.classList.contains('on')) {
         promptEl.textContent = `${coarse ? 'Interact' : 'Press F'} — Drive ${VEHICLES[nearCar.kind].name}`;
@@ -2651,6 +2702,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     rafId = requestAnimationFrame(loop);
     const rawDtMs = now - prev;
     prev = now;
+    // An upright phone holds the world still, once there has been a first picture of it.
+    if (touchHud?.blocked && firstRenderSent) return;
     const dt = Math.min(0.08, rawDtMs / 1000);
     const t = now / 1000;
     stepFrame(dt, t, rawDtMs);
