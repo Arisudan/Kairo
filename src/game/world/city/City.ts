@@ -17,7 +17,7 @@ const PAVING = 0xcac4b8;
 const LAWN = 0x6f9a55;
 const PLAZA = 0xd9d3c6;
 const PLAZA_DARK = 0xa9a59b;
-const DECK = 0xa9835c;
+const DECK = 0xa08a6c;
 
 const GLASS: Record<'blue' | 'teal' | 'bronze' | 'silver', Look> = {
   blue: { wall: 0x5d6f7d, glass: 0x4f7ea3, bay: 1.6, storey: 3.9, open: [0.94, 0.8], gloss: 0.75 },
@@ -126,7 +126,7 @@ function fountain(kit: Kit, x: number, z: number, r: number) {
 function business(kit: Kit) {
   // South-west block.
   tower(kit, 'BLD_Tower', { plot: area(-14, 20, -316, -282), base: STONE, baseStoreys: 3, look: GLASS.blue, tiers: [{ by: 3, storeys: 14, cut: 3 }, { by: 1.6, storeys: 9, cut: 3 }, { by: 2, storeys: 5, cut: 3 }], crown: 'spire', front: 'n', seed: 3 });
-  block(kit, 'BLD_Office', area(26, 42, -314, -282), { storeys: 8, look: { ...GLASS.silver, shop: true }, front: 'e', seed: 4, band: 0xeef0ef });
+  block(kit, 'BLD_Office', area(26, 42, -314, -282), { storeys: 8, look: { ...GLASS.silver, shop: 'lobby' }, front: 'e', seed: 4, band: 0xeef0ef });
   plaza(kit, area(-20, 43, -374, -320));
   // The ring: a great steel hoop over a pool.
   kit.add(0xe0dbcf, new CylinderGeometry(8.4, 8.6, 0.5, 36).translate(12, 0.4, -347));
@@ -138,26 +138,26 @@ function business(kit: Kit) {
   for (const x of [-16, -8, 0, 24, 32, 40]) for (const z of [-371, -324]) streetTree(kit, x, z, 1.1);
   for (const [x, z] of [[-10, -350], [-6, -345], [-11, -341], [32, -350], [35, -345], [31, -341]] as const) table(kit, x, z, 0xf0ede4);
   tower(kit, 'BLD_Tower', { plot: area(8, 42, -416, -380), base: { ...STONE, wall: 0x8f9498 }, baseStoreys: 2, look: GLASS.bronze, tiers: [{ by: 2.6, storeys: 24, lean: 1.2 }], crown: 'fins', front: 's', seed: 5 });
-  block(kit, 'BLD_Office', area(-18, 2, -414, -384), { storeys: 6, look: { ...STONE, shop: true }, front: 's', seed: 6, fins: 0xefe6d4 });
+  block(kit, 'BLD_Office', area(-18, 2, -414, -384), { storeys: 6, look: { ...STONE, shop: 'lobby' }, front: 's', seed: 6, fins: 0xefe6d4 });
   // South-east block.
   tower(kit, 'BLD_Tower', { plot: area(69, 98, -314, -280), base: { ...GLASS.silver, wall: 0xc3c8c9 }, baseStoreys: 3, look: GLASS.teal, tiers: [{ by: 2, storeys: 17 }, { by: 1.5, storeys: 6 }], crown: 'slope', front: 'w', seed: 7 });
   tower(kit, 'BLD_Tower', { plot: area(105, 137, -312, -282), base: STONE, baseStoreys: 2, look: { ...GLASS.blue, wall: 0xdfe5e6, bay: 2.2 }, tiers: [{ by: 2, storeys: 21 }], crown: 'halo', round: true, front: 'n', seed: 8 });
-  tower(kit, 'BLD_Tower', { plot: area(69, 97, -374, -326), base: { ...GLASS.bronze, shop: true }, baseStoreys: 2, look: GLASS.silver, tiers: [{ by: 3, storeys: 13 }, { by: 2.5, storeys: 3, look: GLASS.blue }], front: 'w', seed: 9 });
+  tower(kit, 'BLD_Tower', { plot: area(69, 97, -374, -326), base: GLASS.bronze, baseStoreys: 2, look: GLASS.silver, tiers: [{ by: 3, storeys: 13 }, { by: 2.5, storeys: 3, look: GLASS.blue }], front: 'w', seed: 9 });
   tower(kit, 'BLD_Tower', { plot: area(69, 98, -416, -384), base: STONE, baseStoreys: 3, look: { ...GLASS.teal, wall: 0x4e5a60, glass: 0x3f6b74 }, tiers: [{ by: 2, storeys: 11, cut: 4 }, { by: 2, storeys: 8, cut: 4 }], crown: 'fins', front: 's', seed: 10 });
   // The grand hotel, with balconies over a garden court.
   const hotel = area(106, 137, -414, -390);
-  flats(kit, hotel, { storeys: 15, look: { ...SAND, wall: 0xe7d7bd, shop: true, storey: 3.4 }, front: 's', stacks: 5, accent: 0xb08a52, seed: 11 });
+  flats(kit, hotel, { storeys: 15, look: { ...SAND, wall: 0xe7d7bd, shop: 'lobby', storey: 3.4 }, front: 's', stacks: 5, accent: 0xb08a52, seed: 11 });
   sign(kit, hotel, 's', 15.5, GROUND + SHOP + 48.6, 'HOTEL MERIDIAN', 16, 2.2, '#ffe9b8');
   garden(kit, area(104, 138, -378, -322));
   fountain(kit, 121, -350, 3.6);
   // North: corporate houses and the convention centre.
   tower(kit, 'BLD_Tower', { plot: area(-14, 18, -480, -446), base: STONE, baseStoreys: 2, look: { ...GLASS.blue, glass: 0x5f93a8, wall: 0x9fb0b8 }, tiers: [{ by: 2.5, storeys: 12, cut: 5 }, { by: 2, storeys: 4, cut: 4 }], crown: 'halo', front: 's', seed: 12 });
-  block(kit, 'BLD_Office', area(24, 42, -484, -446), { storeys: 7, look: { ...BRICK, shop: true, bay: 3.2, open: [0.66, 0.66] }, front: 'e', seed: 13 });
+  block(kit, 'BLD_Office', area(24, 42, -484, -446), { storeys: 7, look: { ...BRICK, shop: 'lobby', bay: 3.2, open: [0.66, 0.66] }, front: 'e', seed: 13 });
   convention(kit, area(-16, 42, -542, -502));
   tower(kit, 'BLD_Tower', { plot: area(69, 100, -482, -446), base: STONE, baseStoreys: 3, look: GLASS.bronze, tiers: [{ by: 2.4, storeys: 9 }, { by: 2, storeys: 5 }], front: 's', seed: 14 });
-  block(kit, 'BLD_Office', area(108, 137, -482, -446), { storeys: 9, look: { ...GLASS.teal, shop: true }, front: 's', seed: 15, band: 0xe2e6e6 });
-  block(kit, 'BLD_Office', area(69, 98, -540, -510), { storeys: 5, look: { ...SLATE, shop: true }, front: 'w', seed: 16, fins: 0xb98b5a });
-  block(kit, 'BLD_Office', area(108, 137, -540, -510), { storeys: 4, look: { ...PALE, shop: true, storey: 3.7 }, front: 'n', seed: 17, band: 0xffffff });
+  block(kit, 'BLD_Office', area(108, 137, -482, -446), { storeys: 9, look: { ...GLASS.teal, shop: 'lobby' }, front: 's', seed: 15, band: 0xe2e6e6 });
+  block(kit, 'BLD_Office', area(69, 98, -540, -510), { storeys: 5, look: { ...SLATE, shop: 'lobby' }, front: 'w', seed: 16, fins: 0xb98b5a });
+  block(kit, 'BLD_Office', area(108, 137, -540, -510), { storeys: 4, look: { ...PALE, shop: 'lobby', storey: 3.7 }, front: 'n', seed: 17, band: 0xffffff });
   garden(kit, area(69, 137, -505, -488));
 }
 
@@ -251,7 +251,7 @@ function market(kit: Kit) {
   roofworks(kit, inset(cinema, 6), GROUND + SHOP + 11, 23);
   const parking = area(100, 142, -206, -168);
   carPark(kit, parking, 5, 'w');
-  sign(kit, parking, 'w', 24, 13.5, 'P  PARKING', 9, 2.2, '#ffffff');
+  sign(kit, parking, 'w', 24, 13.5, 'P  PARKING', 9, 2.2, '#ffffff', 0.2);
   garden(kit, area(67, 146, -162, -149));
 }
 
@@ -280,7 +280,7 @@ function homes(kit: Kit) {
   pergola(kit, area(-179, -161, -203, -199));
   const hall = area(-156, -139, -216, -196);
   block(kit, 'BLD_Community', hall, { storeys: 2, look: { ...SLATE, wall: 0xb98b5a, open: [0.8, 0.7], storey: 3.8 }, front: 'w', seed: 35, fins: 0x8a5a3c });
-  sign(kit, hall, 'w', 10, 6.6, 'COMMUNITY HALL', 10, 1, '#fff1cf');
+  sign(kit, hall, 'w', 10, 6.6, 'COMMUNITY HALL', 10, 1, '#fff1cf', 0.6);
   // The garden court north of the harbour boulevard.
   flats(kit, area(-112, -90, -304, -280), { storeys: 18, look: { ...PALE, wall: 0xeceae4, open: [0.74, 0.74], bars: 2 }, front: 'n', stacks: 3, accent: 0x55606a, seed: 36 });
   flats(kit, area(-82, -58, -302, -280), { storeys: 9, look: { ...SAND, wall: 0xcf9a72 }, front: 'n', stacks: 4, accent: 0x7a4630, seed: 37, terrace: 1 });
@@ -316,10 +316,10 @@ function civic(kit: Kit) {
   const hall = area(-199, -163, -466, -446);
   block(kit, 'BLD_University', hall, { storeys: 4, look: { ...BRICK, wall: 0xb7745a, bay: 3.6, open: [0.5, 0.72], storey: 3.9 }, front: 's', seed: 42, fins: 0xe9dcc4 });
   kit.walls.prism({ ...BRICK, wall: 0xb7745a, open: [0.3, 0.5], bay: 3 }, rect(-184, -178, -459, -453), GROUND + 15.6, GROUND + 26, { roof: 0x4f8a86 });
-  sign(kit, hall, 's', 18, 13.4, 'KAIRO UNIVERSITY', 16, 1.4, '#fff1cf');
+  sign(kit, hall, 's', 18, 13.4, 'KAIRO UNIVERSITY', 16, 1.4, '#fff1cf', 0.6);
   const library = area(-157, -139, -472, -446);
   block(kit, 'BLD_Library', library, { storeys: 3, look: { ...GLASS.teal, storey: 4.6, bay: 3.6 }, front: 's', seed: 43, fins: 0xf0ede4 });
-  sign(kit, library, 's', 9, 11.6, 'LIBRARY', 8, 1.3, '#ffffff');
+  sign(kit, library, 's', 9, 11.6, 'LIBRARY', 8, 1.3, '#ffffff', 0.6);
   lawn(kit, area(-199, -163, -482, -471));
   for (let x = -195; x < -164; x += 7.5) tree(kit, x, -476.5, 1.2, 0.2);
   arena(kit, -168, -514, 28, 25);
@@ -331,7 +331,7 @@ function waterfront(kit: Kit) {
   const edge = UPTOWN_LAND.minX;
   const open = MARINA_PIERS.map((p) => [p.minZ - 0.3, p.maxZ + 0.3] as const);
   kit.flat(DECK, area(edge + 0.6, edge + 5, UPTOWN_LAND.minZ, UPTOWN_LAND.maxZ), 0.18);
-  kit.flat(0xc98d6a, area(edge + 6, edge + 8.6, UPTOWN_LAND.minZ + 2, UPTOWN_LAND.maxZ - 2), 0.18); // the cycle path
+  kit.flat(0xb98672, area(edge + 6, edge + 8.6, UPTOWN_LAND.minZ + 2, UPTOWN_LAND.maxZ - 2), 0.18); // the cycle path
   const gates = open.slice(0, 3);
   for (let z = UPTOWN_LAND.minZ + 0.4; z < UPTOWN_LAND.maxZ - 0.4; z += 2) {
     if (gates.some(([a, b]) => z + 2 > a && z < b)) continue;
@@ -378,7 +378,7 @@ function waterfront(kit: Kit) {
   });
   // The resort: a long curved front of balconies above a pool terrace.
   const resort = area(-160, -140, -402, -326);
-  const look: Look = { ...PALE, wall: 0xf1ede4, open: [0.82, 0.76], shop: true, storey: 3.3 };
+  const look: Look = { ...PALE, wall: 0xf1ede4, open: [0.82, 0.76], shop: 'lobby', storey: 3.3 };
   const top = GROUND + SHOP + 8 * look.storey;
   kit.walls.prism(look, walls(resort), GROUND, top, { roof: 0xb7b0a2 });
   kit.solid('BLD_Resort', resort.minX, resort.maxX, resort.minZ, resort.maxZ, top, look.wall, true);

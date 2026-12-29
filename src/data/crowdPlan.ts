@@ -12,6 +12,12 @@ export const ZONES: ZoneSpawnProfile[] = [
   { id: 'airport', x: 10, z: -597, radius: 40, count: 24, mix: [3, 1, 2, 4] },
   { id: 'airside', x: -20, z: -668, radius: 60, count: 20, mix: [0, 0, 1, 0] },
   { id: 'island', x: 392, z: 96, radius: 14, count: 16, mix: [3, 2, 2, 3] },
+  { id: 'business', x: 12, z: -347, radius: 34, count: 26, mix: [8, 1, 1, 1] },
+  { id: 'market', x: 14, z: -178, radius: 32, count: 30, mix: [4, 4, 1, 3] },
+  { id: 'cafes', x: 84, z: -209, radius: 34, count: 18, mix: [3, 4, 1, 3] },
+  { id: 'uptown', x: -85, z: -345, radius: 36, count: 20, mix: [5, 1, 1, 2] },
+  { id: 'civic', x: -85, z: -461, radius: 30, count: 18, mix: [6, 1, 2, 2] },
+  { id: 'marina', x: -204, z: -352, radius: 40, count: 26, mix: [2, 2, 1, 6] },
 ];
 
 const { COMMUTER, SHOPKEEPER, WORKER, TOURIST } = ARCHETYPE;
@@ -50,6 +56,15 @@ const ROWS: [SmartObjectKind, number, number, number, number, number, number][] 
   // Airside, for the ground crew: at the stands, the baggage carts and the hangars.
   ['crates', -52, -682, 45, 0, 3, Math.PI], ['weld', -300, -642, 12, 0, 6, 0], ['sweep', -110, -726, 36, 0, 6, 1.57],
   ['crates', -28, -685, 45, 0, 3, Math.PI], ['desk', 222, -664, 3, 0, 3, 0],
+  // Ring Plaza, Market Square and the café lane.
+  ['bench', -1, -331.5, 8.5, 0, 4, Math.PI], ['bench', -1, -362.5, 8.5, 0, 4, 0], ['sweep', -4, -328, 14, 0, 3, 1],
+  ['bench', 3, -169, 7, 0, 4, Math.PI], ['stall', -11, -184, 7, 0, 3, 0], ['stall', 26, -184, 7, 0, 3, 0],
+  // Garden Court, the government gardens and the university lawn.
+  ['bench', -106, -349, 9, 0, 3, 0], ['bench', -76, -341, 8, 0, 3, Math.PI], ['sweep', -86, -330, 0, 12, 2, 0],
+  ['bench', -107, -461.5, 5, 0, 3, 0], ['bench', -73, -461.5, 5, 0, 3, 0], ['bench', -158, -480, 6, 0, 3, 0],
+  // The promenade: seats between the palms, and people at the rail.
+  ['bench', -202.8, -485, 0, 14, 3, -1.57], ['bench', -202.8, -401, 0, 14, 4, -1.57], ['bench', -202.8, -247, 0, 14, 3, -1.57],
+  ['view', -213.4, -474, 0, 10, 8, -1.57], ['view', -213.4, -312, 0, 10, 4, -1.57], ['view', -213.4, -246, 0, 10, 3, -1.57],
   // Island.
   ['bench', 380, 98, 6, 0, 4, 0], ['stall', 382, 90, 8, 0, 3, 0], ['sweep', 390, 106, 7, 0, 3, 0],
 ];

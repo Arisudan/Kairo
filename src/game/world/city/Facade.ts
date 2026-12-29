@@ -15,8 +15,8 @@ export type Look = {
   bay: number;
   storey: number;
   open: [number, number];
-  /** A tall glazed storey at street level. */
-  shop?: boolean;
+  /** A tall glazed storey at street level, with goods on show, or a lobby. */
+  shop?: boolean | 'lobby';
   /** 0 for plaster and stone, up to 1 for polished metal. */
   gloss?: number;
   /** Glazing bars that divide each window. */
@@ -68,7 +68,7 @@ export class Walls {
       const n = [-(b[1] - a[1]) / length, 0, (b[0] - a[0]) / length];
       // Windows in the narrowest strips would be slits.
       const size = length < 1.2 ? [bay, 0, 0, 0] : [bay, storey, ...look.open];
-      const extra = [((this.count * 7) % 97) / 97, look.shop ? 1 : 0, look.gloss ?? 0, look.bars ?? 0];
+      const extra = [((this.count * 7) % 97) / 97, look.shop ? (look.shop === 'lobby' ? 1 : 2) : 0, look.gloss ?? 0, look.bars ?? 0];
       const put = (p: readonly [number, number], y: number, u: number) => this.corner(p[0], y, p[1], n, u, y - y0, size, wall, glass, extra);
       put(a, y0, 0); put(b, y0, length); put(c, y1, length);
       put(a, y0, 0); put(c, y1, length); put(d, y1, 0);
@@ -197,7 +197,17 @@ if (vSize.y > 0.0) {
   vec3 tint = mix(vec3(0.72, 0.68, 0.6), vec3(0.62, 0.68, 0.74), other);
   vec3 inside = t == reach.z ? tint * 0.8 : t == reach.x ? tint * 0.6 : ray.y > 0.0 ? vec3(0.95) : vec3(0.32, 0.27, 0.22);
   // Things standing against the back wall, and a ceiling light.
-  if (t == reach.z && hit.y < room.y * 0.45 && pick(vec3(floor(hit.x * 1.6), id)) > 0.45) inside *= shop ? vec3(1.25, 0.8, 0.55) : vec3(0.45);
+  if (shop && vLook.y > 1.5 && t < reach.y) {
+    // Shelves of goods along the back and side walls, and a lit panel over them.
+    float side = t == reach.z ? hit.x : hit.z;
+    vec2 shelf = vec2(side * 3.4, hit.y * 2.4);
+    float goods = pick(vec3(floor(shelf), chance * 40.0));
+    vec3 ware = goods < 0.4 ? vec3(0.86, 0.82, 0.74) : goods < 0.55 ? vec3(0.3, 0.38, 0.46) : goods < 0.7 ? vec3(0.62, 0.42, 0.28) : goods < 0.85 ? vec3(0.42, 0.5, 0.38) : vec3(0.72, 0.36, 0.28);
+    vec2 gap = fract(shelf);
+    float full = step(0.12, gap.x) * step(0.16, gap.y) * step(gap.y, 0.5 + goods * 0.45);
+    if (hit.y < 2.5) inside = mix(tint * 0.5, ware, full * 0.8);
+    else inside = mix(tint, vec3(1.0, 0.95, 0.85), 0.5);
+  } else if (t == reach.z && hit.y < room.y * 0.45 && pick(vec3(floor(hit.x * 1.6), id)) > 0.45) inside *= vec3(0.45);
   inside *= 1.0 - 0.45 * clamp(hit.z / room.z, 0.0, 1.0);
   // Blinds, let down by different amounts.
   float blind = shop ? 0.0 : step(high.y - f.y, open.y * (chance > 0.55 ? (chance - 0.55) * 1.7 : 0.0));
@@ -207,13 +217,16 @@ if (vSize.y > 0.0) {
   lit = mix(lit, 0.45, far);
   vec3 lamp = shop ? vec3(1.0, 0.82, 0.58) : mix(vec3(1.0, 0.78, 0.5), vec3(0.86, 0.93, 1.0), step(0.8, chance));
   float clear = pane * (1.0 - bars) * (1.0 - 0.7 * pow(1.0 - ray.z, 3.0));
-  glow = inside * lamp * clear * mix(shop ? 0.3 : 0.12, lit * (shop ? 1.15 : 0.72), uNight);
+  glow = inside * lamp * clear * mix(shop ? 0.55 : 0.14, lit * (shop ? 1.1 : 0.72), uNight);
   // Joints between storeys, and a little unevenness from panel to panel.
   float joint = (1.0 - smoothstep(0.02, 0.02 + soft.y, min(f.y, 1.0 - f.y) * cell.y)) * (1.0 - far);
   vec3 wall = vWall * (0.96 + 0.08 * pick(vec3(id, 5.0))) * (1.0 - 0.28 * joint);
   // The window sits back in the wall, so its head is in shade.
   float shade = mix(1.0, smoothstep(0.0, 0.5, (high.y - f.y) * cell.y), 0.5 * (1.0 - far));
   vec3 glass = vGlass * shade;
+  if (shop) glass *= 0.45;
+  // Rain and dust darken the foot of a wall.
+  wall *= 0.86 + 0.14 * smoothstep(0.0, 1.6, vAt.y);
   diffuseColor.rgb = mix(wall, mix(glass, vWall * 0.35 + 0.05, bars), pane);
   pane *= 1.0 - bars * 0.8;
 } else if (vOut.y > 0.5) {

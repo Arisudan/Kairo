@@ -2,7 +2,7 @@
  * The parts the city is put together from. Bodies go into `kit.walls`, which is always drawn; balconies,
  * canopies, roof plant and planting go into the districts' streamed chunks.
  */
-import { BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import type { Kit } from '../Districts.ts';
 import type { Land } from '../land.ts';
 import { oval, rect, SHOP, type Look, type Outline } from './Facade.ts';
@@ -13,7 +13,7 @@ const STEEL = 0x3b4046;
 const CONCRETE = 0xb9b7b0;
 export const TIMBER = 0x9a6b42;
 const RAIL = 0x9fc3cc;
-const LEAVES = [0x4d7f3c, 0x5c8f45, 0x3f7136, 0x6d9a4c];
+const LEAVES = [0x4f7f3e, 0x5f8f47, 0x43743a, 0x739d50];
 
 export const inset = (r: Land, x: number, z = x): Land => ({ minX: r.minX + x, maxX: r.maxX - x, minZ: r.minZ + z, maxZ: r.maxZ - z });
 const middle = (r: Land) => [(r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2] as const;
@@ -79,7 +79,7 @@ export function entrance(kit: Kit, r: Land, side: Side, u: number, width = 7, re
   const f = face(kit, r, side);
   f.box(color, u - width / 2, u + width / 2, 3.5, 3.85, 0, reach);
   f.box(0xfff0cf, u - width / 2 + 0.4, u + width / 2 - 0.4, 3.46, 3.5, 0.3, reach - 0.3);
-  f.box(0x1e2327, u - 1.7, u + 1.7, GROUND, 3.1, 0, 0.1);
+  f.box(0x3d5964, u - 1.7, u + 1.7, GROUND, 3.1, 0, 0.1);
   f.box(0xd7e6ea, u - 0.04, u + 0.04, GROUND, 3.1, 0.1, 0.14);
   f.box(0x6f7276, u - 2.2, u + 2.2, GROUND, 0.185, 0.1, reach);
   for (const s of [-1, 1]) {
@@ -102,10 +102,10 @@ export function awnings(kit: Kit, r: Land, side: Side, colors: number[], from = 
   });
 }
 
-export function sign(kit: Kit, r: Land, side: Side, u: number, y: number, text: string, width: number, height: number, color: string) {
+export function sign(kit: Kit, r: Land, side: Side, u: number, y: number, text: string, width: number, height: number, color: string, out = 0) {
   const f = face(kit, r, side);
-  const [x, z] = f.at(u, 0.2);
-  f.box(0x24282c, u - width / 2, u + width / 2, y - height / 2, y + height / 2, 0, 0.16);
+  const [x, z] = f.at(u, out + 0.2);
+  f.box(0x24282c, u - width / 2, u + width / 2, y - height / 2, y + height / 2, 0, out + 0.16);
   kit.boards.push({ x, y, z, yaw: f.yaw, text, width, height, color });
 }
 
@@ -126,7 +126,7 @@ type TowerPlan = {
 export function tower(kit: Kit, name: string, t: TowerPlan): number {
   const [cx, cz] = middle(t.plot);
   let y = GROUND + SHOP + (t.baseStoreys - 1) * t.base.storey;
-  kit.walls.prism({ ...t.base, shop: true }, walls(t.plot), GROUND, y, { roof: 0x9b9d99 });
+  kit.walls.prism({ ...t.base, shop: 'lobby' }, walls(t.plot), GROUND, y, { roof: 0x9b9d99 });
   kit.solid(name, t.plot.minX, t.plot.maxX, t.plot.minZ, t.plot.maxZ, y, t.base.wall, true);
   entrance(kit, t.plot, t.front, face(kit, t.plot, t.front).width / 2, 9, 4);
   // Planting round the podium's edge.
@@ -235,17 +235,41 @@ export function carPark(kit: Kit, r: Land, decks: number, entry: Side) {
   kit.solid('BLD_CarPark', r.minX, r.maxX, r.minZ, r.maxZ, top, CONCRETE, true);
 }
 
-/** Leaves on a trunk. Built from a few soft blobs, so an avenue costs little. */
+/** A crown of leaves: a ball whose surface is pushed in and out, so that no two sides match. */
+function leaves(x: number, y: number, z: number, r: number, flat: number, seed: number) {
+  const ball = new IcosahedronGeometry(r, 1);
+  const at = ball.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [px, py, pz] = [at.getX(i), at.getY(i), at.getZ(i)];
+    // The same for every face that shares a corner, so the ball stays closed.
+    const k = Math.sin(Math.round((px / r) * 9) * 12.99 + Math.round((py / r) * 9) * 78.23 + Math.round((pz / r) * 9) * 37.72 + seed) * 43758.5453;
+    const push = 0.84 + 0.3 * (k - Math.floor(k));
+    at.setXYZ(i, px * push, py * push * flat, pz * push);
+  }
+  // Lit as one round mass, not facet by facet.
+  const normal = ball.getAttribute('normal');
+  for (let i = 0; i < at.count; i++) {
+    const long = Math.hypot(at.getX(i), at.getY(i), at.getZ(i));
+    normal.setXYZ(i, at.getX(i) / long, at.getY(i) / long, at.getZ(i) / long);
+  }
+  return ball.translate(x, y, z);
+}
+
+/** Leaves on a branching trunk. Built from a few rough crowns, so an avenue costs little. */
 export function tree(kit: Kit, x: number, z: number, size = 1, y = GROUND, solid = true) {
   const turn = Math.abs(Math.sin(x * 12.9 + z * 78.2));
-  const color = LEAVES[Math.floor(turn * 997) % LEAVES.length]!;
-  const tall = 2.1 * size + turn;
-  kit.add(0x6b5140, new CylinderGeometry(0.09 * size, 0.17 * size, tall + 0.8, 6).translate(x, y + (tall + 0.8) / 2, z));
-  for (let i = 0; i < 3; i++) {
-    const a = turn * 9 + (i * Math.PI * 2) / 3;
-    const r = (1.25 + ((turn * 53 + i * 0.37) % 0.5)) * size;
-    kit.add(i === 1 ? LEAVES[(LEAVES.indexOf(color) + 1) % LEAVES.length]! : color, new IcosahedronGeometry(r, 1).scale(1, 0.82, 1)
-      .translate(x + Math.cos(a) * 0.75 * size, y + tall + r * 0.62 + i * 0.35 * size, z + Math.sin(a) * 0.75 * size));
+  const kind = Math.floor(turn * 997) % LEAVES.length;
+  const tall = 2.2 * size + turn;
+  kit.add(0x6b5140, new CylinderGeometry(0.08 * size, 0.17 * size, tall + 0.9, 6).translate(x, y + (tall + 0.9) / 2, z));
+  const crowns = 5;
+  for (let i = 0; i < crowns; i++) {
+    const a = turn * 9 + (i * Math.PI * 2) / (crowns - 1);
+    const top = i === crowns - 1;
+    const out = top ? 0 : (0.85 + ((turn * 31 + i * 0.43) % 0.35)) * size;
+    const r = (top ? 1.15 : 0.86 + ((turn * 53 + i * 0.37) % 0.36)) * size;
+    const up = tall + (top ? 1.75 : 0.65 + ((turn * 17 + i * 0.61) % 0.6)) * size;
+    if (!top) kit.add(0x6b5140, new CylinderGeometry(0.03, 0.06 * size, 1.3 * size, 4).translate(0, 0.6 * size, 0).rotateZ(-0.75).rotateY(-a).translate(x, y + tall - 0.25, z));
+    kit.add(LEAVES[(kind + (top ? 3 : i % 2)) % LEAVES.length]!, leaves(x + Math.cos(a) * out, y + up, z + Math.sin(a) * out, r, 0.82, turn * 99 + i));
   }
   if (solid) kit.solid('PROP_Tree', x - 0.25, x + 0.25, z - 0.25, z + 0.25, 3);
 }
@@ -257,7 +281,7 @@ export function streetTree(kit: Kit, x: number, z: number, size = 1) {
 }
 
 export function shrub(kit: Kit, x: number, z: number, y: number, size: number, seed: number) {
-  kit.add(LEAVES[seed % LEAVES.length]!, new IcosahedronGeometry(size, 1).scale(1, 0.7, 1).translate(x, y + size * 0.4, z));
+  kit.add(LEAVES[seed % LEAVES.length]!, leaves(x, y + size * 0.4, z, size, 0.72, seed * 7 + x));
 }
 
 /** A raised bed of shrubs with a stone edge to sit on. */
@@ -364,7 +388,8 @@ export function domedHall(kit: Kit, r: Land) {
     kit.solid('PROP_Column', px - 0.5, px + 0.5, pz - 0.5, pz + 0.5, 9);
   }
   f.box(0xf1ebdc, mid - 9.2, mid + 9.2, 9.25, 10.4, 0, 4.8);
-  kit.add(0xe8e0cd, new CylinderGeometry(9.2, 9.2, 4.8, 3).rotateX(-Math.PI / 2).rotateZ(Math.PI).scale(1.12, 0.3, 1).translate(x, 11.9, r.maxZ + 3.4));
+  const gable = new Shape([new Vector2(-9.6, 0), new Vector2(9.6, 0), new Vector2(0, 3.2)]);
+  kit.add(0xe8e0cd, new ExtrudeGeometry(gable, { depth: 5.2, bevelEnabled: false }).translate(x, 10.4, r.maxZ + 0.8));
   f.box(0x24282c, mid - 1.6, mid + 1.6, GROUND, 5, 0, 0.12);
   for (const s of [-1, 1]) f.box(0x34444e, mid + s * 5 - 1, mid + s * 5 + 1, 1.4, 5, 0, 0.1);
   // Cornices along the wings.

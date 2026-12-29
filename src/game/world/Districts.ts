@@ -55,6 +55,11 @@ export const LANDMARKS = [
   { id: 'beach', x: 10, z: 40 },
   { id: 'harbourfront', x: 87, z: 8 },
   { id: 'port', x: 300, z: -272 },
+  { id: 'business', x: 12, z: -333 },
+  { id: 'market', x: 14, z: -188 },
+  { id: 'uptown', x: -85, z: -345 },
+  { id: 'civic', x: -85, z: -455 },
+  { id: 'marina', x: -204, z: -350 },
 ];
 
 import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from './terrain.ts';

@@ -32,6 +32,11 @@ export const pins: Pin[] = [
   pin('beach', 6, 'Beach District', 'South Beach', 'Sand, palms, huts and a lifeguard tower along the south shore.', ['Coast']),
   pin('harbourfront', 6, 'Harbour District', 'Harbour & Ferry', 'Piers and moorings. The ferry to Contributor Island leaves from the end of the first pier.', ['Ferry', 'Boats']),
   pin('port', 6, 'Harbour District', 'Cargo Port', 'Containers, gantry cranes, a warehouse and a lighthouse.', ['Freight']),
+  pin('business', 6, 'Business District', 'Ring Plaza', 'Towers of glass and stone round the great ring, with the convention centre and a grand hotel close by.', ['Offices', 'Hotel']),
+  pin('market', 6, 'Market District', 'Market Square & Galleria', 'A mall, a café row, flats over shops, a cinema and covered parking.', ['Shops', 'Cafés']),
+  pin('uptown', 6, 'Uptown', 'Garden Court', 'Flats with balconies round a garden, a primary school, a playground and the community hall.', ['Homes']),
+  pin('civic', 6, 'Civic Quarter', 'Government House', 'The domed hall and its gardens, the university, the arena, and the police and fire stations.', ['Civic', 'University']),
+  pin('marina', 6, 'Marina', 'Marina Bay', 'A promenade above the rocks, yachts at their pontoons, a resort and places to eat by the water.', ['Coast', 'Boats']),
 ];
 
 export const intro = {
