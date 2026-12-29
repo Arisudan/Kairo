@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { Group, Mesh } from 'three';
+import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 
 registerHooks({
   resolve: (spec, context, next) => {
@@ -387,4 +387,55 @@ test('models are fetched only when someone comes near, one at a time', async () 
   }
   assert.ok(asked.length >= 5 && !asked.some((u) => /sival|tulva|orrin/.test(u)), asked.join());
   assert.ok(groundAt(0, -877).y > 0 && !groundAt(0, -877).rough);
+});
+
+test('the sticks, levers and pedals on a flight deck follow the pilot', () => {
+  const s = surfaces(true);
+  const live = new Instruments();
+  const reading = { speed: 0, height: 0, heading: 0, pitch: 0, roll: 0, power: 1, rise: 0, gear: true, hands: { power: 1, turn: 1, climb: 1, slide: 1, brake: false, free: false } };
+  for (const id of ['kairo-lumera', 'wing-isken', 'heli-sival']) {
+    const made = interior(s, FLEET.find((spec) => spec.id === id), live);
+    const pose = () => {
+      const out = [];
+      made.deck.traverse((o) => { if (/^(Stick|Yoke|Wheel|Throttle|Collective|Pedal)$/.test(o.name)) out.push([o.name, o.position.z, o.rotation.x, o.rotation.z].join()); });
+      return out;
+    };
+    made.move({ ...reading, power: 0.5, hands: undefined });
+    const rest = pose();
+    assert.ok(rest.length >= 3, `${id}: no controls to move`);
+    made.move(reading);
+    assert.ok(pose().every((at, i) => at !== rest[i]), `${id}: a control stayed still: ${pose()}`);
+  }
+});
+
+test('a jet sat in before its model has loaded still gets its nose cut away', async () => {
+  const { fleet, board } = world();
+  fleet.cleared = true;
+  const jet = board('wing-isken', 'pilot');
+  const { x, y, z } = jet.spec.pilot;
+  // One triangle through the seat, one far behind it.
+  const nose = new BufferGeometry().setFromPoints([
+    [x - 0.2, y - 0.6, z], [x + 0.2, y - 0.6, z], [x, y - 0.6, z + 0.5],
+    [x - 0.2, y - 0.6, z - 6], [x + 0.2, y - 0.6, z - 6], [x, y - 0.6, z - 5.5],
+  ].map((at) => new Vector3(...at)));
+  const body = new Mesh(nose, new MeshStandardMaterial());
+  // The jet's model is held back; the others that come first are empty and arrive at once.
+  let arrive;
+  const scene = new FleetScene(fleet, { loadAsync: (url) => url.endsWith(`/${jet.spec.model}.glb`)
+    ? new Promise((done) => { arrive = () => done({ scene: new Group().add(body) }); })
+    : Promise.resolve({ scene: new Group() }) }, '');
+  scene.dress(surfaces(true));
+  const sit = () => scene.update(0.05, jet.pose, 'eyes', { cars: [] });
+  const drawn = () => body.geometry.index?.count ?? body.geometry.getAttribute('position').count;
+  for (let i = 0; i < FLEET.length && !arrive; i++) {
+    sit();
+    await new Promise((done) => setImmediate(done));
+  }
+  assert.ok(arrive, 'the model was never asked for');
+  arrive();
+  await new Promise((done) => setImmediate(done));
+  sit();
+  assert.equal(drawn(), 3, 'the triangle through the seat is still drawn');
+  scene.update(0.05, jet.pose, null, { cars: [] });
+  assert.equal(body.geometry, nose, 'the whole model is not put back on leaving');
 });

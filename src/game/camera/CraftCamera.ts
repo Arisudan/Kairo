@@ -84,7 +84,7 @@ export class CraftCamera {
     this.idle = 9;
     // A window seat looks out of its window, a little ahead.
     this.yaw = this.yawNow = name === 'window' ? 1.25 : name === 'inspect' ? 0.8 : name === 'cabin' ? 0 : 0;
-    this.pitch = this.pitchNow = name === 'chase' ? 0.2 : name === 'inspect' ? 0.12 : name === 'eyes' ? 0.06 : name === 'cockpit' ? 0.1 : 0.04;
+    this.pitch = this.pitchNow = name === 'chase' ? 0.2 : name === 'inspect' ? 0.12 : name === 'eyes' ? (subject.pilot.x ? 0.3 : 0.2) : name === 'cockpit' ? 0.24 : 0.04;
   }
 
   orbit(dx: number, dy: number) {

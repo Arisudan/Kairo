@@ -3,7 +3,7 @@
  * as its distance deserves, turns what turns, and puts steps, cabins and shadows where they go.
  * All the models share three materials.
  */
-import { Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { Group, Mesh, MeshStandardMaterial, type Object3D, Box3, BufferGeometry, Triangle, Vector3 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RAMP_FLEET } from '../../data/airportFleet.ts';
 import { AirBase } from '../airport/airbase.ts';
@@ -34,7 +34,10 @@ type Drawn = {
   body: string;
 };
 
+type Cut = { mesh: Mesh; whole: BufferGeometry; cut: BufferGeometry };
+
 export class FleetScene {
+  private readonly cuts = new WeakMap<object, Cut[]>();
   readonly group = new Group();
   readonly base: AirBase;
   private readonly drawn: Drawn[];
@@ -111,6 +114,42 @@ export class FleetScene {
     this.coming--;
   }
 
+  /**
+   * A fighter's nose runs up through where its pilot sits. While it is being sat in, a copy of the
+   * model is drawn with the triangles round the seat and the panel left out.
+   */
+  private open(d: object & { craft: Craft; group: Group; near: Object3D[] }, on: boolean) {
+    let cuts = this.cuts.get(d);
+    // Not before the model is here: a list made then would be empty, and kept for good.
+    if (on && !cuts && d.near.length) {
+      const { x, y, z } = d.craft.spec.pilot;
+      const seat = new Box3(new Vector3(x - 0.5, y - 1.2, z - 0.5), new Vector3(x + 0.5, y - 0.13, z + 1));
+      const found: Cut[] = [];
+      d.group.updateWorldMatrix(true, true);
+      const home = d.group.matrixWorld.clone().invert();
+      const triangle = new Triangle();
+      for (const root of d.near) root.traverse((node) => {
+        if (!(node instanceof Mesh)) return;
+        const whole = node.geometry as BufferGeometry;
+        const cut = whole.index ? whole.toNonIndexed() : whole.clone();
+        const at = cut.getAttribute('position');
+        const place = home.clone().multiply(node.matrixWorld);
+        const keep: number[] = [];
+        for (let i = 0; i < at.count; i += 3) {
+          triangle.a.fromBufferAttribute(at, i).applyMatrix4(place);
+          triangle.b.fromBufferAttribute(at, i + 1).applyMatrix4(place);
+          triangle.c.fromBufferAttribute(at, i + 2).applyMatrix4(place);
+          if (!seat.intersectsTriangle(triangle)) keep.push(i, i + 1, i + 2);
+        }
+        if (keep.length === at.count) return cut.dispose();
+        cut.setIndex(keep);
+        found.push({ mesh: node, whole, cut });
+      });
+      this.cuts.set(d, (cuts = found));
+    }
+    for (const { mesh, whole, cut } of cuts ?? []) mesh.geometry = on ? cut : whole;
+  }
+
   /** The shadow under a craft on the ground, where the sun's does not reach. */
   private blot(s: Surfaces, craft: Craft) {
     const parts = new Parts();
@@ -176,6 +215,7 @@ export class FleetScene {
         d.inside = interior(s, spec, this.instruments);
         group.add(d.inside.group);
       }
+      this.open(d, within && spec.category === 'fighter' && (inside === 'eyes' || inside === 'cockpit'));
       if (d.inside) {
         d.inside.group.visible = within;
         d.inside.deck.visible = within && (inside === 'eyes' || inside === 'cockpit');
@@ -183,10 +223,12 @@ export class FleetScene {
       }
       if (within) {
         const heading = ((180 - (pose.yaw * 180) / Math.PI) % 360 + 360) % 360;
-        this.instruments.update(dt, {
+        const reading = {
           speed: craft.speed, height: Math.max(0, pose.y - 0.17), heading, pitch: pose.pitch, roll: pose.roll,
-          power: craft.control.throttle || craft.spin, rise: craft.travel ? 0 : craft.control.rise, gear: craft.gear,
-        });
+          power: craft.control.throttle || craft.spin, rise: craft.travel ? 0 : craft.control.rise, gear: craft.gear, hands: craft.hands,
+        };
+        this.instruments.update(dt, reading);
+        d.inside?.move(reading);
       }
     }
   }
