@@ -267,6 +267,17 @@ export class CameraManager {
     this.isoGoalTarget.z = clamp(this.isoGoalTarget.z + panZ, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ);
   }
 
+  /** Where the rider of a cab or a driver's seat is looking. */
+  get seatLook() {
+    return { ...this.cabLook, outside: this.cabOutside };
+  }
+
+  /** Looking straight ahead again, on taking a new seat or leaving one. */
+  resetCabLook(pitch = 0.05) {
+    this.cabLook.yaw = 0;
+    this.cabLook.pitch = pitch;
+  }
+
   orbitThirdPerson(dx: number, dy: number) {
     this.idle = 0;
     if (this.craft.active) {
