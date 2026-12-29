@@ -39,7 +39,7 @@ export class DeliveryTracker {
     const text = !at.car
       ? `${run.place}: ${metres}. ${at.adventure ? 'G' + enter.slice(1) : `Switch to Adventure and ${enter}`}`
       : away > DROP_RADIUS ? `${run.place}: ${metres}`
-      : at.car.speed > DROP_SPEED ? `${run.place}: brake to unload (${this.touch ? 'Jump' : 'Space'})` : run.place;
+      : at.car.speed > DROP_SPEED ? `${run.place}: brake to unload (${this.touch ? 'Handbrake' : 'Space'})` : run.place;
     if (this.text.textContent !== text) this.text.textContent = text;
     // Up is straight ahead of the car.
     this.arrow.hidden = !at.car || away <= DROP_RADIUS;
