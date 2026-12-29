@@ -260,6 +260,8 @@ function homes(kit: Kit) {
   flats(kit, area(-112, -88, -250, -231), { storeys: 6, look: PALE, front: 's', stacks: 4, accent: 0x9a6b42, seed: 30, terrace: 1 });
   flats(kit, area(-80, -58, -250, -231), { storeys: 5, look: BRICK, front: 's', stacks: 4, accent: 0x4a2f26, seed: 31 });
   for (const x of [-112, -98, -84, -70, -58]) tree(kit, x, -226, 1.1);
+  // A row of trees between the homes and the station's yard.
+  for (let x = -196; x < -58; x += 7.5) tree(kit, x, -188.6, 1.3);
   // Primary school with a yard.
   const school = area(-112, -70, -211, -194);
   block(kit, 'BLD_School', school, { storeys: 3, look: { ...PALE, wall: 0xf0d9a8, open: [0.76, 0.62], storey: 3.6 }, front: 'n', seed: 32, band: 0xc4452f });
