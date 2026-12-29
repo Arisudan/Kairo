@@ -18,6 +18,7 @@ registerHooks({
 const plan = await import('../src/data/roadPlan.ts');
 const { BRIDGE_ROUTE, TOWN_ROUTE, CITY_ROAD_LANES } = await import('../src/game/vehicles/RoadNetwork.ts');
 const { VEHICLES } = await import('../src/game/vehicles/TrafficManager.ts');
+const { PhysicsWorld } = await import('../src/game/physics/PhysicsWorld.ts');
 const { VehicleController } = await import('../src/game/vehicles/VehicleController.ts');
 const { overlap } = await import('../src/game/vehicles/footprint.ts');
 const { buildDistricts, DISTRICT_ROADS, ROAD_PADS } = await import('../src/game/world/Districts.ts');
@@ -26,7 +27,7 @@ const { NavigationManager } = await import('../src/game/navigation/NavigationMan
 const { BRIDGE, BRIDGE_CORNERS, isOnLand } = await import('../src/game/world/land.ts');
 const { crosswalk } = await import('../src/game/traffic/signals.ts');
 const { JUNCTIONS } = await import('../src/game/traffic/junctions.ts');
-const { clearTownStreets, SIGNS } = await import('../src/game/world/Roads.ts');
+const { clearTownStreets, parkedCars, SIGNS } = await import('../src/game/world/Roads.ts');
 
 const { ARTERIAL, MAIN_Z, AIRPORT_X, MEDIANS, MAIN_ROAD, AIRPORT_ROAD } = plan;
 const built = buildDistricts(new Group());
@@ -202,4 +203,36 @@ test('the old model gives up its streets, and its parked cars go to their bays',
   const at = new Box3().setFromObject(first).union(new Box3().setFromObject(nose)).getCenter(new Vector3());
   assert.ok(Math.hypot(at.x - plan.TOWN_CARS[0].to[0], at.z - plan.TOWN_CARS[0].to[1]) < 0.01, `parked at ${at.x}, ${at.z}`);
   assert.ok(Math.abs(other.getWorldPosition(new Vector3()).x - 40) < 1e-6, 'a car elsewhere was moved');
+});
+
+test('every parked car has its own name and its own body, lying along the car as drawn', async () => {
+  const root = new Group();
+  root.scale.setScalar(3);
+  for (const { from: [x, z], turn } of plan.TOWN_CARS) {
+    // As modelled: along the street it stood in, so the one that gets turned starts out across the others.
+    const body = new Mesh(turn ? new BoxGeometry(0.55, 0.3, 1.2) : new BoxGeometry(1.2, 0.3, 0.55));
+    body.name = 'ASSET_Car_Navy_Body';
+    body.position.set(x / 3, 0.2, z / 3);
+    root.add(body);
+  }
+  clearTownStreets([root]);
+  const cars = parkedCars([root]);
+  assert.equal(cars.length, plan.TOWN_CARS.length);
+  assert.equal(new Set(cars.map((c) => c.id)).size, cars.length, 'two parked cars share a name');
+  const phys = new PhysicsWorld();
+  await phys.init();
+  for (const c of cars) phys.syncKinematicVehicle(c.id, c.x, c.y, c.z, c.yaw);
+  phys.world.step();
+  const box = new Box3();
+  cars.forEach((c, i) => {
+    const { body, halfExtents: [long, , wide] } = phys.vehicleBodies.get(c.id);
+    const [at, turned] = [body.translation(), body.rotation()];
+    const [x, z] = plan.TOWN_CARS[i].to;
+    assert.ok(Math.hypot(at.x - x, at.z - z) < 0.01, `${c.id}'s body is at ${at.x}, ${at.z}, not ${x}, ${z}`);
+    const drawn = box.setFromObject(root.getObjectByName(c.id)).getSize(new Vector3());
+    const yaw = 2 * Math.atan2(turned.y, turned.w);
+    const across = Math.abs(Math.cos(yaw)) * long + Math.abs(Math.sin(yaw)) * wide;
+    assert.equal(across > 1.5, drawn.x > drawn.z, `${c.id}'s body lies across it`);
+  });
+  phys.dispose?.();
 });
