@@ -5,6 +5,7 @@ import type { AABB2D } from '../navigation/NavigationManager';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { overlap, reach, type Footprint } from './footprint';
+import { OBSTACLE_SPEED, SWEEP_SECONDS } from './speeds';
 import { planRightOfWay, TURN_RATE, type LaneSize, type Plan } from './rightOfWay';
 import { BRIDGE_ROUTE, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
 import { JUNCTIONS } from '../traffic/junctions';
@@ -71,6 +72,16 @@ const MAX_REJOIN = 10;
 export function footprintOf(c: Pick<TrafficCar, 'kind' | 'position' | 'yaw'>): Footprint {
   const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
   return { x: c.position.x, z: c.position.z, yaw: c.yaw, halfWidth, halfLength };
+}
+
+/** The upright box a car covers on the ground, however it is turned. */
+function groundBox(c: Pick<TrafficCar, 'kind' | 'position' | 'yaw'>): AABB2D {
+  const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
+  const cos = Math.abs(Math.cos(c.yaw));
+  const sin = Math.abs(Math.sin(c.yaw));
+  const x = cos * halfWidth + sin * halfLength;
+  const z = sin * halfWidth + cos * halfLength;
+  return { minX: c.position.x - x, maxX: c.position.x + x, minZ: c.position.z - z, maxZ: c.position.z + z };
 }
 
 /** Each lane's lengths and its stop lines, worked out once. */
@@ -298,14 +309,25 @@ export class TrafficManager {
 
   /** Ground footprint of every car nobody is driving, as walkers have to get round it. */
   boxes(): AABB2D[] {
-    return this.cars.filter((c) => !c.occupiedByPlayer).map((c) => {
-      const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
-      const cos = Math.abs(Math.cos(c.yaw));
-      const sin = Math.abs(Math.sin(c.yaw));
-      const x = cos * halfWidth + sin * halfLength;
-      const z = sin * halfWidth + cos * halfLength;
-      return { minX: c.position.x - x, maxX: c.position.x + x, minZ: c.position.z - z, maxZ: c.position.z + z };
-    });
+    return this.cars.filter((c) => !c.occupiedByPlayer).map(groundBox);
+  }
+
+  /**
+   * Ground that stopped and creeping cars take up, the player's included: people walk round it.
+   * A creeping car's box reaches forward the way it is going, so that they step aside, not ahead.
+   */
+  standingBoxes(): AABB2D[] {
+    const boxes: AABB2D[] = [];
+    for (const c of this.cars) {
+      if (Math.hypot(c.vx, c.vz) >= OBSTACLE_SPEED) continue;
+      const box = groundBox(c);
+      if (c.vx > 0) box.maxX += c.vx * SWEEP_SECONDS;
+      else box.minX += c.vx * SWEEP_SECONDS;
+      if (c.vz > 0) box.maxZ += c.vz * SWEEP_SECONDS;
+      else box.minZ += c.vz * SWEEP_SECONDS;
+      boxes.push(box);
+    }
+    return boxes;
   }
 
   /** True when `car`, standing as `pose`, would drive further into another vehicle. */

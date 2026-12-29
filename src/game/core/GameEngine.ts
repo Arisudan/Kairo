@@ -1608,10 +1608,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     } else {
       charCtrl.update(dt, nav, input, camMgr.adventureYaw, nearestNpc?.position ?? null);
     }
+    // Only the corridor test fixture pauses traffic, and it hides the cars too: nothing to walk round.
+    const standing = trafficPaused ? [] : trafficMgr.standingBoxes();
     crowd.update(dt, {
       x: charCtrl.position.x, z: charCtrl.position.z, hour: clock.timeOfDay, signals: signals.state,
       crossingClosed: railway.sim.crossings.get('road')!.closed,
       vehicles: Float32Array.from(allVehicles.flatMap((v) => [v.x, v.z, v.vx, v.vz])),
+      standing,
     }, camMgr.currentMode === 'adventure');
     // Only walkers and drivers are watched, and only while they are playing as one.
     const watched = aboard() || camMgr.currentMode !== 'adventure' ? null : charCtrl.position;
@@ -1625,7 +1628,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       charCtrl.teleport(new Vector3(CHECK_IN.x + 6, 0.16, CHECK_IN.z));
     }
     const npcT0 = performance.now();
-    npcMgr.update(dt, nav, charCtrl.position, allVehicles);
+    npcMgr.update(dt, nav, charCtrl.position, allVehicles, standing);
     const npcUpdateMs = Number((performance.now() - npcT0).toFixed(2));
 
     const inAir = flight && !flight.done ? { x: flight.x, y: flight.y, z: flight.z, yaw: flight.yaw, reach: 2.6 } : null;
@@ -1997,6 +2000,31 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           };
         },
       };
+      // Hooks that move things about are for the QA scripts only, which open the page with `?qa`.
+      // Defined by descriptor, so that `townspeople` stays a live getter.
+      if (new URLSearchParams(location.search).has('qa')) Object.defineProperties(apiObj, Object.getOwnPropertyDescriptors({
+        get townspeople() { return crowd.positions(); },
+        /** Leaves a car standing where a browser check wants one. */
+        parkCar: (id: string, x: number, z: number, yaw: number) => {
+          const car = trafficMgr.cars.find((c) => c.id === id);
+          if (!car) return false;
+          car.parked = true;
+          car.vx = car.vz = 0;
+          car.position.x = x;
+          car.position.z = z;
+          car.yaw = yaw;
+          car.group.position.copy(car.position);
+          car.group.rotation.y = yaw;
+          return true;
+        },
+        /** Puts the town camera over a spot, for a picture of it. */
+        lookAt: (x: number, z: number, zoom: number) => {
+          camMgr.setMode('town');
+          camMgr.focusPoint(x, z, zoom);
+          camMgr.isoTarget.set(x, 1, z);
+          camMgr.isoZoom = zoom;
+        },
+      }));
       return apiObj;
     };
     frame = { rawDtMs, dt, npcUpdateMs };

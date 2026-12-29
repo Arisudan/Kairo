@@ -6,11 +6,12 @@ import { alignment, angleDiff, approachSpeed, gait, headingTo, steerAround, turn
 import { CharacterAppearance } from '../characters/CharacterAppearance';
 import { FacialAnimationManager } from '../characters/FacialAnimationManager';
 import { SecondaryMotionManager } from '../characters/SecondaryMotionManager';
-import type { NavigationManager } from '../navigation/NavigationManager';
+import type { AABB2D, NavigationManager } from '../navigation/NavigationManager';
 import { PhysicsLOD } from '../physics/PhysicsLOD';
 import { NPCBehaviourManager, type VehicleSample } from './NPCBehaviourManager';
 import type { NPCDef } from './NPCRegistry';
 import { NPCStateMachine, type NPCState } from './NPCStateMachine';
+import { inCar, wayOut } from './standingCars';
 
 export class NPCController {
   readonly def: NPCDef;
@@ -40,6 +41,9 @@ export class NPCController {
   repathCount = 0;
   destinationsReached = 0;
   private spawnedSnapped = false;
+  /** How long a standing vehicle has been in the way of this leg of the walk. */
+  private carBlockedFor = 0;
+  private carReplanIn = 0;
   private path: Vector3[] = [];
   private lodAccum = 0;
   private lookTarget: Vector3 | null = null;
@@ -121,6 +125,7 @@ export class NPCController {
     if (this.def.schedule.length === 0) return;
     this.scheduleIdx = (this.scheduleIdx + 1) % this.def.schedule.length;
     this.repathTries = 0;
+    this.carBlockedFor = 0;
     this.targetYaw = null;
     const step = this.def.schedule[this.scheduleIdx];
     this.stepTimer = step.duration;
@@ -152,6 +157,7 @@ export class NPCController {
     distToPlayer: number,
     playerPos: Vector3,
     vehicles: VehicleSample[],
+    standing: AABB2D[] = [],
   ) {
     if (!this.spawnedSnapped) {
       this.spawnedSnapped = true;
@@ -185,7 +191,15 @@ export class NPCController {
       }
     }
 
-    if (this.fsm.state === 'stumbling') {
+    this.carReplanIn = Math.max(0, this.carReplanIn - dt);
+    const busy = this.fsm.state === 'stumbling' || this.fsm.state === 'recovering'
+      || this.fsm.state === 'talking' || this.fsm.state === 'listening';
+    // A vehicle stopped over them: step out from under it before doing anything else.
+    const out = busy ? null : wayOut(standing, this.position, (x, z) => !nav.isPointBlocked(x, z, 0.24));
+
+    if (out) {
+      this.stepOut(dt, out);
+    } else if (this.fsm.state === 'stumbling') {
       this.stumbleTimer -= dt;
       if (this.stumbleTimer <= 0) {
         this.fsm.transition('recovering');
@@ -214,6 +228,7 @@ export class NPCController {
           const dist = Math.hypot(dx, dz);
           if (dist < 0.22) {
             this.path.shift();
+            this.carBlockedFor = 0;
             if (this.path.length === 0) {
               this.destinationsReached++;
               this.advanceSchedule(nav);
@@ -256,12 +271,24 @@ export class NPCController {
               }
             }
 
+            // A standing vehicle is solid: slide along it, or stay put.
+            const byCar = !inCar(standing, this.position.x, this.position.z) && inCar(standing, rx, rz);
+            if (byCar) {
+              if (!inCar(standing, rx, this.position.z)) rz = this.position.z;
+              else if (!inCar(standing, this.position.x, rz)) rx = this.position.x;
+              else [rx, rz] = [this.position.x, this.position.z];
+              moved = Math.hypot(rx - this.position.x, rz - this.position.z);
+            }
+
             this.position.x = rx;
             this.position.z = rz;
             this.speedNow = moved > 0.001 ? speed : 0;
 
             // Turning on the spot is not being stuck.
-            if (!held && facing > 0.5 && moved < speed * dt * 0.15) {
+            if (byCar) {
+              this.stuckTimer = 0;
+              this.goRoundCar(dt, nav, step.target, standing);
+            } else if (!held && facing > 0.5 && moved < speed * dt * 0.15) {
               this.stuckTimer += dt;
               if (this.stuckTimer > 1.2) {
                 this.stuckTimer = 0;
@@ -291,7 +318,7 @@ export class NPCController {
       }
     }
 
-    if (this.fsm.state !== 'walking') {
+    if (this.fsm.state !== 'walking' && !out) {
       this.pace = 0;
       if (this.targetYaw !== null && Math.abs(angleDiff(this.yaw, this.targetYaw)) > 1e-3) {
         this.yaw = turnToward(this.yaw, this.targetYaw, dt, 7, 10);
@@ -301,7 +328,7 @@ export class NPCController {
     this.group.position.copy(this.position);
     this.group.rotation.y = this.yaw;
 
-    const clip = this.fsm.clipForState();
+    const clip = out ? 'Player_Walk' : this.fsm.clipForState();
     // Feet follow the real speed, so a resident turning or queueing does not treadmill.
     const timeScale = clip === 'Player_Walk' ? gait(this.speedNow / CHARACTER_STRIDE).timeScale : 1.0;
     this.anim.play(clip, 0.2, timeScale);
@@ -322,6 +349,42 @@ export class NPCController {
     if (PhysicsLOD.shouldUpdateSecondaryMotion(tier)) {
       const yawDelta = Math.atan2(Math.sin(this.yaw - this.prevYaw), Math.cos(this.yaw - this.prevYaw));
       this.secondary.update(dt, this.speedNow, 0, yawDelta);
+    }
+  }
+
+  private stepOut(dt: number, to: Point) {
+    const dx = to.x - this.position.x;
+    const dz = to.z - this.position.z;
+    const dist = Math.hypot(dx, dz);
+    const speed = Math.min(this.def.walkSpeed, dist / dt);
+    this.yaw = turnToward(this.yaw, headingTo(dx, dz), dt, 8, 10);
+    this.position.x += (dx / dist) * speed * dt;
+    this.position.z += (dz / dist) * speed * dt;
+    this.speedNow = speed;
+    // The route they were on may start from under the vehicle.
+    this.carReplanIn = 0;
+  }
+
+  /** Takes a route round the vehicle; with none, waits, and in the end gives the errand up. */
+  private goRoundCar(dt: number, nav: NavigationManager, goal: [number, number], standing: AABB2D[]) {
+    this.carBlockedFor += dt;
+    if (this.carBlockedFor > 12) {
+      this.advanceSchedule(nav);
+      return;
+    }
+    if (this.carReplanIn > 0) return;
+    this.carReplanIn = 1;
+    const route = nav.findPath(this.position, new Vector3(goal[0], 0.16, goal[1]), standing);
+    const end = route[route.length - 1];
+    // A route that stops short means the goal is under the vehicle: wait for it to leave.
+    if (end && Math.hypot(end.x - goal[0], end.z - goal[1]) < 0.7) {
+      this.path = route;
+      this.repathCount++;
+    } else {
+      this.fsm.transition('waiting');
+      this.stepTimer = 1.2;
+      this.carBlockedFor += this.stepTimer;
+      this.waitingForTraffic = true;
     }
   }
 
