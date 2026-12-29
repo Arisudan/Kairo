@@ -2,7 +2,7 @@ import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
-import { clearTownStreets, RoadLights } from '../world/Roads.ts';
+import { clearTownStreets, parkedCars, RoadLights } from '../world/Roads.ts';
 import { WorldStreamer } from '../world/WorldStreamer.ts';
 import { Color,
   AmbientLight,
@@ -440,18 +440,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const streamWorld = () => streamer.update(charCtrl.position.x, charCtrl.position.z, camMgr.currentMode === 'town');
   streamWorld();
   // Find static/parked vehicle colliders from city models
-  const vehicleSamples: VehicleSample[] = [];
-  const parked: { id: string; x: number; y: number; z: number; yaw: number }[] = [];
-  for (const root of loadedRoots) {
-    root.traverse((obj) => {
-      if (obj instanceof Group && (obj.name.includes('Car') || obj.name.includes('Van') || obj.name.includes('Rover'))) {
-        const wp = new Vector3();
-        obj.getWorldPosition(wp);
-        parked.push({ id: obj.name, x: wp.x, y: wp.y + 0.9, z: wp.z, yaw: obj.rotation.y });
-        vehicleSamples.push({ id: obj.name, x: wp.x, z: wp.z, vx: 0, vz: 0 });
-      }
-    });
-  }
+  const parked = parkedCars(loadedRoots);
+  const vehicleSamples: VehicleSample[] = parked.map(({ id, x, z }) => ({ id, x, z, vx: 0, vz: 0 }));
 
 
   unstickPlayer(); // a saved position can now be inside a building

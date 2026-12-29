@@ -200,6 +200,19 @@ function town(kit: Kit, paint: Painter) {
   for (const x of [f.minX + 0.6, c.maxX + 0.4]) for (let z = f.minZ + 0.3; z + 0.45 < f.maxZ; z += 0.9) paint.strip(WHITE, x, x + 2.2, z, z + 0.45);
 }
 
+/** The parked cars in the city models: each one's own name, middle and heading, for its physics body and the crowd. */
+export function parkedCars(roots: Object3D[]) {
+  const cars: { id: string; x: number; y: number; z: number; yaw: number }[] = [];
+  for (const root of roots) {
+    root.traverse((o) => {
+      if (!(o instanceof Group) || !/Car|Van|Rover/.test(o.name)) return;
+      const { x, y, z } = o.getWorldPosition(new Vector3());
+      cars.push({ id: o.name, x, y: y + 0.9, z, yaw: o.rotation.y });
+    });
+  }
+  return cars;
+}
+
 /** Takes the old streets and a stranded pier out of the town's model, and its parked cars out of the traffic lanes. */
 export function clearTownStreets(roots: Object3D[]) {
   const box = new Box3();
@@ -224,13 +237,14 @@ export function clearTownStreets(roots: Object3D[]) {
       for (const part of parts) box.expandByObject(part);
       box.getCenter(middle).setY(0);
       const car = new Group();
-      car.name = 'ASSET_Car_Parked';
+      car.name = `ASSET_Car_Parked_${i}`; // its physics body goes by this name
       root.add(car);
       car.position.copy(root.worldToLocal(middle.clone()));
+      car.rotation.y = -turn; // so that, once turned, the group faces the way the car does
       car.updateWorldMatrix(true, false);
       for (const part of parts) car.attach(part);
       car.position.copy(root.worldToLocal(new Vector3(to[0], 0, to[1])));
-      car.rotation.y = turn;
+      car.rotation.y = 0;
       car.updateWorldMatrix(true, true);
     });
   }
