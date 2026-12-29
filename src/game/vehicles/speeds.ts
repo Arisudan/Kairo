@@ -9,3 +9,11 @@ export const OBSTACLE_SPEED = 1.5;
 
 /** How far ahead, in seconds of travel, a creeping vehicle already counts as taking up the ground. */
 export const SWEEP_SECONDS = 0.8;
+
+/** How far beyond its nose, in metres, a creeping driver looks for someone on foot and stops. */
+export const YIELD_GAP = 1;
+/**
+ * How far ahead the standing box of a driver who has stopped for someone reaches. Long, so that
+ * the nearest way out of it is to the side: people who step out ahead stay in the way.
+ */
+export const YIELD_CLEAR = 3;
