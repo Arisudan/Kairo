@@ -150,6 +150,14 @@ export class NPCController {
     }
   }
 
+  private shaded = true;
+  /** Whether they throw a shadow. */
+  shade(on: boolean) {
+    if (on === this.shaded) return;
+    this.shaded = on;
+    this.group.traverse((o) => { if (o instanceof Mesh) o.castShadow = on; });
+  }
+
   update(
     dt: number,
     nav: NavigationManager,

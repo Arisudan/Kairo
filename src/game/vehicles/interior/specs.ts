@@ -35,6 +35,11 @@ export const CABINS: Readonly<Record<VehicleKind, CabinSpec>> = {
   coupe: { ...saloon, eye: { x: 0.39, y: 1.2, z: -0.3 }, roof: 1.46, seats: 0x6b4a32, trim: 0x6a5c4e, accent: 0xc9a06a, paint: 0x2c6e7a },
   van: { ...saloon, eye: { x: 0.45, y: 1.74, z: 0.38 }, width: 1.85, roof: 2.15, screen: 1.55, wheel: 0.21, lean: 0.6, accent: 0x9aa3ad, paint: 0xd96b43, extra: 'cargo', rear: 'none' },
   schoolbus: { ...saloon, eye: { x: 0.62, y: 2.14, z: 2.2 }, width: 2.3, roof: 2.75, screen: 3.45, wheel: 0.27, lean: 0.9, seats: 0x27476b, trim: 0x5a626e, accent: 0xf0b429, paint: 0xf0b429, extra: 'bus', rear: 'rows' },
+  // The airport's ground vehicles, seated where their cabs are in `airport/vehicles.ts`.
+  rampcar: { ...saloon, eye: { x: 0.42, y: 1.6, z: 0.1 }, width: 1.8, roof: 1.88, screen: 1.45, accent: 0x2356a8, paint: 0xf5f5f0, extra: 'screen', rear: 'none' },
+  pushtug: { ...saloon, eye: { x: 0.4, y: 1.86, z: 0 }, width: 1.9, roof: 2.12, screen: 1, wheel: 0.22, lean: 0.55, accent: 0xe9b010, paint: 0xf5f5f0, extra: 'none', rear: 'none' },
+  fueltruck: { ...saloon, eye: { x: 0.55, y: 2.18, z: 2.85 }, width: 2.1, roof: 2.45, screen: 3.85, wheel: 0.25, lean: 0.8, accent: 0xc23a2c, paint: 0xf5f5f0, extra: 'none', rear: 'none' },
+  bagtractor: { ...saloon, eye: { x: 0.32, y: 1.68, z: -0.4 }, width: 1.4, roof: 1.95, screen: 0.5, wheel: 0.18, lean: 0.55, accent: 0xe9b010, paint: 0xf5f5f0, extra: 'none', rear: 'none' },
 };
 
 /** What the dashboard reads. The game has no engine, so there is no rev, fuel or heat to show. */

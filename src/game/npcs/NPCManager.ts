@@ -8,6 +8,9 @@ import { NPC_DIALOGUES, type DialogueEntry } from './NPCDialogue';
 import { NPC_REGISTRY, type NPCDef } from './NPCRegistry';
 import { NPCSocialManager } from './NPCSocialManager';
 
+/** Metres from the player beyond which a resident's shadow is too small to miss; each costs as much as a building. */
+const SHADOW_WITHIN = 32;
+
 export class NPCManager {
   readonly group = new Group();
   private npcs: NPCController[] = [];
@@ -178,6 +181,7 @@ export class NPCManager {
     this.npcs.forEach((npc, i) => {
       const dist = Math.hypot(playerPos.x - npc.position.x, playerPos.z - npc.position.z);
       npc.holds = this.holds;
+      npc.shade(dist < SHADOW_WITHIN);
       npc.update(dt, nav, before.filter((_, j) => j !== i), dist, playerPos, vehicles, standing);
     });
   }

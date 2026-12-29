@@ -1,4 +1,5 @@
 import type { SaveData } from '../core/types';
+import { ITEMS } from '../../data/airportShops.ts';
 import { CARGO_RUNS, deliveryRun } from '../../data/deliveryRuns.ts';
 import { CITY_MODEL_SCALE } from '../world/scale.ts';
 import { ISLAND_OFFSET } from '../world/land.ts';
@@ -246,6 +247,13 @@ export class SaveManager {
       portDuty[train] = order.slice(0, missing < 0 ? order.length : missing);
     }
 
+    const shopping: Record<string, number> = {};
+    if (rawParsed.shopping && typeof rawParsed.shopping === 'object' && !Array.isArray(rawParsed.shopping)) {
+      for (const [id, count] of Object.entries(rawParsed.shopping)) {
+        if (ITEMS.has(id) && typeof count === 'number' && Number.isFinite(count) && count >= 1) shopping[id] = Math.min(99, Math.floor(count));
+      }
+    }
+
     return {
       version: 6,
       mode,
@@ -276,6 +284,7 @@ export class SaveManager {
       // A run that no longer exists is dropped.
       ...(deliveryRun(rawParsed.delivery) && { delivery: rawParsed.delivery }),
       ...(freight && { freight }),
+      ...(Object.keys(shopping).length && { shopping }),
       ...(Object.keys(ramp).length && { ramp }),
       ...(Object.keys(portDuty).length && { portDuty }),
       plots,
