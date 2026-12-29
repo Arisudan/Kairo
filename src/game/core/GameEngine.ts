@@ -93,6 +93,7 @@ import { Ferry } from '../transport/Ferry';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
 import { footprintOf, TrafficManager, VEHICLES } from '../vehicles/TrafficManager';
+import { DriverView } from '../vehicles/interior/DriverView';
 import { isAboveGround, isOnRaisedGround, terrainHeight } from '../world/terrain';
 import { VehicleController } from '../vehicles/VehicleController';
 import { AIR_WING, HANGAR, HELIPORT, RAMP_FLEET } from '../../data/airportFleet.ts';
@@ -316,6 +317,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   sun.shadow.bias = -0.00035;
   sun.shadow.normalBias = 0.035;
   scene.add(hemi, ambient, fill, sun, sun.target);
+  const driverView = new DriverView(scene, camMgr);
   const envMgr = new EnvironmentManager(scene, sun, hemi, ambient);
   envMgr.setWeather(save.data.weather);
   const hud = new GameHUD(bus, gameState, clock, envMgr, economy, missions, audio, township, deliveries);
@@ -550,6 +552,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
 
   // Keyboard & Virtual Joystick state
+  const touchPad = document.getElementById('w-touch');
   const keys = new Set<string>();
   let joyX = 0;
   let joyY = 0;
@@ -615,7 +618,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       camMgr.cycleThirdPersonPreset();
     }
     if (e.code === 'KeyV' && camMgr.currentMode === 'adventure') {
-      camMgr.toggleFirstPerson();
+      if (vehicleCtrl.isDriving) driverView.toggle();
+      else camMgr.toggleFirstPerson();
     }
     if (e.code === 'KeyE') {
       handleContextualInteract();
@@ -710,7 +714,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (!nearCar || charCtrl.ragdollState !== 'inactive') return false;
     vehicleCtrl.enter(nearCar);
     charCtrl.setDriving(true);
-    bus.emit('toast', { message: `Driving ${VEHICLES[nearCar.kind].name}${coarse ? '' : ' (W/S/A/D, F to exit)'}` });
+    bus.emit('toast', { message: `Driving ${VEHICLES[nearCar.kind].name}${coarse ? '' : ' (W/S/A/D, V for the driver\'s view, F to exit)'}` });
     return true;
   }
   addEventListener('keyup', (e) => keys.delete(e.code));
@@ -787,6 +791,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         camMgr.craft.cycle();
       } else if (act === 'cam') {
         camMgr.cycleThirdPersonPreset();
+      } else if (act === 'view') {
+        if (camMgr.currentMode === 'adventure' && vehicleCtrl.isDriving) driverView.toggle();
       }
     });
     const release = () => {
@@ -1808,6 +1814,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
     cabHud.update(railway.cab);
     camMgr.cab = railway.driverEye;
+    driverView.update(dt, camMgr.currentMode === 'adventure' ? vehicleCtrl.activeCar : null, vehicleCtrl.forwardSpeed, input.right);
+    touchPad?.classList.toggle('driving', vehicleCtrl.isDriving);
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
@@ -1900,10 +1908,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     // A car that was called travels empty.
     for (const carriage of [airfield.life.lift, airfield.life.mover]) if (!carriage.riding) carriage.update(dt);
     listen(dt);
+    // Only the corridor test fixture pauses traffic, and it hides the cars too: nothing to walk round.
+    const standing = trafficPaused ? [] : trafficMgr.standingBoxes();
     crowd.update(dt, {
       x: charCtrl.position.x, z: charCtrl.position.z, hour: clock.timeOfDay, signals: signals.state,
       crossingClosed: railway.sim.crossings.get('road')!.closed,
       vehicles: Float32Array.from(allVehicles.flatMap((v) => [v.x, v.z, v.vx, v.vz])),
+      standing,
     }, camMgr.currentMode === 'adventure');
     // Only walkers and drivers are watched, and only while they are playing as one.
     const watched = aboard() || vehicleCtrl.activeCar?.airside || camMgr.currentMode !== 'adventure' ? null : charCtrl.position;
@@ -1917,7 +1928,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       charCtrl.teleport(new Vector3(CHECK_IN.x + 6, 0.16, CHECK_IN.z));
     }
     const npcT0 = performance.now();
-    npcMgr.update(dt, nav, charCtrl.position, allVehicles);
+    npcMgr.update(dt, nav, charCtrl.position, allVehicles, standing);
     const npcUpdateMs = Number((performance.now() - npcT0).toFixed(2));
 
     const inAir = flight && !flight.done ? { x: flight.x, y: flight.y, z: flight.z, yaw: flight.yaw, reach: 2.6 } : null;
@@ -1986,7 +1997,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       keys: heli ? 'W S forward, back · A D turn · ↑ ↓ up, down · ← → sideways'
         : flown.airborne ? 'W S power · A D bank · ↑ ↓ climb, dive · ← → rudder · Space air brake' : 'W power · S slow, then push back · A D steer · Space brake · ↑ lift off',
     } : null);
-    charCtrl.setBodyHidden(airfield.flying || railway.riding || (fleet.seated && (camMgr.craft.inside || fleet.craft!.spec.category === 'commercial')) || camMgr.isAtEyes(needsThirdPerson));
+    charCtrl.setBodyHidden(airfield.flying || railway.riding || driverView.active || (fleet.seated && (camMgr.craft.inside || fleet.craft!.spec.category === 'commercial')) || camMgr.isAtEyes(needsThirdPerson));
     envMgr.eyeHeight = camMgr.craft.active ? camMgr.activeCamera.position.y : 0;
     envMgr.update(dt, t, clock, lookPt);
     // The dome goes with the eye; from above, in Town View, there is no sky to see.
@@ -2215,6 +2226,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get firstPerson() { return camMgr.firstPerson; },
         get character() { return charCtrl.gender; },
         get isDriving() { return vehicleCtrl.isDriving; },
+        get driverView() { return driverView.active; },
+        get seatLook() { return camMgr.seatLook; },
         get flight() { return airfield.flight && { ...airfield.flight }; },
         get flightBoard() { return airfield.listings(); },
         get crews() { return { emergency: airfield.dispatch.emergency, ...structuredClone(airfield.dispatch.poses) }; },
@@ -2385,6 +2398,31 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           };
         },
       };
+      // Hooks that move things about are for the QA scripts only, which open the page with `?qa`.
+      // Defined by descriptor, so that `townspeople` stays a live getter.
+      if (new URLSearchParams(location.search).has('qa')) Object.defineProperties(apiObj, Object.getOwnPropertyDescriptors({
+        get townspeople() { return crowd.positions(); },
+        /** Leaves a car standing where a browser check wants one. */
+        parkCar: (id: string, x: number, z: number, yaw: number) => {
+          const car = trafficMgr.cars.find((c) => c.id === id);
+          if (!car) return false;
+          car.parked = true;
+          car.vx = car.vz = 0;
+          car.position.x = x;
+          car.position.z = z;
+          car.yaw = yaw;
+          car.group.position.copy(car.position);
+          car.group.rotation.y = yaw;
+          return true;
+        },
+        /** Puts the town camera over a spot, for a picture of it. */
+        lookAt: (x: number, z: number, zoom: number) => {
+          camMgr.setMode('town');
+          camMgr.focusPoint(x, z, zoom);
+          camMgr.isoTarget.set(x, 1, z);
+          camMgr.isoZoom = zoom;
+        },
+      }));
       return apiObj;
     };
     frame = { rawDtMs, dt, npcUpdateMs };
