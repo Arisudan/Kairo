@@ -9,7 +9,7 @@ export type FlightPhase = 'gate' | 'pushback' | 'taxi-out' | 'takeoff' | 'away' 
 /** `y` is height above the ground; `speed` is in metres a second. */
 type Waypoint = [x: number, z: number, y: number, speed: number];
 
-type Leg = { phase: FlightPhase; seconds: number } | { phase: FlightPhase; points: Waypoint[]; reverse?: boolean };
+export type Leg = { phase: FlightPhase; seconds: number } | { phase: FlightPhase; points: Waypoint[]; reverse?: boolean };
 
 export type FlightState = {
   phase: FlightPhase;

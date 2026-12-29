@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { MOVING_SPEED } from '../vehicles/speeds';
 
 export type VehicleSample = {
   id: string;
@@ -24,7 +25,7 @@ export class NPCBehaviourManager {
     const nearRoadZ = Math.abs(npcPos.z - 13.95) < 2.85;
     for (const v of vehicles) {
       const vSpeed = Math.hypot(v.vx, v.vz);
-      if (vSpeed < 0.35) continue; // Ignore parked/stationary vehicles
+      if (vSpeed < MOVING_SPEED) continue; // Standing ones are walked round (standingCars.ts)
 
       const dx = npcPos.x - v.x;
       const dz = npcPos.z - v.z;
