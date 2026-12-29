@@ -63,6 +63,11 @@ const STEP_SPEED = 1.35;
 const RUN_SPEED = 3.4;
 /** Seconds someone waits at a standing vehicle with no way round it. */
 const CAR_PATIENCE = 12;
+/**
+ * Seconds before looking again when there was no way round. A search that fails can flood the whole
+ * grid, and a way that opens is found by walking on, without one.
+ */
+const CAR_RETRY = 6;
 /** Metres a route is given round a standing vehicle, on top of the clearance. */
 const ROUTE_ROOM = 0.25;
 /** People further than this from the watcher think at a quarter of the rate. */
@@ -568,7 +573,7 @@ export class CrowdSim {
     if (route) {
       this.paths[id] = route;
       this.step_[id] = 0;
-    }
+    } else this.carReplanIn[id] = CAR_RETRY;
   }
 
   /** Returns true when a standing vehicle is in the way. */

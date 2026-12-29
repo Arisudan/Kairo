@@ -1600,6 +1600,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     } else {
       charCtrl.update(dt, nav, input, camMgr.adventureYaw, nearestNpc?.position ?? null);
     }
+    // Only the corridor test fixture pauses traffic, and it hides the cars too: nothing to walk round.
     const standing = trafficPaused ? [] : trafficMgr.standingBoxes();
     crowd.update(dt, {
       x: charCtrl.position.x, z: charCtrl.position.z, hour: clock.timeOfDay, signals: signals.state,
