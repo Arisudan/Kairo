@@ -24,6 +24,27 @@ export class AudioManager {
     return this.muted;
   }
 
+  /** A car's two-note horn. */
+  horn() {
+    if (this.muted) return;
+    this.unlock();
+    const { ctx } = this;
+    if (!ctx) return;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+    gain.gain.setValueAtTime(0.05, ctx.currentTime + 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+    gain.connect(ctx.destination);
+    for (const pitch of [370, 466]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = pitch;
+      osc.connect(gain);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    }
+  }
+
   playChime(freq = 520, duration = 0.14) {
     if (this.muted) return;
     this.unlock();
