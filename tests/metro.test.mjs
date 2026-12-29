@@ -343,6 +343,33 @@ test('no flight carrying passengers comes near the bridge or the stations, and a
   assert.ok(!space.hits(jet, at(first, TOWER + 6)), 'cannot pass over the pylons');
 });
 
+test('a helicopter that bumps into the bridge is stopped, and can climb or back away again', async () => {
+  const { HelicopterController } = await import('../src/game/vehicles/flight/HelicopterController.ts');
+  const { HANDS_OFF } = await import('../src/game/vehicles/flight/pilot.ts');
+  const { Airspace } = await import('../src/game/vehicles/flight/airspace.ts');
+  const { FLEET } = await import('../src/data/airportFleet.ts');
+  const space = new Airspace();
+  space.add(flightHazards());
+  for (const spec of FLEET.filter((c) => c.category === 'helicopter')) {
+    for (const [way, hands] of [['up', { climb: 1 }], ['back', { power: -1 }], ['up while turning', { climb: 1, turn: 1 }]]) {
+      const heli = new HelicopterController(spec.handling);
+      heli.place({ x: 300, y: 13, z: 6, yaw: -Math.PI / 2 });
+      Object.assign(heli, { onGround: false, running: true, spin: 1, ready: true });
+      const world = { ground: () => ({ y: -1.2, water: true, rough: true }), hits: (p) => space.hits(spec, p) };
+      let bumped = false;
+      for (let t = 0; t < 40; t += 0.05) {
+        const heard = heli.update(0.05, { ...HANDS_OFF, power: heli.speed < 4 ? 0.4 : 0 }, world);
+        assert.ok(!heard.includes('accident') && !space.hits(spec, heli.pose));
+        bumped ||= heard.includes('bumped');
+      }
+      const { x, y } = heli.pose;
+      assert.ok(bumped && x > 268, `${spec.id} was not stopped: ${x}`);
+      for (let t = 0; t < 12; t += 0.05) heli.update(0.05, { ...HANDS_OFF, ...hands }, world);
+      assert.ok(way === 'back' ? heli.pose.x > x + 10 : heli.pose.y > y + 15, `${spec.id} is stuck going ${way}: ${JSON.stringify(heli.pose)}`);
+    }
+  }
+});
+
 test('a desk worked by touch never names a key', () => {
   const sim = new RailSim(plan.M1_TRAINS);
   const cab = new CabDrive(sim, sim.trains[0], true);
