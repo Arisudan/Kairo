@@ -309,7 +309,7 @@ npm run test:smoke   # Playwright smoke suite (scripts/qa_smoke.mjs) under headl
 | Enter / exit vehicle | `F` |
 | World Map | `M` or the Map button; `Escape` closes it |
 | Town View navigation | Drag to pan; scroll or pinch to zoom; click a ground point to navigate |
-| Mobile | On-screen touch controls where available |
+| Touch screens | Phones play in landscape. Left stick to move, drag to look, on-screen buttons on foot and at the wheel; the ☰ menu holds modes, World, Build, Community, Town Ops and control settings |
 
 Controls may change as the interface is redesigned. In-game prompts should always match the current implementation.
 
@@ -347,7 +347,7 @@ When Claude, ChatGPT or another contributor needs to update KAIRO's product dire
 |---|---|
 | **Living project-context truth** | `README.md` |
 | **Active specialist policy & provenance** (preserve unless maintainer requests) | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `ASSET_SOURCES_AND_LICENSES.md`, `THIRD_PARTY_NOTICES.md` |
-| **Frozen historical / legacy context** (do not edit for routine updates) | `ART_DIRECTION.md`, `AUTONOMOUS_DEVELOPMENT_LOG.md`, `CURRENT_PROJECT_AUDIT.md`, `KAIRO_WORLD_DESIGN.md`, `KNOWN_ISSUES.md`, `MASTER_ARCHITECTURE.md`, `MASTER_ROADMAP.md`, `NEXT_ACTIONS.md` |
+| **Frozen historical / legacy context** (do not edit for routine updates) | `ART_DIRECTION.md`, `AUTONOMOUS_DEVELOPMENT_LOG.md`, `KAIRO_WORLD_DESIGN.md`, `MASTER_ARCHITECTURE.md`, `MASTER_ROADMAP.md` |
 
 ### Swarm responsibilities
 
