@@ -786,7 +786,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   if (joyEl && joyKnob) {
     const updateJoy = (cx: number, cy: number) => {
       const r = joyEl.getBoundingClientRect();
-      const stick = stickVector(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2), r.width * 0.36);
+      const stick = stickVector(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2), r.width * 0.36, touchHud?.prefs.stick);
       joyKnob.style.transform = `translate(${stick.knobX}px, ${stick.knobY}px)`;
       joyX = stick.x;
       joyY = stick.y;

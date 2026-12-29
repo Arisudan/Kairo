@@ -556,7 +556,8 @@ export class CharacterController {
       const len = Math.hypot(moveX, moveZ) || 1;
       moveX /= len;
       moveZ /= len;
-      targetSpeed = input.run ? 6.2 : 3.1;
+      // A stick pushed part of the way walks slower, down to the slowest pace that still looks like walking.
+      targetSpeed = (input.run ? 6.2 : 3.1) * Math.max(0.3, Math.min(1, len));
     } else if (this.path.length > 0) {
       const next = this.path[0];
       const dx = next.x - this.position.x;

@@ -7,7 +7,7 @@ export type TouchPrefs = {
   /** How far the view turns for a drag, as a factor of the default. */
   look: number;
   invertY: boolean;
-  /** How far the thumb has to travel on the stick, as a factor: less travel is more sensitive. */
+  /** How strongly the stick answers the thumb, as a factor: at 1.5, full speed takes two thirds of the travel. */
   stick: number;
   /** Pixels the controls are raised from the bottom edge. */
   lift: number;
@@ -50,11 +50,11 @@ export type Stick = {
   sprint: boolean;
 };
 
-/** A thumb at (dx, dy) pixels from the middle of a stick that travels `reach` pixels. */
-export function stickVector(dx: number, dy: number, reach: number): Stick {
+/** A thumb at (dx, dy) pixels from the middle of a stick whose knob travels `reach` pixels. */
+export function stickVector(dx: number, dy: number, reach: number, sensitivity = 1): Stick {
   const distance = Math.hypot(dx, dy);
   if (!(distance > 0) || !(reach > 0)) return { x: 0, y: 0, knobX: 0, knobY: 0, sprint: false };
-  const push = Math.min(1, distance / reach);
+  const push = Math.min(1, (distance * sensitivity) / reach);
   const ux = dx / distance;
   const uy = dy / distance;
   // Past the deadzone the speed starts from nothing, so there is no jump.

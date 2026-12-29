@@ -35,3 +35,18 @@ test('breath runs out after a long sprint and comes back with rest', () => {
 test('the later settings are kept within range too', () => {
   assert.deepEqual(parseTouchPrefs('{"stick":9,"lift":-4,"sprintHold":"yes"}'), { ...DEFAULT_TOUCH_PREFS, stick: 1.5, lift: 0 });
 });
+
+test('a more sensitive stick answers the same thumb more strongly, the same way and within its ring', () => {
+  const [low, usual, high] = [0.6, 1, 1.5].map((sensitivity) => stickVector(12, -16, 40, sensitivity));
+  const strength = (s) => Math.hypot(s.x, s.y);
+  assert.ok(strength(low) < strength(usual) && strength(usual) < strength(high));
+  assert.deepEqual(usual, stickVector(12, -16, 40));
+  for (const s of [low, usual, high]) assert.ok(Math.abs(s.x / s.y - 12 / 16) < 1e-9 && s.x > 0, 'the direction changed');
+  // Full speed takes the travel divided by the setting, and the knob never leaves its ring.
+  for (const sensitivity of [0.6, 1.5]) {
+    assert.ok(strength(stickVector(40 / sensitivity - 0.5, 0, 40, sensitivity)) < 1);
+    assert.equal(strength(stickVector(40 / sensitivity + 0.5, 0, 40, sensitivity)), 1);
+    assert.equal(stickVector(400, 0, 40, sensitivity).knobX, 40);
+    assert.equal(stickVector((40 / sensitivity) * DEADZONE * 0.9, 0, 40, sensitivity).x, 0, 'a resting thumb moved someone');
+  }
+});

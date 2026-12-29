@@ -19,13 +19,16 @@ await context.addInitScript(() => localStorage.setItem('kairo_profile_v1', JSON.
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+/** Through the welcome screen and on foot, with nothing left over the game. */
+const enter = async () => {
+  await page.locator('#entry-play').tap({ timeout: 90_000 });
+  await page.waitForFunction(() => window.__KAIRO__?.playerPlayable, null, { timeout: 120_000 });
+  await page.evaluate(() => document.querySelector('#w-mode-adv').click());
+  await page.waitForFunction(() => window.__KAIRO__.authoredAvatarReady, null, { timeout: 120_000 });
+  await page.waitForFunction(() => { const boot = document.getElementById('world-boot'); return !boot || !boot.offsetParent || getComputedStyle(boot).visibility === 'hidden' || getComputedStyle(boot).opacity === '0'; }, null, { timeout: 60_000 });
+};
 await page.goto(url);
-await page.locator('#entry-play').tap({ timeout: 90_000 });
-await page.waitForFunction(() => window.__KAIRO__?.playerPlayable, null, { timeout: 120_000 });
-await page.evaluate(() => document.querySelector('#w-mode-adv').click());
-await page.waitForFunction(() => window.__KAIRO__.authoredAvatarReady, null, { timeout: 120_000 });
-
-await page.waitForFunction(() => { const boot = document.getElementById('world-boot'); return !boot || !boot.offsetParent || getComputedStyle(boot).visibility === 'hidden' || getComputedStyle(boot).opacity === '0'; }, null, { timeout: 60_000 });
+await enter();
 
 const cdp = await context.newCDPSession(page);
 const fingers = new Map();
@@ -156,6 +159,40 @@ try {
   assert.ok(far(out, await at()) < 0.1, 'the pedal walked the explorer off');
   await up(5);
   ok('getting out with the pedal held leaves nothing stuck');
+
+  // The same half push on the open beach, at each end of the stick's setting and after coming back.
+  const stroll = async () => {
+    await K(() => window.__KAIRO__.teleportPlayer(-60, 42));
+    await wait(700);
+    const ring = await middle('#w-touch .joy');
+    await down(6, ring);
+    await move(6, { x: ring.x - ring.r * 0.36, y: ring.y });
+    await wait(500);
+    const from = await at();
+    const began = Date.now();
+    await wait(1200);
+    const speed = (far(from, await at()) * 1000) / (Date.now() - began);
+    await up(6);
+    await wait(300);
+    return speed;
+  };
+  const sensitivity = (value) => page.evaluate((v) => {
+    const input = document.querySelector('#w-touch-stick');
+    if (v) { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    return Number(input.value);
+  }, value);
+  await sensitivity('1.5');
+  const keen = await stroll();
+  await sensitivity('0.6');
+  const calm = await stroll();
+  assert.ok(calm > 0.05 && keen > calm * 1.5, `the setting made no difference: ${calm.toFixed(2)} and ${keen.toFixed(2)} m/s`);
+  await page.reload();
+  await enter();
+  assert.equal(await sensitivity(), 0.6, 'the setting was forgotten');
+  const again = await stroll();
+  assert.ok(Math.abs(again - calm) < calm * 0.35, `after coming back ${again.toFixed(2)} m/s, not ${calm.toFixed(2)}`);
+  ok(`the same push walks at ${calm.toFixed(2)} m/s with the stick at 0.6 and ${keen.toFixed(2)} at 1.5; 0.6 is kept after a reload (${again.toFixed(2)})`);
+  await sensitivity('1');
 
   const page_ = await K(() => ({ scale: visualViewport.scale, scroll: scrollX + scrollY }));
   assert.deepEqual(page_, { scale: 1, scroll: 0 });
