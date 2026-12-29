@@ -1,7 +1,7 @@
 /**
  * The townspeople and visible parked cars in the running game. Parks the town's own cars over busy
  * walking ground, steps the game, and counts people who walk into one. Run against two builds to
- * compare them (the build needs the `townspeople`, `parkCar` and `lookAt` debug hooks).
+ * compare them (the build needs the `townspeople`, `parkCar` and `lookAt` debug hooks, opened with `?qa`).
  *
  *   npm run build && npx astro preview --port 4330 &
  *   node scripts/qa_crowd_live.mjs http://127.0.0.1:4330/Kairo/ [shot.png [car id to picture]]
@@ -19,7 +19,7 @@ const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.addInitScript(() => localStorage.setItem('kairo_profile_v1', JSON.stringify({ version: 1, name: 'QA Scout', gender: 'male' })));
-await page.goto(url);
+await page.goto(`${url}?qa`);
 await page.locator('#entry-play').click();
 await page.waitForFunction(() => window.__KAIRO_STARTUP__ && window.__KAIRO__, null, { timeout: 180000 });
 await page.waitForFunction(() => window.__KAIRO__.meshCounts.traffic > 30 && window.__KAIRO__.townspeople.some(Boolean), null, { timeout: 180000 });

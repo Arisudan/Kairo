@@ -16,7 +16,7 @@ const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.addInitScript(() => localStorage.setItem('kairo_profile_v1', JSON.stringify({ version: 1, name: 'QA Scout', gender: 'male' })));
-await page.goto(url);
+await page.goto(`${url}?qa`);
 await page.locator('#entry-play').click();
 await page.waitForFunction(() => window.__KAIRO__?.meshCounts.traffic > 30 && window.__KAIRO__.townspeople.some(Boolean), null, { timeout: 180000 });
 await page.evaluate(() => window.__KAIRO__.setManualStepping(true));

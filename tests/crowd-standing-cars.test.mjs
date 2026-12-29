@@ -107,3 +107,18 @@ test('many people and several cars: nobody walks in, and the town keeps moving',
   assert.equal(inCars().size, 0);
   assert.ok(walked > 500, `only ${walked.toFixed(0)} m walked`);
 });
+
+test('on a long walk, the way round a car rejoins the old route', () => {
+  const wide = 200;
+  const open = { minX: 0, minZ: 0, size: 1, cols: wide, rows: wide, cells: new Uint8Array(wide * wide).fill(CELL.OPEN), gates: new Uint8Array(wide * wide) };
+  const sim = new CrowdSim(open, [{ ...bench[0], x: 150.5 }], zone);
+  const searches = [];
+  const find = sim.findPath.bind(sim);
+  sim.findPath = (...args) => { searches.push(args); return find(...args); };
+  run(sim, [car(40)], 200, near);
+  assert.ok(Math.hypot(at(sim).x - 150.5, at(sim).z - 20.5) < 0.1, `ended at ${at(sim).x}, ${at(sim).z}`);
+  const detours = searches.filter((args) => args[3]?.length);
+  assert.ok(detours.length > 0);
+  // Each goes only just past the car, not to the far end of the walk, and is bounded.
+  for (const [, to, , , limit] of detours) assert.ok((to % wide) < 50 && limit < wide * wide, `searched to column ${to % wide}, ${limit} cells`);
+});

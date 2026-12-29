@@ -68,6 +68,11 @@ const CAR_PATIENCE = 12;
  * grid, and a way that opens is found by walking on, without one.
  */
 const CAR_RETRY = 6;
+/**
+ * Cells a search round a vehicle may open. It only has to get past the vehicle, and one that fails
+ * would otherwise flood the whole grid.
+ */
+const DETOUR_SEARCH = 3000;
 /** Metres a route is given round a standing vehicle, on top of the clearance. */
 const ROUTE_ROOM = 0.25;
 /** People further than this from the watcher think at a quarter of the rate. */
@@ -220,7 +225,7 @@ export class CrowdSim {
   }
 
   /** A* over the grid, returning the cells to pass through, or null. Cells under a vehicle in `cars` are shut. */
-  findPath(from: number, to: number, archetype: number, cars: AABB2D[] = []): Int32Array | null {
+  findPath(from: number, to: number, archetype: number, cars: AABB2D[] = [], limit = 30000): Int32Array | null {
     const { cols, rows, gates } = this.grid;
     const mark = ++this.search;
     this.shutUnder(cars, mark);
@@ -273,7 +278,7 @@ export class CrowdSim {
     this.from[from] = -1;
     this.seen[from] = mark;
     push(from, left(from));
-    for (let budget = 30000; open.length && budget > 0; budget--) {
+    for (let budget = limit; open.length && budget > 0; budget--) {
       const cell = pop();
       if (cell === to) {
         const path: number[] = [];
@@ -569,11 +574,29 @@ export class CrowdSim {
     if (!path?.length) return;
     const { archetype } = this.entities[id]!;
     const here = this.cellAt(this.pos[id * 2]!, this.pos[id * 2 + 1]!);
-    const route = this.findPath(here, path[path.length - 1]!, archetype, input.standing);
+    const rejoin = this.pastCars(path, this.step_[id]!, input.standing ?? []);
+    const route = this.findPath(here, path[rejoin]!, archetype, input.standing, DETOUR_SEARCH);
     if (route) {
-      this.paths[id] = route;
+      const rest = path.subarray(rejoin + 1);
+      const joined = new Int32Array(route.length + rest.length);
+      joined.set(route);
+      joined.set(rest, route.length);
+      this.paths[id] = joined;
       this.step_[id] = 0;
     } else this.carReplanIn[id] = CAR_RETRY;
+  }
+
+  /**
+   * Where a detour meets the old route again: the first cell beyond what the vehicles shut, or the
+   * route's end when they shut none of it or cover the end itself.
+   */
+  private pastCars(path: Int32Array, from: number, cars: AABB2D[]) {
+    const mark = ++this.search;
+    this.shutUnder(cars, mark);
+    let i = from;
+    while (i < path.length && this.shut[path[i]!] !== mark) i++;
+    while (i < path.length && this.shut[path[i]!] === mark) i++;
+    return Math.min(i, path.length - 1);
   }
 
   /** Returns true when a standing vehicle is in the way. */
