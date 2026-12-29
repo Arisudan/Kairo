@@ -1571,8 +1571,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (spot === 'ramp') {
         ramp.toggle();
       } else if (spot === 'check-in') {
-        airfield.checkedIn = true;
-        bus.emit('toast', { message: 'Checked in and bag dropped. Flight KA 101: go through security to gate C.' });
+        bus.emit('toast', { message: airfield.checkIn('desk') });
+      } else if (spot === 'kiosk') {
+        bus.emit('toast', { message: airfield.checkIn('kiosk') });
       } else if (spot === 'cargo') {
         if (!airfield.freightWaiting) bus.emit('toast', { message: 'No freight yet. It comes in with the next flight.' });
         else if (deliveries.start(airfield.freight.id, { freight: { arrivals: airfield.arrivals, waiting: false } }).ok) airfield.freightWaiting = false;
@@ -1583,7 +1584,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           bus.emit('toast', { message: 'You collected your bag. Welcome back.' });
         }
       } else if (spot === 'gate' && !airfield.checkedIn) {
-        bus.emit('toast', { message: 'No boarding pass yet: check in at the desk by the entrance.' });
+        bus.emit('toast', { message: 'No boarding pass yet: check in at the desk or a kiosk by the entrance.' });
       } else {
         airfield.depart(spot === 'gate' ? 'contributor_island' : 'main_city');
       }
@@ -1864,6 +1865,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     fleet.update(dt, pilotControls(), charCtrl.position);
     airfield.docked = STANDS.slice(3).map((x) => fleet.crafts.some((c) => c.spec.home.x === x && c.home && c.steps > 0.5));
     airfield.islandTaken = fleet.islandTaken;
+    airfield.boardable = fleet.crafts.filter((c) => c.spec.category === 'commercial')
+      .map((c) => (c.airborne ? null : { x: c.pose.x, z: c.pose.z, atGate: c.home && !c.moving ? c.spec.stand : null }));
     const arrivals = airfield.arrivals;
     airfield.update(dt, charCtrl.position, airside.trespassing ? charCtrl.position : null, clock.timeOfDay, envMgr.weather, camMgr.activeCamera.position);
     ramp.update(airfield.stands);
@@ -2185,9 +2188,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
             : airfield.freightWaiting ? `Press E — Take ${airfield.freight.title.toLowerCase()} to ${airfield.freight.place} (+${airfield.freight.coins})`
             : 'Air cargo: waiting for the next flight')
           : spot === 'baggage' ? (airfield.bagWaiting ? 'Press E — Collect your bag' : 'Baggage claim')
-          : spot === 'check-in' ? (airfield.checkedIn ? 'Checked in — boarding at gate C' : 'Press E — Check in')
+          : spot === 'check-in' ? (airfield.bagDropped ? 'Checked in — boarding at gate C' : airfield.checkedIn ? 'Press E — Drop a bag' : 'Press E — Check in')
+          : spot === 'kiosk' ? (airfield.checkedIn ? 'Checked in — boarding at gate C' : 'Press E — Self check-in, hand luggage only')
           : spot === 'island' ? 'Press E — Board the flight to KAIRO Central'
-          : airfield.checkedIn ? 'Press E — Board the flight to Contributor Island' : 'Gate C — check in at the desk first';
+          : airfield.checkedIn ? 'Press E — Board the flight to Contributor Island' : 'Gate C — check in at the desk or a kiosk first';
         promptEl.classList.add('on');
       } else if (railway.stationAt(charCtrl.position) && !card?.classList.contains('on')) {
         const service = railway.service(railway.stationAt(charCtrl.position)!)!;

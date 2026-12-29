@@ -31,7 +31,7 @@ import {
   ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, LAWN_TREES, MASTS, PARKED_VEHICLES, RUNWAY,
   SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
   FREIGHT_TERMINAL, GA, KERB_PILLARS, KERB_RAMP, MOVER, MOVER_POSTS, PARKED_CARS,
-  CHECK_IN_ROW, CHECK_IN_ROWS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
+  CHECK_IN_ROW, CHECK_IN_ROWS, KIOSKS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
 import { PARKED_BIKES, TREES } from '../../data/sceneryPlan.ts';
@@ -324,6 +324,7 @@ function terminal(kit: Kit) {
   for (const b of BENCHES) kit.solid('PROP_Bench', b.x - 2.5, b.x + 2.5, b.z - (b.z < -625 ? 1.75 : 0.6), b.z + 0.5, 1.2);
   for (const x of WINDOW_SEATS.xs) kit.solid('PROP_Bench', x - 2.5, x + 2.5, WINDOW_SEATS.z - 0.5, WINDOW_SEATS.z + 0.6, 1.2);
   for (const { x, z: at } of GATE_DESKS) kit.solid('PROP_GateDesk', x - 0.9, x + 0.9, at - 0.4, at + 0.4, 1.2);
+  for (const x of KIOSKS.xs) kit.solid('PROP_Kiosk', x - KIOSKS.half[0], x + KIOSKS.half[0], KIOSKS.z - KIOSKS.half[1], KIOSKS.z + KIOSKS.half[1], 1.6);
   for (const row of CHECK_IN_ROWS) {
     const { counter, wall, every } = CHECK_IN_ROW;
     const end = row.minX + row.count * every;

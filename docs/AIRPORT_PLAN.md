@@ -4,7 +4,10 @@ The airport stands on its own ground north of the city, a causeway road away fro
 1400 m runway, 320 m terminal, gates A to C worked by flights, and thirteen craft players can board.
 
 ## Built
-1. Three flights sharing one field under first-come ground control; timetable board.
+1. Three flights sharing one field under first-come ground control; timetable board. A flight that has landed
+   waits at the far edge of the runway, short of the middle link, while the player is in the link or coming
+   past, and backs out if they meet inside. None lands, enters the runway or starts its take-off run while the
+   player is on the runway. Island flights land from the east and leave to the east.
 2. Passengers on the apron, weather delays, ramp duty job, freight, crews and security.
 3. The rest of the owner's specification, as far as the table at the end says.
 4. The Concept 5 redesign, below.
@@ -96,12 +99,13 @@ and a jet with key presses, takes the passenger trips). Pictures: `docs/images/a
 | Escalators and lift | Two moving pairs; a lift that is called and ridden with E |
 | Shops that sell | Both floors, for town coins; purchases are saved. What is bought has no further use |
 | Taxiway edge and approach-slope lights | Blue edge lights; four red and white lamps beside each runway end |
+| Marshallers at every gate | One at each of gates A to F and stands G and H, there while an aircraft comes or goes |
+| Self-service kiosks | Four inside the second way in: a boarding pass, hand luggage only; the desk still takes a bag |
 | Taxis, shuttles, people mover | A cab into town, a free shuttle to the car park, a two-station people mover |
 
 ### Partial
 | Item | Done | Not done |
 | --- | --- | --- |
-| Marshallers at every gate | Gates A to C | Gates D to F and remote stands G and H |
 | Two-level kerbside | A walkable footway on the upper deck | The traffic on it is decoration; no one is dropped off or picked up there |
 | Multi-storey car park | Two decks; parked cars are solid on the ground floor | The upper deck is scenery and cannot be reached |
 | General aviation ramp | Flying club hangar and three light aircraft | The aircraft cannot be boarded |
@@ -110,7 +114,6 @@ and a jet with key presses, takes the passenger trips). Pictures: `docs/images/a
 
 ### Not implemented
 - Security states: screened passenger, authorised crew (uniform, licence), graduated breach.
-- Self-service kiosks.
 
 Not planned without the owner saying so: firearms (the game has none).
 
@@ -122,5 +125,5 @@ Not planned without the owner saying so: firearms (the game has none).
 | `transport/AtcRadio.ts`, `economy/Shops.ts` | Tower calls; buying |
 
 Checks: `tests/airport-facilities.test.mjs` and `node scripts/qa_airport_facilities.mjs <url>` (upper floors, lift,
-a purchase, cab, shuttle, people mover, reload upstairs; it does not check marshallers, lights or radio, which only
+a purchase, kiosk, desk and gate, cab, shuttle, people mover, reload upstairs; it does not check marshallers, lights or radio, which only
 have unit tests). Pictures: `docs/images/airport-facilities/`.
