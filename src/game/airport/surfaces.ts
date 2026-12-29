@@ -316,7 +316,7 @@ const WORDS = [
 const SIGNS = [
   '← Gates A  B  D', 'Gates C  E  F →', '↑ Gates E  F', '↑ Gates A  B  D', '↑ Security', '← Check-in A', 'Check-in C →', '↑ Shops & Cafés', 'Check-in', 'All gates →', '← All gates',
   'Food hall ↗', 'Upper lounge ↗', 'Lift', 'DUTY FREE', 'CAFÉ', 'BOOKS', 'FASHION', 'PHARMACY', 'WATCHES', 'NEWS', 'GIFTS', 'BAKERY', 'TRAVEL', 'SUSHI', 'JUICE BAR', 'TECH',
-  'SKY LOUNGE', 'FOOD HALL', 'BOARDING', 'Information',
+  'SKY LOUNGE', 'FOOD HALL', 'BOARDING', 'Information', 'Self check-in',
   ...Array.from({ length: 14 }, (_, i) => `A${String(i + 1).padStart(2, '0')}`), ...Array.from({ length: 9 }, (_, i) => `C${String(i + 1).padStart(2, '0')}`),
 ];
 

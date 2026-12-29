@@ -133,6 +133,8 @@ export const LIFT = { minX: 59, maxX: 62.4, minZ: -626.4, maxZ: -623 };
 /** Check-in rows either side of the ways in: a counter every `EVERY` metres before a timber wall. */
 export const CHECK_IN_ROWS = [{ letter: 'A', minX: -106, count: 14 }, { letter: 'C', minX: 58, count: 9 }];
 export const CHECK_IN_ROW = { every: 4.6, counter: { minZ: -608.9, maxZ: -607.9 }, wall: { minZ: -612.1, maxZ: -611.5 } };
+/** Self-service check-in, in the open hall inside the second way in; their screens face the doors. */
+export const KIOSKS = { z: -609, xs: [36, 38.6, 41.2, 43.8], half: [0.36, 0.28] } as const;
 /** One queue to every two counters, held by a belt across its head. */
 export const queues = () => CHECK_IN_ROWS.flatMap((r) =>
   Array.from({ length: Math.floor(r.count / 2) }, (_, i) => ({ minX: r.minX + (i * 2 + 0.15) * CHECK_IN_ROW.every, maxX: r.minX + (i * 2 + 1.75) * CHECK_IN_ROW.every, minZ: -606.4, maxZ: -604 })));

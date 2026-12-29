@@ -37,23 +37,23 @@ export const tourLegs = (x: number, z: number): Leg[] => [
   ...home(x, z),
 ];
 
-/** To Contributor Island's strip, and home again. */
+/** To Contributor Island's strip, and home again: in from the east and out to the east, clear of the metro's bridge. */
 export const islandLegs = (x: number, z: number): Leg[] => [
   ...out(x, z),
   {
     phase: 'takeoff',
     points: [[east - 15, run, 0, 3], [east - 90, run, 0, 34], [200, run, 0, 52], [0, run, 9, 56], [-300, run, 38, 60],
-      [-560, -760, 66, 64], [-540, -440, 80, 66], [-340, -150, 78, 66], [-100, 10, 70, 62], [180, 30, 38, 52]],
+      [-560, -760, 66, 64], [-540, -440, 80, 66], [-340, -150, 78, 66], [-100, -40, 72, 66], [300, -110, 68, 66], [640, -110, 58, 62], [800, -70, 48, 58], [830, 0, 41, 54], [770, 30, 34, 52]],
   },
-  { phase: 'landing', points: [[180, 30, 38, 52], [290, 30, 12, 44], [360, 30, 0, 38], [435, 30, 0, 16], [470, 30, 0, 6]] },
-  { phase: 'taxi-in', points: [[470, 30, 0, 5], [478, 34, 0, 4], [473, 40, 0, 4], [455, 41, 0, 8], [405, 41, 0, 6], [ISLAND_STAND.x, 49, 0, 4], [ISLAND_STAND.x, ISLAND_STAND.z, 0, 1]] },
+  { phase: 'landing', points: [[770, 30, 34, 52], [580, 30, 8, 44], [496, 30, 0, 36], [430, 30, 0, 13], [408, 30, 0, 5]] },
+  { phase: 'taxi-in', points: [[408, 30, 0, 5], [398, 33, 0, 4], [ISLAND_STAND.x, 42, 0, 4], [ISLAND_STAND.x, ISLAND_STAND.z, 0, 1]] },
 ];
 export const mainlandLegs = (x: number, z: number): Leg[] => [
   { phase: 'pushback', reverse: true, points: [[ISLAND_STAND.x, ISLAND_STAND.z, 0, 1.5], [ISLAND_STAND.x, 40, 0, 4], [387, 32, 0, 4], [374, 30, 0, 2]] },
-  { phase: 'taxi-out', points: [[374, 30, 0, 3], [470, 30, 0, 13], [484, 34, 0, 5], [479, 39, 0, 4], [470, 36, 0, 4], [460, 30, 0, 4]] },
+  { phase: 'taxi-out', points: [[374, 30, 0, 2], [380, 30, 0, 4]] },
   {
     phase: 'takeoff',
-    points: [[460, 30, 0, 4], [420, 30, 0, 28], [370, 30, 0, 42], [290, 30, 10, 50], [170, 20, 34, 56], [200, -60, 56, 62], [520, -240, 75, 66], [980, -560, 84, 68], [1180, -740, 85, 66], [1150, run, 84, 64]],
+    points: [[380, 30, 0, 4], [410, 30, 0, 24], [496, 30, 0, 42], [590, 30, 12, 50], [720, 10, 32, 56], [850, -90, 50, 62], [930, -260, 64, 66], [980, -560, 84, 68], [1180, -740, 85, 66], [1150, run, 84, 64]],
   },
   ...home(x, z),
 ];

@@ -1,10 +1,10 @@
 import type { WeatherKind } from '../core/types.ts';
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, ISLAND_BOARD, ISLAND_STAND, RAMP_POST, STANDS, STAND_Z } from '../../data/airportPlan.ts';
+import { BAGGAGE, CARGO_DESK, CHECK_IN, GATE, KIOSKS, ISLAND_BOARD, ISLAND_STAND, RAMP_POST, STANDS, STAND_Z } from '../../data/airportPlan.ts';
 import { CARGO_RUNS } from '../../data/deliveryRuns.ts';
 import { AirportDressing } from './AirportDressing.ts';
-import { AirportLife } from './AirportLife.ts';
+import { AirportLife, type Arrival } from './AirportLife.ts';
 import { Dispatch } from './Dispatch.ts';
 import { AirportScene } from '../airport/AirportScene.ts';
 import type { Surfaces } from '../airport/surfaces.ts';
@@ -15,8 +15,8 @@ const GROUND = 0.17;
 type IslandId = 'main_city' | 'contributor_island';
 
 /** Where the player presses E: the desk and gate in the terminal, and beside the plane on the island. */
-export type AirSpot = 'check-in' | 'gate' | 'island' | 'baggage' | 'cargo' | 'ramp';
-export const AIR_SPOTS: Record<AirSpot, { x: number; z: number }> = { 'check-in': CHECK_IN, gate: GATE, island: ISLAND_BOARD, baggage: BAGGAGE, cargo: CARGO_DESK, ramp: RAMP_POST };
+export type AirSpot = 'check-in' | 'kiosk' | 'gate' | 'island' | 'baggage' | 'cargo' | 'ramp';
+export const AIR_SPOTS: Record<Exclude<AirSpot, 'kiosk'>, { x: number; z: number }> = { 'check-in': CHECK_IN, gate: GATE, island: ISLAND_BOARD, baggage: BAGGAGE, cargo: CARGO_DESK, ramp: RAMP_POST };
 
 /** Seconds left clear between runway movements in poor weather. */
 const GAPS: Partial<Record<WeatherKind, number>> = { fog: 20, rain: 10 };
@@ -30,7 +30,8 @@ const CALLS: Partial<Record<FlightState['phase'], (to: string) => string>> = {
 };
 
 export const airSpotAt = (p: { x: number; z: number }, reach = 3): AirSpot | null =>
-  (Object.keys(AIR_SPOTS) as AirSpot[]).find((id) => Math.hypot(p.x - AIR_SPOTS[id].x, p.z - AIR_SPOTS[id].z) < reach) ?? null;
+  (KIOSKS.xs.some((x) => Math.hypot(p.x - x, p.z - KIOSKS.z - 0.8) < 1.3) ? 'kiosk' : null)
+  ?? (Object.keys(AIR_SPOTS) as (keyof typeof AIR_SPOTS)[]).find((id) => Math.hypot(p.x - AIR_SPOTS[id].x, p.z - AIR_SPOTS[id].z) < reach) ?? null;
 
 /**
  * KAIRO Airport's aircraft: two flying their own rounds from gates A and B, and the island
@@ -52,6 +53,8 @@ export class Airfield {
   ride: FlightState | null = null;
   /** True once the player holds a boarding pass. */
   checkedIn = false;
+  /** A bag went in at the desk; the kiosks take none. */
+  bagDropped = false;
   /** A checked bag is on the carousel. */
   bagWaiting = false;
   private bagAboard = false;
@@ -63,6 +66,8 @@ export class Airfield {
   /** Whether the aircraft of gates D to F stand at them, and whether one is on the island's stand. */
   docked: boolean[] = [true, true, true];
   islandTaken = false;
+  /** The airliners players may board, in the order of `BOARDABLE`, for their marshallers. */
+  boardable: readonly Arrival[] = [];
   readonly dispatch = new Dispatch();
   private readonly dressing = new AirportDressing();
   readonly life = new AirportLife();
@@ -150,11 +155,23 @@ export class Airfield {
     this.service.rotation.set(0, 0, 0);
   }
 
+  /** Gives a boarding pass, and at the desk takes the bag. Says what happened. */
+  checkIn(at: 'desk' | 'kiosk'): string {
+    const had = this.checkedIn;
+    this.checkedIn = true;
+    if (at === 'desk') {
+      this.bagDropped = true;
+      return 'Checked in and bag dropped. Flight KA 101: go through security to gate C.';
+    }
+    return had ? 'You already have your boarding pass. Flight KA 101 leaves from gate C.'
+      : 'Boarding pass printed, hand luggage only. Flight KA 101: go through security to gate C.';
+  }
+
   depart(to: IslandId) {
     if (this.trip) return false;
     this.trip = { to, ops: new AirportOps(to === 'contributor_island' ? TO_ISLAND : TO_MAINLAND, false, this.runway) };
-    this.bagAboard ||= this.checkedIn;
-    this.checkedIn = false;
+    this.bagAboard ||= this.bagDropped;
+    this.checkedIn = this.bagDropped = false;
     return true;
   }
 
@@ -251,7 +268,7 @@ export class Airfield {
     this.dressing.update(dt, this.flight, this.ride, this.bagWaiting, this.second);
     // Gate A, gate B, then the island service at gate C.
     const atC = !this.trip && this.service.position.z === STAND_Z ? { x: STANDS[2]!, z: STAND_Z, atGate: 'C' } : this.ride;
-    this.life.update(dt, eye, Math.hypot(person.x - 40, person.z + 640) < 900, [this.second, this.flight, atC]);
+    this.life.update(dt, eye, Math.hypot(person.x - 40, person.z + 640) < 900, [this.second, this.flight, atC, ...this.boardable]);
     this.dressing.showBoard(this.listings().map((flight) => listing(flight, hour)));
     this.dressing.showCrews(this.dispatch.poses, this.dispatch.emergency);
     this.dressing.showFreight(this.freightWaiting);
