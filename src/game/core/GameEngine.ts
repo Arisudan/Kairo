@@ -90,7 +90,8 @@ import { CHECK_IN, GATE, ISLAND_BOARD } from '../../data/airportPlan';
 import { Ferry } from '../transport/Ferry';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
-import { footprintOf, TrafficManager, VEHICLES } from '../vehicles/TrafficManager';
+import { footprintOf, TrafficManager, VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
+import { CarInterior } from '../vehicles/interior/CarInterior';
 import { isOnRaisedGround } from '../world/terrain';
 import { VehicleController } from '../vehicles/VehicleController';
 import { EnvironmentManager } from '../world/EnvironmentManager';
@@ -238,6 +239,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const npcMgr = new NPCManager();
   const trafficMgr = new TrafficManager();
   const vehicleCtrl = new VehicleController(bus);
+  /** Looking out from the driver's seat of a car, and the cabin that is built for it. */
+  let driverView = false;
+  let cabin: { car: TrafficCar; inside: CarInterior } | null = null;
 
   const renderer = new WebGLRenderer({
     canvas,
@@ -484,6 +488,34 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
 
   // Keyboard & Virtual Joystick state
+  /** The cabin stands in for the outside of the car while it is being looked out of. */
+  function updateCabin(dt: number, steer: number) {
+    const car = vehicleCtrl.activeCar;
+    const want = driverView && car && camMgr.currentMode === 'adventure' ? car : null;
+    if (cabin && cabin.car !== want) {
+      cabin.car.group.visible = true;
+      cabin.inside.dispose();
+      cabin = null;
+      camMgr.cab = null;
+    }
+    if (!want) return;
+    if (!cabin) {
+      cabin = { car: want, inside: new CarInterior(want.kind) };
+      scene.add(cabin.inside.group);
+      camMgr.resetCabLook();
+    }
+    const { inside } = cabin;
+    want.group.visible = false;
+    inside.group.position.copy(want.position);
+    inside.group.rotation.y = want.yaw;
+    inside.update(dt, vehicleCtrl.forwardSpeed, steer);
+    const { eye } = inside.spec;
+    const cos = Math.cos(want.yaw);
+    const sin = Math.sin(want.yaw);
+    camMgr.cabOutside = false;
+    camMgr.cab = { x: want.position.x + eye.x * cos + eye.z * sin, y: want.position.y + eye.y, z: want.position.z - eye.x * sin + eye.z * cos, yaw: want.yaw };
+  }
+
   const keys = new Set<string>();
   let joyX = 0;
   let joyY = 0;
@@ -537,7 +569,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       camMgr.cycleThirdPersonPreset();
     }
     if (e.code === 'KeyV' && camMgr.currentMode === 'adventure') {
-      camMgr.toggleFirstPerson();
+      if (vehicleCtrl.isDriving) driverView = !driverView;
+      else camMgr.toggleFirstPerson();
     }
     if (e.code === 'KeyE') {
       handleContextualInteract();
@@ -566,7 +599,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (!nearCar || charCtrl.ragdollState !== 'inactive') return false;
     vehicleCtrl.enter(nearCar);
     charCtrl.setDriving(true);
-    bus.emit('toast', { message: `Driving ${VEHICLES[nearCar.kind].name}${coarse ? '' : ' (W/S/A/D, F to exit)'}` });
+    bus.emit('toast', { message: `Driving ${VEHICLES[nearCar.kind].name}${coarse ? '' : ' (W/S/A/D, V for the driver\'s view, F to exit)'}` });
     return true;
   }
   addEventListener('keyup', (e) => keys.delete(e.code));
@@ -1529,6 +1562,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
     cabHud.update(railway.cab);
     camMgr.cab = railway.driverEye;
+    updateCabin(dt, input.right);
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
@@ -1645,7 +1679,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (camMgr.aiming && !needsThirdPerson && !aboard()) charCtrl.yaw = camMgr.lookHeading;
     const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders, needsThirdPerson);
     streamWorld();
-    charCtrl.setBodyHidden(airfield.flying || railway.riding || camMgr.isAtEyes(needsThirdPerson));
+    charCtrl.setBodyHidden(airfield.flying || railway.riding || Boolean(cabin) || camMgr.isAtEyes(needsThirdPerson));
     envMgr.update(dt, t, clock, lookPt);
     // The dome goes with the eye; from above, in Town View, there is no sky to see.
     sky.visible = camMgr.currentMode === 'adventure';
