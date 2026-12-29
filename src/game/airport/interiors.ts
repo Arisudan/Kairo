@@ -5,10 +5,11 @@
  */
 import { CanvasTexture, Group, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import type { CraftSpec } from '../../data/airportFleet.ts';
+import type { Controls } from '../vehicles/flight/pilot.ts';
 import { Parts, type Look, type P3 } from './build.ts';
 import type { Surfaces } from './surfaces.ts';
 
-export type Reading = { speed: number; height: number; heading: number; pitch: number; roll: number; power: number; rise: number; gear: boolean };
+export type Reading = { speed: number; height: number; heading: number; pitch: number; roll: number; power: number; rise: number; gear: boolean; hands?: Controls };
 
 /** One live picture for every flight deck: only one is ever looked at. */
 export class Instruments {
@@ -16,6 +17,8 @@ export class Instruments {
   private readonly pen: CanvasRenderingContext2D | null = null;
   private readonly texture: CanvasTexture | null = null;
   private wait = 0;
+  readonly headUp = new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
+  private headPen: CanvasRenderingContext2D | null = null;
 
   constructor() {
     if (typeof document !== 'undefined') {
@@ -28,12 +31,51 @@ export class Instruments {
     }
     this.material = new MeshBasicMaterial({ map: this.texture, toneMapped: false });
     this.material.name = 'Instruments';
+    this.headUp.name = 'HeadUp';
+    if (typeof document !== 'undefined') {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      this.headPen = canvas.getContext('2d');
+      this.headUp.map = new CanvasTexture(canvas);
+      this.headUp.map.colorSpace = SRGBColorSpace;
+    } else this.headUp.visible = false;
+  }
+
+  private drawHeadUp(r: Reading) {
+    const p = this.headPen;
+    if (!p) return;
+    p.clearRect(0, 0, 256, 256);
+    p.strokeStyle = p.fillStyle = '#6dff9a';
+    p.lineWidth = 3;
+    p.textAlign = 'center';
+    p.font = '700 22px system-ui, sans-serif';
+    p.fillText(`${String(Math.round(r.heading)).padStart(3, '0')}°`, 128, 30);
+    p.fillText(String(Math.round(r.speed * 1.944)), 34, 132);
+    p.fillText(String(Math.round(r.height * 3.281)), 220, 132);
+    // The horizon, and the mark that stays put.
+    p.save();
+    p.translate(128, 128);
+    p.rotate(-r.roll);
+    p.beginPath();
+    p.moveTo(-62, r.pitch * 260);
+    p.lineTo(-20, r.pitch * 260);
+    p.moveTo(20, r.pitch * 260);
+    p.lineTo(62, r.pitch * 260);
+    p.stroke();
+    p.restore();
+    p.beginPath();
+    p.arc(128, 128, 7, 0, Math.PI * 2);
+    p.moveTo(105, 128); p.lineTo(121, 128);
+    p.moveTo(135, 128); p.lineTo(151, 128);
+    p.stroke();
+    this.headUp.map!.needsUpdate = true;
   }
 
   update(dt: number, r: Reading) {
     this.wait -= dt;
     if (!this.pen || this.wait > 0) return;
     this.wait = 1 / 12;
+    this.drawHeadUp(r);
     const p = this.pen;
     p.fillStyle = '#05080a';
     p.fillRect(0, 0, 512, 256);
@@ -114,6 +156,8 @@ export class Instruments {
 }
 
 const TRIM = 0xb9c0c5;
+/** Where a control's end goes for each full deflection, in radians. */
+const THROW = { stick: 0.22, column: 0.14, wheel: 0.8, lever: 0.7, collective: 0.25, pedal: 0.05 };
 const CLOTH: Record<string, number> = { auralis: 0x7c1f2e, caelora: 0x24365f, lumera: 0x3b5478, solenne: 0x1c6d75, pelora: 0x33557d };
 
 /** A seat facing the nose: cushion, back and head rest. */
@@ -204,7 +248,22 @@ function helicopterCabin(s: Surfaces, spec: CraftSpec, to: Group) {
 }
 
 /** Panel, pedestal, controls, seats and window posts, laid out round the pilot's eyes. */
-function deck(s: Surfaces, spec: CraftSpec, live: Instruments, to: Group) {
+function deck(s: Surfaces, spec: CraftSpec, live: Instruments, to: Group): (r: Reading) => void {
+  const movers: ((r: Reading, hands: Controls) => void)[] = [];
+  /** A part that turns or slides about `pivot`; its shapes are given from there. */
+  const moving = (name: string, pivot: P3, make: (p: Parts) => void, move: (g: Group, r: Reading, hands: Controls) => void, into = to) => {
+    const g = new Group();
+    g.name = name;
+    g.position.set(...pivot);
+    const p = new Parts();
+    make(p);
+    p.build(g, 'Deck_');
+    into.add(g);
+    movers.push((r, hands) => move(g, r, hands));
+    return g;
+  };
+  const still: Controls = { power: 0, turn: 0, climb: 0, slide: 0, brake: false, free: false };
+  const move = (r: Reading) => { for (const m of movers) m(r, r.hands ?? still); };
   const { look } = s;
   const { x: ex, y: ey, z: ez } = spec.pilot;
   const parts = new Parts();
@@ -232,16 +291,26 @@ function deck(s: Surfaces, spec: CraftSpec, live: Instruments, to: Group) {
       const p = (k: number): P3 => [Math.cos((k / 12) * Math.PI) * 0.5, ey - 0.3 + Math.sin((k / 12) * Math.PI) * 0.66, panel + 0.28];
       parts.strut(look.dark, p(i), p(i + 1), 0.03, 0.05);
     }
-    parts.post(dark, 0, ez + 0.32, ey - 1, ey - 0.62, 0.025, 8);
-    parts.box(dark, -0.03, 0.03, ey - 0.64, ey - 0.5, ez + 0.29, ez + 0.35);
+    moving('Stick', [0, ey - 1, ez + 0.32], (p) => {
+      p.post(dark, 0, 0, 0, 0.4, 0.022, 8);
+      p.box(dark, -0.03, 0.03, 0.38, 0.53, -0.035, 0.035);
+      p.box(look.steel, -0.012, 0.012, 0.53, 0.55, -0.012, 0.012);
+    }, (g, _, h) => g.rotation.set(-h.climb * THROW.stick, 0, h.turn * THROW.stick));
+    moving('Throttle', [0.33, ey - 0.56, ez + 0.3], (p) => {
+      p.strut(look.steel, [0, 0, 0], [0, 0.13, 0], 0.025, 0.025);
+      p.box(dark, -0.035, 0.035, 0.12, 0.18, -0.03, 0.05);
+    }, (g, r) => { g.rotation.x = (r.power - 0.5) * THROW.lever; });
+    for (const side of [-1, 1]) moving('Pedal', [side * 0.13, ey - 1.02, ez + 0.52], (p) => p.box(look.steel, -0.05, 0.05, -0.06, 0.06, -0.012, 0.012), (g, _, h) => { g.position.z = ez + 0.52 + side * h.slide * THROW.pedal; });
+    parts.quad({ material: live.headUp }, [0.12, ey - 0.095, panel + 0.11], [-0.12, ey - 0.095, panel + 0.11], [-0.12, ey + 0.115, panel + 0.155], [0.12, ey + 0.115, panel + 0.155], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) parts.box(i ? dark : { material: s.lamp, color: 0xffb340 }, side * 0.39 - 0.025, side * 0.39 + 0.025, ey - 0.13, ey - 0.085, panel - 0.015 - i * 0.001, panel);
     parts.box({ material: s.look.seat.material, color: 0x3a4148 }, -0.22, 0.22, ey - 0.5, ey + 0.14, ez - 0.42, ez - 0.28);
     parts.build(to, 'Deck_');
-    return;
+    return move;
   }
   const heli = spec.category === 'helicopter';
   const wide = heli ? spec.hulls[0]!.hw - 0.05 : Math.min(1.5, spec.body!.r * 0.68);
   const floor = ey - 1.22;
-  const [sill, head] = heli ? [ey - 0.42, ey + 0.4] : [ey - 0.24, ey + 0.36];
+  const [sill, head] = heli ? [ey - 0.27, ey + 0.4] : [ey - 0.24, ey + 0.36];
   const panel = ez + (heli ? 0.72 : 0.78);
   parts.box(dark, -wide * 0.86, wide * 0.86, floor + 0.2, sill - 0.08, panel, panel + 0.2);
   parts.box(dark, -wide * 0.9, wide * 0.9, sill - 0.09, sill - 0.04, panel - 0.16, panel + 0.34);
@@ -249,15 +318,31 @@ function deck(s: Surfaces, spec: CraftSpec, live: Instruments, to: Group) {
   if (ex > 0.48) picture(-0.12, 0.12, sill - 0.46, sill - 0.11, panel - 0.004, 0.52, 0.98);
   // The pedestal with its levers, and a stick or a yoke each.
   parts.box(grey, -0.17, 0.17, floor, ey - 0.72, ez - 0.2, panel);
-  for (const x of [-0.05, 0.05]) {
-    parts.strut(look.steel, [x, ey - 0.72, ez + 0.3], [x, ey - 0.56, ez + 0.36], 0.03, 0.04);
-    parts.box(dark, x - 0.035, x + 0.035, ey - 0.57, ey - 0.52, ez + 0.32, ez + 0.4);
-  }
+  if (!heli) for (const x of [-0.06, 0.06]) moving('Throttle', [x, ey - 0.72, ez + 0.32], (p) => {
+    p.strut(look.steel, [0, 0, 0], [0, 0.17, 0], 0.028, 0.035);
+    p.box({ material: s.paint, color: 0xd9dde0 }, -0.045, 0.045, 0.16, 0.22, -0.035, 0.045);
+  }, (g, r) => { g.rotation.x = (r.power - 0.5) * THROW.lever; });
   for (const x of [-ex, ex]) {
-    parts.strut(dark, [x, floor, ez + 0.5], [x, ey - 0.6, ez + 0.42], 0.05, 0.05);
-    if (heli) parts.box(dark, x - 0.03, x + 0.03, ey - 0.62, ey - 0.48, ez + 0.38, ez + 0.44);
-    else for (const [a, b] of [[-0.16, -0.12], [0.12, 0.16]] as const) parts.box(dark, x + a, x + b, ey - 0.62, ey - 0.44, ez + 0.36, ez + 0.44);
-    if (!heli) parts.box(dark, x - 0.16, x + 0.16, ey - 0.62, ey - 0.57, ez + 0.38, ez + 0.43);
+    if (heli) {
+      // The cyclic between the knees, and the collective by the seat.
+      moving('Stick', [x, floor, ez + 0.42], (p) => {
+        p.strut(dark, [0, 0, 0], [0, 0.56, -0.02], 0.035, 0.035);
+        p.box(dark, -0.03, 0.03, 0.54, 0.68, -0.05, 0.03);
+        p.box({ material: s.lamp, color: 0xff5040 }, -0.01, 0.01, 0.68, 0.695, -0.025, -0.005);
+      }, (g, _, h) => g.rotation.set(h.power * THROW.stick, 0, h.slide * THROW.stick));
+      moving('Collective', [x + 0.3, floor + 0.3, ez - 0.25], (p) => {
+        p.strut(look.steel, [0, 0, 0], [0, 0.1, 0.46], 0.03, 0.03);
+        p.strut(dark, [0, 0.1, 0.44], [0, 0.135, 0.6], 0.05, 0.05);
+      }, (g, _, h) => { g.rotation.x = -(0.1 + h.climb * THROW.collective); });
+    } else {
+      const column = moving('Yoke', [x, floor, ez + 0.5], (p) => p.strut(dark, [0, 0, 0], [0, 0.6, -0.08], 0.06, 0.06), (g, _, h) => { g.rotation.x = -h.climb * THROW.column; });
+      moving('Wheel', [0, 0.62, -0.09], (p) => {
+        p.box(dark, -0.15, 0.15, -0.03, 0.02, -0.025, 0.025);
+        for (const side of [-1, 1]) p.strut(dark, [side * 0.14, -0.01, 0], [side * 0.165, 0.13, -0.02], 0.038, 0.038);
+        p.box(look.steel, -0.04, 0.04, -0.035, 0.035, -0.035, -0.025);
+      }, (g, _, h) => { g.rotation.z = h.turn * THROW.wheel; }, column);
+    }
+    for (const side of [-1, 1]) moving('Pedal', [x + side * 0.11, floor + 0.16, panel - 0.08], (p) => p.box(look.steel, -0.05, 0.05, -0.08, 0.08, -0.015, 0.015), (g, _, h) => { g.position.z = panel - 0.08 + side * h.turn * THROW.pedal; });
     // Seats, set back so that they are beside and behind the eye.
     if (x !== ex) seat(s, parts, x, floor + 0.12, ez - 0.05, 0x2f3b45, 0.5);
   }
@@ -276,16 +361,42 @@ function deck(s: Surfaces, spec: CraftSpec, live: Instruments, to: Group) {
   parts.quad(wall, [-wide, head + 0.24, ez - 1.6], [wide, head + 0.24, ez - 1.6], [wide * 0.84, head + 0.24, middle + reach * 0.8], [-wide * 0.84, head + 0.24, middle + reach * 0.8]);
   parts.box(dark, -0.3, 0.3, head + 0.1, head + 0.22, ez - 0.4, ez + 0.4);
   for (let i = 0; i < 12; i++) parts.box(i % 4 ? look.steel : look.lamp, -0.24 + (i % 4) * 0.16 - 0.02, -0.24 + (i % 4) * 0.16 + 0.02, head + 0.08, head + 0.1, ez - 0.3 + (i >> 2) * 0.24, ez - 0.26 + (i >> 2) * 0.24);
-  if (!heli) parts.box(wall, -wide, wide, floor, head + 0.24, ez - 1.64, ez - 1.6);
+  if (!heli) {
+    parts.box(wall, -wide, wide, floor, head + 0.24, ez - 1.64, ez - 1.6);
+    // The autopilot's row of windows and knobs along the glare shield (there is no autopilot behind them).
+    parts.box(grey, -0.42, 0.42, sill - 0.095, sill - 0.035, panel - 0.19, panel - 0.165);
+    for (let i = 0; i < 6; i++) {
+      const x = -0.35 + i * 0.14;
+      parts.box({ material: s.lamp, color: 0x9ad8ff }, x - 0.028, x + 0.028, sill - 0.07, sill - 0.048, panel - 0.196, panel - 0.19);
+      parts.box(look.steel, x + 0.042, x + 0.064, sill - 0.076, sill - 0.054, panel - 0.21, panel - 0.19);
+    }
+    // Two keypads with their small screens, and the radios behind, on the pedestal.
+    for (const x of [-0.09, 0.09]) {
+      parts.quad(glass, [x + 0.065, ey - 0.715, ez + 0.54], [x - 0.065, ey - 0.715, ez + 0.54], [x - 0.065, ey - 0.715, ez + 0.66], [x + 0.065, ey - 0.715, ez + 0.66], [[0, 0], [0.4, 0], [0.4, 1], [0, 1]]);
+      for (let i = 0; i < 12; i++) parts.box(dark, x - 0.055 + (i % 4) * 0.032, x - 0.033 + (i % 4) * 0.032, ey - 0.72, ey - 0.708, ez + 0.43 + (i >> 2) * 0.03, ez + 0.452 + (i >> 2) * 0.03);
+    }
+    for (let i = 0; i < 6; i++) parts.box(i % 3 ? look.steel : look.lamp, -0.1 + (i % 3) * 0.1 - 0.018, -0.1 + (i % 3) * 0.1 + 0.018, ey - 0.72, ey - 0.69, ez - 0.02 + (i > 2 ? 0.08 : 0), ez + 0.016 + (i > 2 ? 0.08 : 0));
+    // The door to the cabin.
+    parts.box({ material: s.paint, color: 0x6c747c }, -0.34, 0.34, floor, head + 0.1, ez - 1.6, ez - 1.57);
+    parts.box(look.steel, -0.26, -0.2, ey - 0.45, ey - 0.4, ez - 1.57, ez - 1.54);
+  }
+  // The overhead panel, sloping down towards the glass.
+  parts.strut(grey, [0, head + 0.2, ez + 0.02], [0, head + 0.12, ez + 0.62], 0.5, 0.04);
+  for (let i = 0; i < 24; i++) {
+    const [x, z] = [-0.2 + (i % 6) * 0.08, ez + 0.14 + (i >> 2) % 4 * 0.11];
+    const y = head + 0.2 - ((z - ez - 0.02) / 0.6) * 0.08 - 0.03;
+    parts.box(i % 7 ? look.steel : { material: s.lamp, color: 0xffb340 }, x - 0.012, x + 0.012, y - 0.012, y + 0.004, z - 0.016, z + 0.016);
+  }
   parts.build(to, 'Deck_');
+  return move;
 }
 
-export type Interior = { group: Group; deck: Group; cabin: Group };
+export type Interior = { group: Group; deck: Group; cabin: Group; move(r: Reading): void };
 export function interior(s: Surfaces, spec: CraftSpec, live: Instruments): Interior {
-  const made = { group: new Group(), deck: new Group(), cabin: new Group() };
+  const made = { group: new Group(), deck: new Group(), cabin: new Group(), move: (_: Reading) => {} };
   made.group.name = 'Interior';
   made.group.add(made.deck, made.cabin);
-  deck(s, spec, live, made.deck);
+  made.move = deck(s, spec, live, made.deck);
   if (spec.passenger) (spec.body ? airlinerCabin : helicopterCabin)(s, spec, made.cabin);
   made.group.traverse((o) => { o.castShadow = o.receiveShadow = false; });
   return made;

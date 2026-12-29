@@ -111,6 +111,8 @@ export class VehiclePanel<A extends string = Action> {
 
   fly(f: Flying | null) {
     this.strip.hidden = !f;
+    // From inside, the deck's own screens carry the numbers; only the words stay over them.
+    this.strip.classList.toggle('v-inside', f?.view === 'pilot' || f?.view === 'cockpit');
     if (!f) {
       this.flown = '';
       return;
