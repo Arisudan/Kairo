@@ -4,8 +4,8 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { AABB2D } from '../navigation/NavigationManager';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
-import { overlap, reach, type Footprint } from './footprint';
-import { OBSTACLE_SPEED, SWEEP_SECONDS } from './speeds';
+import { inPath, overlap, reach, type Footprint } from './footprint';
+import { OBSTACLE_SPEED, SWEEP_SECONDS, YIELD_CLEAR, YIELD_GAP } from './speeds';
 import { planRightOfWay, TURN_RATE, type LaneSize, type Plan } from './rightOfWay';
 import { BRIDGE_ROUTE, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
 import { JUNCTIONS } from '../traffic/junctions';
@@ -131,6 +131,8 @@ export type TrafficCar = {
   speed: number;
   /** The speed it is doing now; `speed` is the most it will do. */
   pace?: number;
+  /** Held short of someone on foot; they are asked out of the way until it can go. */
+  yielding?: boolean;
   /** Seconds waited at a signal that has failed. */
   waited?: number;
   vx: number;
@@ -236,6 +238,8 @@ export class TrafficManager {
   signals: Uint8Array | null = null;
   /** True while the level crossing's barriers are down or coming down. */
   crossingClosed = false;
+  /** True when `test` holds for where anyone on foot is standing. */
+  someoneOnFoot: (test: (x: number, z: number) => boolean) => boolean = () => false;
   /** True where a car of this half width cannot drive: buildings, raised ground, water. */
   solid: (x: number, z: number, halfWidth: number) => boolean = () => false;
 
@@ -339,7 +343,8 @@ export class TrafficManager {
 
   /**
    * Ground that stopped and creeping cars take up, the player's included: people walk round it.
-   * A creeping car's box reaches forward the way it is going, so that they step aside, not ahead.
+   * A creeping car's box reaches forward the way it is going, so that they step aside, not ahead;
+   * so does the box of a driver who has stopped for someone.
    */
   standingBoxes(): AABB2D[] {
     const boxes: AABB2D[] = [];
@@ -350,6 +355,14 @@ export class TrafficManager {
       else box.minX += c.vx * SWEEP_SECONDS;
       if (c.vz > 0) box.maxZ += c.vz * SWEEP_SECONDS;
       else box.minZ += c.vz * SWEEP_SECONDS;
+      if (c.yielding) {
+        const x = Math.sin(c.yaw) * YIELD_CLEAR;
+        const z = Math.cos(c.yaw) * YIELD_CLEAR;
+        if (x > 0) box.maxX += x;
+        else box.minX += x;
+        if (z > 0) box.maxZ += z;
+        else box.minZ += z;
+      }
       boxes.push(box);
     }
     return boxes;
@@ -624,6 +637,7 @@ export class TrafficManager {
           && Math.hypot(playerPos.x - c.position.x, playerPos.z - c.position.z) > OUT_OF_SIGHT) this.rejoin(c);
       }
       if (c.occupiedByPlayer || c.parked) {
+        c.yielding = false;
         this.release(c);
         for (const queue of this.queues.values()) if (queue.includes(c)) queue.splice(queue.indexOf(c), 1);
         samples.push({ id: c.id, x: c.position.x, z: c.position.z, vx: c.vx, vz: c.vz });
@@ -653,11 +667,18 @@ export class TrafficManager {
         const wanted = ahead ? 0 : speedFor(room, c.speed);
         // Pulls away gently and brakes as hard as it has to; it stops dead for someone in the road.
         const pace = c.pace ?? c.speed;
-        const spd = ahead ? 0 : wanted > pace ? Math.min(wanted, pace + PICK_UP * dt) : Math.max(wanted, pace - HARD_BRAKE * dt);
+        let spd = ahead ? 0 : wanted > pace ? Math.min(wanted, pace + PICK_UP * dt) : Math.max(wanted, pace - HARD_BRAKE * dt);
+        // Faster than this, people get out of the way; slower, the driver stops for them.
+        c.yielding = spd > 0 && spd < OBSTACLE_SPEED;
+        if (c.yielding) {
+          const pose = footprintOf(c);
+          c.yielding = this.someoneOnFoot((x, z) => inPath(pose, x, z, YIELD_GAP));
+          if (c.yielding) spd = 0;
+        }
         c.pace = spd;
 
         // Follows the lane exactly, corners and all, so it is where right of way expects it.
-        let go = Math.min(spd * dt, yieldAt);
+        let go = c.yielding ? 0 : Math.min(spd * dt, yieldAt);
         const moved = go;
         while (go > 0) {
           const to = c.join ?? c.lane.waypoints[c.wpIdx];
