@@ -118,3 +118,23 @@ the mouse. The JavaScript heap stayed level while the page's memory outside it g
 
 These are sampled every 2 s and measured on the build that also holds the hill and cab fixes. They say nothing about the
 tab crash on the laptop described in `docs/images/airport-interior/README.md`, whose cause is still unknown.
+
+## Intel UHD, airport branch against main (2026-12-28)
+
+Chromium 153.0.8010.12, ANGLE Intel UHD Graphics (0x46A3) on Direct3D 11, 1920x1080, frame cap off, identical camera per view. main is 55b833b, airport is afd38ed. Four runs each in mirrored order (main, airport, airport, main, main, airport, airport, main); all eight finished with no crash and no page error. Figures are the median of the four runs.
+
+| View | main p50 / p95 ms | airport p50 / p95 ms | main p50 range | airport p50 range | calls main / airport | triangles main / airport |
+|---|---|---|---|---|---|---|
+| town | 62.9 / 89.1 | 55.8 / 83 | 32.7–67.3 | 33.2–58.4 | 957 / 880.5 | 1195338 / 962728 |
+| hall | 48.2 / 67.7 | 48.5 / 82.3 | 25–48.9 | 32.6–65.5 | 528.5 / 534.5 | 851580 / 897340 |
+| checkin | 42.5 / 63.6 | 54 / 86 | 21.1–47.8 | 50.2–93.1 | 357.5 / 419.5 | 818564 / 797627 |
+| lounge | 32.2 / 44.8 | 49.5 / 100 | 22.7–40.6 | 44–97 | 339 / 388 | 572846 / 703124 |
+| gate | 36.8 / 53.1 | 52 / 86.4 | 21–41.1 | 47.9–65.2 | 621 / 587.5 | 756844 / 775330.5 |
+| forecourt | 52.3 / 86.3 | 59.9 / 97.8 | 48.1–79.1 | 48.5–62.7 | 630 / 623 | 884970 / 869753.5 |
+| runway | 21.1 / 41.2 | 24.5 / 46.5 | 13–22.1 | 24–33.1 | 161 / 211 | 443086 / 482827 |
+| upper-floor | 47.9 / 91.3 | 58.3 / 80.5 | 42.5–49.8 | 57.1–63.6 | 479 / 468 | 794714 / 862757 |
+| departures-deck | 47.5 / 78.7 | 60.7 / 83.8 | 32.3–81.7 | 51.9–67 | 558 / 540.5 | 884246 / 905488.5 |
+
+Graphics process private memory, median: main 1113 MB, airport 1287 MB. Page process: main 708 MB, airport 683 MB.
+
+Read with care: the spread between runs is large (see the ranges; main alone varies by about two to one), type checks and tests ran on the same laptop during some later runs, and nothing else was closed. The airport branch was slower in the check-in, lounge, gate, upper-floor and departures-deck views in the medians; the cause has not been investigated. The six crashes seen earlier on the airport branch did not recur, which does not show they are fixed.

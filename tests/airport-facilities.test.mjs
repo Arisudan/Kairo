@@ -17,7 +17,7 @@ const { Carriage } = await import('../src/game/airport/carriage.ts');
 const { buy } = await import('../src/game/economy/Shops.ts');
 const { shopAt, RANGES, WEST_SHOPS, EAST_SHOPS, ITEMS } = await import('../src/data/airportShops.ts');
 const { AtcRadio, callsign } = await import('../src/game/transport/AtcRadio.ts');
-const { marshal, papiWhites, PAPIS } = await import('../src/game/transport/AirportLife.ts');
+const { AirportLife, marshal, MARSHALLED, papiWhites, PAPIS } = await import('../src/game/transport/AirportLife.ts');
 const { QuickRide, CAB_FARE } = await import('../src/game/transport/QuickRide.ts');
 const { PARK_HILL, BEACH_DUNES, terrainHeight, isAboveGround } = await import('../src/game/world/terrain.ts');
 const plan = await import('../src/data/airportPlan.ts');
@@ -155,6 +155,55 @@ test('a marshaller waves an aircraft in, crosses wands as it stops, then leaves'
   assert.equal(marshal(stand, { x: stand, z: -720, atGate: null }, 0), 'wave');
   assert.equal(marshal(stand, { x: stand, z: plan.STAND_Z, atGate: 'A' }, 1), 'stop');
   assert.equal(marshal(stand, { x: stand, z: plan.STAND_Z, atGate: 'A' }, 30), 'away');
+});
+
+test('every gate and remote stand has a marshaller of its own, clear of the nose', () => {
+  assert.deepEqual(MARSHALLED.map((m) => m.x), [...plan.STANDS.slice(0, 3), 155, -94, 95, 282, 322]);
+  const life = new AirportLife();
+  const eye = { x: 0, y: 5, z: -640 };
+  const away = MARSHALLED.map(() => null);
+  const shown = (arrivals, dt = 0.1) => {
+    life.update(dt, eye, true, arrivals);
+    return MARSHALLED.map((m) => life.group.children.some((o) => o.visible && o.position.x === m.x + m.side && o.position.z === m.post));
+  };
+  MARSHALLED.forEach((m, i) => {
+    assert.ok(m.post > m.z + 13 && m.post < plan.TERMINAL.minZ, `${m.x}: stands at ${m.post}`);
+    for (const v of plan.PARKED_VEHICLES) assert.ok(Math.abs(v.x - m.x - m.side) > v.half[0] + 0.3 || Math.abs(v.z - m.post) > v.half[1] + 0.3, `${m.x}: stands in the ${v.kind} unit`);
+    const only = MARSHALLED.map((_, k) => k === i);
+    const arrivals = (atGate) => away.map((_, k) => (k === i ? { x: m.x, z: m.z - (atGate ? 0 : 30), atGate } : null));
+    assert.deepEqual(shown(arrivals(null)), only);
+    assert.deepEqual(shown(arrivals('here')), only);
+    assert.ok(!shown(arrivals('here'), 30).includes(true), 'it leaves once the aircraft is parked');
+    shown(away);
+  });
+});
+
+test('a kiosk gives a boarding pass without a bag, and the desk still takes one', async () => {
+  const { Airfield, airSpotAt } = await import('../src/game/transport/Airfield.ts');
+  const { buildDistricts } = await import('../src/game/world/Districts.ts');
+  const { Group } = await import('three');
+  const { solids } = buildDistricts(new Group());
+  for (const x of plan.KIOSKS.xs) {
+    const before = { x, z: plan.KIOSKS.z + 1 };
+    assert.equal(airSpotAt(before), 'kiosk');
+    const inside = solids.find((s) => before.x > s.minX - 0.35 && before.x < s.maxX + 0.35 && before.z > s.minZ - 0.35 && before.z < s.maxZ + 0.35);
+    assert.equal(inside, undefined, `${inside?.name} is where the traveller stands`);
+  }
+  assert.equal(airSpotAt(plan.CHECK_IN), 'check-in');
+  const airfield = new Airfield(true);
+  const there = () => { airfield.depart('contributor_island'); airfield.moor('contributor_island'); };
+  const back = () => { airfield.depart('main_city'); airfield.moor('main_city'); };
+  assert.match(airfield.checkIn('kiosk'), /printed/);
+  assert.match(airfield.checkIn('kiosk'), /already/);
+  there();
+  assert.equal(airfield.checkedIn, false, 'a pass is for one flight');
+  back();
+  assert.equal(airfield.bagWaiting, false);
+  airfield.checkIn('kiosk');
+  assert.match(airfield.checkIn('desk'), /bag dropped/);
+  there();
+  back();
+  assert.equal(airfield.bagWaiting, true);
 });
 
 test('what was bought survives a reload, and a tampered save cannot invent goods', async () => {
