@@ -14,7 +14,7 @@ if (folder) mkdirSync(folder, { recursive: true });
 const browser = await chromium.launch(process.env.GPU
   ? { channel: 'chromium', args: ['--use-angle=vulkan', '--enable-features=Vulkan'] }
   : { args: ['--use-gl=angle', '--use-angle=swiftshader'] });
-const page = await browser.newPage({ viewport: only === 'traffic' ? { width: 640, height: 360 } : { width: 1280, height: 720 } });
+const page = await browser.newPage({ viewport: only === 'traffic' ? { width: 640, height: 360 } : { width: 960, height: 540 } });
 await page.addInitScript(() => localStorage.setItem('kairo_profile_v1', JSON.stringify({ version: 1, name: 'QA Scout', gender: 'male' })));
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -71,7 +71,10 @@ const drive = (route) => page.evaluate(async (route) => {
   for (const code of [...held]) press(code, false);
   return { done: true, at: [x, z], stands, seconds: steps * 0.12 };
 }, route);
-const shot = async (name) => { if (folder) await page.screenshot({ path: `${folder}/${name}.jpg`, type: 'jpeg', quality: 86 }); };
+// Software drawing can take minutes over one picture; a missed picture is not a road fault.
+const shot = async (name) => {
+  if (folder) await page.screenshot({ path: `${folder}/${name}.jpg`, type: 'jpeg', quality: 86, timeout: 180_000 }).catch((e) => console.log(`note no picture ${name}: ${e.message.split('\n')[0]}`));
+};
 
 let failed = 0;
 try {
@@ -104,6 +107,30 @@ try {
       console.log(`${run.done ? 'ok  ' : 'FAIL'} ${name}: ${run.done ? `${run.seconds.toFixed(0)} s` : `stopped at ${run.at.map((v) => v.toFixed(1))}`}, brought to a stand ${run.stands} times`);
       if (!run.done) failed = 1;
       await shot(`player-${Object.keys(legs).indexOf(name)}`);
+    }
+    // The two ends the legs above do not reach, each from a fresh start: the sea bridge to the
+    // island, and the cargo road from the north side of the railway to the port.
+    const far = {
+      'over the sea bridge to the island': { from: [130, -50, Math.PI / 2], route: [[158, -46], [250, -46], [338, -46], [345, -39], [345, 20], [345, 82], [350, 88], [365, 88]] },
+      'cargo road, causeway to the port': { from: [156, -140, Math.PI], route: [[156, -210], [156, -284], [220, -284], [295, -284]] },
+    };
+    for (const [name, { from, route }] of Object.entries(far)) {
+      const ready = await page.evaluate(([x, z, yaw]) => {
+        const K = window.__KAIRO__;
+        const tap = (code) => { for (const type of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })); };
+        if (K.isDriving) tap('KeyF');
+        K.stepSimulation(2, 0.05);
+        const ok = K.parkCar('car_bridge_sedan', x, z, yaw);
+        K.teleportPlayer(x + 1.9, z);
+        K.stepSimulation(1, 0.05);
+        tap('KeyF');
+        K.stepSimulation(2, 0.05);
+        return ok && K.isDriving;
+      }, from);
+      const run = ready ? await drive(route) : { done: false, at: from, stands: 0 };
+      console.log(`${run.done ? 'ok  ' : 'FAIL'} ${name}: ${run.done ? `${run.seconds.toFixed(0)} s` : `stopped at ${run.at.map((v) => v.toFixed(1))}`}, brought to a stand ${run.stands} times`);
+      if (!run.done) failed = 1;
+      await shot(`player-${name.split(' ')[0]}`);
     }
   }
   if (only !== 'drive') {
