@@ -1600,10 +1600,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     } else {
       charCtrl.update(dt, nav, input, camMgr.adventureYaw, nearestNpc?.position ?? null);
     }
+    const standing = trafficPaused ? [] : trafficMgr.standingBoxes();
     crowd.update(dt, {
       x: charCtrl.position.x, z: charCtrl.position.z, hour: clock.timeOfDay, signals: signals.state,
       crossingClosed: railway.sim.crossings.get('road')!.closed,
       vehicles: Float32Array.from(allVehicles.flatMap((v) => [v.x, v.z, v.vx, v.vz])),
+      standing,
     }, camMgr.currentMode === 'adventure');
     // Only walkers and drivers are watched, and only while they are playing as one.
     const watched = aboard() || camMgr.currentMode !== 'adventure' ? null : charCtrl.position;
@@ -1617,7 +1619,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       charCtrl.teleport(new Vector3(CHECK_IN.x + 6, 0.16, CHECK_IN.z));
     }
     const npcT0 = performance.now();
-    npcMgr.update(dt, nav, charCtrl.position, allVehicles, trafficPaused ? [] : trafficMgr.standingBoxes());
+    npcMgr.update(dt, nav, charCtrl.position, allVehicles, standing);
     const npcUpdateMs = Number((performance.now() - npcT0).toFixed(2));
 
     const inAir = flight && !flight.done ? { x: flight.x, y: flight.y, z: flight.z, yaw: flight.yaw, reach: 2.6 } : null;
