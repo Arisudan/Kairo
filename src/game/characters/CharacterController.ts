@@ -5,6 +5,7 @@ import type { CharacterGender } from '../core/types';
 import type { AABB2D, NavigationManager } from '../navigation/NavigationManager';
 import { CharacterPhysics } from '../physics/CharacterPhysics';
 import { isOnLand } from '../world/land.ts';
+import { deckStep, onDecks } from '../airport/decks.ts';
 import { terrainHeight } from '../world/terrain.ts';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { RagdollController } from '../physics/RagdollController';
@@ -594,7 +595,9 @@ export class CharacterController {
 
     // On stairs and platforms there is no jumping, and the physics has no part in the step.
     const raisedTo = this.grounded ? this.walkway?.(this.position, moveX * groundSpeed * dt, moveZ * groundSpeed * dt, dt) ?? null : null;
-    if (input.jump && this.grounded && !raisedTo) {
+    // Upstairs and on the escalators there is no jumping.
+    const deck = onDecks(this.position);
+    if (input.jump && this.grounded && !raisedTo && !deck) {
       this.sitting = false;
       this.vy = 5.4;
       this.grounded = false;
@@ -608,6 +611,17 @@ export class CharacterController {
     if (raisedTo) {
       this.position.set(raisedTo.x, raisedTo.y, raisedTo.z);
       this.vy = 0;
+      this.charPhys?.teleport(this.position);
+    } else if (deck) {
+      const next = deckStep(this.position, moveX * groundSpeed * dt, moveZ * groundSpeed * dt, dt);
+      if (next) this.position.set(next.x, next.y, next.z);
+      else {
+        this.position.x += moveX * groundSpeed * dt;
+        this.position.z += moveZ * groundSpeed * dt;
+        this.position.y = this.floorAt(this.position.x, this.position.z);
+      }
+      this.vy = 0;
+      this.grounded = true;
       this.charPhys?.teleport(this.position);
     } else if (this.charPhys && this.phys?.isReady) {
       const delta = new Vector3(

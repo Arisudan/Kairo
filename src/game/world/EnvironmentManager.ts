@@ -43,12 +43,22 @@ export class EnvironmentManager {
   private trees: Group[] = [];
   private streetLights: Mesh[] = [];
   private fog: FogExp2;
+  /** How high the camera is, in metres. */
+  eyeHeight = 0;
 
   private readonly skyMorning = new Color('#b8d9dc');
   private readonly skyNoon = new Color('#8ec6cc');
   private readonly skySunset = new Color('#e59872');
   private readonly skyNight = new Color('#162436');
   private readonly curSky = new Color('#8ec6cc');
+  /** The clear blue over the open airfield north of the town, where the haze is thinner too. */
+  private readonly skyAirfield = new Color('#5b9ee0');
+
+  private readonly sunTown = new Color();
+  private readonly groundTown = new Color();
+  /** Whiter light over the paving than over the town's brick and grass. */
+  private readonly sunAirfield = new Color(0xfff3e0);
+  private readonly groundAirfield = new Color(0xaeb2b4);
 
   constructor(
     private readonly scene: Scene,
@@ -56,6 +66,8 @@ export class EnvironmentManager {
     private readonly hemi: HemisphereLight,
     private readonly ambient: AmbientLight,
   ) {
+    this.sunTown.copy(sun.color);
+    this.groundTown.copy(hemi.groundColor);
     this.fog = new FogExp2('#8ec6cc', 0.0025);
     scene.fog = this.fog;
     this.buildClouds();
@@ -158,6 +170,10 @@ export class EnvironmentManager {
       this.curSky.copy(this.skyNight);
     }
 
+    // 0 in town, 1 on the airfield, easing over the causeway between them.
+    const open = Math.max(0, Math.min(1, (-focusPt.z - 420) / 130));
+    if (h >= 6 && h < 18) this.curSky.lerp(this.skyAirfield, open * 0.8 * Math.min(1, 18 - h));
+
     if (this.weather === 'cloudy' || this.weather === 'rain') {
       this.curSky.lerp(new Color('#7b8d94'), this.weather === 'rain' ? 0.55 : 0.32);
     } else if (this.weather === 'fog') {
@@ -166,10 +182,14 @@ export class EnvironmentManager {
 
     this.scene.background = this.curSky;
     this.fog.color.copy(this.curSky);
-    this.fog.density = this.weather === 'fog' ? 0.014 : this.weather === 'rain' ? 0.007 : 0.0025;
+    this.fog.density = this.weather === 'fog' ? 0.014 : this.weather === 'rain' ? 0.007 : 0.0025 - 0.0012 * open;
+    // From the air the haze lies below, and the whole coast is seen.
+    this.fog.density = Math.max(Math.min(this.fog.density, 0.0007), this.fog.density / (1 + Math.max(0, this.eyeHeight - 15) / 45));
 
     const dayLight = clock.isNight ? 0.32 : this.weather === 'rain' ? 0.65 : 1.0;
-    this.sun.intensity = 2.0 * dayLight;
+    this.sun.color.lerpColors(this.sunTown, this.sunAirfield, open);
+    this.hemi.groundColor.lerpColors(this.groundTown, this.groundAirfield, open);
+    this.sun.intensity = (2.0 + 0.7 * open) * dayLight;
     this.hemi.intensity = 0.95 * (clock.isNight ? 0.45 : 1.0);
     this.ambient.intensity = clock.isNight ? 0.45 : 0.35;
 

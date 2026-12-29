@@ -18,7 +18,7 @@ const { CARS, CAR_LENGTH, carPose, dockedAt, fits, SEATS, seatPose } = await imp
 const { DOOR_US, onWalkway, walkwayStep } = await import('../src/game/transport/metro/walkways.ts');
 const { MetroRide } = await import('../src/game/transport/metro/MetroRide.ts');
 const { Passengers } = await import('../src/game/transport/metro/Passengers.ts');
-const { deckHalf, PIERS, SLIM, TOWER } = await import('../src/game/transport/metro/MetroLine.ts');
+const { deckHalf, flightHazards, PIERS, SLIM, TOWER } = await import('../src/game/transport/metro/MetroLine.ts');
 const { frameAt } = await import('../src/game/transport/metro/MetroWay.ts');
 const land = await import('../src/game/world/land.ts');
 const { DISTRICT_ROADS } = await import('../src/game/world/Districts.ts');
@@ -304,20 +304,43 @@ test('the metro crosses clear above the road bridge and the island railway', () 
   }
 });
 
-test('the island flights land from the east, leave to the east and cross high above the bridge', async () => {
+test('no flight carrying passengers comes near the bridge or the stations, and a pilot who flies into them hits them', async () => {
   const { AirportOps, TO_ISLAND, TO_MAINLAND } = await import('../src/game/transport/AirportOps.ts');
-  const highest = Math.max(...plan.PYLONS.map((s) => frameAt(plan.CENTRE, s).y)) + TOWER;
-  for (const legs of [TO_ISLAND, TO_MAINLAND]) {
+  const routes = await import('../src/game/vehicles/flight/routes.ts');
+  const { Airspace } = await import('../src/game/vehicles/flight/airspace.ts');
+  const { FLEET } = await import('../src/data/airportFleet.ts');
+  const space = new Airspace();
+  space.add(flightHazards());
+  const far = { heading: 0, pitch: 0, roll: 0 };
+  const widest = FLEET.filter((c) => c.category === 'commercial').sort((a, b) => b.length - a.length)[0];
+  const { x, z } = widest.home;
+  for (const [name, legs] of Object.entries({ TO_ISLAND, TO_MAINLAND, island: routes.islandLegs(x, z), mainland: routes.mainlandLegs(x, z), tour: routes.tourLegs(x, z) })) {
     const ops = new AirportOps(legs, false);
-    let crossed = 0;
-    for (let f = ops.update(0.05), t = 0; !f.done && t < 400; f = ops.update(0.05), t += 0.05) {
-      // Wing tip to wing tip and the width of the deck, with room to spare.
-      if (Math.min(...plan.CENTRE.points.map(([x, z]) => Math.hypot(x - f.x, z - f.z))) > 40) continue;
-      crossed++;
-      assert.ok(f.y > highest + 10, `${f.phase} at ${f.x.toFixed(0)},${f.z.toFixed(0)} is ${f.y.toFixed(0)} m up; the pylons reach ${highest}`);
+    let f = ops.update(0.05);
+    for (let t = 0; !f.done && t < 600; f = ops.update(0.05), t += 0.05) {
+      // The biggest airliner, with 5 m to spare below it.
+      assert.ok(!space.hits(widest, { ...far, ...f, y: f.y - 5 }), `${name}: ${f.phase} at ${f.x.toFixed(0)},${f.y.toFixed(0)},${f.z.toFixed(0)}`);
     }
-    assert.ok(legs !== TO_ISLAND || crossed > 0, 'the flight out no longer crosses the line');
+    assert.ok(f.done, `${name} never arrived`);
   }
+  for (const heli of FLEET.filter((c) => c.category === 'helicopter')) {
+    for (const { way, towed } of [routes.toIslandPad(heli.home.x, heli.home.z), routes.toHeliport(heli.home.x)]) {
+      const route = new routes.HeliRoute(way, 0, heli.handling, towed);
+      for (let t = 0; !route.done && t < 900; t += 0.05) {
+        route.update(0.05);
+        assert.ok(!space.hits(heli, route.pose), `${heli.id} at ${Object.values(route.pose).slice(0, 3).map(Math.round)}`);
+      }
+      assert.ok(route.done);
+    }
+  }
+  const jet = FLEET.find((c) => c.category === 'fighter');
+  const at = (s, up, across = 0) => { const f = frameAt(plan.CENTRE, s); return { ...far, x: f.x + f.right[0] * across, y: f.y + up, z: f.z + f.right[1] * across, yaw: f.yaw + Math.PI / 2 }; };
+  const [first, second] = plan.PYLONS;
+  assert.ok(space.hits(jet, at((first + second) / 2, 2)), 'flew through the wires');
+  assert.ok(space.hits(jet, at(first + 12, 12)), 'flew through the stays');
+  assert.ok(space.hits(jet, at(second, 20)), 'flew through a pylon');
+  assert.ok(!space.hits(jet, at((first + second) / 2, 14)), 'cannot pass above the wires between the pylons');
+  assert.ok(!space.hits(jet, at(first, TOWER + 6)), 'cannot pass over the pylons');
 });
 
 test('a desk worked by touch never names a key', () => {

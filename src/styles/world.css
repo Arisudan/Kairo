@@ -132,7 +132,7 @@ html:not(.playing) #w-passport, html:not(.playing) #w-help-btn { display: none; 
 #w-touch .btns { display: grid; grid-template-columns: repeat(2, 56px); gap: 8px; pointer-events: auto; }
 #w-touch button { height: 52px; border: 0; border-radius: 14px; background: var(--glass); font: 700 .74rem var(--font-body); color: var(--ink); touch-action: none; }
 #w-touch button.on { background: var(--ink); color: #fff6e3; }
-#w-touch.pilot .walk-only, #w-touch:not(.pilot) .pilot-only { display: none; }
+#w-touch.pilot .walk-only, #w-touch:not(.pilot) .pilot-only, #w-touch:not(.driving) .drive-only { display: none; }
 html.playing #w-touch.on ~ #w-hint, html.playing #w-touch.on ~ #w-prompt { bottom: 150px; }
 
 @media (max-width: 760px) {
@@ -787,6 +787,49 @@ html:not(.js) .entry-screen { display: none; }
   .entry-screen, .entry-primary, .entry-loader-orbit { transition: none; animation: none; }
   .entry-progress-track span { animation: none; width: 55%; }
 }
+
+/* Aircraft: the card beside one, and the pilot's strip. */
+:is(#w-vehicle, #w-shop) { position: fixed; right: max(20px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); z-index: 32; width: min(330px, calc(100vw - 32px)); padding: 18px; border-radius: 18px; background: var(--paper, #fbf7ee); color: var(--ink, #1c2a33); box-shadow: 0 18px 50px #0b1a2440; font: 500 14px/1.45 system-ui, sans-serif; }
+:is(#w-vehicle, #w-shop)[hidden], #w-flight[hidden] { display: none; }
+:is(#w-vehicle, #w-shop) header { position: relative; padding-right: 34px; }
+:is(#w-vehicle, #w-shop) header p { margin: 0; font-size: 12px; opacity: .72; }
+:is(#w-vehicle, #w-shop) h2 { margin: 2px 0 4px; font: 700 20px/1.2 inherit; font-family: inherit; }
+:is(#w-vehicle, #w-shop) .v-note { margin: 0 0 12px; opacity: .8; }
+:is(#w-vehicle, #w-shop) .v-close { position: absolute; right: -6px; top: -6px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 22px; cursor: pointer; }
+:is(#w-vehicle, #w-shop) dl { display: flex; gap: 16px; margin: 0 0 14px; }
+:is(#w-vehicle, #w-shop) dt { font-size: 11px; opacity: .65; }
+:is(#w-vehicle, #w-shop) dd { margin: 0; font-weight: 650; }
+:is(#w-vehicle, #w-shop) .v-choices { display: grid; gap: 8px; }
+:is(#w-vehicle, #w-shop) .v-choices button { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 8px 12px; border: 1px solid #1c2a3326; border-radius: 12px; background: #ffffffb0; color: inherit; font: 600 14px/1.3 inherit; font-family: inherit; text-align: left; cursor: pointer; }
+:is(#w-vehicle, #w-shop) .v-choices button.on, :is(#w-vehicle, #w-shop) .v-choices button:hover { border-color: #2356a8; background: #e6eefb; }
+:is(#w-vehicle, #w-shop) .v-choices button[aria-disabled="true"] { opacity: .6; }
+:is(#w-vehicle, #w-shop) .v-choices small { display: block; font-weight: 500; }
+:is(#w-vehicle, #w-shop) kbd { min-width: 22px; padding: 2px 0; border-radius: 6px; background: #1c2a3314; font: 700 12px/1.5 system-ui, sans-serif; text-align: center; }
+#w-flight { position: fixed; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 4px); transform: translateX(-50%); z-index: 30; width: min(94vw, 640px); padding: 10px 18px; border-radius: 16px; background: #12242ee6; color: #fff; font: 500 13px/1.5 system-ui, sans-serif; text-align: center; pointer-events: none; }
+#w-flight .v-cells { display: flex; justify-content: space-between; gap: 10px; }
+#w-flight small { display: block; font-size: 11px; opacity: .7; }
+#w-flight b { font-size: 19px; font-variant-numeric: tabular-nums; }
+#w-flight p { margin: 4px 0 0; }
+#w-flight .v-say { color: #ffd98a; font-weight: 650; }
+#w-flight .v-keys { opacity: .75; font-size: 12px; }
+#w-veil { position: fixed; inset: 0; z-index: 60; background: #05090c; opacity: 0; pointer-events: none; transition: opacity .38s ease; }
+#w-veil.on { opacity: 1; }
+@media (max-width: 760px) {
+  :is(#w-vehicle, #w-shop) { right: 50%; top: auto; bottom: 150px; transform: translateX(50%); max-height: 56vh; overflow: auto; }
+  #w-flight { bottom: 150px; padding: 8px 12px; }
+  #w-flight b { font-size: 16px; }
+  #w-flight .v-keys { display: none; }
+}
+/* Aboard an aircraft the map's pins and the purse make way for the view and the strip. */
+.in-craft .map-pin, .in-craft #w-game-hud { display: none !important; }
+:is(#w-shop) .v-choices { max-height: 40vh; overflow: auto; }
+#w-atc { position: fixed; left: 50%; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 110px); transform: translateX(-50%); z-index: 19; display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 24px)); padding: 4px 6px 4px 12px; border-radius: 999px; background: #16323acc; color: #fff; font: 500 12px/1.35 system-ui, sans-serif; }
+/* Clear of the prompt below it, which stands higher on phones and may take two lines. */
+@media (max-width: 760px) { #w-atc { bottom: 234px; } }
+html.playing:has(#w-touch.on) #w-atc { bottom: 234px; }
+#w-atc[hidden] { display: none; }
+#w-atc span:empty { display: none; }
+#w-atc button { flex: none; min-height: 28px; border: 0; border-radius: 999px; padding: 2px 10px; background: #ffffff26; color: inherit; font: inherit; cursor: pointer; }
 
 /* Metro passenger strip */
 #w-metro {

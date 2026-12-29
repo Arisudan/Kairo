@@ -8,6 +8,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 - `public/branding/KAIRO_Logo_Transparent.png`: Canonical KAIRO mountain wordmark lockup (`2172×724` RGBA PNG; supplied master SHA-256 `ac05a15d9399edf3610ca4e6afb3825f66f5aa423fdc39aa534650e98ad73840`, keyed from baked grey checkerboard to true RGBA alpha transparency).
 - `docs/images/kairo_readme_banner.png`: Derived dark-navy (`#141a24`) README header banner compositing `KAIRO_Logo_Transparent.png` without altering the lockup.
+- `docs/images/npcs/*.png`: in-game screenshots of KAIRO itself, taken in Chromium for the standing-vehicle fix (#171). The two `crowd-standing-car-*.png` files are plan views drawn by `scripts/qa_crowd_cars.mjs` from KAIRO's own walking grid.
 - `public/favicon.svg`: Derived mountain-ridge icon using the same `#141a24` / `#ffffff` / `#F28A20` brand palette.
 
 ## 0b. Title Menu Backgrounds
@@ -28,7 +29,8 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 | Asset / Pack | Source URL | Creator / Org | License | Commercial & Redistribution | Usage in Project |
 |---|---|---|---|---|---|
-| **Airliner** (`public/models/vehicles/airliner.glb`) | Authored in-repo (`blender/scripts/build_airliner.py`) | Project Author | Project License (MIT / Original) | Full rights | Aircraft at KAIRO Airport; original low-poly model and livery, no real airline or make, no third-party meshes or textures |
+| **Airliner** (`public/models/vehicles/airliner.glb`) | Authored in-repo (`blender/scripts/build_airliner.py`) | Project Author | Project License (MIT / Original) | Full rights | Aircraft at KAIRO Airport; original model in the project's own white and blue livery, not a copy of a manufacturer's design. Lettering uses Blender's built-in font |
+| **Boardable fleet** (`public/models/vehicles/fleet/`: `lumera`, `auralis`, `pelora`, `solenne`, `caelora`, `tulva`, `umbrix`, `veylan`, `sival`, `zephrin`, `draxen`, `isken`, `orrin` `.glb`) | Authored in-repo (`blender/scripts/build_fleet.py`, `blender/scripts/fleet_kit.py`) | Project Author | Original KAIRO work | No third-party meshes or textures. Names are invented; no clearance of names or designs is claimed | Aircraft that can be boarded and flown, original meshes modelled on the look of real aircraft, without real type names, airline names, emblems, national markings or weapons |
 | **Trains** (`public/models/trains/`) | [Kenney Train Kit](https://kenney.nl/assets/train-kit), from [OpenGameArt](https://opengameart.org/content/train-kit) | Kenney | CC0 1.0 | Permitted without restriction | Eight electric carriages, a diesel locomotive, a flatbed wagon and colour map, unmodified; scaled when loaded |
 | **Railway track** (`public/models/rail/track.glb`) | [Sketchfab](https://sketchfab.com/3d-models/d28410e9954a4221b630b0f9ab3f2fb8) | nayanpachori19 | CC BY 4.0 | Credit required, changes noted | Grass removed, cut to a quarter length, resized textures |
 | **Bridge road** (`public/models/rail/road.glb`) | [Sketchfab](https://sketchfab.com/3d-models/c1904cc6c65d4059a7a30eac9151350e) | Mexnikt | CC BY 4.0 | Credit required, changes noted | Straight piece and guardrails, resized textures |
@@ -73,6 +75,10 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 ## Outer districts
 
 The hospital, railway station, airport, beach, port and harbour are original geometry generated in `src/game/world/Districts.ts`. No third-party models or textures.
+
+The airport's buildings, boarding bridges, paving, ground vehicles, signs and trees are original geometry generated in `src/game/airport/`. Every texture (concrete, asphalt, roof seams, timber, polished floor, shopfronts, sky reflection, soft shadow, leaves, lettering) is drawn on a canvas at run time in `src/game/airport/surfaces.ts`. The shop names are invented. The owner's Concept 5 image was used as direction only and is not in the repository.
+
+The airport's travellers (`public/models/npcs/travellers.glb`) are light copies of KAIRO's own resident characters (section 1, CC0 MPFB2 base), made by `blender/scripts/build_travellers.py`. Their luggage, and the interior's timber, stone, signs and furniture, are generated in `src/game/airport/`.
 
 ## Metro line M1
 Trains, stations, sea bridge, track, overhead line, signs and sounds: original KAIRO work, built in code in `src/game/transport/metro/`. No model, texture or audio files were added. The look follows a concept image supplied by the owner, which is not included in the repository.

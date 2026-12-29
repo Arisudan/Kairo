@@ -44,8 +44,8 @@ const ROWS: [SmartObjectKind, number, number, number, number, number, number][] 
   // Port and harbour: loading, welding and looking at the water.
   ['crates', 130, -20, 5, 0, 7, 0], ['weld', 128, -62, 6, 0, 5, Math.PI], ['view', 82, -13.5, 10, 0, 6, 0],
   ['crates', 104, -66, 7, 0, 4, 0], ['bench', 86, -56, 7, 0, 4, 0],
-  // Airport landside: check-in queue, departures benches, forecourt.
-  ['counter', -12, -603.5, 2, 0, 4, Math.PI], ['bench', 24, -619.5, 4, 0, 6, Math.PI], ['view', 34, -624, 4, 0, 6, Math.PI],
+  // Airport: before the first check-in desk, beyond security, and on the forecourt. The terminal has its own seats.
+  ['view', -12, -603.5, 2, 0, 4, Math.PI], ['view', 24, -621.4, 4, 0, 6, Math.PI], ['view', 34, -624, 4, 0, 6, Math.PI],
   ['sweep', -26, -598, 14, 0, 4, 0],
   // Airside, for the ground crew: at the stands, the baggage carts and the hangars.
   ['crates', -52, -682, 45, 0, 3, Math.PI], ['weld', -300, -642, 12, 0, 6, 0], ['sweep', -110, -726, 36, 0, 6, 1.57],

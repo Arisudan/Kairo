@@ -78,6 +78,67 @@ the code-built world is constructed, so they arrive while the main thread is bus
 CI runners differ far more than that: the same code measured a p75 of 5344 ms in one run and
 7925 ms in another (runs 52051265291 and 52055159361).
 
+## Boardable fleet (2026-12-28)
+
+Production builds of 93f1a9d (before) and of this change, measured one after the other on one laptop with Intel UHD
+Graphics, 1920x1080, frame rate uncapped, median of 160 frames from fixed cameras. No graphics card or phone was measured.
+
+| Place | Before, median / p95 (ms) | After, median / p95 (ms) | Draw calls | Triangles, after |
+| --- | ---: | ---: | --- | ---: |
+| Town | 30.7 / 34.4 | 31.6 / 36.2 | 872 to 883 | 965,226 |
+| Check-in | 25.6 / 30.8 | 26.1 / 31.2 | 354 to 370 | 741,401 |
+| Lounge | 25.2 / 33.9 | 25.4 / 34.4 | 312 to 350 | 661,574 |
+| Gates | 27.1 / 42.9 | 27.8 / 43.6 | 531 to 553 | 767,347 |
+| Forecourt | 32.3 / 52 | 31.3 / 51.4 | 546 to 579 | 898,576 |
+| Runway | 13.8 / 15.9 | 14 / 17.1 | 159 to 184 | 460,523 |
+| East apron | 31.1 / 48.3 | 29.4 / 48.4 | 605 to 646 | 958,176 |
+| Air wing apron (new) | 10.7 / 14.7 | 12.5 / 16.1 | 102 to 196 | 258,420 |
+| Inside a hangar (new) | 10.7 / 13 | 13.1 / 16.1 | 109 to 177 | 263,680 |
+| Heliport (new) | 20.5 / 34.9 | 23.7 / 27.7 | 1305 to 1423 | 1,065,175 |
+| Over the airport, 110 m up | 39.7 / 56.7 | 41.8 / 58.7 | 1428 to 1545 | 1,427,234 |
+
+One run each; an earlier pair of runs differed from these by up to 4 ms in the median.
+
+Memory over 1800 frames at the air wing, drawn at the browser's own pace: page 748 to 662 MB, graphics process 690 to
+659 MB. Drawn without ever giving way to the browser, the graphics process grew from 689 to 803 MB, and two tabs driven
+that way crashed; tools that step the game must pause between frames, as `scripts/qa_fleet.mjs` does.
+
+### Memory growth in the airport facilities check (2026-12-28)
+
+`scripts/qa_airport_facilities.mjs` crashed or ran out of time in some runs on a 16 GB cloud machine with software
+drawing. Playwright's default headless shell was the main cause: while a slow frame blocked the page, the shell's browser
+process ran about 140,000 to 190,000 "synthesize mouse move" tasks in some 6 seconds, with or without the script using
+the mouse. The JavaScript heap stayed level while the page's memory outside it grew. In full Chromium
+(`channel: 'chromium'`) a trace of the same steps showed no such tasks.
+
+| Browser | Runs | Time | Page, peak | Browser process, peak |
+| --- | ---: | ---: | ---: | ---: |
+| Headless shell | 1 | about 230 s | about 2,780 MB | about 1,140 MB |
+| Full Chromium | 4 | 55 to 59 s | 1,045 to 1,197 MB | 216 to 219 MB |
+
+These are sampled every 2 s and measured on the build that also holds the hill and cab fixes. They say nothing about the
+tab crash on the laptop described in `docs/images/airport-interior/README.md`, whose cause is still unknown.
+
+## Intel UHD, airport branch against main (2026-12-28)
+
+Chromium 153.0.8010.12, ANGLE Intel UHD Graphics (0x46A3) on Direct3D 11, 1920x1080, frame cap off, identical camera per view. main is 55b833b, airport is afd38ed. Four runs each in mirrored order (main, airport, airport, main, main, airport, airport, main); all eight finished with no crash and no page error. Figures are the median of the four runs.
+
+| View | main p50 / p95 ms | airport p50 / p95 ms | main p50 range | airport p50 range | calls main / airport | triangles main / airport |
+|---|---|---|---|---|---|---|
+| town | 62.9 / 89.1 | 55.8 / 83 | 32.7–67.3 | 33.2–58.4 | 957 / 880.5 | 1195338 / 962728 |
+| hall | 48.2 / 67.7 | 48.5 / 82.3 | 25–48.9 | 32.6–65.5 | 528.5 / 534.5 | 851580 / 897340 |
+| checkin | 42.5 / 63.6 | 54 / 86 | 21.1–47.8 | 50.2–93.1 | 357.5 / 419.5 | 818564 / 797627 |
+| lounge | 32.2 / 44.8 | 49.5 / 100 | 22.7–40.6 | 44–97 | 339 / 388 | 572846 / 703124 |
+| gate | 36.8 / 53.1 | 52 / 86.4 | 21–41.1 | 47.9–65.2 | 621 / 587.5 | 756844 / 775330.5 |
+| forecourt | 52.3 / 86.3 | 59.9 / 97.8 | 48.1–79.1 | 48.5–62.7 | 630 / 623 | 884970 / 869753.5 |
+| runway | 21.1 / 41.2 | 24.5 / 46.5 | 13–22.1 | 24–33.1 | 161 / 211 | 443086 / 482827 |
+| upper-floor | 47.9 / 91.3 | 58.3 / 80.5 | 42.5–49.8 | 57.1–63.6 | 479 / 468 | 794714 / 862757 |
+| departures-deck | 47.5 / 78.7 | 60.7 / 83.8 | 32.3–81.7 | 51.9–67 | 558 / 540.5 | 884246 / 905488.5 |
+
+Graphics process private memory, median: main 1113 MB, airport 1287 MB. Page process: main 708 MB, airport 683 MB.
+
+Read with care: the spread between runs is large (see the ranges; main alone varies by about two to one), type checks and tests ran on the same laptop during some later runs, and nothing else was closed. The airport branch was slower in the check-in, lounge, gate, upper-floor and departures-deck views in the medians; the cause has not been investigated. The six crashes seen earlier on the airport branch did not recur, which does not show they are fixed.
+
 ## Metro line M1 (2026-12-28)
 
 `main` at 55b833b against the metro branch, production builds, headless Chromium with SwiftShader,
