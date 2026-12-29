@@ -67,3 +67,4 @@ Adapted with `blender/scripts/import_rail_downloads.py` (cut, reduced, textures 
 - **Creator**: Kenney (www.kenney.nl), with Guus Vermeulen and Tony Schaer
 - **License**: CC0 1.0 Universal
 - **Used**: eight electric carriage models, a diesel locomotive, a flatbed wagon and their colour map, unmodified, in `public/models/trains/`
+- `docs/images/npcs/*.png`: in-game screenshots of KAIRO itself (issue #171).

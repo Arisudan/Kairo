@@ -1617,7 +1617,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       charCtrl.teleport(new Vector3(CHECK_IN.x + 6, 0.16, CHECK_IN.z));
     }
     const npcT0 = performance.now();
-    npcMgr.update(dt, nav, charCtrl.position, allVehicles);
+    npcMgr.update(dt, nav, charCtrl.position, allVehicles, trafficPaused ? [] : trafficMgr.standingBoxes());
     const npcUpdateMs = Number((performance.now() - npcT0).toFixed(2));
 
     const inAir = flight && !flight.done ? { x: flight.x, y: flight.y, z: flight.z, yaw: flight.yaw, reach: 2.6 } : null;
