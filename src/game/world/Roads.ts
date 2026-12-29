@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  AIRPORT_ROAD, AIRPORT_X, ARTERIAL, CROSS_STREET, FILLETS, FORECOURT, FORECOURT_Z, FRONT_STREET, HOSPITAL_CORNER, LANE, LEVEL_CROSSING, MAIN_ROAD, MAIN_Z,
+  AIRPORT_ROAD, AIRPORT_X, CARGO_CROSSING, CARGO_LINK, ARTERIAL, CROSS_STREET, FILLETS, FORECOURT, FORECOURT_Z, FRONT_STREET, HOSPITAL_CORNER, LANE, LEVEL_CROSSING, MAIN_ROAD, MAIN_Z,
   MEDIANS, NORTH_TURN_Z, PADS, PARKING_BAY, PAVEMENT, PORT_CORNER, QUARTER_LAMPS, QUARTER_ROAD, ROAD_LAMPS, SIDE_CORNER, TAPER, TOWN_CARS, TOWN_LANES, type RoadRect,
 } from '../../data/roadPlan.ts';
 import { CROSSWALK_DEPTH, STOP_SETBACK } from '../traffic/signals.ts';
@@ -305,7 +305,13 @@ export function buildRoads(kit: Kit) {
     const ribbon = (color: number, a: number, b: number) => {
       paint.shape(color, [edge(TAPER.from, a), edge(TAPER.to, b), edge(TAPER.to, b - STRIPE), edge(TAPER.from, a - STRIPE)], PAINT);
     };
-    ribbon(WHITE, half - 0.3, deck - 0.3);
+    if (side > 0) ribbon(WHITE, half - 0.3, deck - 0.3);
+    else {
+      // The north edge stops short of the widened mouth of the cargo road.
+      const mouth = CARGO_LINK.minX - 4;
+      const u = half - 0.3 + ((deck - half) * (mouth - TAPER.from)) / (TAPER.to - TAPER.from);
+      paint.shape(WHITE, [edge(TAPER.from, half - 0.3), edge(mouth, u), edge(mouth, u - STRIPE), edge(TAPER.from, half - 0.3 - STRIPE)], PAINT);
+    }
     ribbon(YELLOW, ARTERIAL.median + 0.2, 0.22);
     // Hatching where the median ran out.
     for (let x = TAPER.from + 2; x < TAPER.to - 12; x += 3) {
@@ -313,6 +319,11 @@ export function buildRoads(kit: Kit) {
       paint.shape(YELLOW, [edge(x, 0), edge(x + 0.4, 0), edge(x + 1.2, u), edge(x + 0.8, u)], PAINT);
     }
   }
+  // The cargo road: give way at its mouth, and stop short of the railway. Traffic keeps left.
+  const middle = (CARGO_LINK.minX + CARGO_LINK.maxX) / 2;
+  for (let x = middle + 0.4; x < CARGO_LINK.maxX - 0.4; x += 1) paint.strip(WHITE, x, x + 0.6, -49.8, -49.4);
+  paint.strip(WHITE, CARGO_LINK.minX, middle, CARGO_CROSSING.maxZ + 3 - 0.2, CARGO_CROSSING.maxZ + 3 + 0.2);
+  paint.strip(WHITE, middle, CARGO_LINK.maxX, CARGO_CROSSING.minZ - 3 - 0.2, CARGO_CROSSING.minZ - 3 + 0.2);
   // Two lanes from there to the bridge, and along the forecourt.
   for (const u of [-0.12, 0.12]) paint.line(YELLOW, MAIN, u, TAPER.to, MAIN_ROAD.maxX);
   for (const u of [-deck + 0.3, deck - 0.3]) paint.line(WHITE, MAIN, u, TAPER.to, MAIN_ROAD.maxX);

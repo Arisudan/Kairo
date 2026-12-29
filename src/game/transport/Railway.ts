@@ -8,7 +8,7 @@ import {
 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
-  CAUSEWAY_FROM, CROSSING, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
+  CAUSEWAY_FROM, CROSSINGS, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
   PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS,
 } from '../../data/railPlan.ts';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
@@ -104,14 +104,14 @@ function lay(parts: Parts, flat: Parts, line: Path, from = 0, to = line.total) {
     for (let t = 0.2; t < 1; t += far ? 0.17 : 0.35) {
       const px = a.x + (b.x - a.x) * t;
       const pz = a.z + (b.z - a.z) * t;
-      if (!raised && px > CROSSING.minX && px < CROSSING.maxX && pz > CROSSING.minZ && pz < CROSSING.maxZ) continue;
+      if (!raised && overCrossing(px, pz)) continue;
       out.box(0x5a4330, px, a.y + (b.y - a.y) * t + 0.15, pz, 2.9, 0.08, 0.4, yaw);
     }
   }
 }
 
 const overCrossing = (x: number, z: number, pad = 0) =>
-  x > CROSSING.minX - pad && x < CROSSING.maxX + pad && z > CROSSING.minZ && z < CROSSING.maxZ;
+  CROSSINGS.some(({ box }) => x > box.minX - pad && x < box.maxX + pad && z > box.minZ && z < box.maxZ);
 /** The length of one piece of the modelled track. */
 const TRACK_PIECE = 9.49;
 /** How many pieces share one draw. */
@@ -233,8 +233,8 @@ export class Railway {
   private readonly solids: AABB[] = [];
   private ride: Ride | null = null;
   private readonly trains: { train: Train; cars: Car[] }[] = [];
-  private readonly arms: { pivot: Group; up: number }[] = [];
-  private readonly crossingLamps: MeshBasicMaterial[] = [];
+  private readonly arms: { pivot: Group; up: number; id: string }[] = [];
+  private readonly crossingLamps: { material: MeshBasicMaterial; id: string }[] = [];
   private readonly signalLamps: { material: MeshBasicMaterial; train: string; signal: LineSignal }[] = [];
   private readonly boards: { write: (lines: string[]) => void; lines: () => string[]; shown: string }[] = [];
   private readonly calls: string[] = [];
@@ -246,7 +246,7 @@ export class Railway {
     this.group.name = 'Railway';
     this.buildTracks();
     this.buildStations();
-    this.buildCrossing();
+    for (const crossing of CROSSINGS) this.buildCrossing(crossing);
     this.buildTrains();
     this.phases = this.sim.trains.map((t) => t.phase);
     this.draw();
@@ -409,19 +409,19 @@ export class Railway {
     }
   }
 
-  private buildCrossing() {
+  private buildCrossing({ id, box }: (typeof CROSSINGS)[number]) {
     const parts = new Parts();
     const lamp = (x: number, z: number) => {
       const material = new MeshBasicMaterial({ color: 0x3a1512, toneMapped: false });
       const mesh = new Mesh(new SphereGeometry(0.22, 8, 6), material);
       mesh.position.set(x, 1.75, z);
       this.group.add(mesh);
-      this.crossingLamps.push(material);
+      this.crossingLamps.push({ material, id });
     };
     // Each arm reaches the middle of the road.
-    const pieces = Math.ceil((CROSSING.maxX - CROSSING.minX) / 2 / 1.15) + 1;
-    for (const [x, reach] of [[CROSSING.minX - 0.85, 1], [CROSSING.maxX + 0.85, -1]] as const) {
-      for (const z of [CROSSING.maxZ + 1.5, CROSSING.minZ - 1.5]) {
+    const pieces = Math.round(((box.maxX - box.minX) / 2 + 0.85) / 1.15);
+    for (const [x, reach] of [[box.minX - 0.85, 1], [box.maxX + 0.85, -1]] as const) {
+      for (const z of [box.maxZ + 1.5, box.minZ - 1.5]) {
         parts.span(0x33373d, x - 0.14, x + 0.14, GROUND, 1.4, z - 0.14, z + 0.14);
         const arm = new Parts();
         for (let part = 0; part < pieces; part++) {
@@ -430,7 +430,7 @@ export class Railway {
         const pivot = arm.into(new Group(), false);
         pivot.position.set(x, 1.25, z);
         this.group.add(pivot);
-        this.arms.push({ pivot, up: reach * Math.PI / 2 });
+        this.arms.push({ pivot, up: reach * Math.PI / 2, id });
         lamp(x, z - 0.2);
         lamp(x, z + 0.2);
       }
@@ -656,7 +656,7 @@ export class Railway {
     this.time += dt;
     this.sim.step(dt, {
       person: this.riding ? null : person,
-      fouled: () => vehicles.some((v) => fouls(v.position.x, v.position.z, VEHICLES[v.kind].halfExtents[2])),
+      fouled: (id) => vehicles.some((v) => fouls(v.position.x, v.position.z, VEHICLES[v.kind].halfExtents[2], id)),
     });
     this.port.update(dt, this.sim);
     let done: { spot: Spot; name: string } | null = null;
@@ -700,8 +700,7 @@ export class Railway {
         for (const door of car.doors) door.position.z = door.userData.shut + Math.sign(door.userData.shut) * slide;
       }
     }
-    const crossing = this.sim.crossings.get('road')!;
-    for (const arm of this.arms) arm.pivot.rotation.z = arm.up * (1 - crossing.barrier);
+    for (const arm of this.arms) arm.pivot.rotation.z = arm.up * (1 - this.sim.crossings.get(arm.id)!.barrier);
     for (const { material, train: id, signal } of this.signalLamps) {
       const train = this.sim.trains.find((t) => t.plan.id === id)!;
       const beyond = (signal.s - train.s) * signal.dir;
@@ -709,7 +708,7 @@ export class Railway {
       material.color.setHex(train.dir === signal.dir && beyond > 0 && train.cleared?.has(signal) ? 0x2ee05a : 0xff2d20);
     }
     const flash = Math.floor(this.time * 2) % 2;
-    this.crossingLamps.forEach((m, i) => m.color.setHex(crossing.closed && i % 2 === flash ? 0xff2d20 : 0x3a1512));
+    this.crossingLamps.forEach(({ material, id }, i) => material.color.setHex(this.sim.crossings.get(id)!.closed && i % 2 === flash ? 0xff2d20 : 0x3a1512));
     for (const made of this.boards) {
       const lines = made.lines();
       const text = lines.join('|');

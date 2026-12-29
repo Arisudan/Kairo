@@ -109,10 +109,12 @@ try {
       await shot(`player-${Object.keys(legs).indexOf(name)}`);
     }
     // The two ends the legs above do not reach, each from a fresh start: the sea bridge to the
-    // island, and the cargo road from the north side of the railway to the port.
+    // island, and the cargo road from the main road, over the railway, to the port.
     const far = {
       'over the sea bridge to the island': { from: [130, -50, Math.PI / 2], route: [[158, -46], [250, -46], [338, -46], [345, -39], [345, 20], [345, 82], [350, 88], [365, 88]] },
-      'cargo road, causeway to the port': { from: [156, -140, Math.PI], route: [[156, -210], [156, -284], [220, -284], [295, -284]] },
+      'cargo road, from the main road over the railway': { from: [125, -46.5, Math.PI / 2], route: [[144, -46.5], [153.5, -58], [153.5, -104]] },
+      'cargo road, on across the line': { from: [153.5, -104, Math.PI], route: [[153.5, -140]] },
+      'cargo road, causeway to the port': { from: [156, -150, Math.PI], route: [[156, -210], [156, -284], [220, -284], [295, -284]] },
     };
     for (const [name, { from, route }] of Object.entries(far)) {
       const ready = await page.evaluate(([x, z, yaw]) => {
@@ -130,7 +132,7 @@ try {
       const run = ready ? await drive(route) : { done: false, at: from, stands: 0 };
       console.log(`${run.done ? 'ok  ' : 'FAIL'} ${name}: ${run.done ? `${run.seconds.toFixed(0)} s` : `stopped at ${run.at.map((v) => v.toFixed(1))}`}, brought to a stand ${run.stands} times`);
       if (!run.done) failed = 1;
-      await shot(`player-${name.split(' ')[0]}`);
+      await shot(`player-${Object.keys(far).indexOf(name) + Object.keys(legs).length}`);
     }
   }
   if (only !== 'drive') {

@@ -107,3 +107,29 @@ test('road traffic never meets a train on the level crossing', () => {
   });
   assert.ok(passes >= 6 && crossed > 0, `${passes} trains, ${crossed} car steps on the crossing`);
 });
+
+test('the Island trains cross the cargo road only behind lowered barriers, and wait for a car on it', () => {
+  const box = plan.CROSSINGS.find((c) => c.id === 'cargo').box;
+  const trains = ['express', 'local'];
+  const onIt = (sim, id) => {
+    const t = train(sim, id);
+    const x = along(t.plan.line, t.s).x;
+    return x + plan.LONG_LENGTH / 2 > box.minX && x - plan.LONG_LENGTH / 2 < box.maxX;
+  };
+  const clearRoad = new RailSim(plan.RAIL_PLANS);
+  const passed = new Set();
+  run(clearRoad, 600, {}, () => {
+    for (const id of trains.filter((t) => onIt(clearRoad, t))) {
+      passed.add(id);
+      assert.equal(clearRoad.crossings.get('cargo').barrier, 1, `${id}: barriers up under the train`);
+    }
+  });
+  assert.deepEqual([...passed].sort(), trains);
+
+  const car = { x: (box.minX + box.maxX) / 2, z: (box.minZ + box.maxZ) / 2 };
+  assert.ok(fouls(car.x, car.z, 1.8, 'cargo') && !fouls(car.x, car.z, 1.8));
+  const blocked = new RailSim(plan.RAIL_PLANS);
+  run(blocked, 600, { fouled: (id) => fouls(car.x, car.z, 1.8, id) }, () => {
+    for (const id of trains) assert.ok(!onIt(blocked, id), `${id} ran into the car`);
+  });
+});

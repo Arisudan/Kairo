@@ -3,7 +3,7 @@
  * into the tunnel, two over the sea to Contributor Island) and an elevated metro round the city.
  * The trains, the track drawn and the tests all read this.
  */
-import { LEVEL_CROSSING } from './roadPlan.ts';
+import { CARGO_CROSSING, LEVEL_CROSSING } from './roadPlan.ts';
 import { along, path, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
 
@@ -30,12 +30,16 @@ export const HALTS = [
 export const CAUSEWAY_FROM = -227;
 /** The level crossing: the road it carries over the three lines. */
 export const CROSSING = LEVEL_CROSSING;
+/** Every road over a line at ground level: the airport road, and the cargo road. */
+export const CROSSINGS = [{ id: 'road', box: LEVEL_CROSSING }, { id: 'cargo', box: CARGO_CROSSING }] as const;
 /**
- * True when a vehicle is past a stop line and not yet clear. The lines stand 6.2 m outside the
- * outermost rails, at z -105.8 and -134.2.
+ * True when a vehicle is past a crossing's stop line and not yet clear. The lines stand 6.2 m
+ * outside the outermost rails.
  */
-export const fouls = (x: number, z: number, halfLength: number) =>
-  x > CROSSING.minX && x < CROSSING.maxX && z + halfLength > -133.5 && z - halfLength < -106.5;
+export const fouls = (x: number, z: number, halfLength: number, id: string = 'road') => {
+  const box = CROSSINGS.find((c) => c.id === id)!.box;
+  return x > box.minX && x < box.maxX && z + halfLength > box.minZ - 2.5 && z - halfLength < box.maxZ + 2.5;
+};
 
 /** The island platform, made ground beside the road bridge. */
 export const ISLAND_PLATFORM = { minX: 327.2, maxX: 337.2, minZ: 22, maxZ: 80 };
@@ -64,6 +68,10 @@ const CURVES = [[-230, -560, 16], [-800, -1050, 20], [-1500, -1650, 16]] as cons
 const bend = (x: number) => nearest(west, x, x > -230 ? TRACKS_Z[0]! : x > -560 ? -150 : x > -1050 ? -185 : -220);
 const express = path([[-10, TRACKS_Z[1]!], ...SEA]);
 const local = path([[-10, TRACKS_Z[2]!], [75, TRACKS_Z[2]!], [112, TRACKS_Z[1]!], ...SEA]);
+
+/** Where the cargo road crosses one of the Island lines, in metres along it. */
+const cargoCrossing = (line: Path) =>
+  ({ id: 'cargo', from: nearest(line, CARGO_CROSSING.minX, TRACKS_Z[1]!), to: nearest(line, CARGO_CROSSING.maxX, TRACKS_Z[1]!) });
 
 const stop = (line: Path, id: string, name: string, x: number, z: number, dwell: number): Stop =>
   ({ id, name, s: nearest(line, x, z), dwell });
@@ -101,10 +109,12 @@ export const LONG_TRAINS: TrainPlan[] = [
   {
     id: 'express', name: 'Island Express', line: express, length: LONG_LENGTH, speed: 22, start: 0, block: 'sea',
     stops: [stop(express, 'central-2', 'KAIRO Central, platform 2', CENTRAL_X, TRACKS_Z[1]!, 22), islandStop(express)],
+    crossings: [cargoCrossing(express)],
   },
   {
     id: 'local', name: 'Island Local', line: local, length: LONG_LENGTH, speed: 15, start: 0, block: 'sea',
     stops: [stop(local, 'central-3', 'KAIRO Central, platform 3', CENTRAL_X, TRACKS_Z[2]!, 40), islandStop(local)],
+    crossings: [cargoCrossing(local)],
   },
 ];
 
