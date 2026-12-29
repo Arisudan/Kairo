@@ -265,6 +265,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const camMgr = new CameraManager();
   const npcMgr = new NPCManager();
   const trafficMgr = new TrafficManager();
+  // A creeping driver stops for townspeople and residents; the player has a stop of their own.
+  trafficMgr.someoneOnFoot = (test) => crowd.some(test) || npcMgr.getAll().some((n) => test(n.position.x, n.position.z));
   const vehicleCtrl = new VehicleController(bus);
   // The aircraft and helicopters that can be boarded.
   const airspace = new Airspace();

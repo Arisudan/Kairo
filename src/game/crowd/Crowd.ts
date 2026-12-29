@@ -177,6 +177,14 @@ export class Crowd {
     return null;
   }
 
+  /** True when `test` holds for anyone out of doors, as last heard from the simulation. */
+  some(test: (x: number, z: number) => boolean): boolean {
+    for (let at = 0; at < this.now.length; at += STRIDE) {
+      if (this.now[at + 5] && test(this.now[at]!, this.now[at + 1]!)) return true;
+    }
+    return false;
+  }
+
   greet(x: number, z: number) {
     this.local?.greet(x, z);
     this.worker?.postMessage({ kind: 'greet', x, z } satisfies ToCrowd);
