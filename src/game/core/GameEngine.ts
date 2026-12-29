@@ -2446,6 +2446,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get simDtMs() { return Number((frame.dt * 1000).toFixed(1)); },
         get frameMs() { return Number((frame.dt * 1000).toFixed(1)); },
         get npcUpdateMs() { return frame.npcUpdateMs; },
+        /** Pictures drawn so far: none are while the menu or the plain page hides the world. */
+        get framesDrawn() { return renderer.info.render.frame; },
         get drawCalls() { return renderer.info.render.calls; },
         get triangles() { return renderer.info.render.triangles; },
         get geometries() { return renderer.info.memory.geometries; },
@@ -2706,7 +2708,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (touchHud?.blocked && firstRenderSent) return;
     const dt = Math.min(0.08, rawDtMs / 1000);
     const t = now / 1000;
-    stepFrame(dt, t, rawDtMs);
+    // Behind the menu or the plain page nothing is seen, and pictures drawn there only pile up in the
+    // graphics process: coming back then froze for as long as it took to work through them.
+    const hidden = firstRenderSent && !document.documentElement.classList.contains('world-on');
+    stepFrame(dt, t, rawDtMs, hidden);
   };
   rafId = requestAnimationFrame(loop);
 
