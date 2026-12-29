@@ -34,7 +34,7 @@ import {
   CHECK_IN_ROW, CHECK_IN_ROWS, KIOSKS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
-import { AIRPORT_ROAD, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD } from '../../data/roadPlan.ts';
+import { AIRPORT_ROAD, CITY_STREETS, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD } from '../../data/roadPlan.ts';
 import { buildRoads, buildSignPosts } from './Roads.ts';
 import { PARKED_BIKES, TREES } from '../../data/sceneryPlan.ts';
 import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportManager.ts';
@@ -64,6 +64,7 @@ export const DISTRICT_ROADS: Land[] = [
   { minX: 151, maxX: 300, minZ: -289, maxZ: -279 },
   AIRPORT_ROAD, // north, over the level crossing
   FORECOURT,
+  ...CITY_STREETS,
 ];
 
 /** Plain asphalt without markings: turning areas, junction mouths and rounded corners. */
