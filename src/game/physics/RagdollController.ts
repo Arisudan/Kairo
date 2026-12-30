@@ -1,4 +1,5 @@
 import { CHARACTER_STRIDE } from '../world/scale.ts';
+import { boneName } from '../characters/boneName';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Bone, Group, Quaternion, Vector3 } from 'three';
 import type { PhysicsWorld } from './PhysicsWorld';
@@ -101,7 +102,7 @@ export class RagdollController {
     this.bones.clear();
     root.traverse((o) => {
       if (o instanceof Bone) {
-        this.bones.set(o.name, o);
+        this.bones.set(boneName(root, o), o);
       }
     });
   }
