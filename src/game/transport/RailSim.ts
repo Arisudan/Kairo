@@ -13,7 +13,12 @@ export type Path = {
   /** Metres from the first point to each point, and once right round for a closed line. */
   lengths: number[];
   total: number;
+  /** For a line run there and back on two tracks: the runs that make up the ring. */
+  legs?: readonly Leg[];
 };
+
+/** One run of a turn-back line: the ring's metre `base` is this line's metre `from`. */
+export type Leg = { line: Path; from: number; base: number };
 
 export function path(points: readonly Point[], closed = false): Path {
   const lengths = [0];
@@ -25,8 +30,39 @@ export function path(points: readonly Point[], closed = false): Path {
   return { points, closed, lengths, total: lengths[lengths.length - 1]! };
 }
 
-/** The point and heading `s` metres along a line, written into `out`. */
-export function along(line: Path, s: number, out = { x: 0, y: 0, z: 0, yaw: 0 }) {
+/**
+ * A ring made of runs between termini, where a train stops at the end of one and sets off along
+ * the next the other way round. Each run's track goes on past both its ends, under the train.
+ */
+export function turnback(runs: readonly { line: Path; from: number; to: number }[]): Path {
+  let total = 0;
+  const legs = runs.map(({ line, from, to }) => {
+    const leg = { line, from, base: total };
+    total += to - from;
+    return leg;
+  });
+  return { points: [], closed: true, lengths: [], total, legs };
+}
+
+/** Which run of a turn-back line the metre `s` is on; 0 for any other line. */
+export function legAt(line: Path, s: number): number {
+  if (!line.legs) return 0;
+  const at = ((s % line.total) + line.total) % line.total;
+  let leg = line.legs.length - 1;
+  while (leg > 0 && line.legs[leg]!.base > at) leg--;
+  return leg;
+}
+
+/**
+ * The point and heading `s` metres along a line, written into `out`. `ahead` is metres on from
+ * there for part of the same train, which stays on the run its middle is on.
+ */
+export function along(line: Path, s: number, out = { x: 0, y: 0, z: 0, yaw: 0 }, ahead = 0): { x: number; y: number; z: number; yaw: number } {
+  if (line.legs) {
+    const leg = line.legs[legAt(line, s)]!;
+    return along(leg.line, leg.from + (((s % line.total) + line.total) % line.total) - leg.base + ahead, out);
+  }
+  s += ahead;
   const at = line.closed ? ((s % line.total) + line.total) % line.total : Math.min(line.total, Math.max(0, s));
   let i = 1;
   while (i < line.lengths.length - 1 && line.lengths[i]! < at) i++;
@@ -65,7 +101,15 @@ export type TrainPlan = {
   limits?: readonly { from: number; to: number; speed: number }[];
   /** Signals held at red until the train nearing them is down to `speed`. */
   signals?: readonly LineSignal[];
+  /** Stretches that only one train may be in; one may start before the ring's zero and end after it. */
+  sections?: readonly Section[];
+  /** Draws its power from the wire: no traction without it. */
+  electric?: boolean;
+  /** Every stop is the end of the track: a train cannot run past its mark. */
+  termini?: boolean;
 };
+
+export type Section = { id: string; from: number; to: number };
 
 export type LineSignal = { s: number; dir: 1 | -1; speed: number };
 
@@ -89,6 +133,9 @@ export type Train = {
   held: boolean;
   /** Set while someone drives it: it is then moved by this and not by itself. */
   manual?: (dt: number, input: RailInput) => void;
+  /** Its pantograph: 0 down, 1 against the wire; and which way it is moving. */
+  pantograph: number;
+  raise: boolean;
   /** Signals that have cleared for it on this run. */
   cleared?: Set<LineSignal>;
 };
@@ -108,6 +155,12 @@ export const WARNING = 7;
 const BARRIER_TIME = 3;
 /** Room kept behind the train ahead on a shared line. */
 const HEADWAY = 12;
+/** Seconds for a pantograph to rise or fold. */
+const PANTOGRAPH_TIME = 4;
+/** What rolling costs a train with no power, in metres a second squared. */
+const ROLLING = 0.12;
+/** A train stops this far short of a section it may not enter. */
+const SHORT = 4;
 /** Long enough for a crane to lift a container clear. */
 const LIFT_HOLD = 4;
 /** From this far, a signal before a curve sees a slow enough train and clears. */
@@ -118,12 +171,14 @@ export class RailSim {
   /** 0 raised, 1 down; and whether road traffic must stop. */
   readonly crossings = new Map<string, { barrier: number; closed: boolean }>();
   private readonly blocks = new Map<string, Train>();
+  /** Whether the overhead wire is live. */
+  live = true;
 
   constructor(plans: readonly TrainPlan[]) {
     this.trains = plans.map((plan) => ({
       plan, s: plan.stops[plan.start]!.s, speed: 0, phase: 'dwell', stop: plan.start,
       dir: 1, order: 1,
-      doors: 1, timer: 0, held: false,
+      doors: 1, timer: 0, held: false, pantograph: 1, raise: true,
     }));
     for (const plan of plans) for (const c of plan.crossings ?? []) this.crossings.set(c.id, { barrier: 0, closed: false });
   }
@@ -133,6 +188,7 @@ export class RailSim {
     for (const train of this.trains) {
       train.held = false;
       train.timer += dt;
+      train.pantograph = Math.min(1, Math.max(0, train.pantograph + ((train.raise ? 1 : -1) * dt) / PANTOGRAPH_TIME));
       if (train.manual) train.manual(dt, input);
       else if (train.phase === 'opening') {
         train.doors = Math.min(1, train.timer / DOOR_TIME);
@@ -202,9 +258,26 @@ export class RailSim {
     return !owner || owner === train;
   }
 
+  /** Whether the motors have power: always, for a train that does not need the wire. */
+  traction(train: Train) {
+    return !train.plan.electric || (this.live && train.pantograph === 1);
+  }
+
+  /** The other train in a section, if there is one. */
+  occupant(section: Section, line: Path, but?: Train): Train | null {
+    const length = (section.to - section.from + line.total) % line.total;
+    for (const other of this.trains) {
+      if (other === but || other.plan.line !== line) continue;
+      const half = other.plan.length / 2;
+      const rear = (other.s - half - section.from + line.total * 2) % line.total;
+      if (rear < length || rear + other.plan.length > line.total) return other;
+    }
+    return null;
+  }
+
   /** May it set off? If so, the block is now this train's. */
   clear(train: Train) {
-    if (!this.open(train)) return false;
+    if (!this.traction(train) || !this.open(train)) return false;
     const { block } = train.plan;
     if (block && train.stop === 0) this.blocks.set(block, train);
     return true;
@@ -263,6 +336,10 @@ export class RailSim {
       if (ahead <= 0) continue;
       room = Math.min(room, Math.max(0, ahead - half - other.plan.length / 2 - HEADWAY));
     }
+    for (const section of plan.sections ?? []) {
+      const short = this.gap(train, train.s, section.from) - half - SHORT;
+      if (short > -1 && short < room && this.occupant(section, plan.line, train)) room = Math.max(0, short);
+    }
     for (const signal of plan.signals ?? []) {
       if (signal.dir !== train.dir || train.cleared?.has(signal)) continue;
       const short = this.gap(train, train.s, signal.s) - half;
@@ -307,7 +384,9 @@ export class RailSim {
     }
     train.held = room < toStop - 0.5 && train.speed < 0.5;
     // The timetable's driver eases off in good time for a slower stretch.
-    const top = Math.min(this.lineSpeed(train, (train.speed * train.speed) / (2 * BRAKE)), Math.sqrt(2 * BRAKE * room));
+    let top = Math.min(this.lineSpeed(train, (train.speed * train.speed) / (2 * BRAKE)), Math.sqrt(2 * BRAKE * room));
+    // Without power it can only roll on, slower and slower.
+    if (!this.traction(train)) top = Math.min(top, Math.max(0, train.speed - ROLLING * dt));
     train.speed = top > train.speed
       ? Math.min(top, train.speed + PICK_UP * dt)
       : Math.max(top, train.speed - BRAKE * (emergency ? 4 : 1.6) * dt);

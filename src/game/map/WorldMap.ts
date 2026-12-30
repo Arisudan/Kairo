@@ -1,4 +1,5 @@
 import { ALL_LAND, BRIDGE, BRIDGE_CORNERS, AIRPORT_LAND, HARBOUR_PIERS, ISLAND_JETTY, ISLAND_LAND, RAILWAY_LAND, SHORES, shorePoint, type Land } from '../world/land.ts';
+import { CROSS_STREET, FRONT_STREET } from '../../data/roadPlan.ts';
 import { DISTRICT_ROADS } from '../world/Districts.ts';
 import { NORTH_QUARTER_STREETS as CITY_ROADS } from '../world/NorthQuarter.ts';
 import { KAIRO_DISTRICTS } from '../../data/kairoRegistry';
@@ -292,7 +293,7 @@ export class WorldMap {
     const shores = SHORES.map((s) => shape('path', {
       d: `M${s.points.map(([along, reach]) => shorePoint(s, along, reach).join(' ')).join('L')}Z`, class: 'wmap-land',
     }));
-    const roads = [...CITY_ROADS, ...DISTRICT_ROADS].map((r) => rect(r, 'wmap-road'));
+    const roads = [...CITY_ROADS, FRONT_STREET, CROSS_STREET, ...DISTRICT_ROADS].map((r) => rect(r, 'wmap-road'));
     const solids = this.host.obstacles()
       .map((o) => `M${o.minX} ${o.minZ}H${o.maxX}V${o.maxZ}H${o.minX}Z`)
       .join('');

@@ -21,3 +21,12 @@ export function overlap(a: Footprint, b: Footprint): number {
   }
   return least;
 }
+
+/** True when the point is over the front half of `f`, or within `gap` metres beyond its nose. */
+export function inPath(f: Footprint, x: number, z: number, gap: number): boolean {
+  const sin = Math.sin(f.yaw);
+  const cos = Math.cos(f.yaw);
+  const ahead = (x - f.x) * sin + (z - f.z) * cos;
+  // Just wider than the car: whoever steps out of its standing box (CAR_CLEARANCE) is clear.
+  return ahead > 0 && ahead < f.halfLength + gap && Math.abs((x - f.x) * cos - (z - f.z) * sin) < f.halfWidth + 0.25;
+}

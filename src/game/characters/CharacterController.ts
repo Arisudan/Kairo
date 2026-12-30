@@ -5,12 +5,14 @@ import type { CharacterGender } from '../core/types';
 import type { AABB2D, NavigationManager } from '../navigation/NavigationManager';
 import { CharacterPhysics } from '../physics/CharacterPhysics';
 import { isOnLand } from '../world/land.ts';
+import { deckStep, onDecks } from '../airport/decks.ts';
 import { terrainHeight } from '../world/terrain.ts';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { RagdollController } from '../physics/RagdollController';
 import { AnimationManager } from './AnimationManager';
 import { alignment, approachSpeed, gait, headingTo, turnToward } from './locomotion';
 import { FacialAnimationManager, type FacialEmotion } from './FacialAnimationManager';
+import { CrouchPose } from './CrouchPose';
 import { FootIKController } from './FootIKController';
 import { SecondaryMotionManager } from './SecondaryMotionManager';
 
@@ -19,6 +21,7 @@ type RigBundle = {
   anim: AnimationManager;
   facial: FacialAnimationManager;
   footIK: FootIKController;
+  crouch: CrouchPose;
   secondary: SecondaryMotionManager;
 };
 
@@ -27,6 +30,8 @@ export type InputState = {
   right: number;
   run: boolean;
   jump: boolean;
+  /** Held down: walk low, or slide out of a run. */
+  crouch?: boolean;
 };
 
 export class CharacterController {
@@ -50,6 +55,11 @@ export class CharacterController {
   private grounded = true;
   private groundY = 0.16;
   private speedNow = 0;
+  /** How far down the explorer is, 0 to 1, and how much of a slide is left in seconds. */
+  private crouchAmount = 0;
+  private slideTimer = 0;
+  private wasCrouched = false;
+  get speed() { return this.speedNow; }
   private prevSpeed = 0;
   private yawDelta = 0;
   private interactTimer = 0;
@@ -81,6 +91,8 @@ export class CharacterController {
   private detours = 0;
   /** Where the vehicles stand right now; they are not part of the walking grid. */
   vehicleBoxes: () => AABB2D[] = () => [];
+  /** Stairs, escalators and platforms above the ground: takes a step on them, or null when not on one. */
+  walkway: ((at: Vector3, dx: number, dz: number, dt: number) => { x: number; y: number; z: number } | null) | null = null;
   /** True once a walk was given up for lack of progress, until the next walk or cancel. */
   pathBlocked = false;
 
@@ -241,13 +253,15 @@ export class CharacterController {
       facial.bind(root);
       const footIK = new FootIKController();
       footIK.bind(root);
+      const crouch = new CrouchPose();
+      crouch.bind(root);
       const secondary = new SecondaryMotionManager();
       secondary.bind(root);
 
       // Keep a streamed inactive avatar hidden until the player switches to it.
       root.visible = false;
       this.group.add(root);
-      this.rigs[gender] = { root, anim, facial, footIK, secondary };
+      this.rigs[gender] = { root, anim, facial, footIK, secondary, crouch };
       this.syncRigTransforms();
     })();
 
@@ -330,13 +344,14 @@ export class CharacterController {
   }
 
   /** Carried by a vehicle: the avatar stays visible, seated or standing, with its capsule off. */
-  ride(dt: number, pos: { x: number; y: number; z: number }, yaw: number, seated = false) {
+  ride(dt: number, pos: { x: number; y: number; z: number }, yaw: number, seated = false, walking?: number) {
     this.undoProceduralOffsets();
     this.carried = true;
     this.charPhys?.setEnabled(false);
     this.clearPath();
     this.sitting = false;
-    const speed = Math.min(4, Math.hypot(pos.x - this.position.x, pos.z - this.position.z) / Math.max(dt, 1e-3));
+    // Someone walking about in a vehicle gives their own pace; the vehicle's is not theirs.
+    const speed = walking ?? Math.min(4, Math.hypot(pos.x - this.position.x, pos.z - this.position.z) / Math.max(dt, 1e-3));
     this.position.set(pos.x, pos.y, pos.z);
     this.yaw = yaw;
     this.speedNow = 0;
@@ -367,6 +382,7 @@ export class CharacterController {
       rig.facial.offsets.revert();
       rig.secondary.offsets.revert();
       rig.footIK.offsets.revert();
+      rig.crouch.offsets.revert();
     }
   }
 
@@ -543,7 +559,8 @@ export class CharacterController {
       const len = Math.hypot(moveX, moveZ) || 1;
       moveX /= len;
       moveZ /= len;
-      targetSpeed = input.run ? 6.2 : 3.1;
+      // A stick pushed part of the way walks slower, down to the slowest pace that still looks like walking.
+      targetSpeed = (input.run ? 6.2 : 3.1) * Math.max(0.3, Math.min(1, len));
     } else if (this.path.length > 0) {
       const next = this.path[0];
       const dx = next.x - this.position.x;
@@ -570,6 +587,13 @@ export class CharacterController {
       }
     }
 
+    const crouched = Boolean(input.crouch) && this.grounded && !this.sitting && !input.jump;
+    if (crouched && !this.wasCrouched && this.speedNow > 4.2) this.slideTimer = 0.8;
+    this.wasCrouched = crouched;
+    this.slideTimer = crouched ? Math.max(0, this.slideTimer - dt) : 0;
+    this.crouchAmount += ((crouched ? 1 : 0) - this.crouchAmount) * (1 - Math.exp(-12 * dt));
+    // A slide carries the run on and dies away; after it, or from a walk, the pace is slow.
+    if (crouched && targetSpeed > 0) targetSpeed = this.slideTimer > 0 ? 1.6 + 4.6 * (this.slideTimer / 0.8) : Math.min(targetSpeed, 1.6);
     this.prevSpeed = this.speedNow;
     this.speedNow = approachSpeed(this.speedNow, targetSpeed, dt, 16, 20);
 
@@ -589,7 +613,11 @@ export class CharacterController {
       this.stopTimer = 0.28;
     }
 
-    if (input.jump && this.grounded) {
+    // On stairs and platforms there is no jumping, and the physics has no part in the step.
+    const raisedTo = this.grounded ? this.walkway?.(this.position, moveX * groundSpeed * dt, moveZ * groundSpeed * dt, dt) ?? null : null;
+    // Upstairs and on the escalators there is no jumping.
+    const deck = onDecks(this.position);
+    if (input.jump && this.grounded && !raisedTo && !deck) {
       this.sitting = false;
       this.vy = 5.4;
       this.grounded = false;
@@ -600,7 +628,22 @@ export class CharacterController {
     }
 
     // 3. Rapier capsule collision resolution (with fallback to NavigationManager)
-    if (this.charPhys && this.phys?.isReady) {
+    if (raisedTo) {
+      this.position.set(raisedTo.x, raisedTo.y, raisedTo.z);
+      this.vy = 0;
+      this.charPhys?.teleport(this.position);
+    } else if (deck) {
+      const next = deckStep(this.position, moveX * groundSpeed * dt, moveZ * groundSpeed * dt, dt);
+      if (next) this.position.set(next.x, next.y, next.z);
+      else {
+        this.position.x += moveX * groundSpeed * dt;
+        this.position.z += moveZ * groundSpeed * dt;
+        this.position.y = this.floorAt(this.position.x, this.position.z);
+      }
+      this.vy = 0;
+      this.grounded = true;
+      this.charPhys?.teleport(this.position);
+    } else if (this.charPhys && this.phys?.isReady) {
       const delta = new Vector3(
         moveX * groundSpeed * dt,
         // No downward push while grounded: on the large ground slab Rapier turns it into a
@@ -708,6 +751,8 @@ export class CharacterController {
       rig.root.rotation.set(0, this.yaw, 0);
       rig.anim.update(dt);
       rig.footIK.update(dt, this.phys, rig.root, this.grounded, this.speedNow, this.charPhys?.colliderHandle);
+      rig.crouch.offsets.revert();
+      rig.crouch.apply(rig.root, this.crouchAmount);
       rig.secondary.update(dt, this.speedNow, this.vy, this.yawDelta);
       rig.facial.update(dt, this.position, this.yaw, gazeTarget);
     }

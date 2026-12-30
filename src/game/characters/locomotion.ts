@@ -15,6 +15,16 @@ export function turnToward(yaw: number, target: number, dt: number, maxRate: num
   return yaw + Math.max(-maxRate * dt, Math.min(maxRate * dt, step));
 }
 
+/** How long a fresh explorer can sprint, and how long it takes to get the breath back, in seconds. */
+export const SPRINT_SECONDS = 14;
+export const REST_SECONDS = 6;
+
+/** Breath from 0 to 1. Once it is all gone there is no running until a quarter is back. */
+export function stamina(level: number, spent: boolean, running: boolean, dt: number): { level: number; spent: boolean } {
+  const next = Math.max(0, Math.min(1, level + (running && !spent ? -dt / SPRINT_SECONDS : dt / REST_SECONDS)));
+  return { level: next, spent: next === 0 || (spent && next < 0.25) };
+}
+
 /** Changes speed by at most accel (or decel, when slowing) per second. */
 export function approachSpeed(speed: number, target: number, dt: number, accel: number, decel: number): number {
   return target > speed ? Math.min(target, speed + accel * dt) : Math.max(target, speed - decel * dt);

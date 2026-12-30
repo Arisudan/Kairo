@@ -32,6 +32,9 @@ export const terrainHeight = (x: number, z: number): number => {
   return height;
 };
 
+/** True on an upper floor or a lift. Standing on a dune or the hill is still being on the ground. */
+export const isAboveGround = (p: { x: number; y: number; z: number }): boolean => p.y - terrainHeight(p.x, p.z) > 1.5;
+
 /**
  * One mound as a sheet over flat ground at `ground`. What is drawn and what physics collides
  * with are both this mesh. Outside the mound it sits just under the flat ground, out of sight.

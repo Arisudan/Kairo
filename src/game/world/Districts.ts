@@ -21,18 +21,22 @@ import {
   RAILWAY_LAND,
   SHORES,
   shorePoint,
-  type Land,
-} from './land.ts';
+  type Land, ISLAND_PAD_LAND } from './land.ts';
 import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
+import { ISLAND_TERMINAL_LAND, METRO_SOLIDS } from '../../data/metroPlan.ts';
 import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
 import { chunkKey, type Chunk } from './WorldStreamer.ts';
+import { AIR_WING, bayFittings, HANGAR, hangarFittings, HELIPORT } from '../../data/airportFleet.ts';
 import {
-  APRON, BENCHES, CAROUSEL, CONNECTORS, DESK, HANGARS, ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, RUNWAY, SECURITY,
-  STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
-  CAR_PARK,
-  PARKED_STANDS,
+  AIRSIDE_COLUMNS, APRON, BENCHES, bridgeAt, BRIDGE_FEET, CAR_PARK, CAROUSEL, COLUMN_FOOT, CONNECTORS, DESK, HALL_COLUMNS, HALL_TREES, HANGARS,
+  ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, LAWN_TREES, MASTS, PARKED_VEHICLES, RUNWAY,
+  SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
+  FREIGHT_TERMINAL, GA, KERB_PILLARS, KERB_RAMP, MOVER, MOVER_POSTS, PARKED_CARS,
+  CHECK_IN_ROW, CHECK_IN_ROWS, KIOSKS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
+import { AIRPORT_ROAD, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD, CARGO_LINK } from '../../data/roadPlan.ts';
+import { buildRoads, buildSignPosts } from './Roads.ts';
 import { PARKED_BIKES, TREES } from '../../data/sceneryPlan.ts';
 import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportManager.ts';
 
@@ -43,7 +47,7 @@ import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportMan
 
 /** Where each place is on the map; the point is open ground beside it. */
 export const LANDMARKS = [
-  { id: 'hospital', x: -72, z: -37 },
+  { id: 'hospital', x: -72, z: -33 },
   { id: 'station', x: 14, z: -101 },
   { id: 'airport', x: 18, z: -594 },
   { id: 'beach', x: 10, z: 40 },
@@ -53,24 +57,18 @@ export const LANDMARKS = [
 
 import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from './terrain.ts';
 
-/** Roads, as the areas they cover. */
+/** Roads, as the areas they cover. Their shape is planned in `data/roadPlan.ts` and drawn in `Roads.ts`. */
 export const DISTRICT_ROADS: Land[] = [
-  { minX: -119, maxX: -16, minZ: -48.25, maxZ: -38.05 }, // west, past the hospital to the west park
-  { minX: 72, maxX: 170, minZ: -48.25, maxZ: -38.05 }, // east, through the old harbour to the bridge
-  { minX: 151, maxX: 161, minZ: -279, maxZ: -135 }, // the causeway to the cargo port
+  { ...MAIN_ROAD, maxX: QUARTER_ROAD.minX }, // west, past the hospital to the west park
+  { ...MAIN_ROAD, minX: QUARTER_ROAD.maxX }, // east, through the old harbour to the bridge
+  { ...CARGO_LINK, minZ: -279 }, // from the main road, over the railway and out to the cargo port
   { minX: 151, maxX: 300, minZ: -289, maxZ: -279 },
-  { minX: -42.25, maxX: -32.05, minZ: -596.25, maxZ: -48.25 }, // north, over the level crossing
-  { minX: -32.05, maxX: 44, minZ: -596.25, maxZ: -586.05 }, // airport forecourt
+  AIRPORT_ROAD, // north, over the level crossing
+  FORECOURT,
 ];
 
-/** Plain asphalt without markings: turning areas, junction mouths and widened inner corners. */
-export const ROAD_PADS: Land[] = [
-  { minX: 97.5, maxX: 118, minZ: -38.05, maxZ: -26 }, // port
-  { minX: 44, maxX: 63.5, minZ: -599, maxZ: -578.5 }, // airport
-  { minX: -42.25, maxX: -32.05, minZ: -38.05, maxZ: -33 }, // the hospital car park's way in
-  { minX: -32.05, maxX: -27.25, minZ: -53.05, maxZ: -48.25 },
-  { minX: -32.05, maxX: -27.25, minZ: -586.05, maxZ: -581.25 },
-];
+/** Plain asphalt without markings: turning areas, junction mouths and rounded corners. */
+export const ROAD_PADS: Land[] = [...PADS, ...FILLET_PADS];
 
 /** Solid things, as footprints with a height. The walker, cars and camera stay outside them. */
 export type Solid = { name: string; minX: number; maxX: number; minZ: number; maxZ: number; height: number; color?: number };
@@ -191,22 +189,20 @@ function ground(kit: Kit, land: Land, surface: number) {
   kit.box(surface, land.minX, land.maxX, 0.1, GROUND, land.minZ, land.maxZ);
 }
 
-/** A road; wide ones have two lanes each way, with a double line down the middle. */
-function road(kit: Kit, a: Land) {
-  kit.flat(0x4a4d52, a, 0.185);
+/** The cargo road: one wide lane each way. */
+function cargoRoad(kit: Kit, a: Land) {
+  // A hair under the main road's asphalt, which its mouth overlaps.
+  kit.flat(0x43464b, a, 0.184);
   const along = a.maxX - a.minX > a.maxZ - a.minZ;
-  const from = along ? a.minX : a.minZ;
-  const to = along ? a.maxX : a.maxZ;
+  const [from, to] = along ? [a.minX, a.maxX] : [a.minZ, a.maxZ];
   const mid = along ? (a.minZ + a.maxZ) / 2 : (a.minX + a.maxX) / 2;
-  const line = (color: number, offset: number, start: number, end: number, width: number) => {
+  const line = (color: number, offset: number, start: number, end: number) => {
     const c = mid + offset;
-    if (along) kit.box(color, start, end, 0.185, 0.195, c - width / 2, c + width / 2);
-    else kit.box(color, c - width / 2, c + width / 2, 0.185, 0.195, start, end);
+    if (along) kit.box(color, start, end, 0.185, 0.195, c - 0.07, c + 0.07);
+    else kit.box(color, c - 0.07, c + 0.07, 0.185, 0.195, start, end);
   };
-  for (const offset of [-0.22, 0.22]) line(0xe6b832, offset, from, to, 0.14);
-  for (let at = from + 2; at + 2.4 < to; at += 6) {
-    for (const offset of [-2.55, 2.55]) line(0xf0e9d6, offset, at, at + 2.4, 0.14);
-  }
+  for (const offset of [-4.5, 4.5]) line(0xf0ede4, offset, from, to);
+  for (let at = from + 2; at + 3 < to; at += 7.5) line(0xe6b832, 0, at, at + 3);
 }
 
 function hospital(kit: Kit) {
@@ -216,29 +212,29 @@ function hospital(kit: Kit) {
   kit.building('BLD_HospitalWing', 0xe4ecee, 0xb9c3c8, -104, -92, -28, -16, 2);
   kit.door(-72, -30, -1, 4);
   // Entrance canopy and the red cross over it.
-  kit.box(0xc4452f, -76, -68, 3.2, 3.5, -33, -30);
-  for (const x of [-75.6, -68.4]) kit.post(0xb9c3c8, x, -32.6, GROUND, 3.2, 0.12);
+  kit.box(0xc4452f, -76, -68, 3.2, 3.5, -31.7, -30);
+  for (const x of [-75.6, -68.4]) kit.post(0xb9c3c8, x, -31.5, GROUND, 3.2, 0.12);
   kit.box(0xc4452f, -73, -71, 7.6, 12.8, -30.2, -30);
   kit.box(0xc4452f, -74.6, -69.4, 9.2, 11.2, -30.22, -30);
   // A second cross on the roof, seen from the town view.
   kit.box(0xc4452f, -74, -70, 13.75, 13.8, -27, -15);
   kit.box(0xc4452f, -78, -66, 13.75, 13.81, -23, -19);
   // Ambulances and visitors' cars.
-  kit.car(-60, -35, 0xf5f5f0, 0xc4452f);
-  kit.car(-48, -35, 0xf5f5f0, 0xc4452f);
+  kit.car(-26, -27, 0xf5f5f0, 0xc4452f);
+  kit.car(-26, -21, 0xf5f5f0, 0xc4452f);
   kit.flat(0x6b6f74, { minX: -45, maxX: -22, minZ: -32, maxZ: -12 }, 0.175);
   [0x2c6e7a, 0xd99b26, 0x7a8699].forEach((c, i) => kit.car(-38, -28 + i * 6, c));
   // Recovery garden with a fountain.
-  kit.flat(0x739c58, { minX: -110, maxX: -90, minZ: -66, maxZ: -50 }, 0.175);
+  kit.flat(0x739c58, { minX: -110, maxX: -90, minZ: -66, maxZ: -55.2 }, 0.175);
   kit.post(0xb9c3c8, -100, -58, GROUND, 0.7, 2.6, 20);
   kit.post(0x78c3c6, -100, -58, 0.7, 0.75, 2.3, 20);
   kit.post(0xf2f1ec, -100, -58, 0.7, 2, 0.25);
   kit.solid('PROP_Fountain', -102.6, -97.4, -60.6, -55.4, 1);
-  for (const [x, z] of [[-107, -63], [-93, -63], [-107, -53], [-93, -53]]) kit.palm(x, z);
+  for (const [x, z] of [[-107, -63], [-93, -63], [-107, -56.2], [-93, -56.2]]) kit.palm(x, z);
   viewpoint(kit);
-  kit.building('BLD_Pharmacy', 0xcfe3d4, 0x3f7d3a, -70, -56, -62, -52, 1);
-  kit.door(-63, -52, 1);
-  for (const x of [-100, -86, -56, -46, -28]) kit.palm(x, -35.5);
+  kit.building('BLD_Pharmacy', 0xcfe3d4, 0x3f7d3a, -70, -56, -65.2, -55.2, 1);
+  kit.door(-63, -55.2, 1);
+  for (const x of [-100, -84, -58, -49]) kit.palm(x, -31.1);
 }
 
 /** The park hill with an open stone pavilion on its crest. */
@@ -286,66 +282,32 @@ function railway(kit: Kit) {
   // The tracks, trains, barriers and other platforms are built by `transport/Railway.ts`.
 }
 
+/** The ground of the metro's island terminal, and what stands on the ground in both stations. */
+function metro(kit: Kit) {
+  ground(kit, ISLAND_TERMINAL_LAND, 0xbfb8a8);
+  for (const { name, minX, maxX, minZ, maxZ, height } of METRO_SOLIDS) kit.solid(name, minX, maxX, minZ, maxZ, height);
+  const { minX, maxX, maxZ } = ISLAND_TERMINAL_LAND;
+  for (let x = minX + 6; x < maxX; x += 11) kit.palm(x, maxZ - 2.5);
+}
+
+/** Plain paving, seen until `airport/airfieldGround.ts` lays the detailed surface over it. */
 function airfield(kit: Kit) {
-  const white = 0xf0e9d6, yellow = 0xe6b832, tar = 0x3c3f44, concrete = 0x9a9ca0;
+  const tar = 0x4a4c50, concrete = 0x9a9ca0;
   kit.flat(tar, RUNWAY, 0.18);
-  kit.flat(concrete, TAXIWAY, 0.17);
-  for (const link of CONNECTORS) kit.flat(concrete, link, 0.172);
+  kit.flat(0x6a6c6e, TAXIWAY, 0.17);
+  for (const link of CONNECTORS) kit.flat(0x6a6c6e, link, 0.172);
   kit.flat(concrete, APRON, 0.168);
-  const mid = (RUNWAY.minZ + RUNWAY.maxZ) / 2;
-  // Centre line, edge lines, the bars at each threshold and the touchdown zones.
-  for (let x = RUNWAY.minX + 45; x < RUNWAY.maxX - 45; x += 24) kit.box(white, x, x + 12, 0.18, 0.19, mid - 0.45, mid + 0.45);
-  for (const z of [RUNWAY.minZ + 1, RUNWAY.maxZ - 1.6]) kit.box(white, RUNWAY.minX + 2, RUNWAY.maxX - 2, 0.18, 0.19, z, z + 0.6);
-  for (let z = RUNWAY.minZ + 3; z < RUNWAY.maxZ - 3; z += 3) {
-    kit.box(white, RUNWAY.minX + 5, RUNWAY.minX + 25, 0.18, 0.19, z, z + 1.5);
-    kit.box(white, RUNWAY.maxX - 25, RUNWAY.maxX - 5, 0.18, 0.19, z, z + 1.5);
-  }
-  for (const x of [RUNWAY.minX + 70, RUNWAY.maxX - 90]) {
-    for (const side of [-7, 4]) kit.box(white, x, x + 20, 0.18, 0.19, mid + side, mid + side + 3);
-  }
-  // Lights down both edges, with coloured ones at the ends.
-  for (let x = RUNWAY.minX; x <= RUNWAY.maxX; x += 25) {
-    const color = x === RUNWAY.minX ? 0xc4452f : x + 25 > RUNWAY.maxX ? 0x4fbf6a : 0xffe6a8;
-    for (const z of [RUNWAY.minZ - 1.2, RUNWAY.maxZ + 1.2]) kit.post(color, x, z, GROUND, 0.5, 0.18, 6);
-  }
-  // Yellow guide lines: along the taxiway, up each link and into each stand.
-  const lane = (TAXIWAY.minZ + TAXIWAY.maxZ) / 2;
-  kit.box(yellow, TAXIWAY.minX + 2, TAXIWAY.maxX - 2, 0.17, 0.182, lane - 0.2, lane + 0.2);
-  for (const link of CONNECTORS) {
-    const x = (link.minX + link.maxX) / 2;
-    kit.box(yellow, x - 0.2, x + 0.2, 0.17, 0.184, mid, lane);
-  }
-  for (const x of STANDS) {
-    kit.box(yellow, x - 0.2, x + 0.2, 0.168, 0.182, lane, STAND_Z + 14);
-    kit.box(yellow, x - 3, x + 3, 0.168, 0.182, STAND_Z + 14, STAND_Z + 14.6);
-  }
 }
 
-/** A boarding bridge from the terminal wall to the side of a parked aircraft's nose. */
-function jetBridge(kit: Kit, stand: number, wall: number) {
-  const x = stand + 3;
-  const end = STAND_Z + 9;
-  kit.box(0xd5d9dc, x, x + 2.6, 3.4, 6, end, wall);
-  kit.box(0x35586b, x + 2.55, x + 2.65, 4.3, 5.3, end + 2, wall - 1);
-  kit.box(0x2b2f33, x - 0.9, x, 3.4, 5.7, end, end + 2.4);
-  for (const z of [end + 3, end + 16]) {
-    kit.post(0x55606a, x + 1.3, z, GROUND, 3.4, 0.25);
-    kit.box(0x2b2f33, x + 0.3, x + 2.3, GROUND, 0.8, z - 0.5, z + 0.5);
-    kit.solid('PROP_JetBridge', x + 0.3, x + 2.3, z - 0.6, z + 0.6, 3.4);
-  }
-}
-
-/** The terminal, open inside: check-in to the south, security, then the departure lounge. */
+/**
+ * What is solid in and round the terminal: check-in to the south, security, then the departure
+ * hall. `airport/terminal.ts` draws it.
+ */
 function terminal(kit: Kit) {
-  const wall = 0xe9e4da, glass = 0x35586b, dark = 0x33373d, seat = 0x2c6e7a;
   const { minX, maxX, minZ, maxZ } = TERMINAL;
-  // Walls are built to window-sill height here; `Airfield` adds the rest, which lifts away.
-  const top = 2.2;
-  const stretch = (x0: number, x1: number, z0: number, z1: number) => {
-    kit.box(wall, x0, x1, GROUND, top, z0, z1);
-    kit.solid('BLD_TerminalWall', x0, x1, z0, z1, top);
-  };
-  kit.flat(0xd8d2c4, TERMINAL, 0.19);
+  // As tall as the part of the walls that stays when the rest is lifted away.
+  const stretch = (x0: number, x1: number, z0: number, z1: number) => kit.solid('BLD_TerminalWall', x0, x1, z0, z1, 2.2);
+  kit.flat(0xd8d2c4, TERMINAL, 0.18);
   // South wall with its two entrances.
   let from = minX;
   for (const [x, width] of [[8, 6], [30, 4]]) {
@@ -356,47 +318,61 @@ function terminal(kit: Kit) {
   stretch(minX, maxX, minZ, minZ + 0.5);
   stretch(minX, minX + 0.5, minZ + 0.5, maxZ - 0.5);
   stretch(maxX - 0.5, maxX, minZ + 0.5, maxZ - 0.5);
-  for (let x = minX + 2; x < maxX - 3; x += 4) {
-    kit.box(glass, x, x + 2, 1, 1.9, minZ - 0.06, minZ + 0.56);
-    if (Math.abs(x + 1 - 8) > 5 && Math.abs(x + 1 - 30) > 4) kit.box(glass, x, x + 2, 1, 1.9, maxZ - 0.56, maxZ + 0.06);
-  }
-  // The gate doors.
-  for (const x of STANDS) kit.box(dark, x + 3.1, x + 5.5, GROUND, 2.15, minZ + 0.5, minZ + 0.6);
-  // Security: a glass screen with one way through, under an arch.
   const { z, gap } = SECURITY;
-  for (const [x0, x1] of [[minX + 0.5, gap.minX], [gap.maxX, maxX - 0.5]]) {
-    kit.box(0x8fb7c4, x0, x1, GROUND, 2, z - 0.1, z + 0.1);
-    kit.box(dark, x0, x1, 2, 2.1, z - 0.12, z + 0.12);
-    kit.solid('PROP_SecurityScreen', x0, x1, z - 0.2, z + 0.2, 2);
-  }
-  for (const x of [gap.minX, gap.maxX - 0.3]) kit.box(dark, x, x + 0.3, GROUND, 2.7, z - 0.4, z + 0.4);
-  kit.box(0x4fbf6a, gap.minX, gap.maxX, 2.7, 3, z - 0.4, z + 0.4);
-  // Check-in counter, with a screen at each position and the baggage belt behind.
-  kit.box(seat, DESK.minX, DESK.maxX, GROUND, 1.2, DESK.minZ, DESK.maxZ);
-  kit.box(wall, DESK.minX - 0.1, DESK.maxX + 0.1, 1.2, 1.3, DESK.minZ - 0.1, DESK.maxZ + 0.1);
-  for (let x = DESK.minX + 1.2; x < DESK.maxX; x += 3) kit.box(dark, x, x + 0.8, 1.3, 1.9, DESK.minZ + 0.2, DESK.minZ + 0.35);
-  kit.box(dark, DESK.minX, DESK.maxX, GROUND, 0.6, DESK.minZ - 2.2, DESK.minZ - 1.4);
+  for (const [x0, x1] of [[minX + 0.5, gap.minX], [gap.maxX, maxX - 0.5]]) kit.solid('PROP_SecurityScreen', x0, x1, z - 0.2, z + 0.2, 2);
   kit.solid('PROP_CheckIn', DESK.minX, DESK.maxX, DESK.minZ, DESK.maxZ, 1.3);
   kit.solid('PROP_BaggageBelt', DESK.minX, DESK.maxX, DESK.minZ - 2.2, DESK.minZ - 1.4, 0.6);
-  // Frame of the departures board over the desk; `AirportDressing` letters it.
-  kit.box(dark, DESK.minX + 0.4, DESK.maxX - 0.4, 2.5, 5.3, DESK.minZ - 2.6, DESK.minZ - 2.45);
-  for (const x of [DESK.minX + 0.6, DESK.maxX - 0.6]) kit.post(dark, x, DESK.minZ - 2.52, GROUND, 2.6, 0.08);
-  // Baggage carousel in the arrivals corner.
-  kit.box(0x55606a, CAROUSEL.x - 3.8, CAROUSEL.x + 3.8, GROUND, 0.7, CAROUSEL.z - 2.2, CAROUSEL.z + 2.2);
-  kit.box(dark, CAROUSEL.x - 2.2, CAROUSEL.x + 2.2, 0.7, 1.2, CAROUSEL.z - 0.7, CAROUSEL.z + 0.7);
   kit.solid('PROP_Carousel', CAROUSEL.x - 3.8, CAROUSEL.x + 3.8, CAROUSEL.z - 2.2, CAROUSEL.z + 2.2, 0.7);
-  for (const b of BENCHES) {
-    kit.box(dark, b.x - 2.4, b.x + 2.4, GROUND, 0.55, b.z - 0.15, b.z + 0.15);
-    for (let x = b.x - 2.4; x < b.x + 2; x += 1) {
-      kit.box(seat, x + 0.1, x + 0.9, 0.55, 0.68, b.z - 0.45, b.z + 0.4);
-      kit.box(seat, x + 0.1, x + 0.9, 0.68, 1.35, b.z - 0.55, b.z - 0.42);
-    }
-    kit.solid('PROP_Bench', b.x - 2.5, b.x + 2.5, b.z - 0.6, b.z + 0.5, 1.2);
+  // Those before the shops and in the lounges stand back to back.
+  for (const b of BENCHES) kit.solid('PROP_Bench', b.x - 2.5, b.x + 2.5, b.z - (b.z < -625 ? 1.75 : 0.6), b.z + 0.5, 1.2);
+  for (const x of WINDOW_SEATS.xs) kit.solid('PROP_Bench', x - 2.5, x + 2.5, WINDOW_SEATS.z - 0.5, WINDOW_SEATS.z + 0.6, 1.2);
+  for (const { x, z: at } of GATE_DESKS) kit.solid('PROP_GateDesk', x - 0.9, x + 0.9, at - 0.4, at + 0.4, 1.2);
+  for (const x of KIOSKS.xs) kit.solid('PROP_Kiosk', x - KIOSKS.half[0], x + KIOSKS.half[0], KIOSKS.z - KIOSKS.half[1], KIOSKS.z + KIOSKS.half[1], 1.6);
+  for (const row of CHECK_IN_ROWS) {
+    const { counter, wall, every } = CHECK_IN_ROW;
+    const end = row.minX + row.count * every;
+    kit.solid('PROP_CheckIn', row.minX, end, counter.minZ, counter.maxZ, 1.3);
+    kit.solid('PROP_CheckInWall', row.minX, end, wall.minZ, wall.maxZ, 4.2);
   }
+  // Deeper than the belt itself: at a low frame rate one step would carry someone over anything thinner.
+  for (const q of queues()) kit.solid('PROP_QueueBelt', q.minX, q.maxX, q.maxZ - 0.25, q.maxZ + 0.25, 1);
+  for (const [x, at] of TABLES) kit.solid('PROP_Table', x - 0.45, x + 0.45, at - 0.45, at + 0.45, 0.8);
+  for (const x of PALMS.xs) kit.solid('PROP_Planter', x - 1, x + 1, PALMS.z - 1, PALMS.z + 1, 1);
+  kit.solid('PROP_Planter', GARDEN.x - GARDEN.rx, GARDEN.x + GARDEN.rx, GARDEN.z - GARDEN.rz, GARDEN.z + GARDEN.rz, 1);
+  // From the comb plate inwards: the foot is walked onto.
+  for (const e of ESCALATORS) kit.solid('PROP_Escalator', e.x0, e.x1 + 1.6, e.z0, e.z1, 4.5);
+  kit.solid('PROP_Lift', LIFT.minX, LIFT.maxX, LIFT.minZ, LIFT.maxZ, 6);
+  for (const x of MEZZANINE_POSTS.xs) kit.solid('PROP_HallColumn', x - 0.3, x + 0.3, MEZZANINE_POSTS.z - 0.3, MEZZANINE_POSTS.z + 0.3, 4.5);
   for (const [x, at] of [[-24, -603], [14, -611], [52, -603], [28, -624], [-60, -630], [120, -630]]) {
-    kit.post(0x55606a, x, at, GROUND, 1.1, 0.35, 10);
     kit.solid('PROP_Bin', x - 0.4, x + 0.4, at - 0.4, at + 0.4, 1.1);
   }
+  for (const shop of SHOPS) kit.solid('PROP_Shop', shop.minX, shop.maxX, shop.minZ, shop.maxZ, 4);
+  for (const x of HALL_COLUMNS.xs) kit.solid('PROP_HallColumn', x - HALL_COLUMN_FOOT, x + HALL_COLUMN_FOOT, HALL_COLUMNS.z - HALL_COLUMN_FOOT, HALL_COLUMNS.z + HALL_COLUMN_FOOT, 6);
+  for (const x of HALL_TREES.xs) kit.solid('PROP_Planter', x - 1.1, x + 1.1, HALL_TREES.z - 1.1, HALL_TREES.z + 1.1, 1);
+  // Outside: the feet of the forked columns, and the planters along the kerb.
+  for (const row of [AIRSIDE_COLUMNS, LANDSIDE_COLUMNS]) {
+    for (const x of row.xs) kit.solid('PROP_CanopyColumn', x - COLUMN_FOOT, x + COLUMN_FOOT, row.z - COLUMN_FOOT, row.z + COLUMN_FOOT, 7);
+  }
+  for (const [x, at] of LAWN_TREES) kit.solid('PROP_Tree', x - 0.35, x + 0.35, at - 0.35, at + 0.35, 3);
+  for (const x of KERB_TREES.xs) kit.solid('PROP_Planter', x - 2.4, x + 2.4, KERB_TREES.z - 1.1, KERB_TREES.z + 1.1, 1);
+}
+
+/** The deck's pillars, the car park's cars, the guideway's posts, the club and the freight shed. */
+function facilities(kit: Kit) {
+  const pillar = (x: number, z: number, r: number, high: number) => kit.solid('PROP_Pillar', x - r, x + r, z - r, z + r, high);
+  for (const x of KERB_PILLARS.xs) for (const z of KERB_PILLARS.zs) pillar(x, z, 0.35, 5);
+  const { minX, maxX, minZ, maxZ } = KERB_RAMP;
+  // Solid where it is too low to walk under.
+  kit.solid('PROP_Ramp', (minX + maxX) / 2, maxX, minZ, maxZ, 2.6);
+  for (const { x, z } of PARKED_CARS) kit.solid('PROP_ParkedCar', x - 1, x + 1, z - 2.2, z + 2.2, 1.5);
+  for (const { x } of MOVER.stations) for (const dx of [-2.6, 2.6]) pillar(x + dx, MOVER.z, 0.3, 5.3);
+  for (const x of MOVER_POSTS) pillar(x, MOVER.z, 0.4, 5.3);
+  const h = GA.hangar;
+  kit.solid('BLD_ClubHangar', h.minX, h.maxX, h.minZ, h.maxZ, 6.5);
+  for (const { x, z } of GA.planes) kit.solid('PROP_LightPlane', x - 5.6, x + 5.6, z - 2.6, z + 3.8, 2.4);
+  const f = FREIGHT_TERMINAL.shed;
+  kit.solid('BLD_CargoShed', f.minX, f.maxX, f.minZ, f.maxZ, 9.5);
+  for (const { x, z } of FREIGHT_TERMINAL.containers) kit.solid('PROP_Container', x - 1.5, x + 1.5, z - 1.3, z + 1.3, 2.3);
 }
 
 /** Contributor Island's strip: a short runway, an apron and a shelter. */
@@ -404,6 +380,7 @@ function airstrip(kit: Kit) {
   const white = 0xf0e9d6, yellow = 0xe6b832, concrete = 0x9a9ca0;
   ground(kit, ISLAND_STRIP, 0x8fa872);
   ground(kit, ISLAND_APRON, 0x8fa872);
+  ground(kit, ISLAND_PAD_LAND, 0x8fa872);
   kit.flat(0x3c3f44, { minX: 354, maxX: 498, minZ: 22, maxZ: 38 }, 0.18);
   kit.flat(concrete, { minX: 372, maxX: 412, minZ: 38, maxZ: 80 }, 0.17);
   for (let x = 368; x < 484; x += 16) kit.box(white, x, x + 8, 0.18, 0.19, 29.6, 30.4);
@@ -495,7 +472,37 @@ function carPark(kit: Kit) {
     kit.box(0xf0e9d6, x, x + 0.15, 0.17, 0.18, minZ + 1, minZ + 6);
   }
   kit.box(0xc9c6bd, minX - 0.5, maxX + 0.5, 3.6, 4, minZ, maxZ);
-  for (const z of [minZ, maxZ - 0.2]) kit.box(0x2c6e7a, minX - 0.5, maxX + 0.5, 4, 5, z, z + 0.2);
+  for (const z of [minZ, maxZ - 0.2]) kit.box(0xe4e6e5, minX - 0.5, maxX + 0.5, 4, 5, z, z + 0.2);
+}
+
+/**
+ * The aircraft that can be boarded move, so `Fleet` keeps what is solid about them; this is what
+ * stands still round them: the fenced hangars to the west and the helicopters' to the east.
+ */
+function airbase(kit: Kit) {
+  const { hangars, gate, land, guard } = AIR_WING;
+  const { width, minZ, maxZ, eave, door } = HANGAR;
+  for (const x of hangars) {
+    const [x0, x1] = [x - width / 2, x + width / 2];
+    kit.solid('BLD_Hangar', x0, x0 + 0.6, minZ, maxZ, eave + 2);
+    kit.solid('BLD_Hangar', x1 - 0.6, x1, minZ, maxZ, eave + 2);
+    kit.solid('BLD_HangarBack', x0, x1, maxZ - 0.6, maxZ, eave + 2);
+    for (const [a, b] of [[x0, x - door / 2], [x + door / 2, x1]] as const) kit.solid('BLD_HangarFront', a, b, minZ - 0.9, minZ + 0.5, eave + 2);
+    for (const f of hangarFittings(x)) kit.solid('PROP_HangarFitting', f.minX, f.maxX, f.minZ, f.maxZ, f.high);
+  }
+  const { building: b, bays } = HELIPORT;
+  kit.solid('BLD_HeliHangar', b.minX, b.minX + 0.6, b.minZ, b.maxZ, b.eave + 1.4);
+  kit.solid('BLD_HeliHangar', b.maxX - 0.6, b.maxX, b.minZ, b.maxZ, b.eave + 1.4);
+  kit.solid('BLD_HeliHangarBack', b.minX, b.maxX, b.maxZ - 0.6, b.maxZ, b.eave + 1.4);
+  const edges = [b.minX, ...bays.flatMap((x) => [x - b.door / 2, x + b.door / 2]), b.maxX];
+  for (let i = 0; i < edges.length; i += 2) if (edges[i + 1]! - edges[i]! > 0.5) kit.solid('BLD_HeliHangarFront', edges[i]!, edges[i + 1]!, b.minZ - 1.2, b.minZ + 0.5, b.eave + 1.4);
+  for (const x of bays) for (const f of bayFittings(x)) kit.solid('PROP_HangarFitting', f.minX, f.maxX, f.minZ, f.maxZ, f.high);
+  // The fence round the west side, with one way in from the road.
+  kit.solid('PROP_Fence', gate.x - 0.2, gate.x + 0.2, gate.maxZ, land.maxZ, 2.4);
+  kit.solid('PROP_Fence', gate.x - 0.2, gate.x + 0.2, land.minZ, gate.minZ, 2.4);
+  kit.solid('PROP_Fence', land.minX - 0.2, land.minX + 0.2, land.minZ, land.maxZ, 2.4);
+  kit.solid('PROP_Fence', land.minX, gate.x, land.maxZ - 0.2, land.maxZ + 0.2, 2.4);
+  kit.solid('BLD_GuardPost', guard.x - 1.8, guard.x + 1.8, guard.z - 1.6, guard.z + 1.6, 3);
 }
 
 function airport(kit: Kit) {
@@ -503,45 +510,32 @@ function airport(kit: Kit) {
   ground(kit, AIRPORT_LINK, 0x8fa872);
   airfield(kit);
   // Forecourt, where passengers arrive.
-  kit.flat(0xc4beb2, { minX: -130, maxX: 210, minZ: -600, maxZ: -578 }, 0.165);
+  kit.flat(0xa3a6a8, { minX: -130, maxX: 210, minZ: -600, maxZ: -578 }, 0.165);
   carPark(kit);
+  facilities(kit);
   terminal(kit);
-  for (const x of STANDS) {
-    jetBridge(kit, x, TERMINAL.minZ);
-  }
-  // The aircraft laid over at gates D to F.
-  for (const x of PARKED_STANDS) kit.solid('PROP_Plane', x - 2, x + 2, STAND_Z - 16, STAND_Z + 16, 3.5);
-  // Control tower.
-  const { x, z } = TOWER;
-  kit.post(0xd9d4c8, x, z, GROUND, 24, 2.4, 14);
-  kit.add(0x35586b, new CylinderGeometry(4.4, 3.2, 3.6, 14).translate(x, 25.8, z));
-  kit.add(0xc4452f, new ConeGeometry(4.8, 1.8, 14).translate(x, 28.5, z));
-  kit.post(0x33373d, x, z, 29, 33, 0.12);
-  kit.solid('BLD_ControlTower', x - 2.4, x + 2.4, z - 2.4, z + 2.4, 24);
-  // Hangars, open to the apron.
-  for (const at of HANGARS) {
-    for (const side of [at, at + 39]) {
-      kit.box(0x8e9aa3, side, side + 1, GROUND, 11, -638, -608);
-      kit.solid('BLD_Hangar', side, side + 1, -638, -608, 11);
+  // Every stand's bridge stands on two columns, with the crew's steps beside them.
+  for (const stand of STANDS) {
+    const { rotunda, drive, stairs } = bridgeAt(stand);
+    for (const [at, size] of [[rotunda, BRIDGE_FEET.rotunda], [drive, BRIDGE_FEET.drive]] as const) {
+      kit.solid('PROP_JetBridge', at.x - size, at.x + size, at.z - size, at.z + size, 3.4);
     }
-    kit.box(0x8e9aa3, at, at + 40, GROUND, 11, -609, -608);
+    kit.solid('PROP_BridgeSteps', stairs.minX, stairs.maxX, stairs.minZ, stairs.maxZ, 3);
+  }
+  for (const x of MASTS.xs) kit.solid('PROP_Floodlight', x - 0.6, x + 0.6, MASTS.z - 0.6, MASTS.z + 0.6, 6);
+  for (const { x, z, half } of PARKED_VEHICLES) kit.solid('PROP_GroundVehicle', x - half[0], x + half[0], z - half[1], z + half[1], 1.9);
+  airbase(kit);
+  // The rest is drawn by `airport/landmarks.ts`.
+  const { x, z } = TOWER;
+  kit.solid('BLD_ControlTower', x - 2.4, x + 2.4, z - 2.4, z + 2.4, 33, 0xe4e6e5);
+  for (const at of HANGARS) {
+    for (const side of [at, at + 39]) kit.solid('BLD_Hangar', side, side + 1, -638, -608, 11);
     kit.solid('BLD_HangarBack', at, at + 40, -609, -608, 11);
-    kit.box(0x55606a, at - 0.5, at + 40.5, 11, 12, -638.5, -607.5);
   }
   // Fire station with its two tenders, and the fuel farm.
-  kit.building('BLD_FireStation', 0xc4452f, 0x55606a, 230, 254, -666, -650, 2);
-  for (const bay of [236, 244]) kit.door(bay, -666, -1, 4);
-  for (const at of [234, 243]) {
-    kit.box(0xc4452f, at, at + 3, 0.9, 3, -678, -670);
-    kit.box(0x35586b, at + 0.1, at + 2.9, 2, 2.8, -678.1, -676);
-    for (const wz of [-676.5, -671.5]) kit.box(0x1f2124, at - 0.1, at + 3.1, GROUND, 1.1, wz - 0.6, wz + 0.6);
-    kit.solid('PROP_FireTender', at, at + 3, -678, -670, 3);
-  }
-  for (const at of [300, 314, 328]) {
-    kit.post(0xd9d4c8, at, -656, GROUND, 7, 5, 16);
-    kit.post(0xe07b2a, at, -656, 7, 7.4, 5.1, 16);
-    kit.solid('PROP_FuelTank', at - 5, at + 5, -661, -651, 7);
-  }
+  kit.solid('BLD_FireStation', 230, 254, -666, -650, GROUND + 6.6, 0xcfd3d4);
+  for (const at of [234, 243]) kit.solid('PROP_FireTender', at, at + 3, -678, -670, 3);
+  for (const at of [300, 314, 328]) kit.solid('PROP_FuelTank', at - 5, at + 5, -661, -651, 7);
   // Perimeter fence between the roadside and the airfield.
   for (const [from, to] of [[-856, -124], [204, 656]]) {
     for (let fx = from; fx <= to; fx += 4) kit.post(0x55606a, fx, -598, GROUND, 2.2, 0.08, 5);
@@ -596,20 +590,21 @@ function beach(kit: Kit) {
 
 function port(kit: Kit) {
   ground(kit, PORT_LAND, 0xa9a59c);
-  kit.building('BLD_PortWarehouse', 0xb9745a, 0x55606a, 136, 164, -68, -52, 2);
-  kit.door(150, -52, 1, 6);
-  kit.building('BLD_HarbourOffice', 0xe9e4da, 0x2c6e7a, 82, 96, -34, -24, 2);
-  kit.door(89, -24, 1);
+  // South of the metro's station, clear of its lift and walls.
+  kit.building('BLD_PortWarehouse', 0xb9745a, 0x55606a, 120, 144, -83, -69, 2);
+  kit.door(132, -69, 1, 6);
+  kit.building('BLD_HarbourOffice', 0xe9e4da, 0x2c6e7a, 82, 96, -31.4, -21.4, 2);
+  kit.door(89, -21.4, 1);
   // Town blocks on the old quay: the freight has moved out to the cargo port.
   for (const [x, z, color] of [[86, -66, 0xd9a066], [98, -66, 0xe9e4da], [110, -66, 0x7a8699], [108, -24, 0xb9745a], [126, -24, 0xe9e4da]] as const) {
     kit.building('BLD_QuayBlock', color, 0x55606a, x, x + 9, z, z + 9, 2 + (x % 2));
     kit.door(x + 4.5, z + 9, 1, 1.4);
   }
   // Lighthouse.
-  for (let i = 0; i < 5; i++) kit.post(i % 2 ? 0xc4452f : 0xf5f5f0, 166, -34, GROUND + i * 3, GROUND + (i + 1) * 3, 2.4 - i * 0.25, 16);
-  kit.post(0xffe6a8, 166, -34, 15.2, 16.8, 1, 12);
-  kit.add(0x33373d, new ConeGeometry(1.5, 1.4, 12).translate(166, 17.5, -34));
-  kit.solid('BLD_Lighthouse', 163.6, 168.4, -36.4, -31.6, 15);
+  for (let i = 0; i < 5; i++) kit.post(i % 2 ? 0xc4452f : 0xf5f5f0, 166, -28.4, GROUND + i * 3, GROUND + (i + 1) * 3, 2.4 - i * 0.25, 16);
+  kit.post(0xffe6a8, 166, -28.4, 15.2, 16.8, 1, 12);
+  kit.add(0x33373d, new ConeGeometry(1.5, 1.4, 12).translate(166, 17.5, -28.4));
+  kit.solid('BLD_Lighthouse', 163.6, 168.4, -30.8, -26, 15);
 }
 
 /** The cargo port: its yard, sheds and ship, and the causeway out to it. */
@@ -617,6 +612,7 @@ function cargoPort(kit: Kit) {
   ground(kit, CARGO_LAND, 0x9c9990);
   const [north, east] = CARGO_ROAD;
   for (const way of CARGO_ROAD) ground(kit, way, 0x55585e);
+  for (const way of DISTRICT_ROADS.slice(2, 4)) cargoRoad(kit, way);
   // Parapets along both edges of the causeway, open at the corner.
   const parapet = (minX: number, maxX: number, minZ: number, maxZ: number) => {
     kit.solid('PROP_Parapet', minX, maxX, minZ, maxZ, 1.1);
@@ -714,10 +710,12 @@ function coastline(kit: Kit) {
 
 const DISTRICTS: District[] = [
   { name: 'Coastline', build: coastline },
+  { name: 'Roads', build: (kit) => { buildRoads(kit); buildSignPosts(kit); } },
   { name: 'HospitalDistrict', build: hospital },
   { name: 'RailwayDistrict', build: railway },
   { name: 'AirportDistrict', build: airport },
   { name: 'IslandAirstrip', build: airstrip },
+  { name: 'Metro', build: metro },
   { name: 'Bridge', build: bridge },
   { name: 'Scenery', build: scenery },
   { name: 'BeachDistrict', build: beach },
@@ -773,15 +771,6 @@ export function buildDistricts(scene: Object3D): {
   for (const district of DISTRICTS) {
     const kit = new Kit();
     district.build(kit);
-    for (const r of [...DISTRICT_ROADS, ...ROAD_PADS]) {
-      // Each road is drawn by the district its middle lies in.
-      const x = (r.minX + r.maxX) / 2;
-      const z = (r.minZ + r.maxZ) / 2;
-      const owner = z < RAILWAY_LAND.minZ ? 'AirportDistrict' : z < -70 ? 'RailwayDistrict' : x > 0 ? 'PortDistrict' : 'HospitalDistrict';
-      if (owner !== district.name) continue;
-      if (ROAD_PADS.includes(r)) kit.flat(0x4a4d52, r, 0.185);
-      else road(kit, r);
-    }
     const flat: BufferGeometry[] = [];
     for (const [color, geometries] of kit.parts) {
       for (const geometry of geometries) {
@@ -798,7 +787,12 @@ export function buildDistricts(scene: Object3D): {
         raised.set(key, list);
       }
     }
-    if (flat.length) group.add(merged(district.name, flat, true));
+    if (flat.length) {
+      const surface = merged(district.name, flat, true);
+      // Paint and asphalt lie flat: drawing them into the shadow map as well would show nothing.
+      if (district.name === 'Roads') surface.castShadow = false;
+      group.add(surface);
+    }
     solids.push(...kit.solids);
   }
 
