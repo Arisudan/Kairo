@@ -82,6 +82,7 @@ import { MetroHUD } from '../ui/MetroHUD';
 import { Crowd } from '../crowd/Crowd';
 import { meadow, skyDome } from '../world/Nature';
 import { Sea } from '../world/look/Sea';
+import { relayGround, updateGround } from '../world/look/Ground';
 import { CabHUD } from '../ui/CabHUD';
 import { stamina } from '../characters/locomotion';
 import { Minimap } from '../ui/Minimap';
@@ -440,6 +441,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
   envMgr.registerWorldObjects(quarter ? [...loadedRoots, quarter.group] : loadedRoots);
   batchStaticCityMeshes(loadedRoots);
+  relayGround(scene);
   trafficMgr.solid = (x, z, halfWidth) => nav.isPointBlocked(x, z, halfWidth) || isOnRaisedGround(x, z, halfWidth);
   trafficMgr.init(physWorld);
   for (const at of RAMP_FLEET) trafficMgr.addParked(physWorld, at);
@@ -2189,6 +2191,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (!reduce) sky.material.uniforms.uTime.value = seaTime.value = t;
     sun.target.position.copy(lookPt);
     sun.position.copy(lookPt).add(new Vector3(36, 52, 28));
+    updateGround(scene.background as Color, envMgr.weather === 'rain' ? 1 : 0, dt);
     sea.update(lookPt, scene.background as Color, sky.material.uniforms.uSun.value, sky.material.uniforms.uLight.value, seaTime.value);
 
     if (ringAlpha > 0) {

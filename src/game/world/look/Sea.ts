@@ -3,6 +3,7 @@ import {
   UniformsLib, UniformsUtils, Vector3, Vector4,
 } from 'three';
 import { ALL_LAND, BRIDGE, BRIDGE_CORNERS, HALT_LAND, HARBOUR_PIERS, MARINA_PIERS, SHORES, shorePoint, TOWN_BOUNDS } from '../land.ts';
+import { drawnShore } from './Coast.ts';
 
 /** Height of still water, in metres. */
 export const SEA_LEVEL = -0.32;
@@ -158,8 +159,9 @@ export function shoreMap(size = 512) {
   for (const shore of SHORES) {
     const sign = shore.side === 'west' || shore.side === 'north' ? -1 : 1;
     const sideways = shore.side === 'west' || shore.side === 'east';
-    for (let k = 1; k < shore.points.length; k++) {
-      const [[a, ra], [b, rb]] = [shore.points[k - 1]!, shore.points[k]!];
+    const points = drawnShore(shore);
+    for (let k = 1; k < points.length; k++) {
+      const [[a, ra], [b, rb]] = [points[k - 1]!, points[k]!];
       const [[ax, az], [bx, bz]] = [shorePoint(shore, a, ra), shorePoint(shore, b, rb)];
       const long = (bx - ax) ** 2 + (bz - az) ** 2;
       each({ minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz) }, true, (x, z) => {
@@ -176,7 +178,10 @@ export function shoreMap(size = 512) {
 }
 
 /** Small ripples that repeat without a seam: their slope in red and green, and two cloudy noises for foam and gusts. */
-function ripples(size = 128) {
+let made: DataTexture | undefined;
+export const ripples = () => (made ??= drawRipples());
+
+function drawRipples(size = 128) {
   const data = new Uint8Array(size * size * 4);
   let seed = 20261;
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -208,13 +213,13 @@ function ripples(size = 128) {
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = 4;
+  texture.anisotropy = 2;
   texture.needsUpdate = true;
   return texture;
 }
 
 /** Rings that widen from the middle: fine where waves are seen to rise and fall, coarse out to the horizon. */
-function rings(spokes = 96, count = 58) {
+function rings(spokes = 80, count = 50) {
   const position = [0, 0, 0];
   const index: number[] = [];
   for (let r = 0; r < count; r++) {
