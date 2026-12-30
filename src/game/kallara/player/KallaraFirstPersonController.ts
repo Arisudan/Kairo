@@ -10,6 +10,7 @@ import {
 import { KALLARA_CONFIG } from '../core/config';
 import type { KallaraPhysics } from '../physics/KallaraPhysics';
 import { KALLARA_ISLAND_BOUNDS, sampleIslandTerrain } from '../world/KallaraIslandMap';
+import { KallaraLocomotion } from './KallaraLocomotion';
 
 export class KallaraFirstPersonController {
   readonly position = new Vector3(...KALLARA_CONFIG.defaultSpawn);
@@ -21,7 +22,7 @@ export class KallaraFirstPersonController {
   private velocity = new Vector3();
   private verticalVel = 0;
   private grounded = true;
-  private landingDip = 0;
+  readonly locomotion = new KallaraLocomotion();
   private readonly eyeHeight = 1.7;
 
   private readonly axeGroup = new Group();
@@ -100,25 +101,22 @@ export class KallaraFirstPersonController {
     this.position.y += this.verticalVel * dt;
 
     const groundY = sampleIslandTerrain(this.position.x, this.position.z).height + this.eyeHeight;
+    const prevVelY = this.verticalVel;
     if (this.position.y <= groundY) {
-      if (!this.grounded && this.verticalVel < -2.0) {
-        this.landingDip = Math.min(0.22, Math.abs(this.verticalVel) * 0.025);
-      }
       this.position.y = groundY;
       this.verticalVel = 0;
       this.grounded = true;
     }
 
-    this.landingDip = Math.max(0, this.landingDip - dt * 1.1);
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
-    const now = performance.now() * 0.001;
-    const strideBob = this.grounded && horizSpeed > 0.35
-      ? Math.sin(now * (horizSpeed > 5 ? 11.5 : 7.5)) * 0.032 * Math.min(1, horizSpeed / 4.5)
-      : Math.sin(now * 1.8) * 0.006;
+    const loco = this.locomotion.update(dt, horizSpeed, prevVelY, this.grounded, moveF, moveR);
 
-    this.camera.position.set(this.position.x, this.position.y - this.landingDip + strideBob, this.position.z);
-    const targetRoll = -moveR * 0.018;
-    this.camera.rotation.set(this.pitch, this.yaw, targetRoll);
+    this.camera.position.set(
+      this.position.x + loco.lateralSway,
+      this.position.y - loco.landingDip + loco.verticalBob,
+      this.position.z,
+    );
+    this.camera.rotation.set(this.pitch + loco.pitchLean, this.yaw, loco.rollLean);
 
     // Axe swing animation
     if (this.swingTimer > 0) {
