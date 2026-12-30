@@ -6,6 +6,7 @@
 import type { Footprint } from './footprint';
 import type { RoadLane } from './RoadNetwork';
 import { laneLengths } from '../traffic/signals';
+import stored from '../../data/rightOfWay';
 
 export type LaneSize = { halfWidth: number; halfLength: number };
 /** A stretch of one lane, in metres from its first waypoint; `from > to` when it runs over the end. */
@@ -88,6 +89,23 @@ function drive(lane: RoadLane, index: number, size: LaneSize, speed: number): Po
     });
   }
   return poses;
+}
+
+/** Tells whether a stored plan was made for these lanes and vehicles. */
+export function planKey(lanes: ReadonlyMap<RoadLane, LaneSize>): string {
+  let hash = 0;
+  const text = JSON.stringify([...lanes].map(([lane, size]) => [lane.waypoints.map(({ x, z }) => [x, z]), lane.speed, size.halfWidth, size.halfLength]));
+  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+  return `${text.length}:${hash}`;
+}
+
+/**
+ * The plan for these lanes. Working it out holds up the start of the game, so the one for the city's
+ * own traffic is stored; `scripts/store_right_of_way.mjs` renews it after a change to roads or cars.
+ */
+export function rightOfWay(lanes: ReadonlyMap<RoadLane, LaneSize>, saved: { key: string; plan: Stretch[][] } = stored): Plan {
+  if (saved.key !== planKey(lanes)) return planRightOfWay(lanes);
+  return new Map([...lanes.keys()].map((lane, i) => [lane, saved.plan[i]]));
 }
 
 export function planRightOfWay(lanes: ReadonlyMap<RoadLane, LaneSize>): Plan {
