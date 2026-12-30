@@ -171,6 +171,13 @@ export class KallaraChunkManager {
       const sample = sampleIslandTerrain(wx, wz);
       pos.setY(i, sample.height);
       tmp.setHex(BIOME_COLORS[sample.biome]);
+      if (sample.biome === 'beach' && sample.height < 1.1) {
+        // Wet sand darkening near shoreline
+        tmp.multiplyScalar(0.58);
+      } else {
+        const micro = 0.92 + Math.sin(wx * 0.15 + wz * 0.13) * 0.08;
+        tmp.multiplyScalar(micro);
+      }
       colors[i * 3] = tmp.r;
       colors[i * 3 + 1] = tmp.g;
       colors[i * 3 + 2] = tmp.b;

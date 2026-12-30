@@ -1,12 +1,17 @@
 import {
+  AdditiveBlending,
+  BufferGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
+  Float32BufferAttribute,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PointLight,
+  Points,
+  PointsMaterial,
   Scene,
-  SphereGeometry,
   Vector3,
 } from 'three';
 import { sampleIslandTerrain } from '../world/KallaraIslandMap';
@@ -16,8 +21,9 @@ export class CampfireSystem {
   lit = true;
   private readonly group = new Group();
   private readonly light: PointLight;
-  private readonly flameMesh: Mesh;
-  private readonly smokeMeshes: Mesh[] = [];
+  private readonly flames: Mesh[] = [];
+  private readonly emberPoints: Points;
+  private readonly smokePoints: Points;
   private readonly disposables: Array<{ dispose: () => void }> = [];
   private audioCtx: AudioContext | null = null;
   private crackleTimer = 0;
@@ -27,58 +33,101 @@ export class CampfireSystem {
     this.position = new Vector3(x, y, z);
     this.group.position.copy(this.position);
 
-    const stoneGeo = new DodecahedronGeometry(0.18, 0);
-    const stoneMat = new MeshStandardMaterial({ color: 0x4a4d4e, roughness: 0.95 });
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
+    const stoneGeo = new DodecahedronGeometry(0.18, 1);
+    const stoneMat = new MeshStandardMaterial({ color: 0x3b3e40, roughness: 0.95 });
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
       const s = new Mesh(stoneGeo, stoneMat);
-      s.position.set(Math.cos(a) * 0.55, 0.08, Math.sin(a) * 0.55);
+      s.position.set(Math.cos(a) * 0.56, 0.08, Math.sin(a) * 0.56);
+      s.rotation.set(i * 0.5, i * 1.1, 0);
       this.group.add(s);
     }
 
-    const logGeo = new CylinderGeometry(0.06, 0.07, 0.7, 6);
-    const logMat = new MeshStandardMaterial({ color: 0x3b2618, roughness: 0.95 });
-    for (let i = 0; i < 3; i++) {
+    const logGeo = new CylinderGeometry(0.06, 0.075, 0.78, 7);
+    const logMat = new MeshStandardMaterial({ color: 0x2b1b11, roughness: 0.95 });
+    for (let i = 0; i < 4; i++) {
       const l = new Mesh(logGeo, logMat);
-      l.rotation.z = Math.PI / 2;
-      l.rotation.y = (i / 3) * Math.PI;
-      l.position.y = 0.08;
+      l.rotation.z = Math.PI / 2 - 0.18;
+      l.rotation.y = (i / 4) * Math.PI;
+      l.position.y = 0.09;
       this.group.add(l);
     }
 
-    const flameGeo = new SphereGeometry(0.22, 8, 8);
-    const flameMat = new MeshStandardMaterial({
-      color: 0xff6a1a,
-      emissive: 0xff4500,
-      emissiveIntensity: 2.2,
-      roughness: 0.4,
-    });
-    this.flameMesh = new Mesh(flameGeo, flameMat);
-    this.flameMesh.position.y = 0.25;
-    this.group.add(this.flameMesh);
-
-    const smokeGeo = new SphereGeometry(0.14, 6, 6);
-    const smokeMat = new MeshStandardMaterial({ color: 0x555a60, transparent: true, opacity: 0.35, roughness: 1 });
-    for (let i = 0; i < 4; i++) {
-      const sm = new Mesh(smokeGeo, smokeMat);
-      sm.position.set(0, 0.5 + i * 0.45, 0);
-      this.smokeMeshes.push(sm);
-      this.group.add(sm);
+    // Layered additive flame tongues (replaces pink sphere)
+    const flameGeo = new CylinderGeometry(0.01, 0.14, 0.55, 6);
+    flameGeo.translate(0, 0.27, 0);
+    const flameColors = [0xff5500, 0xff8811, 0xffcc33];
+    for (let i = 0; i < 3; i++) {
+      const fMat = new MeshBasicMaterial({
+        color: flameColors[i],
+        transparent: true,
+        opacity: 0.78 - i * 0.12,
+        blending: AdditiveBlending,
+        depthWrite: false,
+      });
+      const f = new Mesh(flameGeo, fMat);
+      f.position.set((i - 1) * 0.06, 0.08, (i % 2 === 0 ? 0.04 : -0.04));
+      f.scale.setScalar(1 - i * 0.18);
+      this.flames.push(f);
+      this.group.add(f);
+      this.disposables.push(fMat);
     }
 
-    this.light = new PointLight(0xff7b29, 4.5, 16, 1.6);
-    this.light.position.set(0, 0.65, 0);
+    // Rising ember particles
+    const emberCount = 24;
+    const emberPos = new Float32Array(emberCount * 3);
+    for (let i = 0; i < emberCount; i++) {
+      emberPos[i * 3] = (Math.random() - 0.5) * 0.35;
+      emberPos[i * 3 + 1] = 0.15 + Math.random() * 1.4;
+      emberPos[i * 3 + 2] = (Math.random() - 0.5) * 0.35;
+    }
+    const emberGeo = new BufferGeometry();
+    emberGeo.setAttribute('position', new Float32BufferAttribute(emberPos, 3));
+    const emberMat = new PointsMaterial({
+      color: 0xffaa33,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.9,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    });
+    this.emberPoints = new Points(emberGeo, emberMat);
+    this.group.add(this.emberPoints);
+
+    // Soft smoke particles (replaces solid spheres)
+    const smokeCount = 18;
+    const smokePos = new Float32Array(smokeCount * 3);
+    for (let i = 0; i < smokeCount; i++) {
+      smokePos[i * 3] = (Math.random() - 0.5) * 0.25;
+      smokePos[i * 3 + 1] = 0.5 + Math.random() * 2.2;
+      smokePos[i * 3 + 2] = (Math.random() - 0.5) * 0.25;
+    }
+    const smokeGeo = new BufferGeometry();
+    smokeGeo.setAttribute('position', new Float32BufferAttribute(smokePos, 3));
+    const smokeMat = new PointsMaterial({
+      color: 0x6b7075,
+      size: 0.28,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false,
+    });
+    this.smokePoints = new Points(smokeGeo, smokeMat);
+    this.group.add(this.smokePoints);
+
+    this.light = new PointLight(0xff7b29, 5.2, 18, 1.5);
+    this.light.position.set(0, 0.7, 0);
     this.group.add(this.light);
 
     this.scene.add(this.group);
-    this.disposables.push(stoneGeo, stoneMat, logGeo, logMat, flameGeo, flameMat, smokeGeo, smokeMat);
+    this.disposables.push(stoneGeo, stoneMat, logGeo, logMat, flameGeo, emberGeo, emberMat, smokeGeo, smokeMat);
   }
 
   toggle(): boolean {
     this.lit = !this.lit;
-    this.flameMesh.visible = this.lit;
+    for (const f of this.flames) f.visible = this.lit;
+    this.emberPoints.visible = this.lit;
+    this.smokePoints.visible = this.lit;
     this.light.visible = this.lit;
-    for (const sm of this.smokeMeshes) sm.visible = this.lit;
     return this.lit;
   }
 
@@ -91,16 +140,32 @@ export class CampfireSystem {
   update(dt: number, time: number, playerPos: Vector3): void {
     if (!this.lit) return;
 
-    const flicker = 0.85 + Math.sin(time * 17) * 0.12 + Math.cos(time * 29) * 0.08;
-    this.light.intensity = 4.5 * flicker;
-    this.flameMesh.scale.set(1, 1.15 * flicker, 1);
+    const flicker = 0.86 + Math.sin(time * 16) * 0.12 + Math.cos(time * 27) * 0.08;
+    this.light.intensity = 5.2 * flicker;
 
-    for (let i = 0; i < this.smokeMeshes.length; i++) {
-      const sm = this.smokeMeshes[i];
-      sm.position.y += dt * 0.65;
-      if (sm.position.y > 2.4) sm.position.y = 0.45;
-      sm.scale.setScalar(0.8 + (sm.position.y - 0.45) * 0.5);
+    for (let i = 0; i < this.flames.length; i++) {
+      const f = this.flames[i];
+      const wave = Math.sin(time * (12 + i * 3) + i) * 0.16;
+      f.scale.y = (0.85 - i * 0.12) * flicker + wave;
+      f.rotation.z = Math.sin(time * 9 + i) * 0.12;
     }
+
+    const eAttr = this.emberPoints.geometry.getAttribute('position') as Float32BufferAttribute;
+    for (let i = 0; i < eAttr.count; i++) {
+      let y = eAttr.getY(i) + dt * (0.7 + (i % 3) * 0.25);
+      if (y > 1.7) y = 0.15;
+      eAttr.setY(i, y);
+      eAttr.setX(i, eAttr.getX(i) + Math.sin(time * 4 + i) * dt * 0.12);
+    }
+    eAttr.needsUpdate = true;
+
+    const sAttr = this.smokePoints.geometry.getAttribute('position') as Float32BufferAttribute;
+    for (let i = 0; i < sAttr.count; i++) {
+      let y = sAttr.getY(i) + dt * 0.55;
+      if (y > 2.8) y = 0.5;
+      sAttr.setY(i, y);
+    }
+    sAttr.needsUpdate = true;
 
     this.crackleTimer -= dt;
     if (this.crackleTimer <= 0) {
