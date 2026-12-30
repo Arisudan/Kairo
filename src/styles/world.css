@@ -18,6 +18,7 @@
 #world-boot b { font-size: 1.3rem; letter-spacing: -.01em; }
 #world-boot span { color: var(--ink-soft); font-size: .95rem; animation: wpulse 1.4s ease-in-out infinite; }
 @keyframes wpulse { 50% { opacity: .35; } }
+.entry-open #world-boot span { animation: none; } /* covered by the start screen, yet every pulse drew the whole page again */
 #world.ready #world-boot { opacity: 0; visibility: hidden; }
 
 kbd {
@@ -643,12 +644,13 @@ html:not(.js) .entry-screen { display: none; }
 .entry-stage[data-view="settings"] { transform: scale(1.05) translate(-1%, 1%); }
 .entry-stage[data-view="about"] { transform: scale(1.09) translate(1.2%, 1.6%); }
 .entry-layer { position: absolute; inset: 0; width: 100%; height: 100%; transition: translate .5s ease-out; }
-.entry-backdrop { translate: calc(var(--look-x, 0) * -8px) calc(var(--look-y, 0) * -5px); animation: entry-drift 32s ease-in-out infinite alternate; }
+.entry-backdrop { translate: calc(var(--look-x, 0) * -8px) calc(var(--look-y, 0) * -5px); animation: entry-drift 32s ease-in-out 1.5s infinite alternate backwards; }
 .entry-ledge, .entry-explorer { translate: calc(var(--look-x, 0) * -30px) calc(var(--look-y, 0) * -14px); }
+/* The view starts to move once the page has settled: without a graphics card each picture of it takes a while. */
 /* Where the figure stands, and what hovers beside it, in the 16:9 picture. */
 .entry-explorer { inset: auto; left: 7%; top: 12%; width: 20%; height: auto; opacity: 0; transition: opacity .5s ease, translate .5s ease-out; }
 .entry-explorer.is-shown { opacity: 1; }
-.entry-drone { inset: auto; left: 20%; top: 12%; width: 15%; height: auto; translate: calc(var(--look-x, 0) * -38px) calc(var(--look-y, 0) * -18px); animation: entry-hover 7s ease-in-out infinite; }
+.entry-drone { inset: auto; left: 20%; top: 12%; width: 15%; height: auto; translate: calc(var(--look-x, 0) * -38px) calc(var(--look-y, 0) * -18px); animation: entry-hover 7s ease-in-out 1.5s infinite backwards; }
 @keyframes entry-drift { from { transform: scale(1.006) translateX(-.35%); } to { transform: scale(1.02) translateX(.35%); } }
 @keyframes entry-hover {
   0%, 100% { transform: translate(0, 0) rotate(-.5deg); }
@@ -753,7 +755,10 @@ html:not(.js) .entry-screen { display: none; }
   #entry-profile-card, #entry-caption { display: none; }
   .entry-footer { min-height: 22px; }
 }
-/* Play pushes into the view as it gives way to the world. While the world loads nothing here moves or costs anything. */
+/* Play pushes into the view as it gives way to the world. While the world loads nothing here moves but the
+   loader, a few steps a second: a smooth one keeps a computer without a graphics card from building the world. */
+.entry-screen.is-loading .entry-panel { background: linear-gradient(165deg, rgba(17,23,33,.86), rgba(8,12,20,.92)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.entry-screen.is-loading :is(.entry-loader-orbit, .entry-progress-track span) { animation-duration: 2.4s; animation-timing-function: steps(6); }
 .entry-screen.is-loading :is(.entry-stage, .entry-layer), .entry-screen.is-exiting .entry-layer { transition: none; animation: none; translate: none; }
 .entry-screen.is-exiting { transition: opacity .8s ease, visibility .8s; }
 .entry-screen.is-exiting .entry-stage { transform: scale(1.16) translate(-1%, 1%); transition: transform .9s cubic-bezier(.4,0,.7,.4); }
