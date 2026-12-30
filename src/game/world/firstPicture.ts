@@ -39,6 +39,8 @@ export function drawByKinds(world: Object3D, focus: Vector3, prepare: (meshes: O
   for (const { hidden } of waiting) for (const { mesh } of hidden) mesh.layers.mask = 0;
   return () => {
     const next = waiting.shift()?.hidden;
-    if (next) void prepare([next[0].mesh]).then(() => next.forEach(({ mesh, mask }) => { mesh.layers.mask = mask; }));
+    if (!next) return;
+    const reveal = () => next.forEach(({ mesh, mask }) => { mesh.layers.mask = mask; });
+    void prepare([next[0].mesh]).then(reveal, reveal); // a shader that will not prepare still gets drawn
   };
 }

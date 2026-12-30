@@ -36,3 +36,14 @@ test('the first picture shows the kinds of material that fill the view, and the 
   assert.deepEqual(asked, [6, 1, 1, 1]);
   assert.equal(world.children[17].layers.mask, 4);
 });
+
+test('a kind whose shader will not prepare is still drawn', async () => {
+  const world = new Group();
+  for (let i = 0; i < 7; i++) world.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial({ alphaTest: i / 10, vertexColors: i > 3, transparent: i % 2 > 0, flatShading: i > 1 && i < 5, side: i > 5 ? DoubleSide : 0 })));
+  world.updateMatrixWorld();
+  const addKind = drawByKinds(world, new Vector3(), (meshes) => (meshes.length > 1 ? Promise.resolve() : Promise.reject(new Error('no shader'))));
+  const before = shown(world);
+  addKind();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(shown(world), before + 1);
+});
