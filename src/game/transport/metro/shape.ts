@@ -6,7 +6,13 @@ import { BufferGeometry, Color, Float32BufferAttribute, type Matrix4, Vector3 } 
 
 export type P3 = readonly [x: number, y: number, z: number];
 
-const colour = new Color();
+/** Each colour as the renderer wants it: a line of track asks for the same few many thousand times. */
+const tints = new Map<number, Color>();
+function tintOf(hex: number): Color {
+  let made = tints.get(hex);
+  if (!made) tints.set(hex, (made = new Color(hex)));
+  return made;
+}
 
 export class Shape {
   private readonly position: number[] = [];
@@ -17,23 +23,22 @@ export class Shape {
     return this.position.length === 0;
   }
 
-  private corner(p: P3, n: P3) {
+  private corner(p: P3, x: number, y: number, z: number, tint: Color) {
     this.position.push(p[0], p[1], p[2]);
-    this.normal.push(n[0], n[1], n[2]);
-    this.tint.push(colour.r, colour.g, colour.b);
+    this.normal.push(x, y, z);
+    this.tint.push(tint.r, tint.g, tint.b);
   }
 
   tri(hex: number, a: P3, b: P3, c: P3) {
-    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx] as const;
-    const d = Math.hypot(...n);
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    const d = Math.sqrt(x * x + y * y + z * z);
     if (d < 1e-9) return;
-    const unit: P3 = [n[0] / d, n[1] / d, n[2] / d];
-    colour.setHex(hex);
-    this.corner(a, unit);
-    this.corner(b, unit);
-    this.corner(c, unit);
+    const tint = tintOf(hex);
+    this.corner(a, x / d, y / d, z / d, tint);
+    this.corner(b, x / d, y / d, z / d, tint);
+    this.corner(c, x / d, y / d, z / d, tint);
   }
 
   /** Four corners, anticlockwise from outside; `normals` rounds the surface off. */
@@ -43,8 +48,8 @@ export class Shape {
       this.tri(hex, a, c, d);
       return;
     }
-    colour.setHex(hex);
-    for (const [p, n] of [[a, normals[0]], [b, normals[1]], [c, normals[2]], [a, normals[0]], [c, normals[2]], [d, normals[3]]] as const) this.corner(p, n);
+    const tint = tintOf(hex);
+    for (const [p, n] of [[a, normals[0]], [b, normals[1]], [c, normals[2]], [a, normals[0]], [c, normals[2]], [d, normals[3]]] as const) this.corner(p, n[0], n[1], n[2], tint);
   }
 
   /** A box from the spans it covers. */

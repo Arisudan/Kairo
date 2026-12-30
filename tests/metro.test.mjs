@@ -19,7 +19,7 @@ const { DOOR_US, onWalkway, walkwayStep } = await import('../src/game/transport/
 const { MetroRide } = await import('../src/game/transport/metro/MetroRide.ts');
 const { Passengers } = await import('../src/game/transport/metro/Passengers.ts');
 const { deckHalf, flightHazards, PIERS, SLIM, TOWER } = await import('../src/game/transport/metro/MetroLine.ts');
-const { frameAt } = await import('../src/game/transport/metro/MetroWay.ts');
+const { frameAt, MetroWay } = await import('../src/game/transport/metro/MetroWay.ts');
 const land = await import('../src/game/world/land.ts');
 const { DISTRICT_ROADS } = await import('../src/game/world/Districts.ts');
 const { FERRY_PATH } = await import('../src/game/transport/TransportManager.ts');
@@ -409,4 +409,20 @@ test('the view behind a player on the platform stays off the tracks', () => {
     assert.ok(back === 1.4 || Math.abs(v + Math.cos(yaw) * back) <= plan.PLATFORM.halfWidth + 0.11);
   }
   assert.equal(ride.boom({ x: 0, y: 0.16, z: 0 }, 1), null);
+});
+
+test('a viaduct laid piece by piece ends up the same as one laid at once', async () => {
+  const looks = new Proxy({}, { get: () => undefined });
+  const plans = { centre: plan.CENTRE, from: 0.5, to: plan.LINE_LENGTH - 0.5, half: deckHalf, tracks: [plan.TRACK_A, plan.TRACK_B], links: plan.CROSSOVERS, slim: SLIM };
+  const parts = (way) => way.group.children.map((m) => `${m.count ?? ''}:${m.geometry.attributes.position.count}:${m.geometry.attributes.position.array.slice(0, 3)}`).sort();
+  const whole = new MetroWay(looks, plans);
+  whole.layNear(0, 0, Infinity);
+  const pieces = new MetroWay(looks, plans);
+  const { x, z } = frameAt(plan.CENTRE, 100);
+  pieces.layNear(x, z, 150);
+  const first = pieces.group.children.length;
+  while (pieces.layNext(x, z, () => Promise.reject(new Error('no shader')))); // shown all the same
+  await new Promise((done) => setTimeout(done));
+  assert.ok(first > 0 && first < whole.group.children.length, 'only the near ones at once');
+  assert.deepEqual(parts(pieces), parts(whole));
 });
