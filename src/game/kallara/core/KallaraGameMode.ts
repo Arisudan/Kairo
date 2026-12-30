@@ -1,18 +1,22 @@
 import {
   AmbientLight,
   BoxGeometry,
+  CylinderGeometry,
   DirectionalLight,
+  DodecahedronGeometry,
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
   NeutralToneMapping,
   PCFSoftShadowMap,
   PerspectiveCamera,
+  PMREMGenerator,
   Scene,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KALLARA_CONFIG } from './config';
 import { KallaraSaveManager } from '../persistence/KallaraSaveSchema';
@@ -117,6 +121,10 @@ export class KallaraGameMode {
     this.renderer.shadowMap.type = PCFSoftShadowMap;
 
     this.scene = new Scene();
+    const pmrem = new PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.35;
+    pmrem.dispose();
     this.camera = new PerspectiveCamera(
       KALLARA_CONFIG.cameraFov,
       window.innerWidth / Math.max(1, window.innerHeight),
@@ -429,10 +437,20 @@ export class KallaraGameMode {
   spawnWorldPickup(itemId: string, x: number, z: number): void {
     if (!this.scene) return;
     const y = sampleIslandTerrain(x, z).height + 0.14;
-    const mesh = new Mesh(this.pickupGeo, this.pickupMat);
-    if (itemId === 'stick') mesh.scale.set(1.8, 0.3, 0.3);
-    else if (itemId === 'small_stone') mesh.scale.set(0.7, 0.6, 0.7);
-    else if (itemId === 'log') mesh.scale.set(2.4, 0.9, 0.9);
+    let mesh: Mesh;
+    if (itemId === 'stick') {
+      const g = new CylinderGeometry(0.03, 0.04, 0.75, 6);
+      g.rotateZ(Math.PI / 2);
+      mesh = new Mesh(g, new MeshStandardMaterial({ color: 0x4a3321, roughness: 0.92 }));
+    } else if (itemId === 'small_stone') {
+      mesh = new Mesh(new DodecahedronGeometry(0.14, 0), new MeshStandardMaterial({ color: 0x5c6062, roughness: 0.9 }));
+    } else if (itemId === 'clean_water') {
+      mesh = new Mesh(new CylinderGeometry(0.08, 0.08, 0.28, 10), new MeshStandardMaterial({ color: 0x2c6e8a, roughness: 0.3, metalness: 0.2 }));
+    } else if (itemId === 'bandage') {
+      mesh = new Mesh(new BoxGeometry(0.22, 0.08, 0.16), new MeshStandardMaterial({ color: 0xd8dad6, roughness: 0.85 }));
+    } else {
+      mesh = new Mesh(this.pickupGeo, this.pickupMat);
+    }
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
     this.scene.add(mesh);
