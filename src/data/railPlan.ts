@@ -48,11 +48,12 @@ export const fouls = (x: number, z: number, halfLength: number, id: string = 'ro
 
 /**
  * True when a vehicle standing as `now` would drive further into a lowered arm by moving to
- * `pose`. Only from outside: one caught between the arms can always drive out.
+ * `pose`. Only from outside: one caught between the arms can always drive out, and so can one
+ * already fouling the line, which the train is waiting for.
  */
 export const barrierStops = (pose: Footprint, now: Footprint, lowered: (id: string) => number) =>
   CROSSINGS.some(({ id, box }) => lowered(id) >= 0.5 && ([[box.minZ - BARRIER_OFFSET, -1], [box.maxZ + BARRIER_OFFSET, 1]] as const).some(([z, outside]) => {
-    if ((now.z - z) * outside <= 0) return false;
+    if ((now.z - z) * outside <= 0 || fouls(now.x, now.z, now.halfLength, id)) return false;
     const arms = { x: (box.minX + box.maxX) / 2, z, yaw: 0, halfWidth: (box.maxX - box.minX) / 2 + 0.85, halfLength: 0.08 };
     const depth = overlap(pose, arms);
     return depth > 0 && depth > overlap(now, arms) + 1e-6;
