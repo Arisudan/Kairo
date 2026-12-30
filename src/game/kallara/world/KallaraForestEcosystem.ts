@@ -259,12 +259,15 @@ export class KallaraForestEcosystem {
     if (this.fallenGeo) {
       const fallenCount = Math.round(5 * densityMult);
       const fallenMesh = new InstancedMesh(this.fallenGeo, this.trunkMat, fallenCount);
+      const rotZ = new Matrix4().makeRotationZ(Math.PI / 2);
+      const rotY = new Matrix4();
       for (let i = 0; i < fallenCount; i++) {
         const wx = ox + hash2D(cx * 41 + i, cz * 23) * CHUNK_SIZE;
         const wz = oz + hash2D(cx * 29, cz * 59 + i) * CHUNK_SIZE;
         const s = sampleIslandTerrain(wx, wz);
-        m.makeRotationY(hash2D(wx, wz) * Math.PI * 2);
-        m.setPosition(wx, s.height, wz);
+        rotY.makeRotationY(hash2D(wx, wz) * Math.PI * 2);
+        m.multiplyMatrices(rotY, rotZ);
+        m.setPosition(wx, s.height + 0.28, wz);
         fallenMesh.setMatrixAt(i, m);
       }
       fallenMesh.instanceMatrix.needsUpdate = true;
