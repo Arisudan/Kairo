@@ -7,11 +7,17 @@ export type TouchPrefs = {
   /** How far the view turns for a drag, as a factor of the default. */
   look: number;
   invertY: boolean;
+  /** How strongly the stick answers the thumb, as a factor: at 1.5, full speed takes two thirds of the travel. */
+  stick: number;
+  /** Pixels the controls are raised from the bottom edge. */
+  lift: number;
+  /** Run only while the sprint button is held, instead of switching it on and off. */
+  sprintHold: boolean;
 };
 
 export const TOUCH_PREFS_KEY = 'kairo_touch_v1';
-export const DEFAULT_TOUCH_PREFS: TouchPrefs = { size: 1, opacity: 1, look: 1, invertY: false };
-export const TOUCH_LIMITS = { size: [0.8, 1.3], opacity: [0.4, 1], look: [0.5, 2] } as const;
+export const DEFAULT_TOUCH_PREFS: TouchPrefs = { size: 1, opacity: 1, look: 1, invertY: false, stick: 1, lift: 0, sprintHold: false };
+export const TOUCH_LIMITS = { size: [0.8, 1.3], opacity: [0.4, 1], look: [0.5, 2], stick: [0.6, 1.5], lift: [0, 60] } as const;
 
 /** Stored preferences, with anything missing or out of range put right. */
 export function parseTouchPrefs(raw: string | null): TouchPrefs {
@@ -26,7 +32,7 @@ export function parseTouchPrefs(raw: string | null): TouchPrefs {
     const n = value[key];
     return typeof n === 'number' && Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : DEFAULT_TOUCH_PREFS[key];
   };
-  return { size: within('size'), opacity: within('opacity'), look: within('look'), invertY: value.invertY === true };
+  return { size: within('size'), opacity: within('opacity'), look: within('look'), invertY: value.invertY === true, stick: within('stick'), lift: within('lift'), sprintHold: value.sprintHold === true };
 }
 
 /** Share of the stick's travel that a resting thumb may wander without moving anyone. */
@@ -44,11 +50,11 @@ export type Stick = {
   sprint: boolean;
 };
 
-/** A thumb at (dx, dy) pixels from the middle of a stick that travels `reach` pixels. */
-export function stickVector(dx: number, dy: number, reach: number): Stick {
+/** A thumb at (dx, dy) pixels from the middle of a stick whose knob travels `reach` pixels. */
+export function stickVector(dx: number, dy: number, reach: number, sensitivity = 1): Stick {
   const distance = Math.hypot(dx, dy);
   if (!(distance > 0) || !(reach > 0)) return { x: 0, y: 0, knobX: 0, knobY: 0, sprint: false };
-  const push = Math.min(1, distance / reach);
+  const push = Math.min(1, (distance * sensitivity) / reach);
   const ux = dx / distance;
   const uy = dy / distance;
   // Past the deadzone the speed starts from nothing, so there is no jump.
