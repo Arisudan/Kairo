@@ -16,6 +16,8 @@ import { KallaraForestEcosystem } from '../world/KallaraForestEcosystem';
 import { KallaraChunkManager } from '../world/KallaraChunkManager';
 import { KALLARA_CAVE_ENTRANCES, sampleIslandTerrain } from '../world/KallaraIslandMap';
 import { KallaraSurvivalSystem } from '../survival/KallaraSurvivalSystem';
+import { KallaraInventorySystem } from '../inventory/KallaraInventorySystem';
+import { KALLARA_ITEM_REGISTRY } from '../inventory/KallaraItemRegistry';
 import { KallaraWeatherSystem } from '../environment/KallaraWeatherSystem';
 import { KallaraFirstPersonController } from '../player/KallaraFirstPersonController';
 import { TreeInteractionSystem } from '../survival/TreeInteractionSystem';
@@ -71,6 +73,7 @@ export class KallaraGameMode {
   private shelter: ShelterSystem | null = null;
   private enemy: HostileInhabitant | null = null;
   private survival = new KallaraSurvivalSystem();
+  readonly inventory = new KallaraInventorySystem();
   private perf = new PerformanceMonitor();
 
   private rafId: number | null = null;
@@ -140,6 +143,9 @@ export class KallaraGameMode {
     this.player.position.set(...save.player.position);
     [this.player.yaw, this.player.pitch] = save.player.rotation;
     this.survival = new KallaraSurvivalSystem(save.survival);
+    for (const [id, qty] of Object.entries(save.inventory.items)) {
+      this.inventory.addItem(id, qty);
+    }
     this.weather.timeOfDay = save.world.timeOfDay;
     this.weather.weather = save.world.weather;
 
@@ -235,7 +241,7 @@ export class KallaraGameMode {
     if (this.hudTimer >= 0.12 && this.renderer) {
       this.hudTimer = 0;
       const prompt = this.computePrompt();
-      const logs = this.saveManager.data.inventory.items.log ?? 0;
+      const logs = this.inventory.getCount('log');
       const warmth = Math.round(warmthBonus * 100);
       const s = this.survival.state;
       const warnings: string[] = [];
@@ -299,6 +305,7 @@ export class KallaraGameMode {
         ...this.survival.state,
         stamina: this.player.stamina,
       };
+      this.saveManager.data.inventory.items = this.inventory.toRecord();
       this.saveManager.data.world.timeOfDay = this.weather.timeOfDay;
       this.saveManager.data.world.weather = this.weather.weather;
     }
@@ -364,21 +371,29 @@ export class KallaraGameMode {
     this.keys.delete(e.code);
   };
 
+  consumeInventoryItem(id: string): boolean {
+    const def = KALLARA_ITEM_REGISTRY[id];
+    if (!def || !this.inventory.removeItem(id, 1)) return false;
+    if (def.foodKind) this.survival.consumeFood(def.foodKind);
+    else if (def.waterKind) this.survival.drinkWater(def.waterKind);
+    else if (def.medicineKind) this.survival.useMedicine(def.medicineKind);
+    return true;
+  }
+
   private handleInteract(): void {
     if (!this.player || !this.trees || !this.campfire || !this.shelter) return;
 
     const nearbyShelter = this.shelter.getNearbyIncompleteShelter(this.player.position);
     if (nearbyShelter) {
-      const logs = this.saveManager.data.inventory.items.log ?? 0;
-      if (logs > 0 && this.shelter.insertLog(nearbyShelter)) {
-        this.saveManager.data.inventory.items.log = logs - 1;
+      if (this.inventory.getCount('log') > 0 && this.shelter.insertLog(nearbyShelter)) {
+        this.inventory.removeItem('log', 1);
       }
       return;
     }
 
     const nearbyLog = this.trees.getNearbyLog(this.player.position);
     if (nearbyLog && this.trees.collectLog(nearbyLog)) {
-      this.saveManager.data.inventory.items.log = (this.saveManager.data.inventory.items.log ?? 0) + 1;
+      this.inventory.addItem('log', 1);
       return;
     }
 
