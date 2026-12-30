@@ -1,7 +1,9 @@
 import {
   type BufferGeometry,
+  DoubleSide,
   Group,
   InstancedMesh,
+  type Material,
   Matrix4,
   Mesh,
   Scene,
@@ -60,8 +62,10 @@ export class KallaraForestEcosystem {
   private floorGeo: BufferGeometry | null = null;
 
   readonly materials = new KallaraPBRMaterials();
-  private get trunkMat() { return this.materials.barkMat; }
-  private get crownMat() { return this.materials.foliageMat; }
+  private ezBarkMat: Material | null = null;
+  private ezLeafMat: Material | null = null;
+  private get trunkMat() { return this.ezBarkMat ?? this.materials.barkMat; }
+  private get crownMat() { return this.ezLeafMat ?? this.materials.foliageMat; }
   private get fernMat() { return this.materials.fernMat; }
   private get rockMat() { return this.materials.rockMat; }
 
@@ -70,12 +74,16 @@ export class KallaraForestEcosystem {
     private readonly physics: KallaraPhysics,
   ) {
     const ezTree = new Tree();
+    ezTree.loadPreset('Oak Medium');
     ezTree.options.seed = 12345;
-    ezTree.options.branch.length[0] = 12;
-    ezTree.options.branch.levels = 3;
     ezTree.generate();
     this.trunkGeo = ezTree.branchesMesh.geometry.clone();
     this.crownGeo = ezTree.leavesMesh.geometry.clone();
+    this.ezBarkMat = ezTree.branchesMesh.material as Material;
+    const lm = ezTree.leavesMesh.material as Material & { alphaTest?: number; side?: number };
+    lm.alphaTest = 0.42;
+    lm.side = DoubleSide;
+    this.ezLeafMat = lm;
     this.fernGeo = createFernClusterGeometry();
     this.rockGeo = createBoulderGeometry();
   }
