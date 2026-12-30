@@ -7,7 +7,7 @@ import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { inPath, overlap, reach, type Footprint } from './footprint';
 import { OBSTACLE_SPEED, SWEEP_SECONDS, YIELD_CLEAR, YIELD_GAP } from './speeds';
-import { planRightOfWay, TURN_RATE, type LaneSize, type Plan } from './rightOfWay';
+import { rightOfWay, TURN_RATE, type LaneSize, type Plan } from './rightOfWay';
 import { BRIDGE_ROUTE, CITY_RINGS, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
 import { JUNCTIONS } from '../traffic/junctions';
 import {
@@ -515,6 +515,11 @@ export class TrafficManager {
   }
 
   private planZones(): Plan {
+    return rightOfWay(this.laneSizes());
+  }
+
+  /** The largest vehicle on each lane. */
+  laneSizes(): Map<RoadLane, LaneSize> {
     const sizes = new Map<RoadLane, LaneSize>();
     for (const c of this.cars) {
       const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
@@ -524,7 +529,7 @@ export class TrafficManager {
         halfLength: Math.max(halfLength, size?.halfLength ?? 0),
       });
     }
-    return planRightOfWay(sizes);
+    return sizes;
   }
 
   /**
