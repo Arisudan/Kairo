@@ -133,3 +133,31 @@ test('the Island trains cross the cargo road only behind lowered barriers, and w
     for (const id of trains) assert.ok(!onIt(blocked, id), `${id} ran into the car`);
   });
 });
+
+test('a lowered barrier stops a car at either crossing from both sides, without holding the train', () => {
+  const half = 1.8;
+  for (const { id, box } of plan.CROSSINGS) {
+    for (const side of [1, -1]) {
+      const edge = side === 1 ? box.maxZ : box.minZ;
+      const car = { x: box.minX + 2.5, z: edge + side * 9, yaw: side === 1 ? Math.PI : 0, halfWidth: 0.9, halfLength: half };
+      let lowered = 1;
+      const drive = () => {
+        for (let i = 0; i < 200; i++) {
+          const pose = { ...car, z: car.z - side * 0.2 };
+          if (!plan.barrierStops(pose, car, () => lowered)) car.z = pose.z;
+        }
+      };
+      drive();
+      const nose = (car.z - edge) * side - half;
+      assert.ok(nose > plan.BARRIER_OFFSET - 0.01 && nose < plan.BARRIER_OFFSET + 0.3, `${id}: stops at the arm`);
+      assert.ok(!plan.fouls(car.x, car.z, half, id), `${id}: a waiting car does not hold the train`);
+      lowered = 0;
+      drive();
+      assert.ok((car.z - (side === 1 ? box.minZ : box.maxZ)) * side < -plan.BARRIER_OFFSET, `${id}: drives over once it lifts`);
+    }
+    const caught = { x: box.minX + 2.5, z: (box.minZ + box.maxZ) / 2, yaw: 0, halfWidth: 0.9, halfLength: half };
+    for (let z = caught.z; z < box.maxZ + 6; z += 0.2) {
+      assert.ok(!plan.barrierStops({ ...caught, z: z + 0.2 }, { ...caught, z }, () => 1), `${id}: a car between the arms can leave`);
+    }
+  }
+});

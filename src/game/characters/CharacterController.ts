@@ -82,6 +82,8 @@ export class CharacterController {
   private detours = 0;
   /** Where the vehicles stand right now; they are not part of the walking grid. */
   vehicleBoxes: () => AABB2D[] = () => [];
+  /** Stairs, escalators and platforms above the ground: takes a step on them, or null when not on one. */
+  walkway: ((at: Vector3, dx: number, dz: number, dt: number) => { x: number; y: number; z: number } | null) | null = null;
   /** True once a walk was given up for lack of progress, until the next walk or cancel. */
   pathBlocked = false;
 
@@ -331,13 +333,14 @@ export class CharacterController {
   }
 
   /** Carried by a vehicle: the avatar stays visible, seated or standing, with its capsule off. */
-  ride(dt: number, pos: { x: number; y: number; z: number }, yaw: number, seated = false) {
+  ride(dt: number, pos: { x: number; y: number; z: number }, yaw: number, seated = false, walking?: number) {
     this.undoProceduralOffsets();
     this.carried = true;
     this.charPhys?.setEnabled(false);
     this.clearPath();
     this.sitting = false;
-    const speed = Math.min(4, Math.hypot(pos.x - this.position.x, pos.z - this.position.z) / Math.max(dt, 1e-3));
+    // Someone walking about in a vehicle gives their own pace; the vehicle's is not theirs.
+    const speed = walking ?? Math.min(4, Math.hypot(pos.x - this.position.x, pos.z - this.position.z) / Math.max(dt, 1e-3));
     this.position.set(pos.x, pos.y, pos.z);
     this.yaw = yaw;
     this.speedNow = 0;
@@ -590,9 +593,11 @@ export class CharacterController {
       this.stopTimer = 0.28;
     }
 
+    // On stairs and platforms there is no jumping, and the physics has no part in the step.
+    const raisedTo = this.grounded ? this.walkway?.(this.position, moveX * groundSpeed * dt, moveZ * groundSpeed * dt, dt) ?? null : null;
     // Upstairs and on the escalators there is no jumping.
     const deck = onDecks(this.position);
-    if (input.jump && this.grounded && !deck) {
+    if (input.jump && this.grounded && !raisedTo && !deck) {
       this.sitting = false;
       this.vy = 5.4;
       this.grounded = false;
@@ -603,7 +608,11 @@ export class CharacterController {
     }
 
     // 3. Rapier capsule collision resolution (with fallback to NavigationManager)
-    if (deck) {
+    if (raisedTo) {
+      this.position.set(raisedTo.x, raisedTo.y, raisedTo.z);
+      this.vy = 0;
+      this.charPhys?.teleport(this.position);
+    } else if (deck) {
       const next = deckStep(this.position, moveX * groundSpeed * dt, moveZ * groundSpeed * dt, dt);
       if (next) this.position.set(next.x, next.y, next.z);
       else {

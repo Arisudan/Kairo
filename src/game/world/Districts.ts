@@ -23,6 +23,7 @@ import {
   shorePoint,
   type Land, ISLAND_PAD_LAND } from './land.ts';
 import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
+import { ISLAND_TERMINAL_LAND, METRO_SOLIDS } from '../../data/metroPlan.ts';
 import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
 import { chunkKey, type Chunk } from './WorldStreamer.ts';
 import { AIR_WING, bayFittings, HANGAR, hangarFittings, HELIPORT } from '../../data/airportFleet.ts';
@@ -279,6 +280,14 @@ function railway(kit: Kit) {
   kit.building('BLD_StationClock', 0xc98d54, 0x8a3b2a, 32, 37, -92, -87, 4);
   kit.add(0xf5f1e6, new CylinderGeometry(1.4, 1.4, 0.15, 20).rotateX(Math.PI / 2).translate(34.5, 11.6, -87));
   // The tracks, trains, barriers and other platforms are built by `transport/Railway.ts`.
+}
+
+/** The ground of the metro's island terminal, and what stands on the ground in both stations. */
+function metro(kit: Kit) {
+  ground(kit, ISLAND_TERMINAL_LAND, 0xbfb8a8);
+  for (const { name, minX, maxX, minZ, maxZ, height } of METRO_SOLIDS) kit.solid(name, minX, maxX, minZ, maxZ, height);
+  const { minX, maxX, maxZ } = ISLAND_TERMINAL_LAND;
+  for (let x = minX + 6; x < maxX; x += 11) kit.palm(x, maxZ - 2.5);
 }
 
 /** Plain paving, seen until `airport/airfieldGround.ts` lays the detailed surface over it. */
@@ -706,6 +715,7 @@ const DISTRICTS: District[] = [
   { name: 'RailwayDistrict', build: railway },
   { name: 'AirportDistrict', build: airport },
   { name: 'IslandAirstrip', build: airstrip },
+  { name: 'Metro', build: metro },
   { name: 'Bridge', build: bridge },
   { name: 'Scenery', build: scenery },
   { name: 'BeachDistrict', build: beach },

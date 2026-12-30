@@ -76,6 +76,9 @@ import { contextAction } from './contextAction';
 import { RideManager } from '../transport/RideManager';
 import { Airfield, airSpotAt } from '../transport/Airfield';
 import { Railway } from '../transport/Railway';
+import { flightHazards } from '../transport/metro/MetroLine';
+import { MetroSound } from '../transport/metro/MetroSound';
+import { MetroHUD } from '../ui/MetroHUD';
 import { Crowd } from '../crowd/Crowd';
 import { addWaves, meadow, skyDome } from '../world/Nature';
 import { CabHUD } from '../ui/CabHUD';
@@ -121,6 +124,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 /** The keys that work a train's controls. */
 const DESK_KEYS = new Set(['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'Space', 'KeyT', 'KeyQ', 'KeyC', 'KeyG']);
+/** And those that work only a metro train's. */
+const METRO_KEYS = new Set(['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight', 'KeyE', 'KeyF', 'KeyR', 'KeyH', 'KeyN']);
 
 function createWaterTexture(): CanvasTexture {
   const c = document.createElement('canvas');
@@ -235,10 +240,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const ramp = new RampDuty(save, bus);
   const transport = new TransportManager();
   const rides = new RideManager();
-  const railway = new Railway();
+  const railway = new Railway(matchMedia('(pointer: coarse)').matches);
+  const metro = railway.metro;
+  metro.sound = new MetroSound(audio);
+  const metroHud = new MetroHUD();
   const freight = new FreightDuty(save, bus, railway.sim);
   const portDressing = new PortDressing();
-  const cabHud = new CabHUD();
+  const cabHud = new CabHUD(matchMedia('(pointer: coarse)').matches);
   const crowd = new Crowd();
   const airside = new AirsideWatch();
   let wasInHall = false;
@@ -433,6 +441,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     airspace.add(blocks);
   }
   rebuildCollision();
+  airspace.add(flightHazards());
   const streamer = new WorldStreamer(districtsBuilt.chunks, {
     load: (chunk) => physWorld.addChunk(chunk.key, chunk.solids),
     unload: (chunk) => physWorld.removeChunk(chunk.key),
@@ -480,6 +489,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const dressing = new ImportedDressing();
   scene.add(dressing.group);
   charCtrl.vehicleBoxes = () => [...(trafficPaused ? [] : trafficMgr.boxes()), ...railway.boxes()];
+  charCtrl.walkway = (at, dx, dz, dt) => metro.ride.step(at, dx, dz, dt);
   scene.add(charCtrl.group);
   scene.add(npcMgr.group);
 
@@ -561,22 +571,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let touchGas = false;
   let touchBack = false;
 
-  /** What a key at the driving desk does. */
-  function deskKey(code: string) {
-    const cab = railway.cab;
-    if (!cab) return;
-    if (code === 'KeyW' || code === 'ArrowUp') cab.power(1);
-    else if (code === 'KeyS' || code === 'ArrowDown') cab.power(-1);
-    else if (code === 'Space') cab.brakeHard();
-    else if (code === 'KeyT') cab.doors();
-    else if (code === 'KeyQ') cab.acknowledge();
-    else if (code === 'KeyC') camMgr.cabOutside = !camMgr.cabOutside;
-    else if (code === 'KeyG') {
-      const spot = railway.leaveControls();
-      if (spot) charCtrl.alight(new Vector3(spot.x, 0.16, spot.z));
-      else bus.emit('toast', { message: 'Stop at a station and open the doors first.' });
-    }
-  }
   /** Takes over the train standing at this platform. False when there is none to take. */
   function takeTrain(): boolean {
     if (vehicleCtrl.isDriving || aboard() || !railway.takeControls(railway.stationAt(charCtrl.position))) return false;
@@ -599,9 +593,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (touchHud?.blocked) return; // the phone is upright
     // In a train's cab the keys work the desk.
     // Only the desk's own keys are taken: Tab, Enter, Esc and the browser's keys carry on as usual.
-    if (railway.cab && DESK_KEYS.has(e.code)) {
+    if (railway.cab && (DESK_KEYS.has(e.code) || (metro.ride.driving && METRO_KEYS.has(e.code)))) {
       e.preventDefault();
-      if (!e.repeat) deskKey(e.code);
+      if (!e.repeat) workDesk(e.code);
       return;
     }
     // Nothing else is done from the desk but closing what is open.
@@ -643,6 +637,31 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       });
     }
   });
+  /** What each key of a train's desk does; the buttons of a touch screen send the same. */
+  function workDesk(code: string) {
+    const { cab } = railway;
+    if (!cab) return;
+    if (code === 'KeyW' || code === 'ArrowUp') cab.power(1);
+    else if (code === 'KeyS' || code === 'ArrowDown') cab.power(-1);
+    else if (code === 'Space') cab.brakeHard();
+    else if (code === 'KeyT' || code === 'KeyF') cab.doors();
+    else if (code === 'KeyR') cab.graph();
+    else if (code === 'KeyH') cab.lights = !cab.lights;
+    else if (code === 'KeyN') metro.sound?.horn();
+    else if (code === 'KeyA' || code === 'KeyD' || code === 'ArrowLeft' || code === 'ArrowRight') {
+      bus.emit('toast', { message: 'The signals set the route: this train runs on to the next station.' });
+    } else if (code === 'KeyQ') cab.acknowledge();
+    else if (code === 'KeyC') camMgr.cabOutside = !camMgr.cabOutside;
+    else if (code === 'KeyG' || code === 'KeyE') leaveCab();
+  }
+  /** Out of the driver's seat of a train, where it may be left. */
+  function leaveCab() {
+    const spot = railway.leaveControls();
+    if (spot === 'aboard') bus.emit('toast', { message: 'You are back in the passenger car. The timetable has the train.' });
+    else if (spot) charCtrl.alight(new Vector3(spot.x, 0.16, spot.z));
+    else bus.emit('toast', { message: 'Stop at a station and open the doors first.' });
+  }
+
   /** What is at hand to board: a craft, or one of the airport's own vehicles. */
   type AtHand = { craft: (typeof fleet.crafts)[number]; inside: boolean } | { car: (typeof trafficMgr.cars)[number] };
   function vehicleAtHand(): AtHand | null {
@@ -799,8 +818,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       } else if (act === 'brake') {
         touchBack = true;
       } else if (act === 'interact') {
-        // Touch has no F key, so a car at hand comes first.
-        if (vehicleAtHand() || fleet.inspecting || !toggleVehicle()) handleContextualInteract();
+        // Touch has no F key, so a car at hand comes first, unless it is on the ground below.
+        if (vehicleAtHand() || fleet.inspecting || isAboveGround(charCtrl.position) || !toggleVehicle()) handleContextualInteract();
       } else if (act === 'cam' && fleet.seated) {
         camMgr.craft.cycle();
       } else if (act === 'cam') {
@@ -830,7 +849,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const touchHud = worldEl ? new TouchHUD(
     worldEl,
     () => releaseInput(),
-    (key) => (railway.cab ? deskKey(key) : key === 'KeyG' && takeTrain()),
+    (key) => (railway.cab ? workDesk(key) : key === 'KeyG' && takeTrain()),
     minimap,
   ) : null;
 
@@ -1416,6 +1435,28 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     police.steer(car?.kind === 'police' ? { x: car.position.x, z: car.position.z, yaw: car.yaw } : null);
   }
 
+  let wasOnMetro = false;
+  /** Set only by the browser checks. */
+  let metroPush: { u: number; v: number } | null = null;
+  let heldView: { from: [number, number, number]; to: [number, number, number]; fov: number } | null = null;
+  let eyesBefore = false;
+  /** In a train the view is through the explorer's eyes; V steps back to look over their shoulder. */
+  function enterMetro() {
+    wasOnMetro = true;
+    eyesBefore = camMgr.firstPerson;
+    if (!eyesBefore) camMgr.toggleFirstPerson();
+    camMgr.faceHeading(metro.ride.yaw);
+  }
+  function leaveMetro() {
+    wasOnMetro = false;
+    if (camMgr.firstPerson !== eyesBefore) camMgr.toggleFirstPerson();
+    const here = islandAt(charCtrl.position.x, charCtrl.position.z);
+    if (here !== save.data.islandId) bus.emit('toast', { message: `Welcome to ${getIslandConfig(here).name}` });
+  }
+
+  /** What E does in the metro, for someone on foot there or in one of its trains; not from a car or an aircraft. */
+  const metroHere = () => (vehicleCtrl.isDriving || (aboard() && !metro.aboard) ? null : metro.action(charCtrl.position));
+
   // The terminal's lift, the people mover, the cab rank, the shuttle and the shops.
   const quickRide = new QuickRide(fade);
   const liftDoors = [{ x: (LIFT.minX + LIFT.maxX) / 2, y: 0.16, z: LIFT.minZ - 1.6 }, { x: (LIFT.minX + LIFT.maxX) / 2, y: 5.4, z: LIFT.maxZ + 2 }] as const;
@@ -1526,6 +1567,19 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (fleet.seated || vehicleCtrl.activeCar?.airside) {
       if (vehiclePanel.open) vehiclePanel.close();
       else showVehicle();
+      return;
+    }
+    const onMetro = metroHere();
+    if (onMetro) {
+      if (onMetro.run) {
+        if (!metro.aboard) charCtrl.triggerInteract();
+        onMetro.run();
+        if (railway.cab) {
+          if (camMgr.currentMode !== 'adventure') setMode('adventure');
+          camMgr.cabOutside = false;
+          keys.clear();
+        }
+      }
       return;
     }
     const facility = facilityAction();
@@ -1836,7 +1890,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     npcMgr.holds = (from, to) => waitsAtKerb(CROSSINGS, signals.state, from, to);
     steerSignals();
     // The player on the line, on foot or at the wheel, stops the train.
-    const arrived = railway.update(dt, airfield.flying || rides.active || fleet.aboard ? null : charCtrl.position, trafficPaused ? [] : trafficMgr.cars);
+    const hour = clock.timeOfDay;
+    const arrived = railway.update(dt, airfield.flying || rides.active || fleet.aboard ? null : charCtrl.position, trafficPaused ? [] : trafficMgr.cars, {
+      dark: hour < 5 || hour >= 19 ? 1 : hour < 7 ? (7 - hour) / 2 : hour >= 17 ? (hour - 17) / 2 : 0,
+      wet: envMgr.weather === 'rain' ? 1 : 0,
+    });
+    const dusk = hour < 5 || hour >= 20 ? 1 : hour < 7 ? (7 - hour) / 2 : hour >= 17 ? (hour - 17) / 3 : 0;
+    const inLift = metro.ride.updateLifts(dt);
     if (arrived) {
       charCtrl.alight(new Vector3(arrived.spot.x, 0.16, arrived.spot.z));
       bus.emit('toast', { message: `${arrived.name}. Mind the gap.` });
@@ -1913,6 +1973,28 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         charCtrl.ride(dt, ride.player, ride.player.yaw, ride.seated);
       }
       charCtrl.updateInactivePartner(dt, nav);
+    } else if (inLift) {
+      if (inLift.done) charCtrl.alight(new Vector3(inLift.spot.x, inLift.spot.y, inLift.spot.z));
+      else charCtrl.ride(dt, inLift.spot, charCtrl.yaw, false, 0);
+      charCtrl.updateInactivePartner(dt, nav);
+    } else if (metro.ride.train) {
+      // Aboard the metro: walking about in the car, or in one of its seats.
+      if (!wasOnMetro) enterMetro();
+      const pace = input.run ? 3.4 : 1.9;
+      const [sin, cos] = [Math.sin(camMgr.adventureYaw), Math.cos(camMgr.adventureYaw)];
+      const [ahead, across] = [input.forward, input.right];
+      const size = Math.max(1, Math.hypot(ahead, across));
+      let [wx, wz] = [((-sin * ahead + cos * across) / size) * pace, ((-cos * ahead - sin * across) / size) * pace];
+      if (metroPush) {
+        const { yaw } = metro.seatOf(metro.ride.train);
+        [wx, wz] = [(Math.sin(yaw) * metroPush.u - Math.cos(yaw) * metroPush.v) * pace, (Math.cos(yaw) * metroPush.u + Math.sin(yaw) * metroPush.v) * pace];
+      }
+      const moved = metro.ride.carry(dt, wx, wz);
+      camMgr.turn(metro.ride.turned);
+      if ('off' in moved) charCtrl.alight(new Vector3(moved.off.x, moved.off.y, moved.off.z));
+      else if (metro.ride.driving) charCtrl.ride(dt, metro.seatOf(metro.ride.train), moved.on.yaw, true);
+      else charCtrl.ride(dt, moved.on, moved.on.yaw, moved.on.seated, moved.on.speed);
+      charCtrl.updateInactivePartner(dt, nav);
     } else if (fleet.aboard) {
       const seat = fleet.seat!;
       charCtrl.ride(dt, seat.place, seat.yaw, !seat.standing);
@@ -1927,7 +2009,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         { throttle: input.forward, steer: input.right, brake: input.jump },
         nav,
         physWorld,
-        { collides: (car, pose) => trafficMgr.collides(car, pose) || fleet.hitsCar(pose, footprintOf(car)) },
+        { collides: (car, pose) => trafficMgr.collides(car, pose) || fleet.hitsCar(pose, footprintOf(car)) || railway.stops(pose, footprintOf(car)) },
       );
       if (carPos) {
         charCtrl.position.copy(carPos);
@@ -1945,6 +2027,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     } else {
       charCtrl.update(dt, nav, input, camMgr.adventureYaw, nearestNpc?.position ?? null);
     }
+    if (wasOnMetro && !metro.ride.train) leaveMetro();
+    railway.show(dt, charCtrl.position);
+    metroHud.update(aboard() && !metro.aboard ? null : railway.cab ? null : metro.status(charCtrl.position, 'passenger'));
     // A car that was called travels empty.
     for (const carriage of [airfield.life.lift, airfield.life.mover]) if (!carriage.riding) carriage.update(dt);
     listen(dt);
@@ -2004,7 +2089,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       role: subject === fleet.inspecting ? 'inspect' : fleet.role === 'pilot' || !subject.spec.passenger ? 'pilot' : 'seat',
       ground: (x, z) => groundAt(x, z).y,
     });
-    camMgr.setRide(inAir ?? (railway.riding ? { ...railway.seat, reach: 1.4 } : ride && !ride.finished ? ride.vehicle : null));
+    camMgr.indoors = metro.ride.boom(charCtrl.position, camMgr.adventureYaw);
+    camMgr.seated = metro.ride.seat !== null;
+    camMgr.setRide(inAir ?? (metro.aboard ? (metro.ride.driving ? { ...railway.seat, reach: 1.6 } : null) : railway.riding ? { ...railway.seat, reach: 1.4 } : ride && !ride.finished ? ride.vehicle : null));
     const needsThirdPerson = vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive';
     camMgr.drivingSpeed = vehicleCtrl.isDriving ? vehicleCtrl.forwardSpeed : 0;
     camMgr.lookBehind = keys.has('KeyB');
@@ -2019,6 +2106,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (inHall && !wasInHall && camMgr.currentMode === 'adventure') camMgr.level();
     wasInHall = inHall;
     const lookPt = camMgr.update(dt, charCtrl.position, cameraColliders, needsThirdPerson);
+    if (heldView) {
+      camMgr.hold(heldView.from, heldView.to, heldView.fov);
+      lookPt.set(...heldView.from);
+    }
     streamWorld();
     if (airfield.paint && !fleetDressed) {
       fleetDressed = true;
@@ -2037,7 +2128,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       keys: heli ? 'W S forward, back · A D turn · ↑ ↓ up, down · ← → sideways'
         : flown.airborne ? 'W S power · A D bank · ↑ ↓ climb, dive · ← → rudder · Space air brake' : 'W power · S slow, then push back · A D steer · Space brake · ↑ lift off',
     } : null);
-    charCtrl.setBodyHidden(airfield.flying || railway.riding || driverView.active || (fleet.seated && (camMgr.craft.inside || fleet.craft!.spec.category === 'commercial')) || camMgr.isAtEyes(needsThirdPerson));
+    charCtrl.setBodyHidden(airfield.flying || (railway.riding && !metro.aboard) || metro.ride.driving || driverView.active || (fleet.seated && (camMgr.craft.inside || fleet.craft!.spec.category === 'commercial')) || camMgr.isAtEyes(needsThirdPerson));
     envMgr.eyeHeight = camMgr.craft.active ? camMgr.activeCamera.position.y : 0;
     envMgr.update(dt, t, clock, lookPt);
     // The dome goes with the eye; from above, in Town View, there is no sky to see.
@@ -2045,7 +2136,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     sky.position.copy(charCtrl.position);
     sky.material.uniforms.uSky.value.copy(scene.background as Color);
     sky.material.uniforms.uCover.value = envMgr.weather === 'sunny' ? 0.45 : envMgr.weather === 'cloudy' ? 0.68 : 0.8;
-    sky.material.uniforms.uLight.value = clock.isNight ? 0.1 : 1;
+    sky.material.uniforms.uLight.value = (0.1 + 0.9 * (1 - dusk)) * (envMgr.weather === 'rain' ? 0.45 : 1);
     if (!reduce) sky.material.uniforms.uTime.value = seaTime.value = t;
     sun.target.position.copy(lookPt);
     sun.position.copy(lookPt).add(new Vector3(36, 52, 28));
@@ -2075,6 +2166,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const mission = missions.getActiveMission();
     touchHud?.update({
       cab: Boolean(railway.cab),
+      electric: Boolean(railway.cab?.train.plan.electric),
       trainHere: camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving && !aboard()
         && Boolean(railway.drivable(railway.stationAt(charCtrl.position))),
       mapped: camMgr.currentMode === 'adventure' && !railway.riding,
@@ -2129,10 +2221,15 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const nearCar = camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving
         ? trafficMgr.getNearestAvailable(charCtrl.position, 4.5)
         : null;
+      const onMetro = metroHere();
       const atHand = vehicleAtHand();
       const facility = facilityAction();
       if (shopPanel.open && !shopAt(charCtrl.position)) shopPanel.close();
-      if (airfield.life.lift.riding || airfield.life.mover.riding) {
+      if (onMetro) {
+        const show = Boolean(onMetro.label) && !railway.cab && !card?.classList.contains('on');
+        promptEl.textContent = show ? `${coarse ? 'Interact' : 'Press E'} — ${onMetro.label}` : '';
+        promptEl.classList.toggle('on', show);
+      } else if (airfield.life.lift.riding || airfield.life.mover.riding) {
         promptEl.classList.remove('on');
       } else if (facility || (isAboveGround(charCtrl.position) && !aboard())) {
         promptEl.textContent = facility ? `${coarse ? 'Interact' : 'Press E'} — ${facility.label}` : '';
@@ -2284,6 +2381,24 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get crews() { return { emergency: airfield.dispatch.emergency, ...structuredClone(airfield.dispatch.poses) }; },
         get signals() { return JUNCTIONS.map((j, i) => ({ id: j.id, state: [...signals.state.subarray(i * 4, i * 4 + 4)] })); },
         get cab() { const c = railway.cab; return c && { speed: c.train.speed, notch: c.notch, distance: c.distance, doors: c.train.doors, limit: c.limit }; },
+        get metro() {
+          const { ride } = metro;
+          return {
+            aboard: ride.aboard, driving: ride.driving, seat: ride.seat, at: ride.at, lifts: ride.lifts, live: railway.sim.live,
+            trains: metro.trains.map((t) => ({ id: t.plan.id, s: t.s, speed: t.speed, phase: t.phase, stop: t.plan.stops[t.stop]!.id, doors: t.doors, pantograph: t.pantograph })),
+            people: metro.passengers.people.map((p) => ({ phase: p.phase, station: p.station, place: metro.passengers.place(p) })),
+          };
+        },
+        /** For checks: walks along (`u`) and across (`v`) the metro train the player is in. */
+        metroWalk: (u: number, v: number) => { metroPush = u || v ? { u, v } : null; },
+        /** For checks: holds the camera at a place, looking at another; no arguments lets it go. */
+        lookFrom: (from?: [number, number, number], to?: [number, number, number], fov = 55) => { heldView = from && to ? { from, to, fov } : null; },
+        /** For checks: a place on a metro platform, or any height. */
+        teleportTo: (x: number, y: number, z: number) => charCtrl.teleport(new Vector3(x, y, z)),
+        /** For checks: stands one of the cars at a place. */
+        standCar: (x: number, z: number) => { trafficMgr.cars[0]!.position.set(x, trafficMgr.cars[0]!.position.y, z); },
+        setClock: (hour: number) => { clock.timeOfDay = hour; },
+        setWeather: (kind: 'sunny' | 'cloudy' | 'rain' | 'fog') => envMgr.setWeather(kind),
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, cargoBarrier: railway.sim.crossings.get('cargo')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },
         get crowd() { return { count: crowd.count, rigged: crowd.rigged }; },
         get passengerFlight() { return airfield.ride && { ...airfield.ride }; },
@@ -2328,6 +2443,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get simDtMs() { return Number((frame.dt * 1000).toFixed(1)); },
         get frameMs() { return Number((frame.dt * 1000).toFixed(1)); },
         get npcUpdateMs() { return frame.npcUpdateMs; },
+        /** Pictures drawn so far: none are while the menu or the plain page hides the world. */
+        get framesDrawn() { return renderer.info.render.frame; },
         get drawCalls() { return renderer.info.render.calls; },
         get triangles() { return renderer.info.render.triangles; },
         get geometries() { return renderer.info.memory.geometries; },
@@ -2492,7 +2609,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       // A game saved mid-crossing resumes at the pier it left from.
       // A game saved in the air resumes where the flight was boarded.
       const boarded = airfield.destination === 'contributor_island' ? GATE : ISLAND_BOARD;
-      const at = airfield.flying ? { x: boarded.x, y: 0.16, z: boarded.z } : fleet.safeSpot ?? carriageDoor() ?? rides.departure ?? (railway.safeSpot ? { x: railway.safeSpot.x, y: 0.16, z: railway.safeSpot.z } : charCtrl.position);
+      const at = airfield.flying ? { x: boarded.x, y: 0.16, z: boarded.z } : fleet.safeSpot ?? carriageDoor() ?? rides.departure ?? (railway.safeSpot ? { x: railway.safeSpot.x, y: railway.safeSpot.y ?? 0.16, z: railway.safeSpot.z } : charCtrl.position);
       save.update({
         position: [
           Number(at.x.toFixed(2)),
@@ -2569,6 +2686,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
     for (const { el, anchor } of markerEls) {
       const p = projectToScreen(anchor.position);
+      if (metro.ride.aboard) p.visible = false; // pins would show through the carriage
       el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
       el.style.opacity = p.visible ? '1' : '0';
       el.style.pointerEvents = p.visible ? 'auto' : 'none';
@@ -2587,7 +2705,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (touchHud?.blocked && firstRenderSent) return;
     const dt = Math.min(0.08, rawDtMs / 1000);
     const t = now / 1000;
-    stepFrame(dt, t, rawDtMs);
+    // Behind the menu or the plain page nothing is seen, and pictures drawn there only pile up in the
+    // graphics process: coming back then froze for as long as it took to work through them.
+    const hidden = firstRenderSent && !document.documentElement.classList.contains('world-on');
+    stepFrame(dt, t, rawDtMs, hidden);
   };
   rafId = requestAnimationFrame(loop);
 

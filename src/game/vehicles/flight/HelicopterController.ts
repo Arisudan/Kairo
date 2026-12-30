@@ -126,15 +126,20 @@ export class HelicopterController implements CraftController {
     p.z += this.vz * dt;
     if (world.hits(p) && !world.hits(before)) {
       const hard = !this.onGround && Math.hypot(this.vx, this.vy, this.vz) > 7;
+      const y = p.y;
       Object.assign(p, before);
       if (hard) {
         heard.push('accident');
         return;
       }
       if (this.speed > 0.5) heard.push('bumped');
-      this.vx *= -0.2;
-      this.vz *= -0.2;
-      this.vy = Math.min(0, this.vy);
+      // In the air it drifts clear: left touching, it could neither climb nor lean away again.
+      const off = this.onGround || this.speed < 0.01 ? 0.2 : Math.max(0.2, 1.2 / this.speed);
+      this.vx *= -off;
+      this.vz *= -off;
+      // Alongside, only the way sideways is barred, not the way up or down.
+      if (!this.onGround && !world.hits({ ...before, y })) p.y = y;
+      else this.vy = Math.min(0, this.vy);
       this.towing = 0;
     }
     const under = world.ground(p.x, p.z);

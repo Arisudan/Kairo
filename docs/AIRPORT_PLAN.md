@@ -6,7 +6,7 @@ The airport stands on its own ground north of the city, a causeway road away fro
 ## Built
 1. Three flights sharing one field under first-come ground control; timetable board. A flight that has landed
    waits at the far edge of the runway, short of the middle link, while the player is in the link or coming
-   past, and backs out if they meet inside. None lands, enters the runway or starts its take-off run while the
+   past, or a player's aircraft is landing behind it, and backs out if they meet inside. None lands, enters the runway or starts its take-off run while the
    player is on the runway. Island flights land from the east and leave to the east.
 2. Passengers on the apron, weather delays, ramp duty job, freight, crews and security.
 3. The rest of the owner's specification, as far as the table at the end says.
