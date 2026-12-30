@@ -18,6 +18,10 @@ npm run dev
 ```
 Open http://127.0.0.1:4321/Kairo/ in your browser.
 
+### Known local quirks
+- The first load after adding a new import can return one Vite `504 (Outdated Optimize Dep)` under `npm run dev`; reload the page.
+- A high GPU texture count with many characters is mostly Three.js skeleton bone textures (one per `SkinnedMesh`), not duplicated images.
+
 ## Before starting
 1. Read [CONTRIBUTOR_IP_POLICY_DRAFT.md](CONTRIBUTOR_IP_POLICY_DRAFT.md).
 2. Check [issues](https://github.com/Arisudan/Kairo/issues) and [pull requests](https://github.com/Arisudan/Kairo/pulls).

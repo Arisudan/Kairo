@@ -32,3 +32,28 @@ jobs:
           path: evidence/smoke/
           if-no-files-found: warn
           retention-days: 7
+
+  # Walks the player into every wall and column at the airport, and along what must stay open.
+  airport-walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Walk the airport
+        run: |
+          npx astro preview --host 127.0.0.1 --port 4321 &
+          curl --silent --show-error --fail --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:4321/Kairo/
+          # Two halves side by side; either one failing fails the job.
+          node scripts/qa_airport_walk.mjs http://127.0.0.1:4321/Kairo/ 1/2 & first=$!
+          node scripts/qa_airport_walk.mjs http://127.0.0.1:4321/Kairo/ 2/2 & second=$!
+          failed=0
+          wait $first || failed=1
+          wait $second || failed=1
+          exit $failed

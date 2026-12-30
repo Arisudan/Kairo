@@ -81,12 +81,13 @@ test('drivers stop on red, carry on over the line, and clear a yellow they canno
 });
 
 test('each lane is given a stop line at every junction it drives into', () => {
-  for (const lane of [TOWN_ROUTE, BRIDGE_ROUTE]) {
+  // The bridge traffic turns back before the terminal, so only the bus meets the crossing there.
+  for (const [lane, met] of [[TOWN_ROUTE, [0, 1, 2, 3]], [BRIDGE_ROUTE, [0, 1, 2]]]) {
     const links = linkLane(lane.waypoints, JUNCTIONS);
     const total = laneLengths(lane.waypoints).at(-1);
     assert.ok(links.length >= 6, `${lane.id}: ${links.length}`);
     assert.ok(links.every((l) => l.stopAt >= 0 && l.stopAt < total));
-    assert.deepEqual([...new Set(links.map((l) => l.junction))].sort(), [0, 1, 2, 3], lane.id);
+    assert.deepEqual([...new Set(links.map((l) => l.junction))].sort(), met, lane.id);
   }
 });
 

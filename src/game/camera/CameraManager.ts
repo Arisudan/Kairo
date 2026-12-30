@@ -7,6 +7,7 @@ import {
   type Object3D,
 } from 'three';
 import type { GameMode } from '../core/types';
+import { CraftCamera } from './CraftCamera.ts';
 import { WORLD_BOUNDS } from '../world/land.ts';
 import { terrainHeight } from '../world/terrain.ts';
 import { onVehicle } from '../transport/RideManager.ts';
@@ -23,6 +24,8 @@ const CABIN_VIEW = { x: -1.9, y: 3.0, z: -4.4 };
 /** How far the view tips: looking up from the ground, and down from above. */
 export const PITCH_MIN = (-75 * Math.PI) / 180;
 export const PITCH_MAX = (80 * Math.PI) / 180;
+/** Nearly level, so that a great hall is seen rather than its floor. */
+const HALL_PITCH = 0.06;
 /** How quickly the view takes up where the mouse has put it. */
 const TURN_RATE = 30;
 /** The boom shortens at once for a wall, and lengthens gently once it has passed. */
@@ -90,6 +93,8 @@ export class CameraManager {
   // Adventure Mode (Third-Person Perspective) state
   private tpYaw = Math.PI * 0.25;
   private tpPitch = 0.42;
+  /** Seconds left of levelling the view, on coming in under a high roof. */
+  private levelling = 0;
   private tpPresets = [5.5, 8.0, 12.0];
   private tpPresetIdx = 1;
   private fp = false;
@@ -113,9 +118,15 @@ export class CameraManager {
   drivingSpeed = 0;
   /** The driver's eye in a train's cab, or null. */
   cab: { x: number; y: number; z: number; yaw: number } | null = null;
+  /** The views from and round an aircraft, while there is one to look at. */
+  readonly craft = new CraftCamera();
   /** Watching the train from outside instead. */
   cabOutside = false;
   private cabLook = { yaw: 0, pitch: 0.05 };
+  /** Walking about in a train: the longest the boom behind the explorer may be, or null outdoors. */
+  indoors: number | null = null;
+  /** Seated, so the eyes are lower. */
+  seated = false;
   /** Vehicles near the player, which block the view as walls do. */
   vehicles: Box[] = [];
 
@@ -150,6 +161,20 @@ export class CameraManager {
   /** Turns the follow camera so that it looks along a heading (0 is +z). */
   faceHeading(heading: number) {
     this.tpYaw = this.yawNow = heading + Math.PI;
+  }
+
+  /** Puts the eye at one place looking at another, for this frame. */
+  hold(from: [number, number, number], to: [number, number, number], fov: number) {
+    this.persp.position.set(...from);
+    this.persp.lookAt(...to);
+    this.persp.fov = fov;
+    this.persp.updateProjectionMatrix();
+  }
+
+  /** Turns the view with a carriage going round a curve. */
+  turn(by: number) {
+    this.tpYaw += by;
+    this.yawNow += by;
   }
 
   /** The heading the camera looks along. */
@@ -260,8 +285,23 @@ export class CameraManager {
     this.isoGoalTarget.z = clamp(this.isoGoalTarget.z + panZ, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ);
   }
 
+  /** Where the rider of a cab or a driver's seat is looking. */
+  get seatLook() {
+    return { ...this.cabLook, outside: this.cabOutside };
+  }
+
+  /** Looking straight ahead again, on taking a new seat or leaving one. */
+  resetCabLook(pitch = 0.05) {
+    this.cabLook.yaw = 0;
+    this.cabLook.pitch = pitch;
+  }
+
   orbitThirdPerson(dx: number, dy: number) {
     this.idle = 0;
+    if (this.craft.active) {
+      this.craft.orbit(dx, dy);
+      return;
+    }
     if (this.cab && !this.cabOutside) {
       this.cabLook.yaw = clamp(this.cabLook.yaw - dx * 0.004, -2, 2);
       this.cabLook.pitch = clamp(this.cabLook.pitch + dy * 0.003, -0.5, 0.7);
@@ -277,11 +317,19 @@ export class CameraManager {
       return;
     }
     this.tpPitch = clamp(this.tpPitch + dy * 0.005, PITCH_MIN, PITCH_MAX);
+    this.levelling = 0;
+  }
+
+  /** Raises the view to level over a second or two, unless the mouse is moved. */
+  level() {
+    if (this.tpPitch > HALL_PITCH) this.levelling = 2;
   }
 
   zoomBy(factor: number) {
     if (this.mode === 'town') {
       this.isoGoalZoom = clamp(this.isoGoalZoom * factor, 0.12, 2.6);
+    } else if (this.craft.active) {
+      this.craft.zoom(factor);
     } else if (this.vehicle) {
       if (this.rideView === 'outside') this.rideDist = clamp(this.rideDist / factor, 14, 45);
     } else if (this.fp) {
@@ -324,6 +372,20 @@ export class CameraManager {
       return this.isoTarget;
     }
 
+    // A pilot sees further than someone in the street.
+    const far = this.craft.active && this.persp.position.y > 30 ? 4500 : 900;
+    if (this.persp.far !== far) {
+      this.persp.far = far;
+      this.persp.updateProjectionMatrix();
+    }
+    const watched = this.craft.update(dt, this.persp, (pivot, dir, right, length) => this.clearance(pivot, dir, right, length, colliders));
+    if (watched) {
+      this.tpLookAt.copy(watched);
+      this.last = null;
+      if (this.craft.justLeft) this.faceHeading(this.craft.heading);
+      return this.tpLookAt;
+    }
+    if (this.craft.justLeft) this.tpDist = 0;
     if (this.cab && !this.cabOutside) {
       const heading = this.cab.yaw + this.cabLook.yaw;
       const level = Math.cos(this.cabLook.pitch);
@@ -351,7 +413,7 @@ export class CameraManager {
     const yaw = this.yawNow + (this.lookBehind ? Math.PI : 0);
     if (this.vehicle) return this.updateRide(this.vehicle, view!, playerPos);
     if (atEyes) {
-      this.tpLookAt.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
+      this.tpLookAt.set(playerPos.x, playerPos.y + (this.seated ? SEATED_EYE_HEIGHT : EYE_HEIGHT), playerPos.z);
       this.persp.position.copy(this.tpLookAt);
       const level = Math.cos(this.eyesPitch);
       this.persp.lookAt(
@@ -373,7 +435,7 @@ export class CameraManager {
     const dir = new Vector3(Math.sin(yaw) * level, Math.sin(this.pitchNow), Math.cos(yaw) * level);
 
     const goal = this.tpGoalDist * (this.aiming && !thirdPersonOnly ? 0.45 : 1) + 2.5 * fast;
-    let maxDist = goal;
+    let maxDist = this.indoors === null ? goal : Math.min(goal, this.indoors);
     // Looking up lowers the camera: shorten the boom rather than put it through the ground.
     const floor = 0.35 + terrainHeight(pivot.x, pivot.z);
     if (dir.y < 0) maxDist = Math.min(maxDist, Math.max(0.6, (pivot.y - floor) / -dir.y));
@@ -407,6 +469,10 @@ export class CameraManager {
     this.last = (this.last ?? new Vector3()).copy(playerPos);
     const ease = 1 - Math.exp(-TURN_RATE * dt);
     this.yawNow += (this.tpYaw - this.yawNow) * ease;
+    if (this.levelling > 0) {
+      this.levelling -= dt;
+      this.tpPitch += (HALL_PITCH - this.tpPitch) * Math.min(1, dt * 2.5);
+    }
     this.pitchNow += (this.tpPitch - this.pitchNow) * ease;
     this.eyesPitch += (this.fpPitch - this.eyesPitch) * ease;
   }

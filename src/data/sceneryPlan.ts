@@ -13,13 +13,13 @@ export const TREES: Record<'TreeBroad' | 'TreePine' | 'TreePlane', Spot[]> = {
 };
 
 export const PARKED_BIKES: [x: number, z: number, yaw: number][] = [
-  [-29, -34.5, 0.3], [-27.4, -34.5, 0.3], [20, -598.4, 1.6], [-117, -37, -0.4],
+  [-24.4, -30.8, 0.3], [-22.8, -30.8, 0.3], [23.4, -598.4, 1.6], [-117, -32.8, -0.4],
 ];
 
 /** `[model, x, z, yaw]`; the models are the nodes of `roadworks.glb`. */
 export const ROAD_PROPS: [string, number, number, number][] = [
   // Closing off the end of the west road, at the west park.
-  ['Barrel', -119, -37, 0], ['Barrel', -119, -49.5, 0], ['Board', -118, -35.5, 1.57],
+  ['Barrel', -119, -35, 0], ['Barrel', -119, -51.3, 0], ['Board', -118, -33.2, 1.57],
   // Where the road leaves the port for the bridge.
   ['Barrier', 171, -37.2, 1.57], ['Barrier', 171, -49.1, 1.57], ['Barrel', 168, -49.5, 0],
   // Around the airport apron and fire station.
