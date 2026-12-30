@@ -2794,7 +2794,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     prev = now;
     // An upright phone holds the world still, once there has been a first picture of it.
     if (touchHud?.blocked && firstRenderSent) return;
-    const dt = Math.min(0.08, rawDtMs / 1000);
+    // Never negative: the first frame is stamped with when it was due, before a long load ended.
+    const dt = Math.max(0, Math.min(0.08, rawDtMs / 1000));
     const t = now / 1000;
     // Behind the menu or the plain page nothing is seen, and pictures drawn there only pile up in the
     // graphics process: coming back then froze for as long as it took to work through them.
