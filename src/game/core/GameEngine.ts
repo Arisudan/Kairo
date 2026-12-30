@@ -2725,7 +2725,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         addKind();
       } else {
         scene.updateMatrixWorld();
-        addKind = drawByKinds(scene, camMgr.activeCamera.position, (meshes) => {
+        addKind = drawByKinds(scene, charCtrl.position, (meshes) => {
           const kinds = new Group();
           kinds.children = meshes; // borrowed: they stay where they are in the scene
           return renderer.compileAsync(kinds, camMgr.activeCamera, scene);

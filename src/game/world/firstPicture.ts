@@ -15,10 +15,10 @@ function kind(mesh: Mesh, material: Material): string {
 
 /**
  * The first picture waits for a shader for every kind of material in it, which takes seconds without
- * a fast graphics card. So it shows only the kinds that fill most of the view from `eye`. Each call of
+ * a fast graphics card. So it shows only the kinds that fill most of the view around `focus`, where the player arrives. Each call of
  * the function returned prepares the next kind, which appears once `prepare` has its shader ready.
  */
-export function drawByKinds(world: Object3D, eye: Vector3, prepare: (meshes: Object3D[]) => Promise<unknown>): () => void {
+export function drawByKinds(world: Object3D, focus: Vector3, prepare: (meshes: Object3D[]) => Promise<unknown>): () => void {
   const kinds = new Map<string, { size: number; hidden: Array<{ mesh: Object3D; mask: number }> }>();
   const at = new Vector3();
   world.traverseVisible((object) => {
@@ -27,8 +27,9 @@ export function drawByKinds(world: Object3D, eye: Vector3, prepare: (meshes: Obj
     const key = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => kind(mesh, m)).join('&');
     const group = kinds.get(key) ?? { size: 0, hidden: [] };
     if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
-    const { center, radius } = mesh.geometry.boundingSphere!;
-    const away = Math.max(1, at.copy(center).applyMatrix4(mesh.matrixWorld).distanceTo(eye) - radius);
+    const { center, radius: own } = mesh.geometry.boundingSphere!;
+    const radius = own * mesh.matrixWorld.getMaxScaleOnAxis(); // city models are enlarged as a whole
+    const away = Math.max(1, at.copy(center).applyMatrix4(mesh.matrixWorld).distanceTo(focus) - radius);
     group.size += (radius / away) ** 2;
     group.hidden.push({ mesh, mask: mesh.layers.mask });
     kinds.set(key, group);
