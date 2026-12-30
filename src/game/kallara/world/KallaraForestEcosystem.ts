@@ -10,10 +10,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   createBoulderGeometry,
-  createDetailedTrunkGeometry,
   createFernClusterGeometry,
-  createLayeredCanopyGeometry,
 } from './KallaraForestAssets';
+import { createRecursiveTreeGeometry } from './KallaraSylvaTreeGen';
 import { KallaraPBRMaterials } from './KallaraPBRMaterials';
 import type { QualityPreset } from '../benchmark/PerformanceMonitor';
 import type { KallaraPhysics } from '../physics/KallaraPhysics';
@@ -69,8 +68,9 @@ export class KallaraForestEcosystem {
     private readonly scene: Scene,
     private readonly physics: KallaraPhysics,
   ) {
-    this.trunkGeo = createDetailedTrunkGeometry();
-    this.crownGeo = createLayeredCanopyGeometry();
+    const tree = createRecursiveTreeGeometry(101, 'broadleaf');
+    this.trunkGeo = tree.barkGeo;
+    this.crownGeo = tree.leafGeo;
     this.fernGeo = createFernClusterGeometry();
     this.rockGeo = createBoulderGeometry();
   }
