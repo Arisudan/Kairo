@@ -1,6 +1,7 @@
 import {
   AdditiveBlending,
   BufferGeometry,
+  CanvasTexture,
   CylinderGeometry,
   DodecahedronGeometry,
   Float32BufferAttribute,
@@ -102,13 +103,24 @@ export class CampfireSystem {
       smokePos[i * 3 + 1] = 0.5 + Math.random() * 2.2;
       smokePos[i * 3 + 2] = (Math.random() - 0.5) * 0.25;
     }
+    const sc = document.createElement('canvas');
+    sc.width = 64;
+    sc.height = 64;
+    const sctx = sc.getContext('2d')!;
+    const grad = sctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(140,145,150,0.45)');
+    grad.addColorStop(1, 'rgba(140,145,150,0)');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 64, 64);
+    const smokeTex = new CanvasTexture(sc);
+
     const smokeGeo = new BufferGeometry();
     smokeGeo.setAttribute('position', new Float32BufferAttribute(smokePos, 3));
     const smokeMat = new PointsMaterial({
-      color: 0x6b7075,
-      size: 0.28,
+      map: smokeTex,
+      size: 0.65,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.45,
       depthWrite: false,
     });
     this.smokePoints = new Points(smokeGeo, smokeMat);
@@ -119,7 +131,7 @@ export class CampfireSystem {
     this.group.add(this.light);
 
     this.scene.add(this.group);
-    this.disposables.push(stoneGeo, stoneMat, logGeo, logMat, flameGeo, emberGeo, emberMat, smokeGeo, smokeMat);
+    this.disposables.push(stoneGeo, stoneMat, logGeo, logMat, flameGeo, emberGeo, emberMat, smokeGeo, smokeMat, smokeTex);
   }
 
   toggle(): boolean {

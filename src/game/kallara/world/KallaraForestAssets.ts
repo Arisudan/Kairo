@@ -47,16 +47,17 @@ export function createDetailedTrunkGeometry(): BufferGeometry {
  */
 export function createLayeredCanopyGeometry(): BufferGeometry {
   const parts: BufferGeometry[] = [];
-  const tiers: Array<{ r: number; h: number; y: number; ox: number; oz: number; ry: number }> = [
-    { r: 2.2, h: 2.6, y: 3.8, ox: 0.15, oz: -0.1, ry: 0.2 },
-    { r: 1.85, h: 2.4, y: 4.9, ox: -0.18, oz: 0.14, ry: 1.1 },
-    { r: 1.35, h: 2.1, y: 5.9, ox: 0.1, oz: 0.12, ry: 2.3 },
-    { r: 0.85, h: 1.6, y: 6.7, ox: -0.05, oz: -0.08, ry: 0.7 },
+  const clusters: Array<{ r: number; y: number; ox: number; oz: number; sx: number; sy: number; sz: number }> = [
+    { r: 1.65, y: 4.3, ox: 0.35, oz: -0.25, sx: 1.2, sy: 0.75, sz: 1.1 },
+    { r: 1.45, y: 4.9, ox: -0.45, oz: 0.35, sx: 1.1, sy: 0.8, sz: 1.2 },
+    { r: 1.35, y: 5.5, ox: 0.25, oz: 0.45, sx: 1.15, sy: 0.7, sz: 1.0 },
+    { r: 1.25, y: 6.1, ox: -0.2, oz: -0.35, sx: 1.05, sy: 0.8, sz: 1.1 },
+    { r: 1.05, y: 6.7, ox: 0.05, oz: 0.05, sx: 1.0, sy: 0.85, sz: 1.0 },
   ];
 
-  for (const t of tiers) {
-    const c = new ConeGeometry(t.r, t.h, 7);
-    c.rotateY(t.ry);
+  for (const t of clusters) {
+    const c = new DodecahedronGeometry(t.r, 1);
+    c.scale(t.sx, t.sy, t.sz);
     c.translate(t.ox, t.y, t.oz);
     parts.push(c);
   }
