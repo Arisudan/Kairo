@@ -79,6 +79,7 @@ export class KallaraChunkManager {
     this.scene.add(this.ocean);
 
     this.buildShipwreckLandmark();
+    this.buildAircraftCrashSite();
   }
 
   private createGroundDetailTexture(): CanvasTexture {
@@ -125,6 +126,24 @@ export class KallaraChunkManager {
     this.shipwreck.position.set(-14, wreckY, 1492);
     this.shipwreck.rotation.set(0.06, 0.45, -0.18);
     this.scene.add(this.shipwreck);
+  }
+
+  private buildAircraftCrashSite(): void {
+    const loader = new GLTFLoader();
+    loader.load('/Kairo/models/kallara/kallara_aircraft_wreck.glb', (gltf) => {
+      const root = gltf.scene;
+      root.traverse((obj) => {
+        const m = obj as Mesh;
+        if (m.isMesh) {
+          m.castShadow = true;
+          m.receiveShadow = true;
+        }
+      });
+      const crashY = sampleIslandTerrain(0, 120).height - 0.25;
+      root.position.set(0, crashY, 120);
+      root.rotation.set(0.04, 0.55, -0.08);
+      this.scene.add(root);
+    });
   }
 
   update(playerX: number, playerZ: number, time = 0): void {
