@@ -2,6 +2,7 @@ import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import { drawByKinds } from '../world/firstPicture';
+import { PictureQueue } from './PictureQueue';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import { clearTownStreets, parkedCars, RoadLights } from '../world/Roads.ts';
 import { boardsAtNight } from '../world/city/Boards.ts';
@@ -131,6 +132,8 @@ const DESK_KEYS = new Set(['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'Space', 'Key
 /** And those that work only a metro train's. */
 const METRO_KEYS = new Set(['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight', 'KeyE', 'KeyF', 'KeyR', 'KeyH', 'KeyN']);
 
+/** The metro's viaducts this near, in metres, are in the first picture; the others follow it. */
+const METRO_AT_ONCE = 150;
 const GREETINGS = ['Morning!', 'Lovely day for it.', 'Trains are on time, for once.', 'Seen the view from the metro?', 'Busy shift today.', 'Mind how you go.', 'The island line is worth a ride.', 'Hello there!'];
 
 export async function startGame(canvas: HTMLCanvasElement, data: WorldData, baseUrl = '/Kairo') {
@@ -454,6 +457,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   void ferryBoat.load(loader, cleanBase);
   scene.add(airfield.group);
   scene.add(fleetScene.group);
+  railway.layNear(charCtrl.position.x, charCtrl.position.z, METRO_AT_ONCE);
   scene.add(railway.group);
   scene.add(crowd.group);
   scene.add(signalLights.group);
@@ -1926,6 +1930,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let frame = { rawDtMs: 0, dt: 0, npcUpdateMs: 0 };
   /** Adds one more kind of material to the picture, until everything is drawn. */
   let addKind = () => {};
+  /** Has the shaders of these meshes made, without holding up the game. */
+  const prepare = (meshes: Object3D[]) => {
+    const kinds = new Group();
+    kinds.children = meshes; // borrowed: they stay where they are in the scene
+    return renderer.compileAsync(kinds, camMgr.activeCamera, scene);
+  };
+  const pictures = new PictureQueue(renderer.getContext() as WebGL2RenderingContext);
   const stepFrame = (dt: number, t: number, rawDtMs: number, skipRender = false) => {
     // Input aggregation
     const forward =
@@ -2195,7 +2206,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       camMgr.hold(heldView.from, heldView.to, heldView.fov);
       lookPt.set(...heldView.from);
     }
-    districtsBuilt.fillNext(charCtrl.position.x, charCtrl.position.z);
+    const filling = districtsBuilt.fillNext(charCtrl.position.x, charCtrl.position.z);
+    if (!filling && firstRenderSent) railway.layNext(charCtrl.position.x, charCtrl.position.z, prepare);
     streamWorld();
     if (airfield.paint && !fleetDressed) {
       fleetDressed = true;
@@ -2735,14 +2747,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (!skipRender) {
       if (firstRenderSent) {
         renderer.shadowMap.autoUpdate = true;
-        addKind();
+        // Beside a picture that takes a second, preparing a few more kinds hardly shows.
+        for (let i = pictures.slow ? 3 : 1; i > 0; i--) addKind();
       } else {
         scene.updateMatrixWorld();
-        addKind = drawByKinds(scene, charCtrl.position, (meshes) => {
-          const kinds = new Group();
-          kinds.children = meshes; // borrowed: they stay where they are in the scene
-          return renderer.compileAsync(kinds, camMgr.activeCamera, scene);
-        });
+        addKind = drawByKinds(scene, charCtrl.position, prepare);
       }
       renderer.render(scene, camMgr.activeCamera);
       if (!firstRenderSent) {
@@ -2828,7 +2837,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     // Behind the menu or the plain page nothing is seen, and pictures drawn there only pile up in the
     // graphics process: coming back then froze for as long as it took to work through them.
     const hidden = firstRenderSent && !document.documentElement.classList.contains('world-on');
-    stepFrame(dt, t, rawDtMs, hidden);
+    const draw = !hidden && pictures.hasRoom(performance.now());
+    stepFrame(dt, t, rawDtMs, !draw);
+    if (draw) pictures.add(performance.now());
   };
   rafId = requestAnimationFrame(loop);
 

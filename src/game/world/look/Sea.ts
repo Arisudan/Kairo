@@ -206,25 +206,29 @@ function drawRipples(size = 128) {
   const grid = (cells: number) => Array.from({ length: cells * cells }, next);
   const layers = [[4, 0.42], [8, 0.27], [16, 0.19], [32, 0.12]].map(([cells, part]) => ({ cells: cells!, part: part!, a: grid(cells!), b: grid(cells!) }));
   const soft = (t: number) => t * t * (3 - 2 * t);
-  const noise = (from: 'a' | 'b', x: number, y: number) => {
-    let sum = 0;
-    for (const layer of layers) {
-      const { cells, part } = layer;
-      const [u, v] = [(x / size) * cells, (y / size) * cells];
-      const [i, j] = [Math.floor(u), Math.floor(v)];
-      const [f, g] = [soft(u - i), soft(v - j)];
-      const at = (p: number, q: number) => layer[from][((q + cells) % cells) * cells + ((p + cells) % cells)]!;
-      sum += part * ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g);
+  // Layer by layer, as the places between the cells are the same for every row and column.
+  const noise = (from: 'a' | 'b') => {
+    const sum = new Float64Array(size * size);
+    for (const { cells, part, [from]: grid } of layers) {
+      const cell = Array.from({ length: size }, (_, x) => Math.floor((x / size) * cells));
+      const share = cell.map((i, x) => soft((x / size) * cells - i));
+      for (let y = 0; y < size; y++) {
+        const [near, far, g] = [cell[y]! * cells, ((cell[y]! + 1) % cells) * cells, share[y]!];
+        for (let x = 0; x < size; x++) {
+          const [i, k, f] = [cell[x]!, (cell[x]! + 1) % cells, share[x]!];
+          sum[y * size + x]! += part * ((grid[near + i]! * (1 - f) + grid[near + k]! * f) * (1 - g) + (grid[far + i]! * (1 - f) + grid[far + k]! * f) * g);
+        }
+      }
     }
     return sum;
   };
-  const height = new Float32Array(size * size);
-  for (let i = 0; i < height.length; i++) height[i] = noise('a', i % size, Math.floor(i / size));
+  const height = new Float32Array(noise('a'));
+  const gusts = noise('b');
   const h = (x: number, y: number) => height[((y + size) % size) * size + ((x + size) % size)]!;
   const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const stretch = (v: number) => (v - 0.5) * 1.7 + 0.5;
-    data.set([byte(0.5 + (h(x + 1, y) - h(x - 1, y)) * 4), byte(0.5 + (h(x, y + 1) - h(x, y - 1)) * 4), byte(stretch(h(x, y))), byte(stretch(noise('b', x, y)))], (y * size + x) * 4);
+    data.set([byte(0.5 + (h(x + 1, y) - h(x - 1, y)) * 4), byte(0.5 + (h(x, y + 1) - h(x, y - 1)) * 4), byte(stretch(h(x, y))), byte(stretch(gusts[y * size + x]!))], (y * size + x) * 4);
   }
   const texture = new DataTexture(data, size, size, RGBAFormat);
   texture.wrapS = texture.wrapT = RepeatWrapping;

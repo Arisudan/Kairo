@@ -179,7 +179,8 @@ async function runThrottledBootPair(browser, iteration) {
   };
 
   const cold = await run('cold');
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  // The world is still drawing on a throttled software renderer, so a busy runner can take over 30 s to reload.
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   const warm = await run('warm');
   await cdp.detach();
   await context.close();
@@ -508,9 +509,9 @@ try {
     await profilePage.goto(URL, { waitUntil: 'domcontentloaded' });
     assert(await profilePage.locator('#entry-new').isVisible() && !(await profilePage.locator('#entry-play').isVisible()),
       'New visitor should see New Game and nothing to continue');
-    // The menu works from the keyboard, and each item brings its own 3D view.
+    // The menu works from the keyboard, and each item leans the view its own way.
     await profilePage.keyboard.press('ArrowDown');
-    assert(await profilePage.locator('[data-scene-view="settings"].is-active').count() === 1, 'Arrow keys did not move the title menu');
+    assert(await profilePage.locator('.entry-stage[data-view="settings"]').count() === 1, 'Arrow keys did not move the title menu');
     await profilePage.keyboard.press('Enter');
     await profilePage.click('#entry-quality');
     assert((await profilePage.locator('#entry-quality').textContent()) === 'Graphics: Medium', 'Graphics setting did not change');
@@ -1194,10 +1195,13 @@ try {
   let resumed = false;
   for (const key of ['w', 's', 'a', 'd']) {
     await mPage.keyboard.down(key);
-    await mPage.waitForTimeout(1000);
+    // Hold until the explorer moves: a slow runner may draw very few frames in one second.
+    resumed = await mPage.waitForFunction(([x, z]) => {
+      const now = window.__KAIRO__.playerPos;
+      return Math.hypot(now[0] - x, now[2] - z) > 0.05;
+    }, [resumedFrom[0], resumedFrom[2]], { timeout: 5000 }).then(() => true, () => false);
     await mPage.keyboard.up(key);
-    const now = await mPage.evaluate(() => window.__KAIRO__.playerPos);
-    if ((resumed = Math.hypot(now[0] - resumedFrom[0], now[2] - resumedFrom[2]) > 0.05)) break;
+    if (resumed) break;
   }
   assert(resumed, 'The game did not carry on after the phone was turned back');
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
