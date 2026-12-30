@@ -25,6 +25,7 @@ import {
   SHORES,
   shorePoint,
   type Land, ISLAND_PAD_LAND } from './land.ts';
+import { HARBOUR_BOATS } from '../../data/moorings.ts';
 import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
 import { ISLAND_TERMINAL_LAND, METRO_SOLIDS } from '../../data/metroPlan.ts';
 import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
@@ -708,10 +709,7 @@ function harbour(kit: Kit) {
       for (const x of [pier.minX + 0.3, pier.maxX - 0.3]) kit.post(0x6d4b2f, x, z, -1, 0.75, 0.2);
     }
   }
-  kit.boat(99.5, 4, 0xc4452f, 6, true);
-  kit.boat(109, 8, 0x2c6e7a, 6, true);
-  kit.boat(113, 2, 0xd99b26, 5, false);
-  kit.boat(123, 9, 0x6b8f4e, 5, true);
+  for (const b of HARBOUR_BOATS) kit.boat(b.x, b.z, b.hull, b.length, b.sail);
 }
 
 /** How a beach goes down into the sea: metres out from its edge, height and the sand there, damp and then wet. */
