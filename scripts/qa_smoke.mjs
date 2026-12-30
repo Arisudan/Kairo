@@ -287,6 +287,9 @@ try {
   // A first render is only "first playable" if player input already moves the explorer.
   // The lightweight stand-in is intentionally controllable while the authored rig streams.
   const firstPlayableStart = await page.evaluate(() => window.__KAIRO__.playerPos);
+  // Nobody has touched a key: the explorer still stands where a new game puts them.
+  const slid = Math.hypot(firstPlayableStart[0] + 3.6, firstPlayableStart[2] - 6.6);
+  assert(slid < 0.5, `The explorer moved ${slid.toFixed(1)} m before any input`);
   await page.click('#w-mode-adv');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.05));
   await page.keyboard.down('KeyW');
@@ -505,9 +508,9 @@ try {
     await profilePage.goto(URL, { waitUntil: 'domcontentloaded' });
     assert(await profilePage.locator('#entry-new').isVisible() && !(await profilePage.locator('#entry-play').isVisible()),
       'New visitor should see New Game and nothing to continue');
-    // The menu works from the keyboard, and each item brings its own 3D view.
+    // The menu works from the keyboard, and each item leans the view its own way.
     await profilePage.keyboard.press('ArrowDown');
-    assert(await profilePage.locator('[data-scene-view="settings"].is-active').count() === 1, 'Arrow keys did not move the title menu');
+    assert(await profilePage.locator('.entry-stage[data-view="settings"]').count() === 1, 'Arrow keys did not move the title menu');
     await profilePage.keyboard.press('Enter');
     await profilePage.click('#entry-quality');
     assert((await profilePage.locator('#entry-quality').textContent()) === 'Graphics: Medium', 'Graphics setting did not change');

@@ -8,7 +8,7 @@ import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import { inPath, overlap, reach, type Footprint } from './footprint';
 import { OBSTACLE_SPEED, SWEEP_SECONDS, YIELD_CLEAR, YIELD_GAP } from './speeds';
 import { planRightOfWay, TURN_RATE, type LaneSize, type Plan } from './rightOfWay';
-import { BRIDGE_ROUTE, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
+import { BRIDGE_ROUTE, CITY_RINGS, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
 import { JUNCTIONS } from '../traffic/junctions';
 import {
   EW, HARD_BRAKE, laneLengths, linkLane, MODE, MODES, mustStop, SIGNAL, speedFor, STRIDE, type Junction, type LaneLink,
@@ -257,6 +257,11 @@ export class TrafficManager {
         id: `car_bridge_${kind}`, color: [0xc4452f, 0x2c6e7a, 0x7a8699, 0xf0e9d6][i], kind, lane: BRIDGE_ROUTE,
         wpIdx: Math.floor((BRIDGE_ROUTE.waypoints.length * i) / 4),
       })),
+      // Round downtown both ways, one at each corner.
+      ...CITY_RINGS.flatMap((lane, way) => (way ? ['taxi', 'coupe', 'van', 'sedan'] as const : ['sedan', 'sports', 'taxi', 'coupe'] as const).map((kind, i) => ({
+        id: `car_ring_${way}_${i}`, color: [0x3b729c, 0xc4452f, 0xe6b832, 0x7a8699][i]!, kind, lane,
+        wpIdx: Math.floor((lane.waypoints.length * i) / 4),
+      }))),
     ];
 
     for (const s of specs) {

@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { AIRPORT_X, ARTERIAL, FORECOURT_LANE, FORECOURT_Z, MAIN_Z, NORTH_TURN_Z, TAPER, TOWN_LANES } from '../../data/roadPlan.ts';
+import { AIRPORT_X, ARTERIAL, CITY_GRID, FORECOURT_LANE, FORECOURT_Z, MAIN_Z, NORTH_TURN_Z, STREET, TAPER, TOWN_LANES } from '../../data/roadPlan.ts';
 
 export type RoadLane = {
   id: string;
@@ -83,6 +83,17 @@ export const BRIDGE_ROUTE: RoadLane = {
     [TAPER.from, WEST.outer, 60],
   ], 0.185),
 };
+
+const { south: Z0, north: Z1, east: X1, west: X0 } = CITY_GRID;
+const by = STREET.lane;
+/**
+ * Two rings round downtown, one each way in its own lane: along both boulevards, across the
+ * airport road twice at the signals, and down the two streets that join them.
+ */
+export const CITY_RINGS: RoadLane[] = [
+  { id: 'lane_ring_left', speed: 7, waypoints: rounded([[X0 + by, Z0 - by, 7], [X1 - by, Z0 - by, 7], [X1 - by, Z1 + by, 7], [X0 + by, Z1 + by, 7]], 0.185) },
+  { id: 'lane_ring_right', speed: 7, waypoints: rounded([[X1 + by, Z0 + by, 7], [X0 - by, Z0 + by, 7], [X0 - by, Z1 - by, 7], [X1 + by, Z1 - by, 7]], 0.185) },
+];
 
 /**
  * Connected two-way road loops spanning Engineering and Robotics districts.
