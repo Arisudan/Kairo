@@ -1,8 +1,6 @@
 import {
-  BoxGeometry,
   CanvasTexture,
   Color,
-  CylinderGeometry,
   Float32BufferAttribute,
   Group,
   Mesh,
@@ -12,6 +10,7 @@ import {
   Scene,
   SRGBColorSpace,
 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { sampleIslandTerrain, type KallaraBiome } from './KallaraIslandMap';
 
 const CHUNK_SIZE = 128;
@@ -104,23 +103,17 @@ export class KallaraChunkManager {
   }
 
   private buildShipwreckLandmark(): void {
-    const hullMat = new MeshStandardMaterial({ color: 0x3b281c, roughness: 0.9 });
-    const rustMat = new MeshStandardMaterial({ color: 0x4a2e22, roughness: 0.85, metalness: 0.35 });
-
-    const hull = new Mesh(new BoxGeometry(5.6, 2.5, 14.5), hullMat);
-    hull.position.set(0, 1.2, 0);
-    hull.castShadow = true;
-
-    const cabin = new Mesh(new BoxGeometry(4.0, 2.0, 4.5), rustMat);
-    cabin.position.set(0, 3.0, -2.5);
-    cabin.castShadow = true;
-
-    const mast = new Mesh(new CylinderGeometry(0.14, 0.22, 8.5, 8), hullMat);
-    mast.position.set(0, 5.2, 2.0);
-    mast.rotation.z = 0.32;
-    mast.castShadow = true;
-
-    this.shipwreck.add(hull, cabin, mast);
+    const loader = new GLTFLoader();
+    loader.load('/Kairo/models/kallara/kallara_shipwreck.glb', (gltf) => {
+      const root = gltf.scene;
+      root.traverse((obj) => {
+        if ((obj as Mesh).isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      this.shipwreck.add(root);
+    });
     this.shipwreck.position.set(-14, 0.2, 1492);
     this.shipwreck.rotation.set(0.12, 0.35, -0.2);
     this.scene.add(this.shipwreck);
