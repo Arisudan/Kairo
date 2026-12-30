@@ -13,7 +13,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 ## 0b. Title Menu Backgrounds
 
-- `public/entry/menu-{continue,newgame,settings,about}.webp` and their `-mobile` versions: path-traced stills of KAIRO's own world, rendered with Blender's Cycles (`blender/environment/render_title_art.py`) from the game's scene and the models listed below, with a gradient sky, rippled sea and lit windows added in the script. Project-owned; no third-party art and no generated images. Blender (GPL) is used only offline.
+- `public/entry/bay-*.webp`, `ledge-*.webp`, `explorer-{male,female}.webp`, `explorer-{male,female}-idle.avif` and `drone.webp`: the layers of the start screen, path-traced with Blender's Cycles (`blender/environment/start_screen/`). The city, marina and airport are the game's own scene, and the figure is the game's own Explorer model in its own idle clip. The ledge, plants, tree, drone, boats under way, far hills, sea and sky are built or computed by those scripts. Project-owned; no third-party art and no generated images beyond the models listed below. Blender (GPL) is used only offline.
 
 ## 1. Human Models, Textures & Morph Targets
 

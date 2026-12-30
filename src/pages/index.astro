@@ -4,6 +4,11 @@ import { pins, intro, about } from '../data/world';
 import '../styles/world.css';
 import '../styles/map.css';
 import '../styles/touch.css';
+
+// The view behind the title menu, in layers (blender/environment/start_*.py).
+const art = import.meta.env.BASE_URL.replace(/\/$/, '') + '/entry/';
+const artSet = (name: string) => [1280, 1920, 2560].map((w) => `${art}${name}-${w}.webp ${w}w`).join(', ');
+const artSizes = 'max(100vw, 178vh)';
 ---
 
 <Base
@@ -14,21 +19,15 @@ import '../styles/touch.css';
 
   <section id="entry-screen" class="entry-screen" aria-labelledby="entry-title">
     <div class="entry-scenes" aria-hidden="true">
-      {['continue', 'newgame', 'settings', 'about'].map((name, i) => {
-        const base = import.meta.env.BASE_URL.replace(/\/$/, '') + '/entry/menu-' + name;
-        return (
-          <picture class={i === 0 ? 'entry-scene is-active' : 'entry-scene'} data-scene-view={name}>
-            <source media="(max-width: 700px)" {...(i === 0 ? { srcset: base + '-mobile.webp' } : { 'data-srcset': base + '-mobile.webp' })} />
-            <img class={i === 0 ? 'entry-backdrop' : 'entry-backdrop-alt'} alt="" decoding="async" {...(i === 0 ? { src: base + '.webp', fetchpriority: 'high' } : { 'data-src': base + '.webp' })} />
-          </picture>
-        );
-      })}
+      <div class="entry-stage" data-view="continue">
+        <img class="entry-layer entry-backdrop" src={art + 'bay-1920.webp'} srcset={artSet('bay')} sizes={artSizes} width="1920" height="1080" alt="" decoding="async" fetchpriority="high" />
+        <img class="entry-layer entry-ledge" src={art + 'ledge-1920.webp'} srcset={artSet('ledge')} sizes={artSizes} width="1920" height="1080" alt="" decoding="async" />
+        <img class="entry-layer entry-drone" src={art + 'drone.webp'} alt="" decoding="async" />
+        <img class="entry-layer entry-explorer" data-explorer="male" data-src={art + 'explorer-male.webp'} data-idle={art + 'explorer-male-idle.avif'} alt="" decoding="async" />
+        <img class="entry-layer entry-explorer" data-explorer="female" data-src={art + 'explorer-female.webp'} data-idle={art + 'explorer-female-idle.avif'} alt="" decoding="async" />
+      </div>
     </div>
     <div class="entry-shade" aria-hidden="true"></div>
-    <header class="entry-topline">
-      <span class="entry-wordmark">KAIRO <i>WORLD</i></span>
-      <span class="entry-status"><b></b> A COASTAL WORLD TO EXPLORE</span>
-    </header>
     <div class="entry-layout">
       <section class="entry-panel" aria-label="Main menu">
         <div class="entry-title">
@@ -109,10 +108,10 @@ import '../styles/touch.css';
           <button id="entry-retry" class="entry-primary" type="button">Retry loading <span aria-hidden="true">↻</span></button>
           <button id="entry-error-back" class="entry-text-button" type="button">Back to profile</button>
         </div>
+        <p id="entry-caption" aria-hidden="true"></p>
       </section>
     </div>
-    <p id="entry-caption" aria-hidden="true"></p>
-    <div class="entry-footer"><span>© 2026 KAIRO</span><span>↑ ↓ SELECT · ENTER CONFIRM · ESC BACK</span><span>NO ACCOUNT REQUIRED</span></div>
+    <div class="entry-footer"><span>© 2026 KAIRO</span><span>↑ ↓ SELECT · ENTER CONFIRM · ESC BACK</span></div>
   </section>
 
   <header class="bar">
@@ -302,6 +301,7 @@ import '../styles/touch.css';
         avatar.innerHTML = '<span aria-hidden="true">✦</span>';
       }
       playButton.textContent = gameStarted ? 'Resume' : oldSave || returningFromOldSave ? 'Continue' : 'Enter KAIRO';
+      menu.showExplorer(profile?.gender ?? 'male');
       showPanel(welcome);
     };
 
@@ -311,6 +311,7 @@ import '../styles/touch.css';
         editing ? 'EDIT YOUR EXPLORER' : 'CREATE YOUR EXPLORER';
       nameInput.value = editing && profile ? profile.name : '';
       selectedGender = editing && profile ? profile.gender : 'male';
+      menu.showExplorer(selectedGender);
       nameCount.textContent = String(nameInput.value.length) + '/18';
       profileError.hidden = true;
       document.querySelectorAll<HTMLButtonElement>('.entry-avatar-option').forEach((button) => {
@@ -339,6 +340,7 @@ import '../styles/touch.css';
     document.querySelectorAll<HTMLButtonElement>('.entry-avatar-option').forEach((button) => {
       button.addEventListener('click', () => {
         selectedGender = button.dataset.gender === 'female' ? 'female' : 'male';
+        menu.showExplorer(selectedGender);
         document.querySelectorAll<HTMLButtonElement>('.entry-avatar-option').forEach((item) => {
           const selected = item === button;
           item.classList.toggle('selected', selected);
@@ -590,6 +592,7 @@ import '../styles/touch.css';
         }
         performance.mark('kairo:play-click');
         entry.classList.add('is-loading');
+        menu.hold();
         document.documentElement.classList.add('world-on');
         showLoading('Loading the coastal township…');
         const data = JSON.parse(document.getElementById('world-data')!.textContent!);

@@ -56,7 +56,8 @@ The airport's travellers (`public/models/npcs/travellers.glb`) derive from the M
 
 ## Title menu backgrounds
 
-`public/entry/menu-*.webp` are Blender Cycles renders of the project's own 3D world and add no third-party material.
+The pictures in `public/entry/` are Blender Cycles renders of the project's own 3D world, its Explorer models and
+scenery built by `blender/environment/start_screen/`; they add no third-party material.
 
 ## Track, road, station and tunnel models (CC BY 4.0)
 Adapted with `blender/scripts/import_rail_downloads.py` (cut, reduced, textures resized, materials added):
