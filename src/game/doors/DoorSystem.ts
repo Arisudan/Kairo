@@ -196,8 +196,11 @@ export class DoorSystem {
     const d = this.doors.get(id);
     if (!d || d.locked) return false;
     d.locked = true;
-    if (d.at === 0) d.state = 'locked';
-    else this.drive(d, 0);
+    if (d.at === 0) {
+      // Also drops an opening that was asked for but has not moved yet.
+      d.goal = 0;
+      d.state = 'locked';
+    } else this.drive(d, 0);
     this.emit('locked', d);
     return true;
   }
@@ -301,8 +304,11 @@ export class DoorSystem {
         d.state = 'blocked';
         this.emit('blocked', d, doorway[0]!.id);
       }
-      d.goal = 1;
-      d.wait = s.hold;
+      // A locked door waits where it is for the way to clear, and does not open again.
+      if (!d.locked) {
+        d.goal = 1;
+        d.wait = s.hold;
+      }
       return;
     }
 

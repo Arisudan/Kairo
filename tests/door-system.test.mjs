@@ -198,3 +198,40 @@ test('someone restored inside a shut door is let out', () => {
   run(doors, 2, [actor(0)]);
   assert.ok(doors.openness('d') > 0 || doors.state('d') === 'blocked');
 });
+
+test('locking cancels an opening that has not started to move', () => {
+  const { doors, events } = make('restricted');
+  doors.request('d', staff(-0.8));
+  doors.lock('d');
+  run(doors, 2);
+  assert.equal(doors.state('d'), 'locked');
+  assert.equal(doors.openness('d'), 0);
+  assert.ok(!events.includes('open'));
+});
+
+test('a hinged door locked while blocked at the jamb stays shut once the way clears', () => {
+  const { doors } = make('restricted');
+  doors.request('d', staff(-0.8));
+  run(doors, 1, [actor(0.3, { id: 'other', x: 0.2 })]);
+  assert.equal(doors.state('d'), 'blocked');
+  assert.equal(doors.openness('d'), 0);
+  doors.lock('d');
+  run(doors, 3);
+  assert.equal(doors.state('d'), 'locked');
+  assert.equal(doors.openness('d'), 0);
+});
+
+test('a hinged door locked while blocked part way does not go on opening', () => {
+  const { doors } = make('restricted');
+  const inTheSwing = actor(0.7, { id: 'other', x: -0.2 });
+  doors.request('d', staff(-0.8));
+  run(doors, 3, [inTheSwing]);
+  const stopped = doors.openness('d');
+  assert.ok(stopped > 0 && stopped < 1);
+  doors.lock('d');
+  run(doors, 3, [inTheSwing]);
+  assert.equal(doors.state('d'), 'blocked');
+  assert.equal(doors.openness('d'), stopped, 'neither opening further nor shutting on them');
+  run(doors, 3);
+  assert.equal(doors.state('d'), 'locked');
+});
