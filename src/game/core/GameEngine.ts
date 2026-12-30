@@ -1,8 +1,11 @@
 import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
+import { drawByKinds } from '../world/firstPicture';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import { clearTownStreets, parkedCars, RoadLights } from '../world/Roads.ts';
+import { boardsAtNight } from '../world/city/Boards.ts';
+import { facadesAtNight } from '../world/city/Facade.ts';
 import { WorldStreamer } from '../world/WorldStreamer.ts';
 import { Color,
   AmbientLight,
@@ -16,7 +19,7 @@ import { Color,
   MeshBasicMaterial,
   MeshStandardMaterial,
   NeutralToneMapping,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   Plane,
   PlaneGeometry,
   Raycaster,
@@ -309,7 +312,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false; // the first picture does without shadows
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1.04;
 
@@ -384,7 +388,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     console.warn('KAIRO: the north quarter could not be loaded', error);
   }
   clearTownStreets(loadedRoots);
-  const districtsBuilt = buildDistricts(scene);
+  const districtsBuilt = buildDistricts(scene, { x: save.data.position[0], z: save.data.position[2] });
   const quarterCollision = [...(quarter?.collisionRoots ?? []), ...districtsBuilt.collisionRoots];
   for (const l of LANDMARKS) markerAnchors.push({ pinId: l.id, position: new Vector3(l.x, 0.16, l.z) });
   // The follow camera tests the buildings themselves: their collision boxes stop at head height.
@@ -1928,6 +1932,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let debugApi: object | undefined;
   let debugApiPublished = false;
   let frame = { rawDtMs: 0, dt: 0, npcUpdateMs: 0 };
+  /** Adds one more kind of material to the picture, until everything is drawn. */
+  let addKind = () => {};
   const stepFrame = (dt: number, t: number, rawDtMs: number, skipRender = false) => {
     // Input aggregation
     const forward =
@@ -1962,6 +1968,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     signals.update(dt);
     signalLights.update(signals.state);
     roadLights.update(clock.isNight);
+    facadesAtNight(clock.isNight);
+    boardsAtNight(clock.isNight);
     trafficMgr.signals = signals.state;
     npcMgr.holds = (from, to) => waitsAtKerb(CROSSINGS, signals.state, from, to);
     steerSignals();
@@ -2186,6 +2194,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       camMgr.hold(heldView.from, heldView.to, heldView.fov);
       lookPt.set(...heldView.from);
     }
+    districtsBuilt.fillNext(charCtrl.position.x, charCtrl.position.z);
     streamWorld();
     if (airfield.paint && !fleetDressed) {
       fleetDressed = true;
@@ -2711,6 +2720,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
 
     if (!skipRender) {
+      if (firstRenderSent) {
+        renderer.shadowMap.autoUpdate = true;
+        addKind();
+      } else {
+        scene.updateMatrixWorld();
+        addKind = drawByKinds(scene, charCtrl.position, (meshes) => {
+          const kinds = new Group();
+          kinds.children = meshes; // borrowed: they stay where they are in the scene
+          return renderer.compileAsync(kinds, camMgr.activeCamera, scene);
+        });
+      }
       renderer.render(scene, camMgr.activeCamera);
       if (!firstRenderSent) {
         firstRenderSent = true;
@@ -2789,7 +2809,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     prev = now;
     // An upright phone holds the world still, once there has been a first picture of it.
     if (touchHud?.blocked && firstRenderSent) return;
-    const dt = Math.min(0.08, rawDtMs / 1000);
+    // Never negative: the first frame is stamped with when it was due, before a long load ended.
+    const dt = Math.max(0, Math.min(0.08, rawDtMs / 1000));
     const t = now / 1000;
     // Behind the menu or the plain page nothing is seen, and pictures drawn there only pile up in the
     // graphics process: coming back then froze for as long as it took to work through them.

@@ -49,7 +49,9 @@ const LAMP_HEIGHTS = [4.78, 4.4, 4.02];
 const OVERHEAD = [ARTERIAL.half + 0.45 - ARTERIAL.outer, ARTERIAL.half + 0.45 - ARTERIAL.inner];
 /** True for an approach along a divided road. */
 const isDivided = (box: Rect, heading: Heading) =>
-  Math.abs((heading === 'east' || heading === 'west' ? box.maxZ - box.minZ : box.maxX - box.minX) - 2 * ARTERIAL.half) < 0.01 && heading !== 'north';
+  Math.abs((heading === 'east' || heading === 'west' ? box.maxZ - box.minZ : box.maxX - box.minX) - 2 * ARTERIAL.half) < 0.01
+  // The way in from the hospital's car park is not divided.
+  && !(heading === 'north' && box === HOSPITAL_CORNER);
 
 export class SignalLights {
   readonly group = new Group();

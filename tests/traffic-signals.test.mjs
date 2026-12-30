@@ -18,7 +18,7 @@ const { JUNCTIONS } = await import('../src/game/traffic/junctions.ts');
 const { TrafficManager, VEHICLES } = await import('../src/game/vehicles/TrafficManager.ts');
 const { CROSSINGS } = await import('../src/game/traffic/SignalLights.ts');
 const { CROSSERS } = await import('../src/game/npcs/Passengers.ts');
-const { BRIDGE_ROUTE, TOWN_ROUTE } = await import('../src/game/vehicles/RoadNetwork.ts');
+const { BRIDGE_ROUTE, CITY_RINGS, TOWN_ROUTE } = await import('../src/game/vehicles/RoadNetwork.ts');
 const { IntersectionSystem, SIGNAL, STRIDE, EW, NS, WALK, MODES, mustStop, linkLane, laneLengths } = signals;
 
 const open = (s) => s === SIGNAL.GREEN || s === SIGNAL.YELLOW;
@@ -82,7 +82,7 @@ test('drivers stop on red, carry on over the line, and clear a yellow they canno
 
 test('each lane is given a stop line at every junction it drives into', () => {
   // The bridge traffic turns back before the terminal, so only the bus meets the crossing there.
-  for (const [lane, met] of [[TOWN_ROUTE, [0, 1, 2, 3]], [BRIDGE_ROUTE, [0, 1, 2]]]) {
+  for (const [lane, met] of [[TOWN_ROUTE, [0, 1, 2, 3, 4, 5]], [BRIDGE_ROUTE, [0, 1, 2, 4, 5]], [CITY_RINGS[0], [4, 5, 6, 7, 8, 9]], [CITY_RINGS[1], [4, 5, 6, 7, 8, 9]]]) {
     const links = linkLane(lane.waypoints, JUNCTIONS);
     const total = laneLengths(lane.waypoints).at(-1);
     assert.ok(links.length >= 6, `${lane.id}: ${links.length}`);

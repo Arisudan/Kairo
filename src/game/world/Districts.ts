@@ -7,9 +7,11 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  BufferAttribute,
   BufferGeometry,
   type Object3D,
 } from 'three';
+import { stamp } from './stamp.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   AIRPORT_LAND,
@@ -25,7 +27,7 @@ import {
 import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
 import { ISLAND_TERMINAL_LAND, METRO_SOLIDS } from '../../data/metroPlan.ts';
 import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
-import { chunkKey, type Chunk } from './WorldStreamer.ts';
+import { chunkDistance, chunkKey, type Chunk } from './WorldStreamer.ts';
 import { AIR_WING, bayFittings, HANGAR, hangarFittings, HELIPORT } from '../../data/airportFleet.ts';
 import {
   AIRSIDE_COLUMNS, APRON, BENCHES, bridgeAt, BRIDGE_FEET, CAR_PARK, CAROUSEL, COLUMN_FOOT, CONNECTORS, DESK, HALL_COLUMNS, HALL_TREES, HANGARS,
@@ -35,8 +37,11 @@ import {
   CHECK_IN_ROW, CHECK_IN_ROWS, KIOSKS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
-import { AIRPORT_ROAD, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD, CARGO_LINK } from '../../data/roadPlan.ts';
+import { AIRPORT_ROAD, CARGO_LINK, CITY_STREETS, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD } from '../../data/roadPlan.ts';
 import { buildRoads, buildSignPosts } from './Roads.ts';
+import { type Board, lettering } from './city/Boards.ts';
+import { cityStreets, downtown, uptown } from './city/City.ts';
+import { rect, Walls } from './city/Facade.ts';
 import { PARKED_BIKES, TREES } from '../../data/sceneryPlan.ts';
 import { FERRY_DOOR, FERRY_GANGWAY, FERRY_SEAT } from '../transport/TransportManager.ts';
 
@@ -53,6 +58,11 @@ export const LANDMARKS = [
   { id: 'beach', x: 10, z: 40 },
   { id: 'harbourfront', x: 87, z: 8 },
   { id: 'port', x: 300, z: -272 },
+  { id: 'business', x: 12, z: -333 },
+  { id: 'market', x: 14, z: -188 },
+  { id: 'uptown', x: -85, z: -345 },
+  { id: 'civic', x: -85, z: -455 },
+  { id: 'marina', x: -204, z: -350 },
 ];
 
 import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from './terrain.ts';
@@ -65,13 +75,14 @@ export const DISTRICT_ROADS: Land[] = [
   { minX: 151, maxX: 300, minZ: -289, maxZ: -279 },
   AIRPORT_ROAD, // north, over the level crossing
   FORECOURT,
+  ...CITY_STREETS,
 ];
 
 /** Plain asphalt without markings: turning areas, junction mouths and rounded corners. */
 export const ROAD_PADS: Land[] = [...PADS, ...FILLET_PADS];
 
 /** Solid things, as footprints with a height. The walker, cars and camera stay outside them. */
-export type Solid = { name: string; minX: number; maxX: number; minZ: number; maxZ: number; height: number; color?: number };
+export type Solid = { name: string; minX: number; maxX: number; minZ: number; maxZ: number; height: number; color?: number | undefined; drawn?: boolean | undefined };
 
 /** Largest side of one collision box; navigation and physics skip anything bigger. */
 const HULL = 28;
@@ -85,9 +96,26 @@ type District = {
 };
 
 /** Collects coloured parts and merges them into one mesh per colour. */
-class Kit {
+/** A cube of side 1. Every box is stamped from it: thousands are built while the player waits to start. */
+const CUBE = new BoxGeometry(1, 1, 1).toNonIndexed();
+/** Columns of radius 1 and height 1, by their number of sides. */
+const COLUMNS = new Map<number, BufferGeometry>();
+
+export class Kit {
   readonly parts = new Map<number, BufferGeometry[]>();
+  /** Building bodies: always drawn, however far away. */
+  readonly walls = new Walls();
+  readonly boards: Board[] = [];
+  /** Other parts that belong to the skyline, such as domes. */
+  readonly landmarks: BufferGeometry[] = [];
   readonly solids: Solid[] = [];
+  /** Dressing that can wait until the game has started, and where it stands. */
+  readonly waiting: { x: number; z: number; draw: (kit: Kit) => void }[] = [];
+
+  /** Planting, parked cars, balconies: drawn when their chunk is filled. Give `solid`s and walls at once instead. */
+  later(x: number, z: number, draw: (kit: Kit) => void) {
+    this.waiting.push({ x, z, draw });
+  }
 
   add(color: number, geometry: BufferGeometry) {
     const list = this.parts.get(color) ?? [];
@@ -98,9 +126,24 @@ class Kit {
     this.parts.set(color, list);
   }
 
+  /** A part that stays in view from anywhere. */
+  big(color: number, geometry: BufferGeometry) {
+    this.landmarks.push(paint(geometry.index ? geometry.toNonIndexed() : geometry, color));
+  }
+
   /** A box from its footprint and the heights of its underside and top. */
   box(color: number, minX: number, maxX: number, y0: number, y1: number, minZ: number, maxZ: number) {
-    this.add(color, new BoxGeometry(maxX - minX, y1 - y0, maxZ - minZ).translate((minX + maxX) / 2, (y0 + y1) / 2, (minZ + maxZ) / 2));
+    const corners = CUBE.getAttribute('position').array.slice();
+    for (let i = 0; i < corners.length; i += 3) {
+      corners[i] = corners[i]! < 0 ? minX : maxX;
+      corners[i + 1] = corners[i + 1]! < 0 ? y0 : y1;
+      corners[i + 2] = corners[i + 2]! < 0 ? minZ : maxZ;
+    }
+    // The normals and texture coordinates are the cube's own, shared by all boxes.
+    this.add(color, new BufferGeometry()
+      .setAttribute('position', new BufferAttribute(corners, 3))
+      .setAttribute('normal', CUBE.getAttribute('normal'))
+      .setAttribute('uv', CUBE.getAttribute('uv')));
   }
 
   flat(color: number, a: Land, top: number) {
@@ -108,30 +151,25 @@ class Kit {
   }
 
   post(color: number, x: number, z: number, y0: number, y1: number, radius: number, sides = 8) {
-    this.add(color, new CylinderGeometry(radius, radius, y1 - y0, sides).translate(x, (y0 + y1) / 2, z));
+    let column = COLUMNS.get(sides);
+    if (!column) COLUMNS.set(sides, column = new CylinderGeometry(1, 1, 1, sides).toNonIndexed());
+    this.add(color, stamp(column, x, (y0 + y1) / 2, z, [radius, y1 - y0, radius]));
   }
 
-  solid(name: string, minX: number, maxX: number, minZ: number, maxZ: number, height: number, color?: number) {
-    this.solids.push({ name, minX, maxX, minZ, maxZ, height, color });
+  /** `drawn` when its walls are always in view, so that it needs no silhouette. */
+  solid(name: string, minX: number, maxX: number, minZ: number, maxZ: number, height: number, color?: number, drawn?: boolean) {
+    this.solids.push({ name, minX, maxX, minZ, maxZ, height, color, drawn });
   }
 
-  /** A walled building: body, roof edge and rows of windows on all four sides. */
+  /** A walled building: rows of windows on all four sides, bands between the floors and a roof edge. */
   building(name: string, color: number, roof: number, minX: number, maxX: number, minZ: number, maxZ: number, storeys: number) {
     const top = GROUND + storeys * 3.3;
-    this.box(color, minX, maxX, GROUND, top, minZ, maxZ);
-    this.box(roof, minX - 0.3, maxX + 0.3, top, top + 0.4, minZ - 0.3, maxZ + 0.3);
-    for (let s = 0; s < storeys; s++) {
-      const y = GROUND + 1 + s * 3.3;
-      for (let x = minX + 1.4; x + 1.4 <= maxX - 1; x += 3) {
-        this.box(0x35586b, x, x + 1.4, y, y + 1.5, minZ - 0.06, minZ);
-        this.box(0x35586b, x, x + 1.4, y, y + 1.5, maxZ, maxZ + 0.06);
-      }
-      for (let z = minZ + 1.4; z + 1.4 <= maxZ - 1; z += 3) {
-        this.box(0x35586b, minX - 0.06, minX, y, y + 1.5, z, z + 1.4);
-        this.box(0x35586b, maxX, maxX + 0.06, y, y + 1.5, z, z + 1.4);
-      }
+    this.walls.prism({ wall: color, glass: 0x4a6472, bay: 3, storey: 3.3, open: [0.6, 0.62], bars: 1 }, rect(minX, maxX, minZ, maxZ), GROUND, top, { roof: 0x94938d });
+    for (let s = 1; s <= storeys; s++) {
+      const [y, out] = [GROUND + s * 3.3, s === storeys ? 0.3 : 0.12];
+      this.box(s === storeys ? roof : 0xe9e5dc, minX - out, maxX + out, y - 0.1, y + (s === storeys ? 0.4 : 0.1), minZ - out, maxZ + out);
     }
-    this.solid(name, minX, maxX, minZ, maxZ, top, color);
+    this.solid(name, minX, maxX, minZ, maxZ, top, color, true);
   }
 
   door(x: number, z: number, facing: 1 | -1, width = 2.4) {
@@ -139,11 +177,13 @@ class Kit {
   }
 
   palm(x: number, z: number) {
-    this.post(0x7a5533, x, z, GROUND, 4.2, 0.16);
-    for (let i = 0; i < 7; i++) {
-      this.add(0x3f7d3a, new ConeGeometry(0.22, 2.1, 4).scale(1, 1, 0.3).rotateZ(-Math.PI / 2 - 0.3)
-        .translate(1, -0.2, 0).rotateY((i * Math.PI * 2) / 7).translate(x, 4.3, z));
-    }
+    this.later(x, z, (kit) => {
+      kit.post(0x7a5533, x, z, GROUND, 4.2, 0.16);
+      for (let i = 0; i < 7; i++) {
+        kit.add(0x3f7d3a, new ConeGeometry(0.22, 2.1, 4).scale(1, 1, 0.3).rotateZ(-Math.PI / 2 - 0.3)
+          .translate(1, -0.2, 0).rotateY((i * Math.PI * 2) / 7).translate(x, 4.3, z));
+      }
+    });
     this.solid('PROP_Palm', x - 0.3, x + 0.3, z - 0.3, z + 0.3, 3);
   }
 
@@ -710,7 +750,9 @@ function coastline(kit: Kit) {
 
 const DISTRICTS: District[] = [
   { name: 'Coastline', build: coastline },
-  { name: 'Roads', build: (kit) => { buildRoads(kit); buildSignPosts(kit); } },
+  { name: 'Roads', build: (kit) => { buildRoads(kit); cityStreets(kit); buildSignPosts(kit); } },
+  { name: 'Downtown', build: downtown },
+  { name: 'Uptown', build: uptown },
   { name: 'HospitalDistrict', build: hospital },
   { name: 'RailwayDistrict', build: railway },
   { name: 'AirportDistrict', build: airport },
@@ -727,6 +769,8 @@ const DISTRICTS: District[] = [
 
 /** One material for all district parts: each vertex carries its own colour. */
 const painted = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+/** Chunks this near to the player, in metres, have their detail before the game starts. */
+const FILLED_AT_START = 40;
 /** Colour of a silhouette whose building did not name one. */
 const FAR_GREY = 0xb9b6ae;
 
@@ -736,9 +780,30 @@ function paint(geometry: BufferGeometry, color: number): BufferGeometry {
   const { r, g, b } = new Color(color);
   const count = geometry.getAttribute('position').count;
   const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  for (let i = 0; i < colors.length; i += 3) {
+    colors[i] = r;
+    colors[i + 1] = g;
+    colors[i + 2] = b;
+  }
+  geometry.setAttribute('color', new BufferAttribute(colors, 3));
   return geometry;
+}
+
+/** What `computeBoundingBox` finds, without going through a vector for every corner. */
+function extent(geometry: BufferGeometry) {
+  const at = geometry.getAttribute('position').array;
+  const min = { x: Infinity, y: Infinity, z: Infinity };
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (let i = 0; i < at.length; i += 3) {
+    const [x, y, z] = [at[i]!, at[i + 1]!, at[i + 2]!];
+    if (x < min.x) min.x = x;
+    if (x > max.x) max.x = x;
+    if (y < min.y) min.y = y;
+    if (y > max.y) max.y = y;
+    if (z < min.z) min.z = z;
+    if (z > max.z) max.z = z;
+  }
+  return { min, max };
 }
 
 function merged(name: string, geometries: BufferGeometry[], shadows: boolean): Mesh {
@@ -753,13 +818,18 @@ function merged(name: string, geometries: BufferGeometry[], shadows: boolean): M
 /**
  * Builds the outer districts. Returns what blocks movement and what the camera stays out of,
  * and the chunks a `WorldStreamer` shows and hides: everything raised above the ground.
+ *
+ * With a `start`, only the chunks round it get their detail now. Call `fillNext` once a frame for
+ * the others, so that nobody waits for trees on the far side of the city before they can play.
  */
-export function buildDistricts(scene: Object3D): {
+export function buildDistricts(scene: Object3D, start?: { x: number; z: number }): {
   group: Group;
   solids: Solid[];
   collisionRoots: Object3D[];
   cameraRoots: Object3D[];
   chunks: Chunk<Mesh>[];
+  /** Builds the detail of the nearest chunk still without it; false when all have theirs. */
+  fillNext: (x: number, z: number) => boolean;
 } {
   const group = new Group();
   group.name = 'OuterDistricts';
@@ -767,26 +837,27 @@ export function buildDistricts(scene: Object3D): {
   collision.name = 'DistrictCollision';
   const solids: Solid[] = [];
   const hidden = new MeshStandardMaterial();
-  const raised = new Map<string, BufferGeometry[]>();
+  /** What each chunk's detail is made of, until it is. */
+  const raised = new Map<string, { parts: [number, BufferGeometry][]; waiting: Kit['waiting'] }>();
+  const raisedAt = (x: number, z: number) => {
+    const key = chunkKey(x, z);
+    let list = raised.get(key);
+    if (!list) raised.set(key, list = { parts: [], waiting: [] });
+    return list;
+  };
+  const boards: Board[] = [];
   for (const district of DISTRICTS) {
     const kit = new Kit();
     district.build(kit);
     const flat: BufferGeometry[] = [];
     for (const [color, geometries] of kit.parts) {
       for (const geometry of geometries) {
-        paint(geometry, color);
-        geometry.computeBoundingBox();
-        const { min, max } = geometry.boundingBox!;
-        if (max.y <= GROUND_TOP) {
-          flat.push(geometry);
-          continue;
-        }
-        const key = chunkKey((min.x + max.x) / 2, (min.z + max.z) / 2);
-        const list = raised.get(key) ?? [];
-        list.push(geometry);
-        raised.set(key, list);
+        const { min, max } = extent(geometry);
+        if (max.y <= GROUND_TOP) flat.push(paint(geometry, color));
+        else raisedAt((min.x + max.x) / 2, (min.z + max.z) / 2).parts.push([color, geometry]);
       }
     }
+    for (const item of kit.waiting) raisedAt(item.x, item.z).waiting.push(item);
     if (flat.length) {
       const surface = merged(district.name, flat, true);
       // Paint and asphalt lie flat: drawing them into the shadow map as well would show nothing.
@@ -794,7 +865,13 @@ export function buildDistricts(scene: Object3D): {
       group.add(surface);
     }
     solids.push(...kit.solids);
+    boards.push(...kit.boards);
+    const walls = kit.walls.mesh(`${district.name}Walls`);
+    if (walls) group.add(walls);
+    if (kit.landmarks.length) group.add(merged(`${district.name}Landmarks`, kit.landmarks, true));
   }
+  const signs = lettering(boards);
+  if (signs) group.add(signs);
 
   const chunks = new Map<string, Chunk<Mesh>>();
   const chunkAt = (key: string): Chunk<Mesh> => {
@@ -812,7 +889,13 @@ export function buildDistricts(scene: Object3D): {
     bounds.minZ = Math.min(bounds.minZ, minZ);
     bounds.maxZ = Math.max(bounds.maxZ, maxZ);
   };
-  for (const [key, geometries] of raised) {
+  const fill = (key: string) => {
+    const { parts, waiting } = raised.get(key)!;
+    raised.delete(key);
+    const kit = new Kit();
+    for (const { draw } of waiting) draw(kit);
+    const geometries = parts.map(([color, geometry]) => paint(geometry, color));
+    for (const [color, more] of kit.parts) for (const geometry of more) geometries.push(paint(geometry, color));
     const mesh = merged(`Chunk_${key}`, geometries, true);
     mesh.geometry.computeBoundingBox();
     const { min, max } = mesh.geometry.boundingBox!;
@@ -820,6 +903,14 @@ export function buildDistricts(scene: Object3D): {
     cover(chunk, min.x, max.x, min.z, max.z);
     chunk.detail = mesh;
     group.add(mesh);
+  };
+  for (const [key, { parts, waiting }] of raised) {
+    const chunk = chunkAt(key);
+    for (const { x, z } of waiting) cover(chunk, x, x, z, z);
+    for (const [, geometry] of parts) {
+      const { min, max } = extent(geometry);
+      cover(chunk, min.x, max.x, min.z, max.z);
+    }
   }
 
   const far = new Map<string, BufferGeometry[]>();
@@ -841,7 +932,7 @@ export function buildDistricts(scene: Object3D): {
         chunk.solids.push(hull);
       }
     }
-    if (s.name.startsWith('BLD_')) {
+    if (s.name.startsWith('BLD_') && !s.drawn) {
       const key = chunkKey((s.minX + s.maxX) / 2, (s.minZ + s.maxZ) / 2);
       const box = new BoxGeometry(s.maxX - s.minX, s.height - GROUND, s.maxZ - s.minZ)
         .translate((s.minX + s.maxX) / 2, (s.height + GROUND) / 2, (s.minZ + s.maxZ) / 2)
@@ -857,10 +948,22 @@ export function buildDistricts(scene: Object3D): {
     chunkAt(key).silhouette = mesh;
     group.add(mesh);
   }
+  const fillNext = (x: number, z: number, within = Infinity) => {
+    let nearest: string | undefined;
+    let best = within;
+    for (const key of raised.keys()) {
+      const d = chunkDistance(chunks.get(key)!, x, z);
+      if (d <= best && (nearest === undefined || d < best)) [nearest, best] = [key, d];
+    }
+    if (nearest === undefined) return false;
+    fill(nearest);
+    return true;
+  };
+  while (fillNext(start?.x ?? 0, start?.z ?? 0, start ? FILLED_AT_START : Infinity));
   group.add(collision);
   scene.add(group);
   const cameraRoots = collision.children.filter((h) => h.name.startsWith('BLD_'));
-  return { group, solids, collisionRoots: [collision], cameraRoots, chunks: [...chunks.values()] };
+  return { group, solids, collisionRoots: [collision], cameraRoots, chunks: [...chunks.values()], fillNext };
 }
 
 /** Boxes standing in for the ferry until its model loads; its length runs along z. */
