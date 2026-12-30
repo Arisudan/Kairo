@@ -1,6 +1,7 @@
 import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
+import { drawByKinds } from '../world/firstPicture';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import { clearTownStreets, parkedCars, RoadLights } from '../world/Roads.ts';
 import { boardsAtNight } from '../world/city/Boards.ts';
@@ -18,7 +19,7 @@ import { Color,
   MeshBasicMaterial,
   MeshStandardMaterial,
   NeutralToneMapping,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   Plane,
   PlaneGeometry,
   Raycaster,
@@ -311,7 +312,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false; // the first picture does without shadows
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1.04;
 
@@ -1930,6 +1932,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let debugApi: object | undefined;
   let debugApiPublished = false;
   let frame = { rawDtMs: 0, dt: 0, npcUpdateMs: 0 };
+  /** Adds one more kind of material to the picture, until everything is drawn. */
+  let addKind = () => {};
   const stepFrame = (dt: number, t: number, rawDtMs: number, skipRender = false) => {
     // Input aggregation
     const forward =
@@ -2716,6 +2720,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
 
     if (!skipRender) {
+      if (firstRenderSent) {
+        renderer.shadowMap.autoUpdate = true;
+        addKind();
+      } else {
+        scene.updateMatrixWorld();
+        addKind = drawByKinds(scene, camMgr.activeCamera.position, (meshes) => {
+          const kinds = new Group();
+          kinds.children = meshes; // borrowed: they stay where they are in the scene
+          return renderer.compileAsync(kinds, camMgr.activeCamera, scene);
+        });
+      }
       renderer.render(scene, camMgr.activeCamera);
       if (!firstRenderSent) {
         firstRenderSent = true;
