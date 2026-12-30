@@ -1,4 +1,5 @@
 import type { SaveData } from '../core/types';
+import { ENTRANCE_DOORS } from '../../data/airportPlan.ts';
 import { ITEMS } from '../../data/airportShops.ts';
 import { CARGO_RUNS, deliveryRun } from '../../data/deliveryRuns.ts';
 import { CITY_MODEL_SCALE } from '../world/scale.ts';
@@ -247,6 +248,15 @@ export class SaveManager {
       portDuty[train] = order.slice(0, missing < 0 ? order.length : missing);
     }
 
+    // Only doors that exist, and only whole entries.
+    const doors: NonNullable<SaveData['doors']> = {};
+    for (const { id } of ENTRANCE_DOORS) {
+      const entry = (rawParsed.doors as Record<string, { locked?: unknown; open?: unknown } | null> | null | undefined)?.[id];
+      if (entry && typeof entry.locked === 'boolean' && typeof entry.open === 'number' && Number.isFinite(entry.open)) {
+        doors[id] = { locked: entry.locked, open: Math.min(1, Math.max(0, entry.open)) };
+      }
+    }
+
     const shopping: Record<string, number> = {};
     if (rawParsed.shopping && typeof rawParsed.shopping === 'object' && !Array.isArray(rawParsed.shopping)) {
       for (const [id, count] of Object.entries(rawParsed.shopping)) {
@@ -284,6 +294,7 @@ export class SaveManager {
       // A run that no longer exists is dropped.
       ...(deliveryRun(rawParsed.delivery) && { delivery: rawParsed.delivery }),
       ...(freight && { freight }),
+      ...(Object.keys(doors).length && { doors }),
       ...(Object.keys(shopping).length && { shopping }),
       ...(Object.keys(ramp).length && { ramp }),
       ...(Object.keys(portDuty).length && { portDuty }),

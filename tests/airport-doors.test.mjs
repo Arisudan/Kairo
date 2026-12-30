@@ -17,11 +17,12 @@ const { ENTRANCE_DOORS, TERMINAL } = await import('../src/data/airportPlan.ts');
 const { buildDistricts } = await import('../src/game/world/Districts.ts');
 const { PhysicsWorld } = await import('../src/game/physics/PhysicsWorld.ts');
 const { CharacterPhysics } = await import('../src/game/physics/CharacterPhysics.ts');
+const { SaveManager } = await import('../src/game/save/SaveManager.ts');
 const { Group, Vector3 } = await import('three');
 const walls = buildDistricts(new Group()).solids.filter((s) => s.name === 'BLD_TerminalWall');
 
 /** Runs the doors on for `seconds`, in steps short enough to be taken whole (`update` takes at most a second at once). */
-const run = (doors, seconds, actor) => { for (let t = 0; t < seconds; t += 0.5) doors.update(0.5, actor); };
+const run = (doors, seconds, actor) => { for (let t = 0; t < seconds; t += 0.5) doors.update(0.5, actor ? [actor] : []); };
 const walker = (x, z) => ({ id: 'player', x, y: 0, z, radius: 0.35 });
 
 test('the door fills the gap the terminal wall leaves for the departures entrance', () => {
@@ -43,7 +44,7 @@ async function walkIn(opens) {
   const at = new Vector3(8, 0.2, -594);
   const player = new CharacterPhysics(phys, at);
   for (let i = 0; i < 120; i++) { // 4 s at a run, 5 m/s
-    doors.update(1 / 30, opens ? walker(at.x, at.z) : null);
+    doors.update(1 / 30, opens ? [walker(at.x, at.z)] : []);
     for (const leaf of doors.colliders()) phys.syncKinematicBox(leaf.key, leaf);
     phys.step(1 / 30);
     at.copy(player.move(new Vector3(0, -0.02, -5 / 30)).position);
@@ -101,4 +102,35 @@ test('open, the leaves draw away from the opening and their collision boxes foll
   assert.equal(doors.group.children.length, 2);
   const [a, b] = doors.group.children;
   assert.ok(Math.abs(a.position.x - 8) > 1 && Math.abs(b.position.x - 8) > 1, 'both leaves have slid clear of the middle');
+});
+
+test('the door opens for someone coming out of the hall, and never shuts on whoever is still in it', () => {
+  const doors = new AirportDoors();
+  const id = ENTRANCE_DOORS[0].id;
+  const resident = { ...walker(8, -603), id: 'resident' };
+  assert.ok(doors.near(resident.x, resident.z), 'the game passes them on to the door');
+  run(doors, 2, resident);
+  assert.equal(doors.system.state(id), 'open');
+  doors.update(1, [walker(200, -580), { ...walker(8, ENTRANCE_DOORS[0].z), id: 'townsperson' }]);
+  run(doors, 10, { ...walker(8, ENTRANCE_DOORS[0].z), id: 'townsperson' });
+  assert.equal(doors.system.state(id), 'open');
+  assert.equal(doors.near(200, -580), false);
+});
+
+test('a door is saved and comes back as it stood; old and damaged saves leave it shut', () => {
+  const id = ENTRANCE_DOORS[0].id;
+  const first = new AirportDoors();
+  run(first, 3, walker(8, -598.5));
+  const load = (doors) => {
+    globalThis.localStorage = { getItem: (k) => (k === 'kairo_save_v1' ? JSON.stringify({ version: 6, doors }) : null), setItem() {}, removeItem() {} };
+    return new SaveManager(new Set(), new Set(), new Set(), new Set()).data.doors;
+  };
+  const kept = load(first.system.serialize());
+  assert.deepEqual(kept, { [id]: { locked: false, open: 1 } });
+  const again = new AirportDoors();
+  again.system.restore(kept);
+  assert.equal(again.system.state(id), 'open');
+  assert.equal(load(undefined), undefined);
+  assert.equal(load({ gone: { locked: true, open: 0 }, [id]: { locked: 'yes', open: null } }), undefined);
+  delete globalThis.localStorage;
 });

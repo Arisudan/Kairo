@@ -13,7 +13,10 @@ export class AirportDoors {
   readonly group = new Group();
   private readonly leaves = new Map<string, Mesh[]>();
 
+  private readonly specs: readonly DoorSpec[];
+
   constructor(specs: readonly DoorSpec[] = ENTRANCE_DOORS.map((d) => door(d.kind, d))) {
+    this.specs = specs;
     this.system = new DoorSystem(specs);
     const material = new MeshStandardMaterial({ color: 0xc9dde6, transparent: true, opacity: 0.4, roughness: 0.15, metalness: 0.1 });
     for (const id of this.system.ids) {
@@ -27,10 +30,15 @@ export class AirportDoors {
     this.draw();
   }
 
-  /** Moves the doors on by `dt` seconds, for `actor` if there is one. */
-  update(dt: number, actor: Actor | null) {
-    this.system.update(dt, actor ? [actor] : []);
+  /** Moves the doors on by `dt` seconds. `actors`: everyone near a door, who opens it and is never shut on. */
+  update(dt: number, actors: readonly Actor[]) {
+    this.system.update(dt, actors);
     this.draw();
+  }
+
+  /** Whether someone standing at `x`, `z` is close enough to matter to a door. */
+  near(x: number, z: number) {
+    return this.specs.some((d) => Math.abs(x - d.x) < d.width / 2 + 1 && Math.abs(z - d.z) < d.sensorDepth + 1);
   }
 
   /** Every leaf as a box for collision, keyed so that its physics body is found again next frame. */
