@@ -84,6 +84,7 @@ import { MetroHUD } from '../ui/MetroHUD';
 import { Crowd } from '../crowd/Crowd';
 import { addWaves, meadow, skyDome } from '../world/Nature';
 import { CabHUD } from '../ui/CabHUD';
+import { stamina } from '../characters/locomotion';
 import { Minimap } from '../ui/Minimap';
 import { TouchHUD } from '../ui/TouchHUD';
 import { stickVector } from '../ui/touchInput';
@@ -572,6 +573,16 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let touchJump = false;
   let touchGas = false;
   let touchBack = false;
+  let touchLeft = false;
+  let touchRight = false;
+  let touchHandbrake = false;
+  let touchCrouch = false;
+  let touchClimb = false;
+  let touchDescend = false;
+  /** The interact control, as this screen names it. */
+  const USE = coarse ? 'Interact' : 'Press E';
+  /** Breath for running; only the touch screen shows it, and only there does it run out. */
+  let breath = { level: 1, spent: false };
 
   /** Takes over the train standing at this platform. False when there is none to take. */
   function takeTrain(): boolean {
@@ -721,11 +732,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const heli = fleet.craft!.spec.category === 'helicopter';
     const air = fleet.craft!.airborne;
     return {
-      power: clamp(two('KeyW', 'KeyS') + (heli || !air ? joyY : 0), -1, 1),
+      power: clamp(two('KeyW', 'KeyS') + Number(touchGas) - Number(touchBack) + (heli || !air ? joyY : 0), -1, 1),
       turn: clamp(two('KeyD', 'KeyA') + joyX, -1, 1),
-      climb: clamp(two('ArrowUp', 'ArrowDown') + (heli ? Number(touchJump) - Number(touchRun) : air || joyY < 0 ? -joyY : 0), -1, 1),
+      climb: clamp(two('ArrowUp', 'ArrowDown') + (heli ? Number(touchClimb) - Number(touchDescend) : air || joyY < 0 ? -joyY : 0), -1, 1),
       slide: two('ArrowRight', 'ArrowLeft'),
-      brake: keys.has('Space') || (!heli && touchJump),
+      brake: keys.has('Space') || touchHandbrake,
       free: keys.has('ShiftLeft') || keys.has('ShiftRight'),
     };
   }
@@ -750,12 +761,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     return true;
   }
   addEventListener('keyup', (e) => keys.delete(e.code));
+  /** Made further down; letting go of the controls can be asked for while it is still being made. */
+  let touchHud: TouchHUD | null = null;
   // A key or button released while the page is not focused never reports it.
   const releaseInput = () => {
     keys.clear();
     touchJump = false;
     touchGas = false;
     touchBack = false;
+    touchLeft = touchRight = touchHandbrake = touchClimb = touchDescend = touchCrouch = false;
+    document.querySelectorAll('#w-touch .held, #w-touch button[data-action="crouch"].on').forEach((el) => el.classList.remove('held', 'on'));
+    if (touchHud?.prefs.sprintHold) holdSprint(false);
     resetJoy();
   };
   addEventListener('blur', releaseInput);
@@ -780,18 +796,21 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     joyY = 0;
     joySprint = false;
     if (joyKnob) joyKnob.style.transform = '';
+    joyEl?.classList.remove('held');
   };
   if (joyEl && joyKnob) {
     const updateJoy = (cx: number, cy: number) => {
       const r = joyEl.getBoundingClientRect();
-      const stick = stickVector(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2), r.width * 0.36);
+      const stick = stickVector(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2), r.width * 0.36, touchHud?.prefs.stick);
       joyKnob.style.transform = `translate(${stick.knobX}px, ${stick.knobY}px)`;
       joyX = stick.x;
       joyY = stick.y;
       joySprint = stick.sprint;
     };
     joyEl.addEventListener('pointerdown', (e) => {
+      if (joyPid !== null) return; // a second finger does not take the stick
       joyPid = e.pointerId;
+      joyEl.classList.add('held');
       joyEl.setPointerCapture(e.pointerId);
       updateJoy(e.clientX, e.clientY);
     });
@@ -806,19 +825,52 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     joyEl.addEventListener('lostpointercapture', endJoy);
   }
 
+  /** Where the explorer is being led: a place picked on the map, else the next step of a flight. */
+  function heading(): { x: number; z: number } | null {
+    if (guideTo) return guideTo;
+    if (!atAirport()) return null;
+    return airfield.checkedIn ? GATE : CHECK_IN;
+  }
+  const atAirport = () => !aboard() && !vehicleCtrl.isDriving && Math.hypot(charCtrl.position.x - CHECK_IN.x, charCtrl.position.z - CHECK_IN.z) < 250;
+  function touchObjective(mission: ReturnType<typeof missions.getActiveMission>) {
+    if (guideTo) return { title: `Head to ${guideTo.name}`, detail: 'Follow the pin on the minimap.' };
+    if (atAirport()) return { title: 'Explore the Airport', detail: airfield.checkedIn ? 'Go through security to gate C.' : 'Reach the check-in hall.' };
+    return mission && { title: mission.def.title, detail: `${mission.def.description} (${mission.progress}/${mission.def.target})` };
+  }
+
+  function holdSprint(on: boolean) {
+    touchRun = on;
+    document.querySelector('#w-touch button[data-action="run"]')?.classList.toggle('on', on);
+  }
+
   document.querySelectorAll<HTMLButtonElement>('#w-touch button[data-action]').forEach((btn) => {
     const act = btn.dataset.action;
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      btn.classList.add('held');
       if (act === 'run') {
-        touchRun = !touchRun;
-        btn.classList.toggle('on', touchRun);
+        holdSprint(touchHud?.prefs.sprintHold ? true : !touchRun);
       } else if (act === 'jump') {
         touchJump = true;
       } else if (act === 'gas') {
         touchGas = true;
       } else if (act === 'brake') {
         touchBack = true;
+      } else if (act === 'left') {
+        touchLeft = true;
+      } else if (act === 'right') {
+        touchRight = true;
+      } else if (act === 'handbrake') {
+        touchHandbrake = true;
+      } else if (act === 'crouch') {
+        touchCrouch = !touchCrouch;
+        btn.classList.toggle('on', touchCrouch);
+      } else if (act === 'climb') {
+        touchClimb = true;
+      } else if (act === 'descend') {
+        touchDescend = true;
+      } else if (act === 'horn') {
+        audio.horn();
       } else if (act === 'interact') {
         // Touch has no F key, so a car at hand comes first, unless it is on the ground below.
         if (vehicleAtHand() || fleet.inspecting || isAboveGround(charCtrl.position) || !toggleVehicle()) handleContextualInteract();
@@ -829,11 +881,20 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       } else if (act === 'view') {
         if (camMgr.currentMode === 'adventure' && vehicleCtrl.isDriving) driverView.toggle();
       }
+      // A finger that slides off the button still ends its own press.
+      if (e.isTrusted) btn.setPointerCapture(e.pointerId);
     });
     const release = () => {
+      btn.classList.remove('held');
       if (act === 'jump') touchJump = false;
       else if (act === 'gas') touchGas = false;
       else if (act === 'brake') touchBack = false;
+      else if (act === 'left') touchLeft = false;
+      else if (act === 'right') touchRight = false;
+      else if (act === 'handbrake') touchHandbrake = false;
+      else if (act === 'climb') touchClimb = false;
+      else if (act === 'descend') touchDescend = false;
+      else if (act === 'run' && touchHud?.prefs.sprintHold) holdSprint(false);
     };
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointercancel', release);
@@ -847,12 +908,20 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     obstacles: () => nav.getObstacles(),
     places: () => markerEls.map((m) => m.anchor.position),
     player: () => ({ x: charCtrl.position.x, z: charCtrl.position.z, yaw: charCtrl.yaw }),
+    target: () => heading(),
   }, () => worldMap.open());
-  const touchHud = worldEl ? new TouchHUD(
+  touchHud = worldEl ? new TouchHUD(
     worldEl,
     () => releaseInput(),
     (key) => (railway.cab ? workDesk(key) : key === 'KeyG' && takeTrain()),
     minimap,
+    (name) => {
+      if (name === 'inventory') { touchHud?.open(true); hud.togglePanel(true); }
+      else if (name === 'camera' && fleet.seated) camMgr.craft.cycle();
+      else if (name === 'camera') camMgr.cycleThirdPersonPreset();
+      else if (vehicleCtrl.isDriving) driverView.toggle();
+      else if (!fleet.seated) camMgr.toggleFirstPerson();
+    },
   ) : null;
 
   // Pointer Pan / Orbit / Point-and-Click
@@ -1870,14 +1939,21 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       (touchGas ? 1 : 0) -
       (touchBack ? 1 : 0);
     const right =
+      (touchRight ? 1 : 0) - (touchLeft ? 1 : 0) +
       (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
       (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) +
       joyX;
+    const wantsRun = keys.has('ShiftLeft') || keys.has('ShiftRight') || touchRun || joySprint;
+    if (touchHud?.active) {
+      const running = wantsRun && !vehicleCtrl.isDriving && charCtrl.speed > 3.5;
+      breath = stamina(breath.level, breath.spent, running, dt);
+    }
     const input: InputState = {
       forward: clamp(forward, -1, 1),
       right: clamp(right, -1, 1),
-      run: keys.has('ShiftLeft') || keys.has('ShiftRight') || touchRun || joySprint,
+      run: wantsRun && !breath.spent,
       jump: keys.has('Space') || touchJump,
+      crouch: touchCrouch,
     };
 
     clock.update(dt);
@@ -2010,7 +2086,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     } else if (vehicleCtrl.isDriving) {
       const carPos = vehicleCtrl.update(
         dt,
-        { throttle: input.forward, steer: input.right, brake: input.jump },
+        { throttle: input.forward, steer: input.right, brake: input.jump || touchHandbrake },
         nav,
         physWorld,
         { collides: (car, pose) => trafficMgr.collides(car, pose) || fleet.hitsCar(pose, footprintOf(car)) || railway.stops(pose, footprintOf(car)) },
@@ -2175,9 +2251,18 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         && Boolean(railway.drivable(railway.stationAt(charCtrl.position))),
       mapped: camMgr.currentMode === 'adventure' && !railway.riding,
       driving: vehicleCtrl.isDriving,
-      aboard: aboard() && !fleet.piloting, // a pilot flies with Run and Jump
+      aboard: aboard(),
+      piloting: fleet.piloting ? (fleet.craft!.spec.category === 'helicopter' ? 'heli' : 'plane') : null,
       speed: vehicleCtrl.isDriving ? vehicleCtrl.forwardSpeed : 0,
-      objective: mission && { title: mission.def.title, progress: mission.progress, target: mission.def.target },
+      objective: touchObjective(mission),
+      distance: (() => {
+        const to = heading();
+        return to ? Math.hypot(to.x - charCtrl.position.x, to.z - charCtrl.position.z) : null;
+      })(),
+      stamina: breath.level,
+      spent: breath.spent,
+      usable: !promptEl?.hidden && Boolean(promptEl?.textContent),
+      ready: economy.anyReady(),
     });
     if (charCtrl.pathBlocked !== wasBlocked) {
       wasBlocked = charCtrl.pathBlocked;
@@ -2236,13 +2321,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       } else if (airfield.life.lift.riding || airfield.life.mover.riding) {
         promptEl.classList.remove('on');
       } else if (facility || (isAboveGround(charCtrl.position) && !aboard())) {
-        promptEl.textContent = facility ? `${coarse ? 'Interact' : 'Press E'} — ${facility.label}` : '';
+        promptEl.textContent = facility ? `${USE} — ${facility.label}` : '';
         promptEl.classList.toggle('on', Boolean(facility) && !shopPanel.open && !card?.classList.contains('on'));
       } else if (fleet.walk) {
         promptEl.textContent = fleet.role === 'seated' && fleet.walk.pace ? 'On foot…' : '';
         promptEl.classList.toggle('on', false);
       } else if (fleet.aboard) {
-        promptEl.textContent = `${coarse ? 'Interact' : 'Press E'} — ${fleet.craft!.travel ? 'Skip the flight' : 'Options'} · ${coarse ? 'camera' : 'C'} for another view`;
+        promptEl.textContent = `${USE} — ${fleet.craft!.travel ? 'Skip the flight' : 'Options'} · ${coarse ? 'camera' : 'C'} for another view`;
         promptEl.classList.toggle('on', !fleet.piloting && !vehiclePanel.open);
       } else if (fleet.inspecting) {
         promptEl.textContent = `Looking over the ${fleet.inspecting.spec.name} — drag to go round, ${coarse ? 'Interact' : 'E'} to finish`;
@@ -2250,20 +2335,20 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       } else if (vehiclePanel.open) {
         promptEl.classList.remove('on');
       } else if (atGuardPost()) {
-        promptEl.textContent = `Press E — Sign ${fleet.cleared ? 'out' : 'in'} at the air wing`;
+        promptEl.textContent = `${USE} — Sign ${fleet.cleared ? 'out' : 'in'} at the air wing`;
         promptEl.classList.add('on');
       } else if (atHand && !vehicleCtrl.isDriving && !airSpotAt(charCtrl.position) && !card?.classList.contains('on')) {
-        promptEl.textContent = `${coarse ? 'Interact' : 'Press E'} — ${'craft' in atHand ? atHand.craft.spec.name : RAMP_FLEET.find((v) => v.id === atHand.car.id)?.name}`;
+        promptEl.textContent = `${USE} — ${'craft' in atHand ? atHand.craft.spec.name : RAMP_FLEET.find((v) => v.id === atHand.car.id)?.name}`;
         promptEl.classList.add('on');
       } else if (railway.riding) {
         promptEl.textContent = railway.cab ? '' : railway.ridePrompt;
         promptEl.classList.add('on');
       } else if (airfield.flying) {
-        promptEl.textContent = `Flight to ${getIslandConfig(airfield.destination!).name} — Press E to skip`;
+        promptEl.textContent = `Flight to ${getIslandConfig(airfield.destination!).name} — ${USE} to skip`;
         promptEl.classList.add('on');
       } else if (rides.active) {
         const view = camMgr.currentMode === 'adventure' ? `, C to change view (${camMgr.rideView})` : '';
-        promptEl.textContent = `Ferry to ${getIslandConfig(ferryDestination).name} — Press E to skip${view}`;
+        promptEl.textContent = `Ferry to ${getIslandConfig(ferryDestination).name} — ${USE} to skip${view}`;
         promptEl.classList.add('on');
       } else if (vehicleCtrl.isDriving) {
         promptEl.textContent = coarse ? 'Driving — Exit to get out' : 'Driving — Press F to exit vehicle';
@@ -2272,37 +2357,37 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         promptEl.textContent = `${coarse ? 'Interact' : 'Press F'} — Drive ${VEHICLES[nearCar.kind].name}`;
         promptEl.classList.add('on');
       } else if (ramp.jobAt(airfield.stands, charCtrl.position) && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press E — ${RAMP_JOBS[ramp.jobAt(airfield.stands, charCtrl.position)!.job].do}`;
+        promptEl.textContent = `${USE} — ${RAMP_JOBS[ramp.jobAt(airfield.stands, charCtrl.position)!.job].do}`;
         promptEl.classList.add('on');
       } else if (freight.prompt(charCtrl.position) && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press E — ${freight.prompt(charCtrl.position)![0]!.toUpperCase()}${freight.prompt(charCtrl.position)!.slice(1)}`;
+        promptEl.textContent = `${USE} — ${freight.prompt(charCtrl.position)![0]!.toUpperCase()}${freight.prompt(charCtrl.position)!.slice(1)}`;
         promptEl.classList.add('on');
       } else if (airSpotAt(charCtrl.position) && !card?.classList.contains('on')) {
         const spot = airSpotAt(charCtrl.position);
         promptEl.textContent = spot === 'ramp'
-          ? (ramp.onShift ? 'Press E — Sign off the ramp' : 'Press E — Sign on for ramp duty')
+          ? (ramp.onShift ? `${USE} — Sign off the ramp` : `${USE} — Sign on for ramp duty`)
           : spot === 'cargo'
           ? (deliveries.active ? 'Air cargo: finish your current delivery first'
-            : airfield.freightWaiting ? `Press E — Take ${airfield.freight.title.toLowerCase()} to ${airfield.freight.place} (+${airfield.freight.coins})`
+            : airfield.freightWaiting ? `${USE} — Take ${airfield.freight.title.toLowerCase()} to ${airfield.freight.place} (+${airfield.freight.coins})`
             : 'Air cargo: waiting for the next flight')
-          : spot === 'baggage' ? (airfield.bagWaiting ? 'Press E — Collect your bag' : 'Baggage claim')
-          : spot === 'check-in' ? (airfield.bagDropped ? 'Checked in — boarding at gate C' : airfield.checkedIn ? 'Press E — Drop a bag' : 'Press E — Check in')
-          : spot === 'kiosk' ? (airfield.checkedIn ? 'Checked in — boarding at gate C' : 'Press E — Self check-in, hand luggage only')
-          : spot === 'island' ? 'Press E — Board the flight to KAIRO Central'
-          : airfield.checkedIn ? 'Press E — Board the flight to Contributor Island' : 'Gate C — check in at the desk or a kiosk first';
+          : spot === 'baggage' ? (airfield.bagWaiting ? `${USE} — Collect your bag` : 'Baggage claim')
+          : spot === 'check-in' ? (airfield.bagDropped ? 'Checked in — boarding at gate C' : airfield.checkedIn ? `${USE} — Drop a bag` : `${USE} — Check in`)
+          : spot === 'kiosk' ? (airfield.checkedIn ? 'Checked in — boarding at gate C' : `${USE} — Self check-in, hand luggage only`)
+          : spot === 'island' ? `${USE} — Board the flight to KAIRO Central`
+          : airfield.checkedIn ? `${USE} — Board the flight to Contributor Island` : 'Gate C — check in at the desk or a kiosk first';
         promptEl.classList.add('on');
       } else if (railway.stationAt(charCtrl.position) && !card?.classList.contains('on')) {
         const service = railway.service(railway.stationAt(charCtrl.position)!)!;
-        promptEl.textContent = service.open ? `Press E — Board the ${service.train.plan.name}${railway.drivable(railway.stationAt(charCtrl.position)) ? ' · G to drive it' : ''}` : service.seconds < 5 ? `${service.train.plan.name} arriving` : `${service.train.plan.name} in ${Math.ceil(service.seconds / 10) * 10} s`;
+        promptEl.textContent = service.open ? `${USE} — Board the ${service.train.plan.name}${railway.drivable(railway.stationAt(charCtrl.position)) && !coarse ? ' · G to drive it' : ''}` : service.seconds < 5 ? `${service.train.plan.name} arriving` : `${service.train.plan.name} in ${Math.ceil(service.seconds / 10) * 10} s`;
         promptEl.classList.add('on');
       } else if (ferry?.to && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press E — Ferry to ${getIslandConfig(ferry.to).name}`;
+        promptEl.textContent = `${USE} — Ferry to ${getIslandConfig(ferry.to).name}`;
         promptEl.classList.add('on');
       } else if (nearestNpc && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press E — Talk to ${nearestNpc.def.name}`;
+        promptEl.textContent = `${USE} — Talk to ${nearestNpc.def.name}`;
         promptEl.classList.add('on');
       } else if (best && !card?.classList.contains('on')) {
-        promptEl.textContent = `Press E to inspect ${best.pin.title}`;
+        promptEl.textContent = `${USE} to inspect ${best.pin.title}`;
         promptEl.classList.add('on');
       } else {
         promptEl.classList.remove('on');
@@ -2460,6 +2545,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           characters: countMeshes(charCtrl.group),
           traffic: countMeshes(trafficMgr.group),
         }; },
+        get viewYaw() { return camMgr.adventureYaw; },
         get playerPos() { return [charCtrl.position.x, charCtrl.position.y, charCtrl.position.z]; },
         get playerYaw() { return charCtrl.yaw; },
         get playerClip() { return charCtrl.getCurrentClipName(); },
