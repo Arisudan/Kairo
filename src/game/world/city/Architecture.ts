@@ -41,16 +41,18 @@ export function face(kit: Kit, r: Land, side: Side) {
 
 /** A slab with a glass balustrade on every storey from `y0`, over each `[from, to]` along the wall. */
 export function balconies(kit: Kit, r: Land, side: Side, y0: number, storey: number, count: number, spans: [number, number][], depth = 1.5, slab = 0xe9e5dc, rail = RAIL) {
-  const f = face(kit, r, side);
-  for (let s = 0; s < count; s++) {
-    const y = y0 + s * storey;
-    for (const [a, b] of spans) {
-      f.box(slab, a, b, y - 0.2, y, 0, depth);
-      f.box(rail, a + 0.05, b - 0.05, y + 0.08, y + 1, depth - 0.08, depth - 0.03);
-      f.box(STEEL, a, b, y + 1, y + 1.06, depth - 0.1, depth);
-      for (const u of [a, b - 0.05]) f.box(rail, u, u + 0.05, y, y + 1, 0, depth - 0.05);
+  kit.later(...middle(r), (k) => {
+    const f = face(k, r, side);
+    for (let s = 0; s < count; s++) {
+      const y = y0 + s * storey;
+      for (const [a, b] of spans) {
+        f.box(slab, a, b, y - 0.2, y, 0, depth);
+        f.box(rail, a + 0.05, b - 0.05, y + 0.08, y + 1, depth - 0.08, depth - 0.03);
+        f.box(STEEL, a, b, y + 1, y + 1.06, depth - 0.1, depth);
+        for (const u of [a, b - 0.05]) f.box(rail, u, u + 0.05, y, y + 1, 0, depth - 0.05);
+      }
     }
-  }
+  });
 }
 
 /** Evenly spaced balconies: `each` of them, `wide` metres long. */
@@ -274,20 +276,22 @@ const BRANCH = new CylinderGeometry(0.03, 0.06, 1.3, 4).translate(0, 0.6, 0).rot
 
 /** Leaves on a branching trunk. Built from a few rough crowns, so an avenue costs little. */
 export function tree(kit: Kit, x: number, z: number, size = 1, y = GROUND, solid = true) {
-  const turn = Math.abs(Math.sin(x * 12.9 + z * 78.2));
-  const kind = Math.floor(turn * 997) % LEAVES.length;
-  const tall = 2.2 * size + turn;
-  kit.add(0x6b5140, stamp(TRUNK, x, y + (tall + 0.9) / 2, z, [size, tall + 0.9, size]));
-  const crowns = 5;
-  for (let i = 0; i < crowns; i++) {
-    const a = turn * 9 + (i * Math.PI * 2) / (crowns - 1);
-    const top = i === crowns - 1;
-    const out = top ? 0 : (0.85 + ((turn * 31 + i * 0.43) % 0.35)) * size;
-    const r = (top ? 1.15 : 0.86 + ((turn * 53 + i * 0.37) % 0.36)) * size;
-    const up = tall + (top ? 1.75 : 0.65 + ((turn * 17 + i * 0.61) % 0.6)) * size;
-    if (!top) kit.add(0x6b5140, stamp(BRANCH, x, y + tall - 0.25, z, [size, size, size], -a));
-    kit.add(LEAVES[(kind + (top ? 3 : i % 2)) % LEAVES.length]!, leaves(x + Math.cos(a) * out, y + up, z + Math.sin(a) * out, r, 0.82, turn * 99 + i));
-  }
+  kit.later(x, z, (k) => {
+    const turn = Math.abs(Math.sin(x * 12.9 + z * 78.2));
+    const kind = Math.floor(turn * 997) % LEAVES.length;
+    const tall = 2.2 * size + turn;
+    k.add(0x6b5140, stamp(TRUNK, x, y + (tall + 0.9) / 2, z, [size, tall + 0.9, size]));
+    const crowns = 5;
+    for (let i = 0; i < crowns; i++) {
+      const a = turn * 9 + (i * Math.PI * 2) / (crowns - 1);
+      const top = i === crowns - 1;
+      const out = top ? 0 : (0.85 + ((turn * 31 + i * 0.43) % 0.35)) * size;
+      const r = (top ? 1.15 : 0.86 + ((turn * 53 + i * 0.37) % 0.36)) * size;
+      const up = tall + (top ? 1.75 : 0.65 + ((turn * 17 + i * 0.61) % 0.6)) * size;
+      if (!top) k.add(0x6b5140, stamp(BRANCH, x, y + tall - 0.25, z, [size, size, size], -a));
+      k.add(LEAVES[(kind + (top ? 3 : i % 2)) % LEAVES.length]!, leaves(x + Math.cos(a) * out, y + up, z + Math.sin(a) * out, r, 0.82, turn * 99 + i));
+    }
+  });
   if (solid) kit.solid('PROP_Tree', x - 0.25, x + 0.25, z - 0.25, z + 0.25, 3);
 }
 
@@ -298,7 +302,7 @@ export function streetTree(kit: Kit, x: number, z: number, size = 1) {
 }
 
 export function shrub(kit: Kit, x: number, z: number, y: number, size: number, seed: number) {
-  kit.add(LEAVES[seed % LEAVES.length]!, leaves(x, y + size * 0.4, z, size, 0.72, seed * 7 + x));
+  kit.later(x, z, (k) => k.add(LEAVES[seed % LEAVES.length]!, leaves(x, y + size * 0.4, z, size, 0.72, seed * 7 + x)));
 }
 
 /** A raised bed of shrubs with a stone edge to sit on. */
@@ -326,7 +330,9 @@ const CAR = ([
 /** A parked car with a sloped cabin; it lies along x, or along z. */
 export function parkedCar(kit: Kit, x: number, z: number, alongX: boolean, seed: number, y = 0.17) {
   const paint = [0xdfe2e3, 0x2f4a66, 0x8b1f24, 0x2b2e32, 0xa9b0b5, 0x5a6e52, 0xc79a3b][Math.abs(seed) % 7]!;
-  for (const [color, part] of CAR) kit.add(color ?? paint, stamp(part, x, y, z, [1, 1, 1], alongX ? 0 : Math.PI / 2));
+  kit.later(x, z, (k) => {
+    for (const [color, part] of CAR) k.add(color ?? paint, stamp(part, x, y, z, [1, 1, 1], alongX ? 0 : Math.PI / 2));
+  });
   if (y < 1) kit.solid('PROP_Car', x - (alongX ? 2.2 : 0.95), x + (alongX ? 2.2 : 0.95), z - (alongX ? 0.95 : 2.2), z + (alongX ? 0.95 : 2.2), 1.7);
 }
 

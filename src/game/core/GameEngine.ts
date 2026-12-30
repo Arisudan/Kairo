@@ -386,7 +386,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     console.warn('KAIRO: the north quarter could not be loaded', error);
   }
   clearTownStreets(loadedRoots);
-  const districtsBuilt = buildDistricts(scene);
+  const districtsBuilt = buildDistricts(scene, { x: save.data.position[0], z: save.data.position[2] });
   const quarterCollision = [...(quarter?.collisionRoots ?? []), ...districtsBuilt.collisionRoots];
   for (const l of LANDMARKS) markerAnchors.push({ pinId: l.id, position: new Vector3(l.x, 0.16, l.z) });
   // The follow camera tests the buildings themselves: their collision boxes stop at head height.
@@ -2190,6 +2190,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       camMgr.hold(heldView.from, heldView.to, heldView.fov);
       lookPt.set(...heldView.from);
     }
+    districtsBuilt.fillNext(charCtrl.position.x, charCtrl.position.z);
     streamWorld();
     if (airfield.paint && !fleetDressed) {
       fleetDressed = true;

@@ -17,6 +17,7 @@ import { stamp } from './stamp.ts';
 
 /** What the districts' builder offers; see `Kit` in `Districts.ts`. */
 type Kit = {
+  later(x: number, z: number, draw: (kit: Kit) => void): void;
   add(color: number, geometry: BufferGeometry): void;
   box(color: number, minX: number, maxX: number, y0: number, y1: number, minZ: number, maxZ: number): void;
   flat(color: number, a: RoadRect, top: number): void;
@@ -114,7 +115,7 @@ function median(kit: Kit, m: RoadRect & { along: 'x' | 'z' }, seed: number) {
       const [x, z] = along === 'x' ? [v, (minZ + maxZ) / 2 + u] : [(minX + maxX) / 2 + u, v];
       const size = 0.62 + jitter * 0.22;
       const color = i % 9 === 0 ? 0xb05fb5 : i % 13 === 0 ? 0xe2a13a : greens[i % greens.length]!;
-      kit.add(color, stamp(BUSH, x, KERB_TOP + 0.24, z, [size, size * 0.62, size * 0.85], jitter * 6));
+      kit.later(x, z, (k) => k.add(color, stamp(BUSH, x, KERB_TOP + 0.24, z, [size, size * 0.62, size * 0.85], jitter * 6)));
     }
   }
   // Solid as one low wall: nothing drives or walks through the planting.

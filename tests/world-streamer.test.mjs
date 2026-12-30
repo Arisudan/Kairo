@@ -89,3 +89,18 @@ test('a chunk\'s colliders come and go with it', async () => {
   assert.equal(hits(), false);
   physics.dispose();
 });
+
+test('a game that starts at once ends up with the same world, a chunk a frame', () => {
+  const corners = (built) => built.chunks.reduce((n, c) => n + (c.detail?.geometry.getAttribute('position').count ?? 0), 0);
+  const whole = buildDistricts(new Group());
+  assert.equal(whole.fillNext(0, 0), false, 'without a start everything is built');
+  const built = buildDistricts(new Group(), { x: 0, z: 0 });
+  assert.equal(built.collisionRoots[0].children.length, whole.collisionRoots[0].children.length, 'every collision box is there from the start');
+  const near = (c) => chunkDistance(c, 0, 0) <= 40;
+  assert.ok(built.chunks.filter(near).some((c) => c.detail), 'the player starts among finished things');
+  assert.ok(corners(built) < corners(whole) / 2, 'most of the detail waits');
+  let frames = 0;
+  while (built.fillNext(0, 0)) assert.ok(++frames < 200);
+  assert.equal(corners(built), corners(whole));
+  assert.deepEqual(built.chunks.map((c) => c.key), whole.chunks.map((c) => c.key));
+});
