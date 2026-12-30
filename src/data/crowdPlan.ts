@@ -32,10 +32,10 @@ const ROWS: [SmartObjectKind, number, number, number, number, number, number][] 
   ['bench', -2, -102.6, 7, 0, 6, Math.PI], ['bench', 0, -116, 10, 0, 4, 0], ['bench', 0, -124, 10, 0, 4, 0],
   ['counter', 6, -82.4, 3, 0, 5, Math.PI], ['desk', 38, -92, 4, 0, 4, 0], ['sweep', -10, -93, 12, 0, 3, 1.2],
   // Coastal Quarter and the old town.
-  ['stall', 26, -52.5, 4.5, 0, 6, 0], ['bench', 2, -34, 9, 0, 5, 0], ['desk', 50, -62, 4, 0, 4, Math.PI],
-  ['sweep', -8, -33, 14, 0, 4, 0.6], ['stall', -12, 19, 6, 0, 4, Math.PI], ['bench', 24, 19.5, 6, 0, 4, Math.PI],
+  ['stall', 26, -53.8, 4.5, 0, 6, 0], ['bench', 2, -32.4, 9, 0, 5, 0], ['desk', 50, -62, 4, 0, 4, Math.PI],
+  ['sweep', -8, -32.4, 14, 0, 4, 0.6], ['stall', -12, 22.8, 6, 0, 4, Math.PI], ['bench', 24, 22.4, 6, 0, 4, Math.PI],
   // Hospital gardens.
-  ['bench', -100, -28, 9, 0, 6, 0], ['sweep', -96, -12, 16, 0, 4, 2], ['desk', -66, -55, 4, 0, 3, 0],
+  ['bench', -100, -28, 9, 0, 6, 0], ['sweep', -96, -12, 16, 0, 4, 2], ['desk', -66, -58, 4, 0, 3, 0],
   // Beach: stalls along the promenade, places to look out to sea.
   ['stall', -84, 27, 8, 0, 6, 0], ['view', -90, 56, 11, 0, 13, 0], ['bench', -70, 33, 14, 0, 8, 0],
   // West park.

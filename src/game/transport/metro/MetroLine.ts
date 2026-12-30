@@ -1,4 +1,5 @@
 /** Line M1 in the world: its viaduct, sea bridge, track, wires, signals and two stations. */
+import { CARGO_LINK } from '../../../data/roadPlan.ts';
 import { Group, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import {
   BRIDGE_SPAN, CABLES, CENTRE, CROSSOVERS, LINE_LENGTH, M1_RING, PYLONS, SECTIONS, STATIONS, STATION_S, TRACK_A, TRACK_B, spread,
@@ -31,7 +32,17 @@ export const PIERS: readonly number[] = (() => {
   };
   fill(STATION_S[0] + 47, SLIM.from, 25);
   fill(SLIM.to, STATION_S[1] - 47, 25);
-  return found;
+  // A pier that would stand in the cargo road moves along the line to the nearest clear place.
+  const inRoad = (s: number) => {
+    const { x, z } = frameAt(CENTRE, s);
+    return Math.hypot(Math.max(CARGO_LINK.minX - x, 0, x - CARGO_LINK.maxX), Math.max(CARGO_LINK.minZ - z, 0, z - CARGO_LINK.maxZ)) < 3.2;
+  };
+  return found.map((s) => {
+    for (let off = 0; ; off += 0.5) {
+      if (!inRoad(s - off)) return s - off;
+      if (!inRoad(s + off)) return s + off;
+    }
+  });
 })();
 
 /** What an aircraft can fly into: the deck and its wires, the stays and pylons over it, and the stations' roofs. */
