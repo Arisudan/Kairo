@@ -1,0 +1,113 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  title="THE CURSE OF KALLARA — KAIRO"
+  description="A place forgotten. A secret buried. A curse that never died."
+>
+  <main id="kallara-root">
+    <canvas id="kallara-canvas" aria-label="The Curse of Kallara 3D viewport"></canvas>
+
+    <div class="kallara-crosshair" aria-hidden="true">+</div>
+    <div id="kallara-prompt" class="kallara-prompt" hidden></div>
+
+    <div class="kallara-hud">
+      <div class="kallara-title">
+        <strong>THE CURSE OF KALLARA</strong>
+        <span id="kallara-stats">HP 100 · Stamina 100 · Logs 0 · Warmth 0%</span>
+        <span id="kallara-env">05:48 · fog · Enemy: patrol</span>
+      </div>
+      <div class="kallara-actions">
+        <button id="kallara-save" type="button">Save</button>
+        <button id="kallara-exit" type="button">Exit to KAIRO</button>
+      </div>
+    </div>
+
+    <div id="kallara-bench" class="kallara-bench">
+      FPS: -- | 1% Low: -- | Calls: -- | Tris: -- | Quality: high (1/2/3)
+    </div>
+
+    <div class="kallara-hint">
+      Click to lock cursor · WASD Move · Shift Sprint · Space Jump · LMB Chop/Place · E Interact · B Shelter · T Weather
+    </div>
+  </main>
+
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #0d151c; color: #e8eef2; font-family: system-ui, sans-serif; }
+    #kallara-root { position: relative; width: 100vw; height: 100vh; }
+    #kallara-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    .kallara-crosshair {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      font-size: 18px; color: rgba(255,255,255,0.75); pointer-events: none; user-select: none;
+    }
+    .kallara-prompt {
+      position: absolute; top: 55%; left: 50%; transform: translateX(-50%);
+      background: rgba(10, 16, 22, 0.82); padding: 6px 14px; border-radius: 8px;
+      font-size: 13px; border: 1px solid rgba(255,255,255,0.18); pointer-events: none;
+    }
+    .kallara-hud {
+      position: absolute; top: 16px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none;
+    }
+    .kallara-title { display: flex; flex-direction: column; gap: 3px; background: rgba(10, 16, 22, 0.72); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); }
+    .kallara-title strong { letter-spacing: 0.08em; font-size: 14px; }
+    .kallara-title span { font-size: 12px; opacity: 0.85; }
+    .kallara-actions { display: flex; gap: 8px; pointer-events: auto; }
+    .kallara-actions button {
+      background: rgba(16, 24, 32, 0.85); color: #e8eef2; border: 1px solid rgba(255,255,255,0.2);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    }
+    .kallara-actions button:hover { background: rgba(32, 46, 58, 0.95); }
+    .kallara-bench {
+      position: absolute; bottom: 50px; left: 16px;
+      background: rgba(10, 16, 22, 0.72); padding: 6px 12px; border-radius: 8px;
+      font-size: 11.5px; font-family: monospace; opacity: 0.88; pointer-events: none;
+    }
+    .kallara-hint {
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+      background: rgba(10, 16, 22, 0.72); padding: 7px 14px; border-radius: 999px;
+      font-size: 12px; opacity: 0.85; pointer-events: none; white-space: nowrap;
+    }
+  </style>
+
+  <script>
+    import { enterKallaraMode } from '../game/kallara';
+
+    const canvas = document.getElementById('kallara-canvas') as HTMLCanvasElement;
+    const statsEl = document.getElementById('kallara-stats')!;
+    const envEl = document.getElementById('kallara-env')!;
+    const promptEl = document.getElementById('kallara-prompt')!;
+    const benchEl = document.getElementById('kallara-bench')!;
+    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+    enterKallaraMode({
+      canvas,
+      onExit: () => {
+        window.location.href = `${base}/`;
+      },
+      onHudUpdate: (hud) => {
+        statsEl.textContent = `HP ${hud.health} · Stamina ${hud.stamina} · Logs ${hud.logs} · Warmth ${hud.warmth}%`;
+        const h = Math.floor(hud.timeOfDay).toString().padStart(2, '0');
+        const m = Math.floor((hud.timeOfDay % 1) * 60).toString().padStart(2, '0');
+        envEl.textContent = `${h}:${m} · ${hud.weather} · Enemy: ${hud.enemyState}`;
+        if (hud.prompt) {
+          promptEl.textContent = hud.prompt;
+          promptEl.hidden = false;
+        } else {
+          promptEl.hidden = true;
+        }
+        const b = hud.benchmark;
+        benchEl.textContent = `FPS: ${b.fps} | 1% Low: ${b.onePercentLowFps} | CPU: ${b.cpuFrameMs}ms | Phys: ${b.physicsMs}ms | AI: ${b.aiMs}ms | Calls: ${b.drawCalls} | Tris: ${b.triangles} | Quality: ${b.preset} (1/2/3)`;
+      },
+    }).then((mode) => {
+      document.getElementById('kallara-save')?.addEventListener('click', () => {
+        mode.saveProgress();
+      });
+      document.getElementById('kallara-exit')?.addEventListener('click', () => {
+        mode.exit();
+      });
+    });
+  </script>
+</Base>
