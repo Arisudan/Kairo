@@ -29,6 +29,7 @@ import { KallaraInventorySystem } from '../inventory/KallaraInventorySystem';
 import { KALLARA_ITEM_REGISTRY } from '../inventory/KallaraItemRegistry';
 import { KallaraWeatherSystem } from '../environment/KallaraWeatherSystem';
 import { KallaraFirstPersonController } from '../player/KallaraFirstPersonController';
+import { KallaraCharacterAnimator } from '../player/KallaraCharacterAnimator';
 import { TreeInteractionSystem } from '../survival/TreeInteractionSystem';
 import { CampfireSystem } from '../survival/CampfireSystem';
 import { ShelterSystem } from '../building/ShelterSystem';
@@ -77,6 +78,7 @@ export class KallaraGameMode {
   private chunks: KallaraChunkManager | null = null;
   private weather: KallaraWeatherSystem | null = null;
   private player: KallaraFirstPersonController | null = null;
+  private animator = new KallaraCharacterAnimator();
   private trees: TreeInteractionSystem | null = null;
   private campfire: CampfireSystem | null = null;
   private shelter: ShelterSystem | null = null;
@@ -152,6 +154,8 @@ export class KallaraGameMode {
     this.forest = new KallaraForestEcosystem(this.scene, this.physics);
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
     this.player = new KallaraFirstPersonController(this.camera);
+    this.scene.add(this.animator.group);
+    this.animator.load('/Kairo/models/characters/explorer_male.glb').catch(() => {});
     this.trees = new TreeInteractionSystem(this.scene, this.physics);
     this.campfire = new CampfireSystem(this.scene, 0, 1474);
     this.shelter = new ShelterSystem(this.scene);
@@ -223,6 +227,9 @@ export class KallaraGameMode {
 
     this.physics.step(dt);
     this.player.update(dt, this.keys, this.physics);
+    this.animator.group.position.set(this.player.position.x, this.player.position.y - 1.7, this.player.position.z);
+    this.animator.group.rotation.y = this.player.yaw + Math.PI;
+    this.animator.update(dt, this.player.locomotion.state, 0);
     this.chunks?.update(this.player.position.x, this.player.position.z, this.elapsed);
     this.forest.update(this.player.position.x, this.player.position.z);
 
@@ -376,6 +383,7 @@ export class KallaraGameMode {
     this.campfire?.dispose();
     this.shelter?.dispose();
     this.enemy?.dispose();
+    this.animator.dispose();
     this.physics.dispose();
     this.renderer?.dispose();
     this.scene?.clear();
