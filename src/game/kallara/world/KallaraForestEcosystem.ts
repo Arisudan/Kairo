@@ -110,56 +110,12 @@ export class KallaraForestEcosystem {
       }
     };
 
-    const [fern, rock, fallen, floor, broadleaf] = await Promise.all([
-      extractMerged('kallara_fern.glb'),
-      extractMerged('kallara_moss_rock.glb'),
-      extractMerged('kallara_fallen_tree.glb'),
-      extractMerged('kallara_forest_floor.glb'),
-      loader.loadAsync(`${baseUrl}/models/kallara/kallara_broadleaf_tree.glb`).catch(() => null),
-    ]);
-    if (broadleaf) {
-      const barkGeos: BufferGeometry[] = [];
-      const leafGeos: BufferGeometry[] = [];
-      broadleaf.scene.traverse((obj) => {
-        const m = obj as Mesh;
-        if (m.isMesh && m.geometry) {
-          const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-          m.updateWorldMatrix(true, false);
-          g.applyMatrix4(m.matrixWorld);
-          const matName = Array.isArray(m.material) ? '' : (m.material as { name?: string })?.name ?? '';
-          const isLeaf = matName.includes('Leaf') || m.name.includes('Plane');
-          if (isLeaf) leafGeos.push(g);
-          else barkGeos.push(g);
-        }
-      });
-      if (barkGeos.length > 0) {
-        const mergedBark = mergeGeometries(barkGeos, false);
-        if (mergedBark) {
-          this.trunkGeo.dispose();
-          this.trunkGeo = mergedBark;
-        }
-        barkGeos.forEach((g) => g.dispose());
-      }
-      if (leafGeos.length > 0) {
-        const mergedLeaf = mergeGeometries(leafGeos, false);
-        if (mergedLeaf) {
-          this.crownGeo.dispose();
-          this.crownGeo = mergedLeaf;
-        }
-        leafGeos.forEach((g) => g.dispose());
-      }
-    }
-    if (fern) {
+    const grass = await extractMerged('grass.glb');
+    if (grass) {
       this.fernGeo.dispose();
-      this.fernGeo = fern;
+      this.fernGeo = grass;
     }
-    if (rock) {
-      this.rockGeo.dispose();
-      this.rockGeo = rock;
-    }
-    if (fallen) this.fallenGeo = fallen;
-    if (floor) this.floorGeo = floor;
-    this.lastChunkKey = ''; // Rebuild active chunks with GLB geometries
+    this.lastChunkKey = ''; // Rebuild active chunks with forest-threejs grass.glb
   }
 
   setQuality(q: QualityPreset): void {
