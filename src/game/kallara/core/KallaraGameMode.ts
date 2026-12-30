@@ -173,30 +173,6 @@ export class KallaraGameMode {
     this.spawnWorldPickup('clean_water', 1.4, 1473.8);
     this.spawnWorldPickup('bandage', 0.4, 1475.5);
 
-    // Load 5-asset Blender GLB test composition on Southern Wreckage Coast
-    const gltfLoader = new GLTFLoader();
-    const protoPlacements: Array<{ file: string; x: number; z: number }> = [
-      { file: 'kallara_mature_tree.glb', x: 5.5, z: 1471 },
-      { file: 'kallara_fern.glb', x: 3.8, z: 1472.5 },
-      { file: 'kallara_moss_rock.glb', x: 7.2, z: 1473 },
-      { file: 'kallara_fallen_tree.glb', x: -5.5, z: 1472 },
-      { file: 'kallara_forest_floor.glb', x: 4.5, z: 1473.5 },
-    ];
-    for (const item of protoPlacements) {
-      gltfLoader.load(`/Kairo/models/kallara/${item.file}`, (gltf) => {
-        if (this.disposed || !this.scene) return;
-        const root = gltf.scene;
-        root.position.set(item.x, sampleIslandTerrain(item.x, item.z).height, item.z);
-        root.traverse((obj) => {
-          if ((obj as Mesh).isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-          }
-        });
-        this.scene.add(root);
-      });
-    }
-
     this.bindEvents();
   }
 
