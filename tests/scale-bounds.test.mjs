@@ -173,6 +173,9 @@ test('no drone or helipad remnant in the sources or models, apart from the save 
       text = text.replaceAll('bld_uav_hangar', '');
       // The smoke test names the removed pin to check that it stays gone.
       if (path === 'scripts/qa_smoke.mjs') text = text.replaceAll('data-id="drone15"', '');
+      // The owner asked for one in the start screen's picture (30 December 2026), and nowhere else.
+      if (path === 'src/pages/index.astro') text = text.replaceAll(`entry-drone" src={art + 'drone.webp'}`, '');
+      if (path === 'src/styles/world.css') text = text.replaceAll('.entry-drone', '');
       const found = text.match(/drone|uav|quadrotor|helipad/i);
       if (found) hits.push(`${path}: ${found[0]}`);
     }
