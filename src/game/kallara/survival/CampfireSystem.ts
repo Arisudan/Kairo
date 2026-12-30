@@ -9,7 +9,7 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
-import { getTerrainHeight } from '../world/KallaraSliceWorld';
+import { sampleIslandTerrain } from '../world/KallaraIslandMap';
 
 export class CampfireSystem {
   readonly position: Vector3;
@@ -22,8 +22,8 @@ export class CampfireSystem {
   private audioCtx: AudioContext | null = null;
   private crackleTimer = 0;
 
-  constructor(private readonly scene: Scene, x = 0, z = 4) {
-    const y = getTerrainHeight(x, z);
+  constructor(private readonly scene: Scene, x = 0, z = 1474) {
+    const y = sampleIslandTerrain(x, z).height;
     this.position = new Vector3(x, y, z);
     this.group.position.copy(this.position);
 

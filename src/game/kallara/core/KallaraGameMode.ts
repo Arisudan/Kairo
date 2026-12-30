@@ -12,9 +12,9 @@ import {
 import { KALLARA_CONFIG } from './config';
 import { KallaraSaveManager } from '../persistence/KallaraSaveSchema';
 import { KallaraPhysics } from '../physics/KallaraPhysics';
-import { KallaraSliceWorld } from '../world/KallaraSliceWorld';
+import { KallaraForestEcosystem } from '../world/KallaraForestEcosystem';
 import { KallaraChunkManager } from '../world/KallaraChunkManager';
-import { KALLARA_REGIONS, sampleIslandTerrain } from '../world/KallaraIslandMap';
+import { KALLARA_CAVE_ENTRANCES } from '../world/KallaraIslandMap';
 import { KallaraWeatherSystem } from '../environment/KallaraWeatherSystem';
 import { KallaraFirstPersonController } from '../player/KallaraFirstPersonController';
 import { TreeInteractionSystem } from '../survival/TreeInteractionSystem';
@@ -54,7 +54,7 @@ export class KallaraGameMode {
   private sun: DirectionalLight | null = null;
 
   private physics = new KallaraPhysics();
-  private world: KallaraSliceWorld | null = null;
+  private forest: KallaraForestEcosystem | null = null;
   private chunks: KallaraChunkManager | null = null;
   private weather: KallaraWeatherSystem | null = null;
   private player: KallaraFirstPersonController | null = null;
@@ -120,10 +120,10 @@ export class KallaraGameMode {
 
     this.weather = new KallaraWeatherSystem(this.scene, this.sun, hemi, ambient);
     this.chunks = new KallaraChunkManager(this.scene);
-    this.world = new KallaraSliceWorld(this.scene, this.physics);
+    this.forest = new KallaraForestEcosystem(this.scene, this.physics);
     this.player = new KallaraFirstPersonController(this.camera);
     this.trees = new TreeInteractionSystem(this.scene, this.physics);
-    this.campfire = new CampfireSystem(this.scene, 0, 4);
+    this.campfire = new CampfireSystem(this.scene, 0, 1474);
     this.shelter = new ShelterSystem(this.scene);
     this.enemy = new HostileInhabitant(this.scene);
 
@@ -161,6 +161,7 @@ export class KallaraGameMode {
 
   setQuality(preset: QualityPreset): void {
     this.perf.preset = preset;
+    this.forest?.setQuality(preset);
     if (!this.renderer || !this.sun) return;
     if (preset === 'high') {
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -175,18 +176,20 @@ export class KallaraGameMode {
   }
 
   private update(dt: number): void {
-    if (!this.player || !this.world || !this.weather || !this.trees || !this.campfire || !this.shelter || !this.enemy || !this.camera) {
+    if (!this.player || !this.forest || !this.weather || !this.trees || !this.campfire || !this.shelter || !this.enemy || !this.camera) {
       return;
     }
 
     this.physics.step(dt);
     this.player.update(dt, this.keys, this.physics);
     this.chunks?.update(this.player.position.x, this.player.position.z);
+    this.forest.update(this.player.position.x, this.player.position.z);
 
-    const inCave = this.world.isInsideCave(this.player.position.x, this.player.position.z);
+    const inCave = KALLARA_CAVE_ENTRANCES.some(
+      (c) => Math.hypot(this.player!.position.x - c.position[0], this.player!.position.z - c.position[1]) < 4.5,
+    );
     this.weather.update(dt, this.player.position.x, this.player.position.z, inCave);
-    this.world.updateWind(this.elapsed, this.weather.windStrength);
-    this.trees.update(dt, this.world.trees);
+    this.trees.update(dt, this.forest.harvestableTrees);
     this.campfire.update(dt, this.elapsed, this.player.position);
     this.shelter.updateGhost(this.player.position, this.player.yaw);
 
@@ -221,7 +224,7 @@ export class KallaraGameMode {
   }
 
   private computePrompt(): string {
-    if (!this.player || !this.world || !this.trees || !this.campfire || !this.shelter || !this.camera) return '';
+    if (!this.player || !this.forest || !this.trees || !this.campfire || !this.shelter || !this.camera) return '';
     if (this.shelter.placementMode) return '[LMB] Place Shelter Blueprint · [B] Cancel';
 
     const nearbyShelter = this.shelter.getNearbyIncompleteShelter(this.player.position);
@@ -234,7 +237,7 @@ export class KallaraGameMode {
     if (this.player.position.distanceTo(this.campfire.position) < 2.8) {
       return this.campfire.lit ? '[E] Extinguish Campfire' : '[E] Light Campfire';
     }
-    const targetTree = this.trees.getTargetTree(this.camera, this.world.trees);
+    const targetTree = this.trees.getTargetTree(this.camera, this.forest.harvestableTrees);
     if (targetTree) return `[LMB] Chop Tree (${targetTree.health}/${targetTree.maxHealth})`;
 
     return '';
@@ -274,7 +277,7 @@ export class KallaraGameMode {
       document.exitPointerLock();
     }
 
-    this.world?.dispose();
+    this.forest?.dispose();
     this.chunks?.dispose();
     this.weather?.dispose();
     this.trees?.dispose();
@@ -349,8 +352,8 @@ export class KallaraGameMode {
       return;
     }
 
-    if (this.player?.triggerSwing() && this.camera && this.world && this.trees) {
-      const target = this.trees.getTargetTree(this.camera, this.world.trees);
+    if (this.player?.triggerSwing() && this.camera && this.forest && this.trees) {
+      const target = this.trees.getTargetTree(this.camera, this.forest.harvestableTrees);
       if (target) {
         this.trees.strikeTree(target);
       }

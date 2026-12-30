@@ -7,7 +7,7 @@ import {
   Scene,
   Vector3,
 } from 'three';
-import { getTerrainHeight } from '../world/KallaraSliceWorld';
+import { sampleIslandTerrain } from '../world/KallaraIslandMap';
 
 export interface ShelterBlueprint {
   group: Group;
@@ -67,7 +67,7 @@ export class ShelterSystem {
     const dist = 3.8;
     const x = playerPos.x - Math.sin(yaw) * dist;
     const z = playerPos.z - Math.cos(yaw) * dist;
-    const y = getTerrainHeight(x, z);
+    const y = sampleIslandTerrain(x, z).height;
     this.ghostGroup.position.set(x, y, z);
     this.ghostGroup.rotation.y = yaw;
 

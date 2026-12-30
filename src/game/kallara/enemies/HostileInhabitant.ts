@@ -8,7 +8,7 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
-import { getTerrainHeight } from '../world/KallaraSliceWorld';
+import { sampleIslandTerrain } from '../world/KallaraIslandMap';
 
 export type InhabitantState =
   | 'idle'
@@ -25,10 +25,10 @@ export class HostileInhabitant {
   lastUpdateMs = 0;
 
   private readonly patrolPoints: Vector3[] = [
-    new Vector3(-12, 0, -10),
-    new Vector3(10, 0, -12),
-    new Vector3(12, 0, 6),
-    new Vector3(-10, 0, 8),
+    new Vector3(-16, 0, 1442),
+    new Vector3(14, 0, 1440),
+    new Vector3(18, 0, 1456),
+    new Vector3(-14, 0, 1458),
   ];
   private patrolIdx = 0;
   private stateTimer = 0;
@@ -57,7 +57,7 @@ export class HostileInhabitant {
 
     this.group.add(body, head, eyeL, eyeR);
     this.group.position.copy(this.patrolPoints[0]);
-    this.group.position.y = getTerrainHeight(this.group.position.x, this.group.position.z);
+    this.group.position.y = sampleIslandTerrain(this.group.position.x, this.group.position.z).height;
     this.scene.add(this.group);
 
     this.disposables.push(bodyGeo, bodyMat, headGeo, headMat, eyeGeo, eyeMat);
@@ -162,7 +162,7 @@ export class HostileInhabitant {
       }
     }
 
-    this.group.position.y = getTerrainHeight(this.group.position.x, this.group.position.z);
+    this.group.position.y = sampleIslandTerrain(this.group.position.x, this.group.position.z).height;
     this.lastUpdateMs = performance.now() - t0;
   }
 

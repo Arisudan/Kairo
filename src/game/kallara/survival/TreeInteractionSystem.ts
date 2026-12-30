@@ -9,7 +9,8 @@ import {
   Vector3,
 } from 'three';
 import type { KallaraPhysics } from '../physics/KallaraPhysics';
-import { getTerrainHeight, type HarvestableTree } from '../world/KallaraSliceWorld';
+import { sampleIslandTerrain } from '../world/KallaraIslandMap';
+import type { HarvestableTree } from '../world/KallaraSliceWorld';
 
 export interface CollectibleLog {
   id: string;
@@ -101,7 +102,7 @@ export class TreeInteractionSystem {
       const dist = 1.6 + i * 1.4;
       const lx = tree.x + Math.sin(tree.fallAngle) * dist;
       const lz = tree.z + Math.cos(tree.fallAngle) * dist;
-      const ly = getTerrainHeight(lx, lz) + 0.15;
+      const ly = sampleIslandTerrain(lx, lz).height + 0.15;
       const mesh = new Mesh(this.logGeo, this.logMat);
       mesh.position.set(lx, ly, lz);
       mesh.rotation.y = tree.fallAngle + i * 0.2;
