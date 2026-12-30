@@ -57,11 +57,21 @@ export class KallaraChunkManager {
     oceanMat.onBeforeCompile = (shader) => {
       shader.uniforms.uOceanTime = this.oceanUniforms.uTime;
       shader.vertexShader =
-        `uniform float uOceanTime;\n` +
+        `uniform float uOceanTime;\nvarying float vWaveHeight;\n` +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-           transformed.y += sin(position.x * 0.06 + uOceanTime * 1.4) * 0.18 + cos(position.z * 0.08 + uOceanTime * 1.1) * 0.14;`,
+           float w = sin(position.x * 0.06 + uOceanTime * 1.4) * 0.18 + cos(position.z * 0.08 + uOceanTime * 1.1) * 0.14;
+           transformed.y += w;
+           vWaveHeight = w;`,
+        );
+      shader.fragmentShader =
+        `varying float vWaveHeight;\n` +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+           float foam = smoothstep(0.18, 0.30, vWaveHeight);
+           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.85, 0.90), foam * 0.55);`,
         );
     };
     this.ocean = new Mesh(oceanGeo, oceanMat);

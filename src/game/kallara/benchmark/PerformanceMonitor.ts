@@ -18,9 +18,18 @@ export interface BenchmarkSnapshot {
 export class PerformanceMonitor {
   private frameTimes: number[] = [];
   private readonly maxSamples = 120;
+  private warmupFrames = 15;
   preset: QualityPreset = 'high';
 
+  reset(): void {
+    this.frameTimes.length = 0;
+  }
+
   recordFrame(frameMs: number): void {
+    if (this.warmupFrames > 0) {
+      this.warmupFrames--;
+      return;
+    }
     this.frameTimes.push(frameMs);
     if (this.frameTimes.length > this.maxSamples) {
       this.frameTimes.shift();

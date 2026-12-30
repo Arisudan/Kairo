@@ -191,6 +191,7 @@ export class KallaraGameMode {
 
   setQuality(preset: QualityPreset): void {
     this.perf.preset = preset;
+    this.perf.reset();
     this.forest?.setQuality(preset);
     if (!this.renderer || !this.sun) return;
     if (preset === 'high') {
