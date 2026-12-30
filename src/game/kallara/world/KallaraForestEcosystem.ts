@@ -63,9 +63,8 @@ export class KallaraForestEcosystem {
 
   readonly materials = new KallaraPBRMaterials();
   private ezBarkMat: Material | null = null;
-  private ezLeafMat: Material | null = null;
   private get trunkMat() { return this.ezBarkMat ?? this.materials.barkMat; }
-  private get crownMat() { return this.ezLeafMat ?? this.materials.foliageMat; }
+  private get crownMat() { return this.materials.foliageMat; }
   private get fernMat() { return this.materials.fernMat; }
   private get rockMat() { return this.materials.rockMat; }
 
@@ -76,14 +75,12 @@ export class KallaraForestEcosystem {
     const ezTree = new Tree();
     ezTree.loadPreset('Oak Medium');
     ezTree.options.seed = 12345;
+    ezTree.options.branch.segments = { 0: 7, 1: 5, 2: 4, 3: 3 };
+    ezTree.options.leaves.count = 8;
     ezTree.generate();
     this.trunkGeo = ezTree.branchesMesh.geometry.clone();
     this.crownGeo = ezTree.leavesMesh.geometry.clone();
     this.ezBarkMat = ezTree.branchesMesh.material as Material;
-    const lm = ezTree.leavesMesh.material as Material & { alphaTest?: number; side?: number };
-    lm.alphaTest = 0.42;
-    lm.side = DoubleSide;
-    this.ezLeafMat = lm;
     this.fernGeo = createFernClusterGeometry();
     this.rockGeo = createBoulderGeometry();
   }
