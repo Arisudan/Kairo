@@ -50,6 +50,10 @@ export const SIDE_CORNER: RoadRect = { minX: SIDE_STREET.minX, maxX: SIDE_STREET
 export const PORT_CORNER: RoadRect = { minX: 100, maxX: 117, ...acrossMain };
 /** The airport road over the railway. */
 export const LEVEL_CROSSING: RoadRect = { minX: AIRPORT_ROAD.minX, maxX: AIRPORT_ROAD.maxX, minZ: -131, maxZ: -109 };
+/** The cargo road, straight from the main road across the Island trains' line to the causeway. */
+export const CARGO_LINK: RoadRect = { minX: 151, maxX: 161, minZ: -135, maxZ: -48.25 };
+/** Where it crosses that line. */
+export const CARGO_CROSSING: RoadRect = { minX: CARGO_LINK.minX, maxX: CARGO_LINK.maxX, minZ: -126, maxZ: -114 };
 
 /** Across a downtown street, from its middle: the middle of each lane, the parking bay, the kerb; then the pavement. */
 export const STREET = { lane: 1.95, bay: 3.75, half: 6.2, pavement: 4.6 } as const;
@@ -75,6 +79,7 @@ export const CITY_CORNERS: Record<'market_harbour' | 'market_civic' | 'college_h
 /** Turning areas and junction mouths: plain asphalt. */
 export const PADS: RoadRect[] = [
   { minX: 97.5, maxX: 118, minZ: MAIN_ROAD.maxZ, maxZ: -25.2 }, // port
+  { minX: 147, maxX: 151, minZ: -54, maxZ: -48.25 }, // widens the mouth of the cargo road for the turn in
   { minX: 44, maxX: 63.5, minZ: -599, maxZ: -578.5 }, // airport
   { minX: AIRPORT_ROAD.minX, maxX: AIRPORT_ROAD.maxX, minZ: MAIN_ROAD.maxZ, maxZ: -30 }, // the hospital car park's way in
   { minX: AIRPORT_ROAD.minX, maxX: FORECOURT.minX, minZ: FORECOURT.minZ, maxZ: AIRPORT_ROAD.minZ }, // from the airport road into the forecourt
@@ -167,7 +172,8 @@ export const ROAD_LAMPS: Lamp[] = [
   // The bridge, from alternate sides.
   ...[186, 222, 258, 294].map((x, i): Lamp => ({ x, z: i % 2 ? -38.35 : -47.95, height: 7, reach: 2, arms: [i % 2 ? Math.PI / 2 : -Math.PI / 2] })),
   ...[-14, 18, 50].map((z, i): Lamp => ({ x: i % 2 ? 347.1 : 337.5, z, height: 7, reach: 2, arms: [i % 2 ? Math.PI : 0] })),
-  // The cargo road.
+  // The cargo road: beside its way down to the main road, then along the causeway.
+  ...[-68, -96].map((z): Lamp => ({ x: 162, z, height: 7, reach: 2, arms: [Math.PI] })),
   ...[-265, -230, -195, -160].map((z): Lamp => ({ x: 160.3, z, height: 7, reach: 2, arms: [Math.PI] })),
   ...CITY_LAMPS,
 ];

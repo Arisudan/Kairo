@@ -138,3 +138,20 @@ Chromium 153.0.8010.12, ANGLE Intel UHD Graphics (0x46A3) on Direct3D 11, 1920x1
 Graphics process private memory, median: main 1113 MB, airport 1287 MB. Page process: main 708 MB, airport 683 MB.
 
 Read with care: the spread between runs is large (see the ranges; main alone varies by about two to one), type checks and tests ran on the same laptop during some later runs, and nothing else was closed. The airport branch was slower in the check-in, lounge, gate, upper-floor and departures-deck views in the medians; the cause has not been investigated. The six crashes seen earlier on the airport branch did not recur, which does not show they are fixed.
+
+## Metro line M1 (2026-12-28)
+
+`main` at 55b833b against the metro branch, production builds, headless Chromium with SwiftShader,
+1280x720, one run each, the same held camera at 13:00. Draw calls and triangles vary a little with
+the crowd and traffic in view. No frame rate is given: this is a software renderer.
+
+| View | Draw calls, before | After | Triangles, before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Start | 618 | 671 | 421,850 | 526,546 |
+| Central District station | 804 | 997 | 375,830 | 612,262 |
+| Sea bridge | 209 | 259 | 193,048 | 246,064 |
+| Island terminal | 212 | 303 | 200,288 | 258,856 |
+| City ring | 1,021 | 1,135 | 981,180 | 733,692 |
+| Town | 1,758 | 1,879 | 1,381,880 | 1,400,208 |
+
+The ring view's fall in triangles was not investigated.

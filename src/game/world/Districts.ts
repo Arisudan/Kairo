@@ -23,6 +23,7 @@ import {
   shorePoint,
   type Land, ISLAND_PAD_LAND } from './land.ts';
 import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
+import { ISLAND_TERMINAL_LAND, METRO_SOLIDS } from '../../data/metroPlan.ts';
 import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
 import { chunkKey, type Chunk } from './WorldStreamer.ts';
 import { AIR_WING, bayFittings, HANGAR, hangarFittings, HELIPORT } from '../../data/airportFleet.ts';
@@ -34,7 +35,7 @@ import {
   CHECK_IN_ROW, CHECK_IN_ROWS, KIOSKS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
-import { AIRPORT_ROAD, CITY_STREETS, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD } from '../../data/roadPlan.ts';
+import { AIRPORT_ROAD, CARGO_LINK, CITY_STREETS, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD } from '../../data/roadPlan.ts';
 import { buildRoads, buildSignPosts } from './Roads.ts';
 import { type Board, lettering } from './city/Boards.ts';
 import { cityStreets, downtown, uptown } from './city/City.ts';
@@ -68,7 +69,7 @@ import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from 
 export const DISTRICT_ROADS: Land[] = [
   { ...MAIN_ROAD, maxX: QUARTER_ROAD.minX }, // west, past the hospital to the west park
   { ...MAIN_ROAD, minX: QUARTER_ROAD.maxX }, // east, through the old harbour to the bridge
-  { minX: 151, maxX: 161, minZ: -279, maxZ: -135 }, // the causeway to the cargo port
+  { ...CARGO_LINK, minZ: -279 }, // from the main road, over the railway and out to the cargo port
   { minX: 151, maxX: 300, minZ: -289, maxZ: -279 },
   AIRPORT_ROAD, // north, over the level crossing
   FORECOURT,
@@ -202,7 +203,8 @@ function ground(kit: Kit, land: Land, surface: number) {
 
 /** The cargo road: one wide lane each way. */
 function cargoRoad(kit: Kit, a: Land) {
-  kit.flat(0x43464b, a, 0.185);
+  // A hair under the main road's asphalt, which its mouth overlaps.
+  kit.flat(0x43464b, a, 0.184);
   const along = a.maxX - a.minX > a.maxZ - a.minZ;
   const [from, to] = along ? [a.minX, a.maxX] : [a.minZ, a.maxZ];
   const mid = along ? (a.minZ + a.maxZ) / 2 : (a.minX + a.maxX) / 2;
@@ -290,6 +292,14 @@ function railway(kit: Kit) {
   kit.building('BLD_StationClock', 0xc98d54, 0x8a3b2a, 32, 37, -92, -87, 4);
   kit.add(0xf5f1e6, new CylinderGeometry(1.4, 1.4, 0.15, 20).rotateX(Math.PI / 2).translate(34.5, 11.6, -87));
   // The tracks, trains, barriers and other platforms are built by `transport/Railway.ts`.
+}
+
+/** The ground of the metro's island terminal, and what stands on the ground in both stations. */
+function metro(kit: Kit) {
+  ground(kit, ISLAND_TERMINAL_LAND, 0xbfb8a8);
+  for (const { name, minX, maxX, minZ, maxZ, height } of METRO_SOLIDS) kit.solid(name, minX, maxX, minZ, maxZ, height);
+  const { minX, maxX, maxZ } = ISLAND_TERMINAL_LAND;
+  for (let x = minX + 6; x < maxX; x += 11) kit.palm(x, maxZ - 2.5);
 }
 
 /** Plain paving, seen until `airport/airfieldGround.ts` lays the detailed surface over it. */
@@ -592,8 +602,9 @@ function beach(kit: Kit) {
 
 function port(kit: Kit) {
   ground(kit, PORT_LAND, 0xa9a59c);
-  kit.building('BLD_PortWarehouse', 0xb9745a, 0x55606a, 136, 164, -71, -55, 2);
-  kit.door(150, -55, 1, 6);
+  // South of the metro's station, clear of its lift and walls.
+  kit.building('BLD_PortWarehouse', 0xb9745a, 0x55606a, 120, 144, -83, -69, 2);
+  kit.door(132, -69, 1, 6);
   kit.building('BLD_HarbourOffice', 0xe9e4da, 0x2c6e7a, 82, 96, -31.4, -21.4, 2);
   kit.door(89, -21.4, 1);
   // Town blocks on the old quay: the freight has moved out to the cargo port.
@@ -718,6 +729,7 @@ const DISTRICTS: District[] = [
   { name: 'RailwayDistrict', build: railway },
   { name: 'AirportDistrict', build: airport },
   { name: 'IslandAirstrip', build: airstrip },
+  { name: 'Metro', build: metro },
   { name: 'Bridge', build: bridge },
   { name: 'Scenery', build: scenery },
   { name: 'BeachDistrict', build: beach },

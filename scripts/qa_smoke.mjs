@@ -1312,6 +1312,17 @@ try {
   pPage.on('pageerror', (error) => results.pageErrors.push(error.message));
   await pPage.goto(URL);
   await enterGame(pPage);
+  // Nothing is drawn behind the menu: those pictures piled up, and coming back froze the page.
+  await pPage.setViewportSize({ width: 844, height: 390 });
+  await pPage.tap('#w-plain');
+  await pPage.waitForTimeout(300);
+  const drawn = () => pPage.evaluate(() => window.__KAIRO__.framesDrawn);
+  const whenHidden = await drawn();
+  await pPage.waitForTimeout(1500);
+  assert(await drawn() === whenHidden, 'The world is still being drawn behind the page');
+  await pPage.click('#mode-toggle');
+  await pPage.click('#entry-play');
+  await pPage.waitForFunction((before) => window.__KAIRO__.framesDrawn > before, whenHidden);
   // Leaving on a phone must show the plain page itself, readable and uncovered, and offer the way back.
   for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
     await pPage.setViewportSize({ width, height });

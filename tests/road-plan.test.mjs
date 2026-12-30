@@ -158,6 +158,13 @@ test('a player can turn every way at the junctions, reverse, and turn round thro
   for (const x of plan.TURN_GAPS.main) clean(`turn round at ${x}`, drive('van', [x + 40, W[0]], -Math.PI / 2, [[x + 3, W[0]], [x - 1.5, MAIN_Z], [x + 3, E[0]], [x + 30, E[0]]]));
 });
 
+test('a player can drive from the main road over the railway to the cargo port and back', () => {
+  for (const kind of ['sedan', 'van', 'schoolbus']) {
+    clean(`${kind} out`, drive(kind, [120, E[0]], Math.PI / 2, [[146, E[0]], [153.5, -56], [153.5, -200], [153.5, -276], [162, -285], [240, -285]]));
+    clean(`${kind} back`, drive(kind, [240, -284], -Math.PI / 2, [[166, -284], [157, -281], [156.5, -268], [158.5, -200], [158.5, -60], [152, W[0]], [130, W[0]]]));
+  }
+});
+
 test('a median stops a car driven at it, and lets it back away', () => {
   const m = MEDIANS.find((r) => r.along === 'x' && r.maxX - r.minX > 20);
   const x = (m.minX + m.maxX) / 2;
@@ -329,5 +336,13 @@ test('the drawn asphalt, not only the plan, lies under every lane', () => {
       assert.ok(paints(at.x, at.z), `${lane.id} has no asphalt at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
     }
     assert.ok(checked > 50, `${lane.id} was hardly checked`);
+  }
+});
+
+test('no building stands in the metro station, its walls or its lift', () => {
+  const metro = built.solids.filter((s) => s.name.startsWith('PROP_Metro'));
+  assert.ok(metro.length > 0);
+  for (const b of built.solids.filter((s) => s.name.startsWith('BLD_'))) {
+    for (const m of metro) assert.ok(b.maxX <= m.minX || b.minX >= m.maxX || b.maxZ <= m.minZ || b.minZ >= m.maxZ, `${b.name} overlaps ${m.name}`);
   }
 });

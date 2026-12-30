@@ -7,6 +7,7 @@ import { COASTLINE, type ShorePlan, type ShoreSide } from '../../data/worldPlan.
 import { ISLAND_PAD } from '../../data/airportFleet.ts';
 import { ISLAND_APRON, ISLAND_STRIP } from '../../data/airportPlan.ts';
 import { CARGO_LAND, CARGO_ROAD } from '../../data/portPlan.ts';
+import { ISLAND_TERMINAL_LAND } from '../../data/metroPlan.ts';
 import { HALTS } from '../../data/railPlan.ts';
 import { HALL_LAND } from '../../data/undergroundPlan.ts';
 
@@ -65,7 +66,7 @@ export const MAINLAND: Land[] = [
 ];
 /** Made ground for the helicopter pad, beside the strip. */
 export const ISLAND_PAD_LAND: Land = { minX: ISLAND_APRON.maxX, maxX: ISLAND_PAD.x + 14, minZ: ISLAND_STRIP.maxZ, maxZ: ISLAND_PAD.z + 15 };
-export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY, ISLAND_STRIP, ISLAND_APRON, ISLAND_PAD_LAND];
+export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY, ISLAND_STRIP, ISLAND_APRON, ISLAND_PAD_LAND, ISLAND_TERMINAL_LAND];
 /**
  * The road bridge from the port to Contributor Island: out east, south, then in to the west
  * shore. It is walked and driven on like land but takes no part in the coastline.

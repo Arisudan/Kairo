@@ -24,6 +24,11 @@ export class AudioManager {
     return this.muted;
   }
 
+  /** What sounds are made on, or null while muted or before the page may play any. */
+  get context(): AudioContext | null {
+    return this.muted || this.ctx?.state !== 'running' ? null : this.ctx;
+  }
+
   playChime(freq = 520, duration = 0.14) {
     if (this.muted) return;
     this.unlock();
