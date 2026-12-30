@@ -17,8 +17,8 @@ export const worldY = (y: number): number => GROUND_Y + (y - GROUND_Y) * CITY_MO
 
 /** Load-time factor of each character model, keyed by path under public/models. */
 export const CHARACTER_MODEL_SCALE: Readonly<Record<string, number>> = {
-  'characters/male.glb': 1.364,
-  'characters/female.glb': 1.316,
+  'characters/male.glb': 1.334,
+  'characters/female.glb': 1.471,
   'npcs/npc_base.glb': 1.578,
   'npcs/npc_female_casual.glb': 1.334,
   'npcs/npc_female_res.glb': 1.342,
