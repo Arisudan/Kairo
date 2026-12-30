@@ -10,7 +10,6 @@ import { WorldStreamer } from '../world/WorldStreamer.ts';
 import { Color,
   AmbientLight,
   Box3,
-  CanvasTexture,
   DirectionalLight,
   Group,
   HemisphereLight,
@@ -21,9 +20,7 @@ import { Color,
   NeutralToneMapping,
   PCFShadowMap,
   Plane,
-  PlaneGeometry,
   Raycaster,
-  RepeatWrapping,
   RingGeometry,
   Scene,
   SRGBColorSpace,
@@ -83,7 +80,8 @@ import { flightHazards } from '../transport/metro/MetroLine';
 import { MetroSound } from '../transport/metro/MetroSound';
 import { MetroHUD } from '../ui/MetroHUD';
 import { Crowd } from '../crowd/Crowd';
-import { addWaves, meadow, skyDome } from '../world/Nature';
+import { meadow, skyDome } from '../world/Nature';
+import { Sea } from '../world/look/Sea';
 import { CabHUD } from '../ui/CabHUD';
 import { stamina } from '../characters/locomotion';
 import { Minimap } from '../ui/Minimap';
@@ -130,32 +128,6 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const DESK_KEYS = new Set(['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'Space', 'KeyT', 'KeyQ', 'KeyC', 'KeyG']);
 /** And those that work only a metro train's. */
 const METRO_KEYS = new Set(['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight', 'KeyE', 'KeyF', 'KeyR', 'KeyH', 'KeyN']);
-
-function createWaterTexture(): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#79abb1';
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-  ctx.lineWidth = 2;
-  for (let y = 16; y < 256; y += 32) {
-    ctx.beginPath();
-    for (let x = 0; x <= 256; x += 16) {
-      const wy = y + Math.sin((x / 256) * Math.PI * 2 + y * 0.1) * 4;
-      if (x === 0) ctx.moveTo(x, wy);
-      else ctx.lineTo(x, wy);
-    }
-    ctx.stroke();
-  }
-  const tex = new CanvasTexture(c);
-  tex.wrapS = RepeatWrapping;
-  tex.wrapT = RepeatWrapping;
-  tex.repeat.set(1143, 1143);
-  tex.colorSpace = SRGBColorSpace;
-  return tex;
-}
 
 const GREETINGS = ['Morning!', 'Lovely day for it.', 'Trains are on time, for once.', 'Seen the view from the metro?', 'Busy shift today.', 'Mind how you go.', 'The island line is worth a ride.', 'Hello there!'];
 
@@ -347,18 +319,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const deliveryBeacon = new DeliveryBeacon();
   scene.add(deliveryBeacon.group);
 
-  // Water plane
-  const waterGeo = new PlaneGeometry(14000, 14000);
-  const waterTex = createWaterTexture();
-  const waterMat = new MeshStandardMaterial({ map: waterTex, roughness: 0.24, metalness: 0.06 });
-  const waterMesh = new Mesh(waterGeo, waterMat);
-  waterMesh.rotation.x = -Math.PI / 2;
-  waterMesh.position.y = -0.32;
-  waterMesh.receiveShadow = true;
-  // Waves, clouds and grass all move on the graphics card from these two clocks.
+  const sea = new Sea();
+  scene.add(sea.mesh);
+  // Clouds and grass move on the graphics card from their own clocks.
   const seaTime = { value: 0 };
-  addWaves(waterMat, seaTime);
-  scene.add(waterMesh);
   const sky = skyDome();
   scene.add(sky);
   scene.add(meadow(seaTime));
@@ -2225,11 +2189,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (!reduce) sky.material.uniforms.uTime.value = seaTime.value = t;
     sun.target.position.copy(lookPt);
     sun.position.copy(lookPt).add(new Vector3(36, 52, 28));
-
-    if (!reduce) {
-      waterTex.offset.x = (t * 0.012) % 1;
-      waterTex.offset.y = (t * 0.008) % 1;
-    }
+    sea.update(lookPt, scene.background as Color, sky.material.uniforms.uSun.value, sky.material.uniforms.uLight.value, seaTime.value);
 
     if (ringAlpha > 0) {
       ringAlpha = Math.max(0, ringAlpha - dt * 0.9);
@@ -2515,6 +2475,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           sun.position.set(...to).add(new Vector3(36, 52, 28));
           sky.visible = true;
           sky.position.copy(eye.position);
+          sea.mesh.position.set(from[0], sea.mesh.position.y, from[2]);
           renderer.render(scene, eye);
           renderer.getContext().getError();
           return { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures };
@@ -2823,9 +2784,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     // A page kept in the back/forward cache is shown again as it is, so keep it alive.
     if (e.persisted) return;
     cancelAnimationFrame(rafId);
-    waterGeo.dispose();
-    waterTex.dispose();
-    waterMat.dispose();
+    sea.dispose();
     ringGeo.dispose();
     ringMat.dispose();
     charCtrl.dispose();

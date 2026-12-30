@@ -709,16 +709,16 @@ function harbour(kit: Kit) {
   kit.boat(123, 9, 0x6b8f4e, 5, true);
 }
 
-/** Width of the pale shallows off the coast. */
-const SHALLOWS = 6;
-const SEA_BED = -0.8;
+/** How a beach goes down into the sea: metres out from its edge, height and the sand there, damp and then wet. */
+const BEACH_SLOPE = [[0, 0.155, 0xead9a8], [1.4, -0.05, 0xd9c48f], [2.4, -0.22, 0xb59f72], [7, -0.8, 0x9a865f]] as const;
 
 type Corner = [number, number, number];
 
 /** A four-cornered face, wound so that it is seen from the side `facing` points to. */
 function face(a: Corner, b: Corner, c: Corner, d: Corner, facing: Corner): BufferGeometry {
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  // From its two diagonals, which also tells when one side has shrunk to a point.
+  const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
+  const vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2];
   const dot = (uy * vz - uz * vy) * facing[0] + (uz * vx - ux * vz) * facing[1] + (ux * vy - uy * vx) * facing[2];
   const [q, s] = dot >= 0 ? [b, d] : [d, b];
   const geometry = new BufferGeometry();
@@ -728,12 +728,9 @@ function face(a: Corner, b: Corner, c: Corner, d: Corner, facing: Corner): Buffe
   return geometry;
 }
 
-/** The irregular coast around both islands: sand, the bank down to the sea bed and shallows. */
+/** The irregular coast around both islands: sand, going down into the sea. */
 function coastline(kit: Kit) {
   for (const shore of SHORES) {
-    const [ox, oz] = shorePoint(shore, 0, 1);
-    const [bx, bz] = shorePoint(shore, 0, 0);
-    const seaward: Corner = [ox - bx, 0, oz - bz];
     const at = (along: number, out: number, y: number): Corner => {
       const [x, z] = shorePoint(shore, along, out);
       return [x, y, z];
@@ -742,8 +739,14 @@ function coastline(kit: Kit) {
       const [a, ra] = shore.points[i - 1];
       const [b, rb] = shore.points[i];
       kit.add(0xead9a8, face(at(a, 0, GROUND), at(b, 0, GROUND), at(b, rb, GROUND), at(a, ra, GROUND), [0, 1, 0]));
-      kit.add(0x8a8378, face(at(a, ra, SEA_BED), at(b, rb, SEA_BED), at(b, rb, GROUND), at(a, ra, GROUND), seaward));
-      kit.add(0x78c3c6, face(at(a, ra, -0.27), at(b, rb, -0.27), at(b, rb + SHALLOWS, -0.27), at(a, ra + SHALLOWS, -0.27), [0, 1, 0]));
+      for (let k = 1; k < BEACH_SLOPE.length; k++) {
+        const [[from, high, dry], [to, low, wet]] = [BEACH_SLOPE[k - 1]!, BEACH_SLOPE[k]!];
+        const strip = face(at(a, ra + from, high), at(b, rb + from, high), at(b, rb + to, low), at(a, ra + to, low), [0, 1, 0]);
+        const height = strip.getAttribute('position');
+        const [upper, lower] = [new Color(dry), new Color(wet)];
+        const shades = Array.from({ length: height.count }, (_, v) => (height.getY(v) > (high + low) / 2 ? upper : lower).toArray()).flat();
+        kit.add(dry, strip.setAttribute('color', new Float32BufferAttribute(shades, 3)));
+      }
     }
   }
 }
@@ -777,6 +780,8 @@ const FAR_GREY = 0xb9b6ae;
 function paint(geometry: BufferGeometry, color: number): BufferGeometry {
   // Parts merge across colours, so all must carry the same attributes; the material has no map.
   geometry.deleteAttribute('uv');
+  // Unless it brings its own, as sand that darkens towards the water does.
+  if (geometry.getAttribute('color')) return geometry;
   const { r, g, b } = new Color(color);
   const count = geometry.getAttribute('position').count;
   const colors = new Float32Array(count * 3);
