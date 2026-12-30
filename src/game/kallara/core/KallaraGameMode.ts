@@ -150,7 +150,6 @@ export class KallaraGameMode {
     this.weather = new KallaraWeatherSystem(this.scene, this.sun, hemi, ambient);
     this.chunks = new KallaraChunkManager(this.scene);
     this.forest = new KallaraForestEcosystem(this.scene, this.physics);
-    this.forest.loadGLBAssets('/Kairo').catch(() => {});
     this.player = new KallaraFirstPersonController(this.camera);
     this.trees = new TreeInteractionSystem(this.scene, this.physics);
     this.campfire = new CampfireSystem(this.scene, 0, 1474);
