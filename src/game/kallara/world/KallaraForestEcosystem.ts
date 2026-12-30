@@ -71,7 +71,7 @@ export class KallaraForestEcosystem {
   ) {
     const ezTree = new Tree();
     ezTree.options.seed = 12345;
-    ezTree.options.trunk.length = 12;
+    ezTree.options.branch.length[0] = 12;
     ezTree.options.branch.levels = 3;
     ezTree.generate();
     this.trunkGeo = ezTree.branchesMesh.geometry.clone();
