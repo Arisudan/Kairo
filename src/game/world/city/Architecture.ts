@@ -3,6 +3,7 @@
  * canopies, roof plant and planting go into the districts' streamed chunks.
  */
 import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three';
+import { stamp } from '../stamp.ts';
 import type { Kit } from '../Districts.ts';
 import type { Land } from '../land.ts';
 import { oval, rect, SHOP, type Look, type Outline } from './Facade.ts';
@@ -268,12 +269,15 @@ function leaves(x: number, y: number, z: number, r: number, flat: number, seed: 
     .setAttribute('uv', BALL.getAttribute('uv'));
 }
 
+const TRUNK = new CylinderGeometry(0.08, 0.17, 1, 6).toNonIndexed();
+const BRANCH = new CylinderGeometry(0.03, 0.06, 1.3, 4).translate(0, 0.6, 0).rotateZ(-0.75).toNonIndexed();
+
 /** Leaves on a branching trunk. Built from a few rough crowns, so an avenue costs little. */
 export function tree(kit: Kit, x: number, z: number, size = 1, y = GROUND, solid = true) {
   const turn = Math.abs(Math.sin(x * 12.9 + z * 78.2));
   const kind = Math.floor(turn * 997) % LEAVES.length;
   const tall = 2.2 * size + turn;
-  kit.add(0x6b5140, new CylinderGeometry(0.08 * size, 0.17 * size, tall + 0.9, 6).translate(x, y + (tall + 0.9) / 2, z));
+  kit.add(0x6b5140, stamp(TRUNK, x, y + (tall + 0.9) / 2, z, [size, tall + 0.9, size]));
   const crowns = 5;
   for (let i = 0; i < crowns; i++) {
     const a = turn * 9 + (i * Math.PI * 2) / (crowns - 1);
@@ -281,7 +285,7 @@ export function tree(kit: Kit, x: number, z: number, size = 1, y = GROUND, solid
     const out = top ? 0 : (0.85 + ((turn * 31 + i * 0.43) % 0.35)) * size;
     const r = (top ? 1.15 : 0.86 + ((turn * 53 + i * 0.37) % 0.36)) * size;
     const up = tall + (top ? 1.75 : 0.65 + ((turn * 17 + i * 0.61) % 0.6)) * size;
-    if (!top) kit.add(0x6b5140, new CylinderGeometry(0.03, 0.06 * size, 1.3 * size, 4).translate(0, 0.6 * size, 0).rotateZ(-0.75).rotateY(-a).translate(x, y + tall - 0.25, z));
+    if (!top) kit.add(0x6b5140, stamp(BRANCH, x, y + tall - 0.25, z, [size, size, size], -a));
     kit.add(LEAVES[(kind + (top ? 3 : i % 2)) % LEAVES.length]!, leaves(x + Math.cos(a) * out, y + up, z + Math.sin(a) * out, r, 0.82, turn * 99 + i));
   }
   if (solid) kit.solid('PROP_Tree', x - 0.25, x + 0.25, z - 0.25, z + 0.25, 3);
@@ -306,19 +310,23 @@ export function planter(kit: Kit, r: Land, edge = 0xd6d1c5, high = 0.62) {
   kit.solid('PROP_Planter', r.minX, r.maxX, r.minZ, r.maxZ, high + 0.5);
 }
 
+/** The parts of a parked car lying along x, by colour; null is the paint. */
+const CAR = ([
+  [null, new BoxGeometry(4.3, 0.55, 1.78).translate(0, 0.6, 0)],
+  [null, new BoxGeometry(3.9, 0.16, 1.68).translate(0, 0.94, 0)],
+  // A cylinder of four sides makes the tapered cabin.
+  [0x26313a, new CylinderGeometry(0.98, 1.3, 0.5, 4).rotateY(Math.PI / 4).scale(1.32, 1, 0.92).translate(-0.15, 1.26, 0)],
+  [null, new BoxGeometry(1.75, 0.05, 1.24).translate(-0.15, 1.52, 0)],
+  ...[-1, 1].flatMap((s): [number, BufferGeometry][] => [
+    [s < 0 ? 0xa32020 : 0xfff3d2, new BoxGeometry(0.06, 0.14, 1.5).translate(s * 2.15, 0.72, 0)],
+    ...[-1, 1].map((w): [number, BufferGeometry] => [0x1b1d1f, new CylinderGeometry(0.33, 0.33, 0.24, 10).rotateX(Math.PI / 2).translate(s * 1.35, 0.33, w * 0.82)]),
+  ]),
+] as [number | null, BufferGeometry][]).map(([color, part]) => [color, part.toNonIndexed()] as const);
+
 /** A parked car with a sloped cabin; it lies along x, or along z. */
 export function parkedCar(kit: Kit, x: number, z: number, alongX: boolean, seed: number, y = 0.17) {
-  const color = [0xdfe2e3, 0x2f4a66, 0x8b1f24, 0x2b2e32, 0xa9b0b5, 0x5a6e52, 0xc79a3b][Math.abs(seed) % 7]!;
-  const put = (c: number, g: BoxGeometry | CylinderGeometry) => kit.add(c, g.rotateY(alongX ? 0 : Math.PI / 2).translate(x, y, z));
-  put(color, new BoxGeometry(4.3, 0.55, 1.78).translate(0, 0.6, 0) as BoxGeometry);
-  put(color, new BoxGeometry(3.9, 0.16, 1.68).translate(0, 0.94, 0) as BoxGeometry);
-  // A cylinder of four sides makes the tapered cabin.
-  put(0x26313a, new CylinderGeometry(0.98, 1.3, 0.5, 4).rotateY(Math.PI / 4).scale(1.32, 1, 0.92).translate(-0.15, 1.26, 0) as CylinderGeometry);
-  put(color, new BoxGeometry(1.75, 0.05, 1.24).translate(-0.15, 1.52, 0) as BoxGeometry);
-  for (const s of [-1, 1]) {
-    put(s < 0 ? 0xa32020 : 0xfff3d2, new BoxGeometry(0.06, 0.14, 1.5).translate(s * 2.15, 0.72, 0) as BoxGeometry);
-    for (const w of [-1, 1]) put(0x1b1d1f, new CylinderGeometry(0.33, 0.33, 0.24, 10).rotateX(Math.PI / 2).translate(s * 1.35, 0.33, w * 0.82) as CylinderGeometry);
-  }
+  const paint = [0xdfe2e3, 0x2f4a66, 0x8b1f24, 0x2b2e32, 0xa9b0b5, 0x5a6e52, 0xc79a3b][Math.abs(seed) % 7]!;
+  for (const [color, part] of CAR) kit.add(color ?? paint, stamp(part, x, y, z, [1, 1, 1], alongX ? 0 : Math.PI / 2));
   if (y < 1) kit.solid('PROP_Car', x - (alongX ? 2.2 : 0.95), x + (alongX ? 2.2 : 0.95), z - (alongX ? 0.95 : 2.2), z + (alongX ? 0.95 : 2.2), 1.7);
 }
 

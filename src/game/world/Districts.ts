@@ -11,6 +11,7 @@ import {
   BufferGeometry,
   type Object3D,
 } from 'three';
+import { stamp } from './stamp';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   AIRPORT_LAND,
@@ -97,6 +98,8 @@ type District = {
 /** Collects coloured parts and merges them into one mesh per colour. */
 /** A cube of side 1. Every box is stamped from it: thousands are built while the player waits to start. */
 const CUBE = new BoxGeometry(1, 1, 1).toNonIndexed();
+/** Columns of radius 1 and height 1, by their number of sides. */
+const COLUMNS = new Map<number, BufferGeometry>();
 
 export class Kit {
   readonly parts = new Map<number, BufferGeometry[]>();
@@ -141,7 +144,9 @@ export class Kit {
   }
 
   post(color: number, x: number, z: number, y0: number, y1: number, radius: number, sides = 8) {
-    this.add(color, new CylinderGeometry(radius, radius, y1 - y0, sides).translate(x, (y0 + y1) / 2, z));
+    let column = COLUMNS.get(sides);
+    if (!column) COLUMNS.set(sides, column = new CylinderGeometry(1, 1, 1, sides).toNonIndexed());
+    this.add(color, stamp(column, x, (y0 + y1) / 2, z, [radius, y1 - y0, radius]));
   }
 
   /** `drawn` when its walls are always in view, so that it needs no silhouette. */
@@ -773,6 +778,23 @@ function paint(geometry: BufferGeometry, color: number): BufferGeometry {
   return geometry;
 }
 
+/** What `computeBoundingBox` finds, without going through a vector for every corner. */
+function extent(geometry: BufferGeometry) {
+  const at = geometry.getAttribute('position').array;
+  const min = { x: Infinity, y: Infinity, z: Infinity };
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (let i = 0; i < at.length; i += 3) {
+    const [x, y, z] = [at[i]!, at[i + 1]!, at[i + 2]!];
+    if (x < min.x) min.x = x;
+    if (x > max.x) max.x = x;
+    if (y < min.y) min.y = y;
+    if (y > max.y) max.y = y;
+    if (z < min.z) min.z = z;
+    if (z > max.z) max.z = z;
+  }
+  return { min, max };
+}
+
 function merged(name: string, geometries: BufferGeometry[], shadows: boolean): Mesh {
   const mesh = new Mesh(mergeGeometries(geometries), painted);
   geometries.forEach((g) => g.dispose());
@@ -808,8 +830,7 @@ export function buildDistricts(scene: Object3D): {
     for (const [color, geometries] of kit.parts) {
       for (const geometry of geometries) {
         paint(geometry, color);
-        geometry.computeBoundingBox();
-        const { min, max } = geometry.boundingBox!;
+        const { min, max } = extent(geometry);
         if (max.y <= GROUND_TOP) {
           flat.push(geometry);
           continue;

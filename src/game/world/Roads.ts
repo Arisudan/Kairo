@@ -13,6 +13,7 @@ import {
   MEDIANS, NORTH_TURN_Z, PADS, PARKING_BAY, PAVEMENT, PORT_CORNER, QUARTER_LAMPS, QUARTER_ROAD, ROAD_LAMPS, SIDE_CORNER, TAPER, TOWN_CARS, TOWN_LANES, type RoadRect,
 } from '../../data/roadPlan.ts';
 import { CROSSWALK_DEPTH, STOP_SETBACK } from '../traffic/signals.ts';
+import { stamp } from './stamp.ts';
 
 /** What the districts' builder offers; see `Kit` in `Districts.ts`. */
 type Kit = {
@@ -86,6 +87,8 @@ export class Painter {
   }
 }
 
+const BUSH = new IcosahedronGeometry(1, 0);
+
 /** Kerb, soil and planting of one median, with a rounded nose at each end. */
 function median(kit: Kit, m: RoadRect & { along: 'x' | 'z' }, seed: number) {
   const { minX, maxX, minZ, maxZ, along } = m;
@@ -111,7 +114,7 @@ function median(kit: Kit, m: RoadRect & { along: 'x' | 'z' }, seed: number) {
       const [x, z] = along === 'x' ? [v, (minZ + maxZ) / 2 + u] : [(minX + maxX) / 2 + u, v];
       const size = 0.62 + jitter * 0.22;
       const color = i % 9 === 0 ? 0xb05fb5 : i % 13 === 0 ? 0xe2a13a : greens[i % greens.length]!;
-      kit.add(color, new IcosahedronGeometry(1, 0).scale(size, size * 0.62, size * 0.85).rotateY(jitter * 6).translate(x, KERB_TOP + 0.24, z));
+      kit.add(color, stamp(BUSH, x, KERB_TOP + 0.24, z, [size, size * 0.62, size * 0.85], jitter * 6));
     }
   }
   // Solid as one low wall: nothing drives or walks through the planting.

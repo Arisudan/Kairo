@@ -19,6 +19,8 @@ const CELL = 10;
 const MARGIN = 1;
 const PAD = 0.03;
 const CRAWL = 1.5;
+/** Metres in which a driver's heading settles, whole steps of `SPACING`. */
+const RUN_IN = 40;
 
 /** `radius` is to a corner: no two further apart than both of theirs can meet. */
 type Pose = Footprint & { s: number; lane: number; sin: number; cos: number; radius: number };
@@ -49,8 +51,10 @@ function drive(lane: RoadLane, index: number, size: LaneSize, speed: number): Po
   let { x, z } = points[0];
   let yaw = Math.atan2(points[1].x - x, points[1].z - z);
   let next = 1;
-  // One lap to settle the heading, one to record.
-  for (let travelled = 0; travelled < total * 2; travelled += speed * dt) {
+  // A run-in to settle the heading, then one lap to record.
+  const lead = Math.min(total, RUN_IN);
+  const ease = 1 - Math.exp(-TURN_RATE * dt);
+  for (let travelled = 0; travelled < lead + total; travelled += speed * dt) {
     let go = speed * dt;
     let heading = yaw;
     while (go > 0) {
@@ -67,8 +71,8 @@ function drive(lane: RoadLane, index: number, size: LaneSize, speed: number): Po
         next = (next + 1) % points.length;
       }
     }
-    yaw += Math.atan2(Math.sin(heading - yaw), Math.cos(heading - yaw)) * (1 - Math.exp(-TURN_RATE * dt));
-    if (travelled < total || travelled < total + poses.length * SPACING) continue;
+    yaw += Math.atan2(Math.sin(heading - yaw), Math.cos(heading - yaw)) * ease;
+    if (travelled < lead || travelled < lead + poses.length * SPACING) continue;
     const to = points[next];
     const s = (lengths[next || points.length] - Math.hypot(to.x - x, to.z - z) + total) % total;
     const halfWidth = size.halfWidth + PAD;
