@@ -1,6 +1,7 @@
 import {
   CanvasTexture,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   Mesh,
@@ -107,15 +108,20 @@ export class KallaraChunkManager {
     loader.load('/Kairo/models/kallara/kallara_shipwreck.glb', (gltf) => {
       const root = gltf.scene;
       root.traverse((obj) => {
-        if ((obj as Mesh).isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
+        const m = obj as Mesh;
+        if (m.isMesh) {
+          m.castShadow = true;
+          m.receiveShadow = true;
+          if (m.material && !Array.isArray(m.material)) {
+            m.material.side = DoubleSide;
+          }
         }
       });
       this.shipwreck.add(root);
     });
-    this.shipwreck.position.set(-14, 0.2, 1492);
-    this.shipwreck.rotation.set(0.12, 0.35, -0.2);
+    const wreckY = sampleIslandTerrain(-14, 1492).height - 0.35;
+    this.shipwreck.position.set(-14, wreckY, 1492);
+    this.shipwreck.rotation.set(0.06, 0.45, -0.18);
     this.scene.add(this.shipwreck);
   }
 
