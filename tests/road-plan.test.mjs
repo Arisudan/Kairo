@@ -338,3 +338,11 @@ test('the drawn asphalt, not only the plan, lies under every lane', () => {
     assert.ok(checked > 50, `${lane.id} was hardly checked`);
   }
 });
+
+test('no building stands in the metro station, its walls or its lift', () => {
+  const metro = built.solids.filter((s) => s.name.startsWith('PROP_Metro'));
+  assert.ok(metro.length > 0);
+  for (const b of built.solids.filter((s) => s.name.startsWith('BLD_'))) {
+    for (const m of metro) assert.ok(b.maxX <= m.minX || b.minX >= m.maxX || b.maxZ <= m.minZ || b.minZ >= m.maxZ, `${b.name} overlaps ${m.name}`);
+  }
+});
