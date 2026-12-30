@@ -161,3 +161,21 @@ test('a lowered barrier stops a car at either crossing from both sides, without 
     }
   }
 });
+
+test('an arm that comes down on a car does not hold it there while the train waits', () => {
+  const half = 1.8;
+  for (const { id, box } of plan.CROSSINGS) {
+    for (const side of [1, -1]) {
+      const edge = side === 1 ? box.maxZ : box.minZ;
+      // Nose half a metre past the arm line, the middle of the car still outside it.
+      const start = edge + side * (plan.BARRIER_OFFSET - 0.5 + half);
+      const car = { x: box.minX + 2.5, z: start, yaw: side === 1 ? Math.PI : 0, halfWidth: 0.9, halfLength: half };
+      assert.ok(plan.fouls(car.x, car.z, half, id), `${id}: the train waits for this car`);
+      for (let i = 0; i < 200; i++) {
+        const pose = { ...car, z: car.z - side * 0.2 };
+        if (!plan.barrierStops(pose, car, () => 1)) car.z = pose.z;
+      }
+      assert.ok(!plan.fouls(car.x, car.z, half, id), `${id}: it drives on and clears the line`);
+    }
+  }
+});
