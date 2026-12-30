@@ -1,12 +1,16 @@
 import {
   BoxGeometry,
+  CanvasTexture,
   Color,
+  CylinderGeometry,
   Float32BufferAttribute,
   Group,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
+  RepeatWrapping,
   Scene,
+  SRGBColorSpace,
 } from 'three';
 import { sampleIslandTerrain, type KallaraBiome } from './KallaraIslandMap';
 
@@ -26,15 +30,40 @@ const BIOME_COLORS: Record<KallaraBiome, number> = {
 
 export class KallaraChunkManager {
   private readonly chunks = new Map<string, Mesh>();
-  private readonly mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.02 });
+  private readonly mat: MeshStandardMaterial;
   private readonly ocean: Mesh;
+  private readonly oceanUniforms = { uTime: { value: 0 } };
   private readonly shipwreck = new Group();
   private lastChunkKey = '';
 
   constructor(private readonly scene: Scene) {
-    const oceanGeo = new PlaneGeometry(5000, 5000);
+    const groundTex = this.createGroundDetailTexture();
+    this.mat = new MeshStandardMaterial({
+      vertexColors: true,
+      map: groundTex,
+      bumpMap: groundTex,
+      bumpScale: 0.06,
+      roughness: 0.92,
+      metalness: 0.02,
+    });
+
+    const oceanGeo = new PlaneGeometry(5000, 5000, 64, 64);
     oceanGeo.rotateX(-Math.PI / 2);
-    const oceanMat = new MeshStandardMaterial({ color: 0x0a212e, roughness: 0.25, metalness: 0.25 });
+    const oceanMat = new MeshStandardMaterial({
+      color: 0x0d3447,
+      roughness: 0.16,
+      metalness: 0.35,
+    });
+    oceanMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uOceanTime = this.oceanUniforms.uTime;
+      shader.vertexShader =
+        `uniform float uOceanTime;\n` +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           transformed.y += sin(position.x * 0.06 + uOceanTime * 1.4) * 0.18 + cos(position.z * 0.08 + uOceanTime * 1.1) * 0.14;`,
+        );
+    };
     this.ocean = new Mesh(oceanGeo, oceanMat);
     this.ocean.position.y = 0;
     this.scene.add(this.ocean);
@@ -42,17 +71,53 @@ export class KallaraChunkManager {
     this.buildShipwreckLandmark();
   }
 
+  private createGroundDetailTexture(): CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#dcdcdc';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 600; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const s = 1 + Math.random() * 3;
+      ctx.fillStyle = i % 2 === 0 ? '#bdbdbd' : '#efefef';
+      ctx.fillRect(x, y, s, s);
+    }
+    const tex = new CanvasTexture(c);
+    tex.wrapS = RepeatWrapping;
+    tex.wrapT = RepeatWrapping;
+    tex.repeat.set(16, 16);
+    tex.colorSpace = SRGBColorSpace;
+    return tex;
+  }
+
   private buildShipwreckLandmark(): void {
-    const hullMat = new MeshStandardMaterial({ color: 0x3b281c, roughness: 0.92 });
-    const hull = new Mesh(new BoxGeometry(5.5, 2.4, 14), hullMat);
-    hull.position.set(-14, 1.4, 1492);
-    hull.rotation.set(0.14, 0.35, -0.22);
+    const hullMat = new MeshStandardMaterial({ color: 0x3b281c, roughness: 0.9 });
+    const rustMat = new MeshStandardMaterial({ color: 0x4a2e22, roughness: 0.85, metalness: 0.35 });
+
+    const hull = new Mesh(new BoxGeometry(5.6, 2.5, 14.5), hullMat);
+    hull.position.set(0, 1.2, 0);
     hull.castShadow = true;
-    this.shipwreck.add(hull);
+
+    const cabin = new Mesh(new BoxGeometry(4.0, 2.0, 4.5), rustMat);
+    cabin.position.set(0, 3.0, -2.5);
+    cabin.castShadow = true;
+
+    const mast = new Mesh(new CylinderGeometry(0.14, 0.22, 8.5, 8), hullMat);
+    mast.position.set(0, 5.2, 2.0);
+    mast.rotation.z = 0.32;
+    mast.castShadow = true;
+
+    this.shipwreck.add(hull, cabin, mast);
+    this.shipwreck.position.set(-14, 0.2, 1492);
+    this.shipwreck.rotation.set(0.12, 0.35, -0.2);
     this.scene.add(this.shipwreck);
   }
 
-  update(playerX: number, playerZ: number): void {
+  update(playerX: number, playerZ: number, time = 0): void {
+    this.oceanUniforms.uTime.value = time;
     const cx = Math.floor(playerX / CHUNK_SIZE);
     const cz = Math.floor(playerZ / CHUNK_SIZE);
     const key = `${cx},${cz}`;

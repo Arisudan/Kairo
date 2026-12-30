@@ -72,8 +72,8 @@ export function createDefaultKallaraSave(slotId = 1): KallaraSaveData {
     },
     world: {
       dayCount: 1,
-      timeOfDay: 5.5, // Dawn after the storm
-      weather: 'fog',
+      timeOfDay: 9.5, // Crisp morning daylight
+      weather: 'clear',
     },
     gatheredResources: [],
     environmentalChanges: {

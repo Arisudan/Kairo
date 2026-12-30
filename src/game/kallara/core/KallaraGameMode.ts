@@ -111,6 +111,7 @@ export class KallaraGameMode {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFSoftShadowMap;
 
@@ -211,7 +212,7 @@ export class KallaraGameMode {
 
     this.physics.step(dt);
     this.player.update(dt, this.keys, this.physics);
-    this.chunks?.update(this.player.position.x, this.player.position.z);
+    this.chunks?.update(this.player.position.x, this.player.position.z, this.elapsed);
     this.forest.update(this.player.position.x, this.player.position.z);
 
     const inCave = KALLARA_CAVE_ENTRANCES.some(
@@ -376,6 +377,13 @@ export class KallaraGameMode {
       this.shelter?.togglePlacementMode();
     } else if (e.code === 'KeyT') {
       this.weather?.cycleWeather();
+    } else if (e.code === 'KeyN') {
+      if (this.weather) {
+        const times = [9.5, 17.75, 23.5, 6.0];
+        const cur = this.weather.timeOfDay;
+        const next = times.find((t) => t > cur + 0.5) ?? times[0];
+        this.weather.timeOfDay = next;
+      }
     } else if (e.code === 'Digit1') {
       this.setQuality('high');
     } else if (e.code === 'Digit2') {
