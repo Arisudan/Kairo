@@ -1,5 +1,6 @@
 import {
   type BufferGeometry,
+  Color,
   DoubleSide,
   Group,
   InstancedMesh,
@@ -265,6 +266,7 @@ export class KallaraForestEcosystem {
       }
     }
 
+    const col = new Color();
     for (let i = 0; i < maxFerns; i++) {
       const wx = ox + hash2D(cx * 71 + i, cz * 11) * CHUNK_SIZE;
       const wz = oz + hash2D(cx * 13, cz * 89 + i) * CHUNK_SIZE;
@@ -273,7 +275,10 @@ export class KallaraForestEcosystem {
       const sc = 0.7 + hash2D(wx, wz) * 0.8;
       m.makeScale(sc, sc, sc);
       m.setPosition(wx, s.height, wz);
-      fernMesh.setMatrixAt(fCount++, m);
+      fernMesh.setMatrixAt(fCount, m);
+      col.setHSL(0.26 + hash2D(wx, wz) * 0.06, 0.38, 0.24 + hash2D(wz, wx) * 0.12);
+      fernMesh.setColorAt(fCount, col);
+      fCount++;
     }
 
     for (let i = 0; i < maxRocks; i++) {

@@ -21,6 +21,7 @@ export class KallaraFirstPersonController {
   private velocity = new Vector3();
   private verticalVel = 0;
   private grounded = true;
+  private landingDip = 0;
   private readonly eyeHeight = 1.7;
 
   private readonly axeGroup = new Group();
@@ -100,13 +101,24 @@ export class KallaraFirstPersonController {
 
     const groundY = sampleIslandTerrain(this.position.x, this.position.z).height + this.eyeHeight;
     if (this.position.y <= groundY) {
+      if (!this.grounded && this.verticalVel < -2.0) {
+        this.landingDip = Math.min(0.22, Math.abs(this.verticalVel) * 0.025);
+      }
       this.position.y = groundY;
       this.verticalVel = 0;
       this.grounded = true;
     }
 
-    this.camera.position.copy(this.position);
-    this.camera.rotation.set(this.pitch, this.yaw, 0);
+    this.landingDip = Math.max(0, this.landingDip - dt * 1.1);
+    const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+    const now = performance.now() * 0.001;
+    const strideBob = this.grounded && horizSpeed > 0.35
+      ? Math.sin(now * (horizSpeed > 5 ? 11.5 : 7.5)) * 0.032 * Math.min(1, horizSpeed / 4.5)
+      : Math.sin(now * 1.8) * 0.006;
+
+    this.camera.position.set(this.position.x, this.position.y - this.landingDip + strideBob, this.position.z);
+    const targetRoll = -moveR * 0.018;
+    this.camera.rotation.set(this.pitch, this.yaw, targetRoll);
 
     // Axe swing animation
     if (this.swingTimer > 0) {
