@@ -248,6 +248,13 @@ html.touch-hud.touch-cab #w-desk {
 #w-desk button[data-desk='Space'] { background: linear-gradient(#d8392c, #86160e) !important; }
 html.touch-hud.touch-cab #w-toast { top: 172px !important; }
 
+#w-desk button[hidden] { display: none; }
+@media (max-width: 700px) { #w-desk button { font-size: 11px; } }
+/* The metro's strip stands beside the minimap, and messages below it. */
+html.touch-hud #w-metro { left: calc(var(--left) + 206 * var(--u) + 8px); top: max(62px, calc(env(safe-area-inset-top) + 52px)); max-width: min(56vw, 420px); }
+html.touch-hud:not(.touch-mapped) #w-metro { left: max(10px, env(safe-area-inset-left)); }
+html.touch-hud body:has(#w-metro) #w-toast { top: 132px !important; }
+
 /* ---------- aircraft: instruments and radio at the top, clear of the stick and buttons ---------- */
 html.touch-hud.in-craft :is(#w-objective, #w-distance, #w-stamina, #w-top-eye) { display: none !important; }
 html.touch-hud.in-craft #w-flight { top: var(--top); bottom: auto; width: min(calc(100% - 480px), 480px); min-width: 290px; padding: 6px 12px; }

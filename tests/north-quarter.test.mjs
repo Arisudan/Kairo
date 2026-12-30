@@ -42,7 +42,8 @@ test('every building of the shipped kit is placed, on land and clear of the stre
   const overlaps = (a, b) => a.minX < b.maxX && b.minX < a.maxX && a.minZ < b.maxZ && b.minZ < a.maxZ;
   const land = quarter.NORTH_QUARTER_LAND;
   boxes.forEach((a, i) => {
-    assert.ok(a.minX >= land.minX && a.maxX <= land.maxX && a.minZ >= land.minZ && a.maxZ <= land.maxZ, `${a.name} is off the land`);
+    // The town hall's back stands on the station's ground, which joins the quarter's.
+    assert.ok(a.minX >= land.minX && a.maxX <= land.maxX && a.minZ >= land.minZ - 2 && a.maxZ <= land.maxZ, `${a.name} is off the land`);
     for (const street of quarter.NORTH_QUARTER_STREETS) assert.ok(!overlaps(a, street), `${a.name} stands in a street`);
     for (const b of boxes.slice(i + 1)) assert.ok(!overlaps(a, b), `${a.name} overlaps ${b.name}`);
   });

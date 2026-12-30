@@ -31,6 +31,7 @@ export const ICONS = {
   brake: stroke('<circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="9"/>'),
   doors: stroke('<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M9 12h.5M15 12h-.5"/>'),
   signal: stroke('<rect x="8" y="2" width="8" height="17" rx="4"/><path d="M12 19v3"/><circle cx="12" cy="7" r="1.5" fill="currentColor"/><circle cx="12" cy="13" r="1.5"/>'),
+  pantograph: stroke('<path d="M4 3h16M7 3l5 7 5-7M12 10l-6 6h12l-6-6M5 20h14"/>'),
   view: stroke('<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3"/><path d="M8 6l1-2h6l1 2"/>'),
   stop: stroke('<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>'),
   exit: stroke('<path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/>'),

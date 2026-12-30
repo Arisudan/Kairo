@@ -123,6 +123,10 @@ export class CameraManager {
   /** Watching the train from outside instead. */
   cabOutside = false;
   private cabLook = { yaw: 0, pitch: 0.05 };
+  /** Walking about in a train: the longest the boom behind the explorer may be, or null outdoors. */
+  indoors: number | null = null;
+  /** Seated, so the eyes are lower. */
+  seated = false;
   /** Vehicles near the player, which block the view as walls do. */
   vehicles: Box[] = [];
 
@@ -157,6 +161,20 @@ export class CameraManager {
   /** Turns the follow camera so that it looks along a heading (0 is +z). */
   faceHeading(heading: number) {
     this.tpYaw = this.yawNow = heading + Math.PI;
+  }
+
+  /** Puts the eye at one place looking at another, for this frame. */
+  hold(from: [number, number, number], to: [number, number, number], fov: number) {
+    this.persp.position.set(...from);
+    this.persp.lookAt(...to);
+    this.persp.fov = fov;
+    this.persp.updateProjectionMatrix();
+  }
+
+  /** Turns the view with a carriage going round a curve. */
+  turn(by: number) {
+    this.tpYaw += by;
+    this.yawNow += by;
   }
 
   /** The heading the camera looks along. */
@@ -395,7 +413,7 @@ export class CameraManager {
     const yaw = this.yawNow + (this.lookBehind ? Math.PI : 0);
     if (this.vehicle) return this.updateRide(this.vehicle, view!, playerPos);
     if (atEyes) {
-      this.tpLookAt.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
+      this.tpLookAt.set(playerPos.x, playerPos.y + (this.seated ? SEATED_EYE_HEIGHT : EYE_HEIGHT), playerPos.z);
       this.persp.position.copy(this.tpLookAt);
       const level = Math.cos(this.eyesPitch);
       this.persp.lookAt(
@@ -417,7 +435,7 @@ export class CameraManager {
     const dir = new Vector3(Math.sin(yaw) * level, Math.sin(this.pitchNow), Math.cos(yaw) * level);
 
     const goal = this.tpGoalDist * (this.aiming && !thirdPersonOnly ? 0.45 : 1) + 2.5 * fast;
-    let maxDist = goal;
+    let maxDist = this.indoors === null ? goal : Math.min(goal, this.indoors);
     // Looking up lowers the camera: shorten the boom rather than put it through the ground.
     const floor = 0.35 + terrainHeight(pivot.x, pivot.z);
     if (dir.y < 0) maxDist = Math.min(maxDist, Math.max(0.6, (pivot.y - floor) / -dir.y));

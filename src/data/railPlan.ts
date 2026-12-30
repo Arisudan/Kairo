@@ -3,7 +3,10 @@
  * into the tunnel, two over the sea to Contributor Island) and an elevated metro round the city.
  * The trains, the track drawn and the tests all read this.
  */
+import { overlap, type Footprint } from '../game/vehicles/footprint.ts';
+import { CARGO_CROSSING, LEVEL_CROSSING } from './roadPlan.ts';
 import { along, path, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
+import { M1_TRAINS } from './metroPlan.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
 
 export const LONG_LENGTH = 51;
@@ -28,13 +31,32 @@ export const HALTS = [
 /** The causeway carries the track west of here. */
 export const CAUSEWAY_FROM = -227;
 /** The level crossing: the road it carries over the three lines. */
-export const CROSSING = { minX: -42.25, maxX: -32.05, minZ: -131, maxZ: -109 };
+export const CROSSING = LEVEL_CROSSING;
+/** Every road over a line at ground level: the airport road, and the cargo road. */
+export const CROSSINGS = [{ id: 'road', box: LEVEL_CROSSING }, { id: 'cargo', box: CARGO_CROSSING }] as const;
+/** How far outside a crossing its barrier arms come down, in metres. */
+export const BARRIER_OFFSET = 1.5;
 /**
- * True when a vehicle is past a stop line and not yet clear. The lines stand 6.2 m outside the
- * outermost rails, at z -105.8 and -134.2.
+ * True when a vehicle is past a crossing's barrier line and not yet clear. One held at a
+ * lowered arm is not: the train would wait for it and the arm would never lift.
  */
-export const fouls = (x: number, z: number, halfLength: number) =>
-  x > CROSSING.minX && x < CROSSING.maxX && z + halfLength > -133.5 && z - halfLength < -106.5;
+export const fouls = (x: number, z: number, halfLength: number, id: string = 'road') => {
+  const box = CROSSINGS.find((c) => c.id === id)!.box;
+  const clear = BARRIER_OFFSET - 0.1;
+  return x > box.minX && x < box.maxX && z + halfLength > box.minZ - clear && z - halfLength < box.maxZ + clear;
+};
+
+/**
+ * True when a vehicle standing as `now` would drive further into a lowered arm by moving to
+ * `pose`. Only from outside: one caught between the arms can always drive out.
+ */
+export const barrierStops = (pose: Footprint, now: Footprint, lowered: (id: string) => number) =>
+  CROSSINGS.some(({ id, box }) => lowered(id) >= 0.5 && ([[box.minZ - BARRIER_OFFSET, -1], [box.maxZ + BARRIER_OFFSET, 1]] as const).some(([z, outside]) => {
+    if ((now.z - z) * outside <= 0) return false;
+    const arms = { x: (box.minX + box.maxX) / 2, z, yaw: 0, halfWidth: (box.maxX - box.minX) / 2 + 0.85, halfLength: 0.08 };
+    const depth = overlap(pose, arms);
+    return depth > 0 && depth > overlap(now, arms) + 1e-6;
+  }));
 
 /** The island platform, made ground beside the road bridge. */
 export const ISLAND_PLATFORM = { minX: 327.2, maxX: 337.2, minZ: 22, maxZ: 80 };
@@ -63,6 +85,10 @@ const CURVES = [[-230, -560, 16], [-800, -1050, 20], [-1500, -1650, 16]] as cons
 const bend = (x: number) => nearest(west, x, x > -230 ? TRACKS_Z[0]! : x > -560 ? -150 : x > -1050 ? -185 : -220);
 const express = path([[-10, TRACKS_Z[1]!], ...SEA]);
 const local = path([[-10, TRACKS_Z[2]!], [75, TRACKS_Z[2]!], [112, TRACKS_Z[1]!], ...SEA]);
+
+/** Where the cargo road crosses one of the Island lines, in metres along it. */
+const cargoCrossing = (line: Path) =>
+  ({ id: 'cargo', from: nearest(line, CARGO_CROSSING.minX, TRACKS_Z[1]!), to: nearest(line, CARGO_CROSSING.maxX, TRACKS_Z[1]!) });
 
 const stop = (line: Path, id: string, name: string, x: number, z: number, dwell: number): Stop =>
   ({ id, name, s: nearest(line, x, z), dwell });
@@ -100,10 +126,12 @@ export const LONG_TRAINS: TrainPlan[] = [
   {
     id: 'express', name: 'Island Express', line: express, length: LONG_LENGTH, speed: 22, start: 0, block: 'sea',
     stops: [stop(express, 'central-2', 'KAIRO Central, platform 2', CENTRAL_X, TRACKS_Z[1]!, 22), islandStop(express)],
+    crossings: [cargoCrossing(express)],
   },
   {
     id: 'local', name: 'Island Local', line: local, length: LONG_LENGTH, speed: 15, start: 0, block: 'sea',
     stops: [stop(local, 'central-3', 'KAIRO Central, platform 3', CENTRAL_X, TRACKS_Z[2]!, 40), islandStop(local)],
+    crossings: [cargoCrossing(local)],
   },
 ];
 
@@ -117,12 +145,35 @@ const RING: Point[] = [
 /** The metro's stops, and where on the ground a passenger gets on and off. */
 export const METRO_STOPS = [
   { id: 'central', name: 'Central', at: [14, -78], entrance: { x: 14, z: -73 } },
-  { id: 'port', name: 'Port', at: [140, -45], entrance: { x: 135, z: -41 } },
+  { id: 'port', name: 'Port', at: [140, -45], entrance: { x: 135, z: -32.4 } },
   { id: 'beach', name: 'Beach', at: [30, 46], entrance: { x: 30, z: 40 } },
   { id: 'hospital', name: 'Hospital', at: [-108, 8], entrance: { x: -102, z: 8 } },
   { id: 'park', name: 'West Park', at: [-150, -70], entrance: { x: -144, z: -70 } },
   { id: 'airport', name: 'Airport Road', at: [-75, -143], entrance: { x: -75, z: -155 } },
 ] as const;
+
+/** The ring's corners rounded into curves that still pass through every point given. */
+function rounded(points: readonly Point[], steps = 8): Point[] {
+  return points.flatMap((p1, i) => {
+    const at = (k: number) => points[(i + k + points.length) % points.length]!;
+    const [p0, p2, p3] = [at(-1), at(1), at(2)];
+    // Centripetal, so that short stretches beside long ones do not bulge.
+    const knot = (a: Point, b: Point) => Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1]));
+    const [a, b, c] = [knot(p0, p1), knot(p1, p2), knot(p2, p3)];
+    return Array.from({ length: steps }, (_, k): Point => {
+      const t = k / steps;
+      const along = (n: 0 | 1) => {
+        const m1 = (p2[n] - p1[n]) + b * ((p1[n] - p0[n]) / a - (p2[n] - p0[n]) / (a + b));
+        const m2 = (p2[n] - p1[n]) + b * ((p3[n] - p2[n]) / c - (p3[n] - p1[n]) / (b + c));
+        return (2 * p1[n] - 2 * p2[n] + m1 + m2) * t ** 3 + (-3 * p1[n] + 3 * p2[n] - 2 * m1 - m2) * t ** 2 + m1 * t + p1[n];
+      };
+      return [along(0), along(1)];
+    });
+  });
+}
+
+/** Half the distance between the ring's two tracks. */
+export const RING_GAP = 2.05;
 
 /** The ring moved sideways, for one of its two tracks. */
 function offset(points: readonly Point[], by: number): Point[] {
@@ -134,15 +185,16 @@ function offset(points: readonly Point[], by: number): Point[] {
   });
 }
 
-export const METRO_LINES = [path(offset(RING, 1.9), true), path(offset(RING, -1.9).reverse(), true)];
+const CURVED = rounded(RING);
+export const METRO_LINES = [path(offset(CURVED, RING_GAP), true), path(offset(CURVED, -RING_GAP).reverse(), true)];
 /** The middle of the viaduct, between the two tracks, where its piers stand. */
-export const METRO_SPINE = path(offset(RING, 0), true);
+export const METRO_SPINE = path(offset(CURVED, 0), true);
 const WAYS = ['Outer ring', 'Inner ring'];
 
 export const METRO_TRAINS: TrainPlan[] = METRO_LINES.flatMap((line, way) => {
   const stops = METRO_STOPS.map((m) => stop(line, m.id, m.name, m.at[0], m.at[1], 10)).sort((a, b) => a.s - b.s);
   return [0, Math.floor(stops.length / 2)].map((start, n) => ({
-    id: `metro-${way}-${n}`, name: `Metro ${WAYS[way]}`, line, stops, length: METRO_LENGTH, speed: 17, start,
+    id: `metro-${way}-${n}`, name: `Metro ${WAYS[way]}`, line, stops, length: METRO_LENGTH, speed: 17, start, electric: true,
   }));
 });
 
@@ -155,4 +207,4 @@ export const GOODS_TRAINS: TrainPlan[] = GOODS_Z.map((z, i) => {
   };
 });
 
-export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS, ...GOODS_TRAINS];
+export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS, ...GOODS_TRAINS, ...M1_TRAINS];

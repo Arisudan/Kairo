@@ -38,6 +38,6 @@ const LOOKS: Look[] = [
 ];
 
 /** One person at each of three crossings, going over and back. */
-export const CROSSERS: NPCDef[] = ([['Devi', 11, -36.8, -49.6], ['Arun', -30.9, -49.6, -36.8], ['Fathima', 5.3, -584, -598.3]] as const)
+export const CROSSERS: NPCDef[] = ([['Devi', 11, -32.9, -53.4], ['Arun', -26.9, -53.4, -32.9], ['Fathima', 5.3, -584, -598.3]] as const)
   .map(([name, x, from, to], i) => person(`cross_${i}`, name, 'Resident', LOOKS[i], 'town_walker',
     [stay([x, from], 6, 0), walk([x, to]), stay([x, to], 6, NORTH), walk([x, from])]));

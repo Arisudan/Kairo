@@ -281,7 +281,7 @@ try {
   const cab = () => K(() => window.__KAIRO__.cab);
   assert.ok(await cab(), 'did not take the train');
   assert.equal(await page.locator('#w-touch .joy').isVisible(), false, 'the stick stayed at the desk');
-  const desk = await K(() => [...document.querySelectorAll('#w-desk button')].map((b) => {
+  const desk = await K(() => [...document.querySelectorAll('#w-desk button:not([hidden])')].map((b) => {
     const r = b.getBoundingClientRect();
     const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     return { key: b.dataset.desk, ok: Math.min(r.width, r.height) >= 44 && r.left >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 && b.contains(top) };

@@ -12,13 +12,15 @@ export const UPRIGHT_PHONE = '(pointer: coarse) and (orientation: portrait) and 
 
 /** The driving desk's buttons, by the key each one stands for. */
 const DESK: readonly (readonly [key: string, label: string, icon: string])[] = [
-  ['KeyW', 'Power', ICONS.up], ['KeyS', 'Brake', ICONS.brake], ['KeyT', 'Doors', ICONS.doors], ['KeyQ', 'Signal', ICONS.signal],
+  ['KeyW', 'Power', ICONS.up], ['KeyS', 'Brake', ICONS.brake], ['KeyT', 'Doors', ICONS.doors], ['KeyQ', 'Signal', ICONS.signal], ['KeyR', 'Pantograph', ICONS.pantograph],
   ['KeyC', 'View', ICONS.view], ['KeyG', 'Leave', ICONS.exit], ['Space', 'Stop', ICONS.stop],
 ];
 
 export type TouchView = {
   /** At a train's driving desk. */
   cab: boolean;
+  /** That train draws its power from the wire. */
+  electric: boolean;
   /** Standing where a train can be taken over. */
   trainHere: boolean;
   /** On foot or at the wheel, in Adventure Mode. */
@@ -246,6 +248,7 @@ export class TouchHUD {
     document.documentElement.classList.toggle('touch-cab', view.cab);
     document.documentElement.classList.toggle('touch-mapped', view.mapped);
     this.drive.hidden = !view.trainHere;
+    this.desk.querySelector<HTMLElement>('[data-desk="KeyR"]')!.hidden = !view.electric;
     if (this.active && (view.mapped || view.cab)) this.minimap.draw();
     const root = document.documentElement.classList;
     root.toggle('touch-driving', view.driving);
