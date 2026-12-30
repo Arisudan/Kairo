@@ -404,6 +404,9 @@ export class KallaraGameMode {
     if (!this.scene) return;
     const y = sampleIslandTerrain(x, z).height + 0.14;
     const mesh = new Mesh(this.pickupGeo, this.pickupMat);
+    if (itemId === 'stick') mesh.scale.set(1.8, 0.3, 0.3);
+    else if (itemId === 'small_stone') mesh.scale.set(0.7, 0.6, 0.7);
+    else if (itemId === 'log') mesh.scale.set(2.4, 0.9, 0.9);
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
     this.scene.add(mesh);
