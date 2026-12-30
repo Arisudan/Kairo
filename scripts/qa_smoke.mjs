@@ -287,6 +287,9 @@ try {
   // A first render is only "first playable" if player input already moves the explorer.
   // The lightweight stand-in is intentionally controllable while the authored rig streams.
   const firstPlayableStart = await page.evaluate(() => window.__KAIRO__.playerPos);
+  // Nobody has touched a key: the explorer still stands where a new game puts them.
+  const slid = Math.hypot(firstPlayableStart[0] + 3.6, firstPlayableStart[2] - 6.6);
+  assert(slid < 0.5, `The explorer moved ${slid.toFixed(1)} m before any input`);
   await page.click('#w-mode-adv');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.05));
   await page.keyboard.down('KeyW');

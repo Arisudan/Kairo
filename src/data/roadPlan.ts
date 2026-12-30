@@ -55,6 +55,27 @@ export const CARGO_LINK: RoadRect = { minX: 151, maxX: 161, minZ: -135, maxZ: -4
 /** Where it crosses that line. */
 export const CARGO_CROSSING: RoadRect = { minX: CARGO_LINK.minX, maxX: CARGO_LINK.maxX, minZ: -126, maxZ: -114 };
 
+/** Across a downtown street, from its middle: the middle of each lane, the parking bay, the kerb; then the pavement. */
+export const STREET = { lane: 1.95, bay: 3.75, half: 6.2, pavement: 4.6 } as const;
+/** Downtown's grid, either side of the airport road: two boulevards across it and a street down each half. */
+export const CITY_GRID = { south: -265, north: -430, east: 55, west: -125 } as const;
+export type Street = RoadRect & { along: 'x' | 'z' };
+const across = (z: number, minX: number, maxX: number): Street => ({ along: 'x', minX, maxX, minZ: z - STREET.half, maxZ: z + STREET.half });
+const down = (x: number, minZ: number, maxZ: number): Street => ({ along: 'z', minX: x - STREET.half, maxX: x + STREET.half, minZ, maxZ });
+export const CITY_STREETS: Street[] = [
+  across(CITY_GRID.south, -203, AIRPORT_ROAD.minX), across(CITY_GRID.south, AIRPORT_ROAD.maxX, 150),
+  across(CITY_GRID.north, -203, AIRPORT_ROAD.minX), across(CITY_GRID.north, AIRPORT_ROAD.maxX, 140),
+  down(CITY_GRID.east, -540, -160), down(CITY_GRID.west, -535, -200),
+];
+const meet = (x: number, z: number): RoadRect => ({ minX: x - STREET.half, maxX: x + STREET.half, minZ: z - STREET.half, maxZ: z + STREET.half });
+/** Where the boulevards cross the airport road, then where the streets meet the boulevards. */
+export const HARBOUR_CROSS: RoadRect = { ...meet(AIRPORT_X, CITY_GRID.south), minX: AIRPORT_ROAD.minX, maxX: AIRPORT_ROAD.maxX };
+export const CIVIC_CROSS: RoadRect = { ...meet(AIRPORT_X, CITY_GRID.north), minX: AIRPORT_ROAD.minX, maxX: AIRPORT_ROAD.maxX };
+export const CITY_CORNERS: Record<'market_harbour' | 'market_civic' | 'college_harbour' | 'college_civic', RoadRect> = {
+  market_harbour: meet(CITY_GRID.east, CITY_GRID.south), market_civic: meet(CITY_GRID.east, CITY_GRID.north),
+  college_harbour: meet(CITY_GRID.west, CITY_GRID.south), college_civic: meet(CITY_GRID.west, CITY_GRID.north),
+};
+
 /** Turning areas and junction mouths: plain asphalt. */
 export const PADS: RoadRect[] = [
   { minX: 97.5, maxX: 118, minZ: MAIN_ROAD.maxZ, maxZ: -25.2 }, // port
@@ -81,7 +102,7 @@ export const TAPER = { from: 128, to: 160 };
 /** The far end of the airport road, where the bridge traffic turns back. */
 export const NORTH_TURN_Z = -576;
 /** Openings in the median for turning round, and for the hospital's front door. */
-export const TURN_GAPS = { main: [-72], airport: [-190, -300, -410], half: 8 } as const;
+export const TURN_GAPS = { main: [-72], airport: [-196, -347, -505], half: 8 } as const;
 
 type Span = readonly [from: number, to: number];
 /** A line from `from` to `to` with the gaps taken out of it; scraps are dropped. */
@@ -107,6 +128,7 @@ export const MEDIANS: (RoadRect & { along: 'x' | 'z' })[] = [
   ]).map(([minX, maxX]) => ({ minX, maxX, minZ: MAIN_Z - ARTERIAL.median, maxZ: MAIN_Z + ARTERIAL.median, along: 'x' as const })),
   ...between([NORTH_TURN_Z + 18, AIRPORT_ROAD.maxZ - TURNING_ROOM], [
     [LEVEL_CROSSING.minZ - 6, LEVEL_CROSSING.maxZ + 6],
+    ...[HARBOUR_CROSS, CIVIC_CROSS].map((j): Span => [j.minZ - CROSSING_ROOM, j.maxZ + CROSSING_ROOM]),
     ...gapsAt(TURN_GAPS.airport),
   ]).map(([minZ, maxZ]) => ({ minX: AIRPORT_X - ARTERIAL.median, maxX: AIRPORT_X + ARTERIAL.median, minZ, maxZ, along: 'z' as const })),
 ];
@@ -117,6 +139,21 @@ const LAMP_SPACING = 28;
 /** The North Quarter's kerbside lamps, 6 m high, for the pavements. */
 export const QUARTER_LAMPS: readonly (readonly [x: number, z: number])[] = ([[MAIN_ROAD.maxZ + 0.45, 0], [MAIN_ROAD.minZ - 0.4, 9]] as const).flatMap(([z, offset]) =>
   Array.from({ length: 5 }, (_, i): [number, number] => [-14 + offset + i * 18, z]).filter(([x]) => x <= 70 && (x < 9 || x > 22)));
+/** Downtown's lamps: from alternate kerbs along each street, clear of the junctions, and down the promenade. */
+const CITY_LAMPS: Lamp[] = [
+  ...CITY_STREETS.flatMap((s): Lamp[] => {
+    const x = s.along === 'x';
+    const [from, to, mid] = x ? [s.minX, s.maxX, (s.minZ + s.maxZ) / 2] : [s.minZ, s.maxZ, (s.minX + s.maxX) / 2];
+    const spots = Array.from({ length: Math.floor((to - from - 12) / 22) + 1 }, (_, i) => [from + 6 + i * 22, i % 2 ? 1 : -1] as const);
+    return spots.flatMap(([v, side]): Lamp[] => {
+      const u = mid + side * (STREET.half + 0.55);
+      const at = x ? { x: v, z: u } : { x: u, z: v };
+      const corner = Object.values(CITY_CORNERS).some((c) => at.x > c.minX - 6 && at.x < c.maxX + 6 && at.z > c.minZ - 6 && at.z < c.maxZ + 6);
+      return corner ? [] : [{ ...at, height: 7, reach: 2.2, arms: [x ? (side * Math.PI) / 2 : side > 0 ? Math.PI : 0] }];
+    });
+  }),
+  ...Array.from({ length: 13 }, (_, i): Lamp => ({ x: -209.6, z: -540 + i * 28, height: 5, reach: 1.2, arms: [Math.PI] })).filter((l) => Math.abs(l.z + 265) > 8 && Math.abs(l.z + 430) > 8),
+];
 /** Twin lamps down the medians, and single ones over the bridge and the cargo road. */
 export const ROAD_LAMPS: Lamp[] = [
   ...MEDIANS.flatMap((m): Lamp[] => {
@@ -138,4 +175,5 @@ export const ROAD_LAMPS: Lamp[] = [
   // The cargo road: beside its way down to the main road, then along the causeway.
   ...[-68, -96].map((z): Lamp => ({ x: 162, z, height: 7, reach: 2, arms: [Math.PI] })),
   ...[-265, -230, -195, -160].map((z): Lamp => ({ x: 160.3, z, height: 7, reach: 2, arms: [Math.PI] })),
+  ...CITY_LAMPS,
 ];
