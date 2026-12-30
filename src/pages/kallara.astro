@@ -19,8 +19,32 @@ import Base from '../layouts/Base.astro';
         <span id="kallara-env">05:48 · fog · Enemy: patrol</span>
       </div>
       <div class="kallara-actions">
+        <button id="kallara-inv-btn" type="button">Inventory (I)</button>
         <button id="kallara-save" type="button">Save</button>
         <button id="kallara-exit" type="button">Exit to KAIRO</button>
+      </div>
+    </div>
+
+    <div id="kallara-inv-modal" class="kallara-inv-modal" hidden>
+      <div class="inv-header">
+        <div>
+          <strong>EXPEDITION PACK</strong>
+          <span id="inv-weight">0.0 / 35.0 kg</span>
+        </div>
+        <button id="inv-close" type="button">Close (I)</button>
+      </div>
+      <div class="inv-tabs" id="inv-tabs">
+        <button type="button" data-cat="all" class="active">All</button>
+        <button type="button" data-cat="natural">Natural</button>
+        <button type="button" data-cat="survival">Survival</button>
+        <button type="button" data-cat="expedition">Expedition</button>
+        <button type="button" data-cat="special">Special</button>
+      </div>
+      <div class="inv-body">
+        <div class="inv-grid" id="inv-grid"></div>
+        <div class="inv-details" id="inv-details">
+          <p class="inv-empty">Select an item to inspect.</p>
+        </div>
       </div>
     </div>
 
@@ -70,6 +94,34 @@ import Base from '../layouts/Base.astro';
       background: rgba(10, 16, 22, 0.72); padding: 7px 14px; border-radius: 999px;
       font-size: 12px; opacity: 0.85; pointer-events: none; white-space: nowrap;
     }
+    .kallara-inv-modal {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: min(760px, 92vw); max-height: 78vh;
+      background: rgba(11, 16, 22, 0.94); border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+      z-index: 20; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .kallara-inv-modal[hidden] { display: none; }
+    .inv-header { display: flex; justify-content: space-between; align-items: center; }
+    .inv-header strong { letter-spacing: 0.08em; font-size: 15px; margin-right: 12px; }
+    .inv-header span { font-size: 12.5px; opacity: 0.75; }
+    .inv-header button, .inv-tabs button, .inv-actions button {
+      background: rgba(24, 34, 44, 0.9); color: #e8eef2; border: 1px solid rgba(255,255,255,0.18);
+      padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 12.5px;
+    }
+    .inv-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .inv-tabs button.active { background: #2c4a3e; border-color: #4f8a6e; }
+    .inv-body { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; min-height: 260px; overflow: hidden; }
+    .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; overflow-y: auto; align-content: start; }
+    .inv-slot {
+      background: rgba(20, 28, 36, 0.85); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px; padding: 10px; cursor: pointer; text-align: left; color: #e8eef2;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .inv-slot.selected { border-color: #66b28a; background: rgba(34, 54, 44, 0.6); }
+    .inv-slot .qty { font-size: 11px; opacity: 0.75; }
+    .inv-details { background: rgba(16, 22, 29, 0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .inv-actions { display: flex; gap: 8px; margin-top: auto; }
   </style>
 
   <script>
@@ -103,6 +155,82 @@ import Base from '../layouts/Base.astro';
         benchEl.textContent = `FPS: ${b.fps} | 1% Low: ${b.onePercentLowFps} | CPU: ${b.cpuFrameMs}ms | Phys: ${b.physicsMs}ms | AI: ${b.aiMs}ms | Calls: ${b.drawCalls} | Tris: ${b.triangles} | Quality: ${b.preset} (1/2/3)`;
       },
     }).then((mode) => {
+      const invModal = document.getElementById('kallara-inv-modal')!;
+      const invGrid = document.getElementById('inv-grid')!;
+      const invDetails = document.getElementById('inv-details')!;
+      const invWeight = document.getElementById('inv-weight')!;
+      let activeCat = 'all';
+      let selectedId: string | null = null;
+
+      const renderInventory = () => {
+        invWeight.textContent = `${mode.inventory.getTotalWeight().toFixed(1)} / ${mode.inventory.maxWeight.toFixed(1)} kg`;
+        const all = mode.inventory.getAll().filter((e) => activeCat === 'all' || e.def.category === activeCat);
+        invGrid.innerHTML = '';
+        for (const { def, qty } of all) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `inv-slot${selectedId === def.id ? ' selected' : ''}`;
+          btn.innerHTML = `<strong>${def.name}</strong><span class="qty">${qty}/${def.maxStack} · ${(def.weight * qty).toFixed(1)} kg</span>`;
+          btn.addEventListener('click', () => {
+            selectedId = def.id;
+            renderInventory();
+          });
+          invGrid.appendChild(btn);
+        }
+
+        const sel = all.find((e) => e.def.id === selectedId) ?? all[0];
+        if (!sel) {
+          invDetails.innerHTML = '<p class="inv-empty">Pack is empty in this category.</p>';
+          return;
+        }
+        selectedId = sel.def.id;
+        const canConsume = Boolean(sel.def.foodKind || sel.def.waterKind || sel.def.medicineKind);
+        invDetails.innerHTML = `
+          <strong>${sel.def.name}</strong>
+          <span style="font-size:12px;opacity:.75">${sel.def.category.toUpperCase()} · ${sel.def.weight} kg/unit</span>
+          <p style="font-size:13px;line-height:1.4;margin:0">${sel.def.description}</p>
+          <div class="inv-actions">
+            ${canConsume ? '<button id="inv-consume" type="button">Consume</button>' : ''}
+            <button id="inv-drop" type="button">Drop 1</button>
+          </div>
+        `;
+        document.getElementById('inv-consume')?.addEventListener('click', () => {
+          mode.consumeInventoryItem(sel.def.id);
+          renderInventory();
+        });
+        document.getElementById('inv-drop')?.addEventListener('click', () => {
+          mode.dropInventoryItem(sel.def.id);
+          renderInventory();
+        });
+      };
+
+      const toggleInventory = () => {
+        const opening = invModal.hidden;
+        invModal.hidden = !opening;
+        if (opening) {
+          if (document.pointerLockElement) document.exitPointerLock();
+          renderInventory();
+        }
+      };
+
+      document.getElementById('kallara-inv-btn')?.addEventListener('click', toggleInventory);
+      document.getElementById('inv-close')?.addEventListener('click', toggleInventory);
+      document.querySelectorAll('#inv-tabs button').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('#inv-tabs button').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+          activeCat = (b as HTMLElement).dataset.cat ?? 'all';
+          renderInventory();
+        });
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyI' || e.code === 'Tab') {
+          e.preventDefault();
+          toggleInventory();
+        }
+      });
+
       document.getElementById('kallara-save')?.addEventListener('click', () => {
         mode.saveProgress();
       });

@@ -1,12 +1,16 @@
 import {
   AmbientLight,
+  BoxGeometry,
   DirectionalLight,
   HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
   NeutralToneMapping,
   PCFSoftShadowMap,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import { KALLARA_CONFIG } from './config';
@@ -75,6 +79,9 @@ export class KallaraGameMode {
   private survival = new KallaraSurvivalSystem();
   readonly inventory = new KallaraInventorySystem();
   private perf = new PerformanceMonitor();
+  private worldPickups: Array<{ id: string; itemId: string; mesh: Mesh; collected: boolean }> = [];
+  private readonly pickupGeo = new BoxGeometry(0.28, 0.22, 0.28);
+  private readonly pickupMat = new MeshStandardMaterial({ color: 0x8b6f47, roughness: 0.85 });
 
   private rafId: number | null = null;
   private lastTime = 0;
@@ -148,6 +155,13 @@ export class KallaraGameMode {
     }
     this.weather.timeOfDay = save.world.timeOfDay;
     this.weather.weather = save.world.weather;
+
+    // Spawn initial coastal pickups near (0, 1480)
+    this.spawnWorldPickup('stick', -2.5, 1476);
+    this.spawnWorldPickup('small_stone', 2.2, 1477);
+    this.spawnWorldPickup('cooked_meat', -1.2, 1473.5);
+    this.spawnWorldPickup('clean_water', 1.4, 1473.8);
+    this.spawnWorldPickup('bandage', 0.4, 1475.5);
 
     this.bindEvents();
   }
@@ -284,6 +298,12 @@ export class KallaraGameMode {
     const nearbyLog = this.trees.getNearbyLog(this.player.position);
     if (nearbyLog) return '[E] Collect Log';
 
+    const nearbyPickup = this.getNearbyPickup(this.player.position);
+    if (nearbyPickup) {
+      const name = KALLARA_ITEM_REGISTRY[nearbyPickup.itemId]?.name ?? nearbyPickup.itemId;
+      return `[E] Pick up ${name}`;
+    }
+
     if (this.player.position.distanceTo(this.campfire.position) < 2.8) {
       return this.campfire.lit ? '[E] Extinguish Campfire' : '[E] Light Campfire';
     }
@@ -371,6 +391,36 @@ export class KallaraGameMode {
     this.keys.delete(e.code);
   };
 
+  spawnWorldPickup(itemId: string, x: number, z: number): void {
+    if (!this.scene) return;
+    const y = sampleIslandTerrain(x, z).height + 0.14;
+    const mesh = new Mesh(this.pickupGeo, this.pickupMat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    this.scene.add(mesh);
+    this.worldPickups.push({
+      id: `pickup_${Date.now()}_${Math.random()}`,
+      itemId,
+      mesh,
+      collected: false,
+    });
+  }
+
+  private getNearbyPickup(pos: Vector3) {
+    for (const p of this.worldPickups) {
+      if (!p.collected && p.mesh.position.distanceTo(pos) < 2.6) return p;
+    }
+    return null;
+  }
+
+  dropInventoryItem(id: string): boolean {
+    if (!this.player || !this.inventory.removeItem(id, 1)) return false;
+    const dx = -Math.sin(this.player.yaw) * 1.4;
+    const dz = -Math.cos(this.player.yaw) * 1.4;
+    this.spawnWorldPickup(id, this.player.position.x + dx, this.player.position.z + dz);
+    return true;
+  }
+
   consumeInventoryItem(id: string): boolean {
     const def = KALLARA_ITEM_REGISTRY[id];
     if (!def || !this.inventory.removeItem(id, 1)) return false;
@@ -394,6 +444,14 @@ export class KallaraGameMode {
     const nearbyLog = this.trees.getNearbyLog(this.player.position);
     if (nearbyLog && this.trees.collectLog(nearbyLog)) {
       this.inventory.addItem('log', 1);
+      return;
+    }
+
+    const nearbyPickup = this.getNearbyPickup(this.player.position);
+    if (nearbyPickup && this.inventory.addItem(nearbyPickup.itemId, 1)) {
+      nearbyPickup.collected = true;
+      nearbyPickup.mesh.visible = false;
+      this.scene?.remove(nearbyPickup.mesh);
       return;
     }
 
