@@ -11,7 +11,7 @@ import {
   BufferGeometry,
   type Object3D,
 } from 'three';
-import { stamp } from './stamp';
+import { stamp } from './stamp.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   AIRPORT_LAND,
