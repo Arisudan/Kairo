@@ -508,9 +508,9 @@ try {
     await profilePage.goto(URL, { waitUntil: 'domcontentloaded' });
     assert(await profilePage.locator('#entry-new').isVisible() && !(await profilePage.locator('#entry-play').isVisible()),
       'New visitor should see New Game and nothing to continue');
-    // The menu works from the keyboard, and each item brings its own 3D view.
+    // The menu works from the keyboard, and each item leans the view its own way.
     await profilePage.keyboard.press('ArrowDown');
-    assert(await profilePage.locator('[data-scene-view="settings"].is-active').count() === 1, 'Arrow keys did not move the title menu');
+    assert(await profilePage.locator('.entry-stage[data-view="settings"]').count() === 1, 'Arrow keys did not move the title menu');
     await profilePage.keyboard.press('Enter');
     await profilePage.click('#entry-quality');
     assert((await profilePage.locator('#entry-quality').textContent()) === 'Graphics: Medium', 'Graphics setting did not change');
