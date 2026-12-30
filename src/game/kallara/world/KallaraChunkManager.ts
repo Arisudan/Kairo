@@ -107,6 +107,8 @@ export class KallaraChunkManager {
     const loader = new GLTFLoader();
     loader.load('/Kairo/models/kallara/kallara_shipwreck.glb', (gltf) => {
       const root = gltf.scene;
+      // Blender Z-up -> Three.js Y-up: lay the vessel horizontally along Z
+      root.rotation.x = Math.PI / 2;
       root.traverse((obj) => {
         const m = obj as Mesh;
         if (m.isMesh) {
