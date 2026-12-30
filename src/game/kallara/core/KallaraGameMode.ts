@@ -13,6 +13,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KALLARA_CONFIG } from './config';
 import { KallaraSaveManager } from '../persistence/KallaraSaveSchema';
 import { KallaraPhysics } from '../physics/KallaraPhysics';
@@ -163,6 +164,22 @@ export class KallaraGameMode {
     this.spawnWorldPickup('cooked_meat', -1.2, 1473.5);
     this.spawnWorldPickup('clean_water', 1.4, 1473.8);
     this.spawnWorldPickup('bandage', 0.4, 1475.5);
+
+    // Load Blender-authored GLB prototype on Southern Wreckage Coast
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load('/Kairo/models/kallara/kallara_tree_proto.glb', (gltf) => {
+      if (this.disposed || !this.scene) return;
+      const root = gltf.scene;
+      const y = sampleIslandTerrain(5, 1471).height;
+      root.position.set(5, y, 1471);
+      root.traverse((obj) => {
+        if ((obj as Mesh).isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      this.scene.add(root);
+    });
 
     this.bindEvents();
   }
