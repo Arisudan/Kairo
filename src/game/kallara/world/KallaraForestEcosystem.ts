@@ -6,6 +6,7 @@ import {
   Mesh,
   Scene,
 } from 'three';
+import { Tree } from '@dgreenheck/ez-tree';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
@@ -68,9 +69,13 @@ export class KallaraForestEcosystem {
     private readonly scene: Scene,
     private readonly physics: KallaraPhysics,
   ) {
-    const tree = createRecursiveTreeGeometry(101, 'broadleaf');
-    this.trunkGeo = tree.barkGeo;
-    this.crownGeo = tree.leafGeo;
+    const ezTree = new Tree();
+    ezTree.options.seed = 12345;
+    ezTree.options.trunk.length = 12;
+    ezTree.options.branch.levels = 3;
+    ezTree.generate();
+    this.trunkGeo = ezTree.branchesMesh.geometry.clone();
+    this.crownGeo = ezTree.leavesMesh.geometry.clone();
     this.fernGeo = createFernClusterGeometry();
     this.rockGeo = createBoulderGeometry();
   }
