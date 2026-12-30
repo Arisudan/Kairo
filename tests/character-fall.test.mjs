@@ -63,14 +63,30 @@ test('walking on flat ground never counts as falling', async () => {
   assert.ok(highest - lowest < 0.05, `height moved between ${lowest} and ${highest}`);
 });
 
-test('a jump that hits a ceiling comes straight back down', async () => {
-  // The capsule is 1.78 m tall: this ceiling leaves 0.3 m of the 0.88 m jump.
-  const { player, run } = await scene([{ x: 0, y: FLOOR + 2.08 + 0.2, z: 0, hx: 2, hy: 0.2, hz: 2 }]);
+/** Jumps once from the floor and reports how high the feet got and for how long they were up. */
+async function jump(boxes) {
+  const { player, run } = await scene(boxes);
   player.teleport(new Vector3(0, FLOOR, 0));
   run(0.5);
-  run(DT, { jump: true });
+  let apex = 0;
   let airborne = 0;
-  run(1, {}, () => { if (player.position.y > FLOOR + 0.1) airborne += DT; });
-  assert.ok(airborne < 0.4, `hung under the ceiling for ${airborne.toFixed(2)} s`);
-  assert.ok(player.position.y < FLOOR + 0.1);
+  const watch = () => {
+    const rise = player.position.y - FLOOR;
+    apex = Math.max(apex, rise);
+    if (rise > 0.1) airborne += DT;
+  };
+  run(DT, { jump: true }, watch);
+  run(1.5, {}, watch);
+  return { apex, airborne, landed: player.position.y - FLOOR < 0.1 };
+}
+
+test('a jump that hits a ceiling comes straight back down', async () => {
+  // The capsule is 1.78 m tall: this ceiling leaves 0.3 m of headroom.
+  const open = await jump([]);
+  const roofed = await jump([{ x: 0, y: FLOOR + 2.08 + 0.2, z: 0, hx: 2, hy: 0.2, hz: 2 }]);
+  assert.ok(open.apex > 0.75, `the jump only reached ${open.apex.toFixed(2)} m in the open`);
+  assert.ok(roofed.apex > 0.2, `the jump never got going: ${roofed.apex.toFixed(2)} m`);
+  assert.ok(roofed.apex < 0.4, `the ceiling did not stop the climb: ${roofed.apex.toFixed(2)} m`);
+  assert.ok(roofed.airborne < 0.4, `hung under the ceiling for ${roofed.airborne.toFixed(2)} s`);
+  assert.ok(open.landed && roofed.landed);
 });
