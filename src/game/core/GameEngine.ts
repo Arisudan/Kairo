@@ -100,6 +100,7 @@ import { MODES, waitsAtKerb } from '../traffic/signals';
 import { CROSSERS, PASSENGERS } from '../npcs/Passengers';
 import { CHECK_IN, GATE, ISLAND_BOARD, STANDS, TERMINAL } from '../../data/airportPlan';
 import { indoors } from '../airport/AirportScene.ts';
+import { AirportDoors } from '../airport/entranceDoors.ts';
 import { Ferry } from '../transport/Ferry';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
@@ -268,6 +269,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   airfield.restoreFreight(save.data.freight);
   const nav = new NavigationManager();
   const physWorld = new PhysicsWorld();
+  const airportDoors = new AirportDoors();
+  airfield.group.add(airportDoors.group);
   const camMgr = new CameraManager();
   const npcMgr = new NPCManager();
   const trafficMgr = new TrafficManager();
@@ -1963,6 +1966,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     clock.update(dt);
     economy.update(dt);
     hud.update(dt);
+    airportDoors.update(dt, { id: 'player', x: charCtrl.position.x, y: charCtrl.position.y, z: charCtrl.position.z, radius: 0.35 });
+    for (const leaf of airportDoors.colliders()) physWorld.syncKinematicBox(leaf.key, leaf);
     physWorld.step(dt);
 
     signals.update(dt);

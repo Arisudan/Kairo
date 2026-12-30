@@ -206,3 +206,11 @@ export const FREIGHT_TERMINAL = {
 /** Cars standing on the car park's ground floor: a row of bays on each side of the aisle. */
 export const PARKED_CARS = [-575.6, -566.6].flatMap((z, row) =>
   Array.from({ length: 30 }, (_, i) => ({ x: CAR_PARK.minX + 3 + i * 3.1, z })).filter((_, i) => (i * 7 + row * 3) % 5 > 1 && (i < 14 || i > 18)));
+
+/**
+ * The terminal's landside doors: automatic sliding doors in the south face, in the middle hall, that open for
+ * anyone who comes up to them. `y` is the ground at the threshold.
+ */
+export const ENTRANCE_DOORS = [
+  { id: 'terminal_landside_main', kind: 'automatic' as const, x: ATRIUM.x, y: 0, z: TERMINAL.maxZ, yaw: 0, width: 6, height: 3.2 },
+];
