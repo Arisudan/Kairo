@@ -1,6 +1,7 @@
 import {
   CanvasTexture,
   DataTexture,
+  DoubleSide,
   MeshStandardMaterial,
   NoColorSpace,
   RepeatWrapping,
@@ -164,6 +165,7 @@ export class KallaraPBRMaterials {
       normalMap: foliage.normalMap,
       roughness: 0.85,
       metalness: 0.02,
+      side: DoubleSide,
     });
     this.applyWindShader(this.foliageMat, 0.08);
 

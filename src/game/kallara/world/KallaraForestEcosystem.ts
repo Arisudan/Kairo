@@ -99,12 +99,38 @@ export class KallaraForestEcosystem {
       }
     };
 
-    const [fern, rock, fallen, floor] = await Promise.all([
+    const [fern, rock, fallen, floor, broadleaf] = await Promise.all([
       extractMerged('kallara_fern.glb'),
       extractMerged('kallara_moss_rock.glb'),
       extractMerged('kallara_fallen_tree.glb'),
       extractMerged('kallara_forest_floor.glb'),
+      loader.loadAsync(`${baseUrl}/models/kallara/kallara_broadleaf_tree.glb`).catch(() => null),
     ]);
+    if (broadleaf) {
+      const barkGeos: BufferGeometry[] = [];
+      const leafGeos: BufferGeometry[] = [];
+      broadleaf.scene.traverse((obj) => {
+        const m = obj as Mesh;
+        if (m.isMesh && m.geometry) {
+          const g = m.geometry.clone();
+          m.updateWorldMatrix(true, false);
+          g.applyMatrix4(m.matrixWorld);
+          const matName = Array.isArray(m.material) ? '' : (m.material as { name?: string })?.name ?? '';
+          if (matName.includes('Leaf')) leafGeos.push(g);
+          else barkGeos.push(g);
+        }
+      });
+      if (barkGeos.length > 0) {
+        this.trunkGeo.dispose();
+        this.trunkGeo = mergeGeometries(barkGeos, false);
+        barkGeos.forEach((g) => g.dispose());
+      }
+      if (leafGeos.length > 0) {
+        this.crownGeo.dispose();
+        this.crownGeo = mergeGeometries(leafGeos, false);
+        leafGeos.forEach((g) => g.dispose());
+      }
+    }
     if (fern) {
       this.fernGeo.dispose();
       this.fernGeo = fern;
