@@ -2,6 +2,9 @@
 
 This project uses open-source Blender tools and assets during offline 3D character authoring. None of the Blender add-ons or Python scripts are bundled into or executed by the browser runtime; only exported `.glb` assets (meshes, deform skeletons, materials, and baked keyframe animation clips) are served in `public/models/`.
 
+
+The two playable Explorers (`male.glb`, `female.glb`) are an MPFB2 CC0 base body with Rigify skinning; their clothes, hair and gear are original to this repository (`blender/characters/shared/explorer_outfit.py`). Their printed "KAIRO" lettering is mesh converted from the font bundled with Blender.
+
 ## 1. MPFB2 (MakeHuman Plugin For Blender 2)
 
 - **Repository**: https://github.com/makehumancommunity/mpfb2
