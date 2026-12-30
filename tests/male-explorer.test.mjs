@@ -54,16 +54,17 @@ function found(root) {
     head: Boolean(facial.headBone && facial.neckBone),
     feet: Boolean(footIK.leftFoot && footIK.rightFoot),
     hair: Boolean(secondary.hairBone && secondary.chestBone),
-    ragdoll: ['DEF-spine.003', 'DEF-upper_arm.L', 'DEF-shin.R'].every((n) => ragdoll.bones.has(n)),
+    limbs: ['DEF-spine.003', 'DEF-upper_arm.L', 'DEF-shin.R'].some((n) => ragdoll.bones.has(n)),
   };
 }
 
 test('the male Explorer\'s bones are found under the names the loader changes', async () => {
   const { scene } = await load('hero_male_far');
   // Without the mark, the dotted names match nothing: this is how the older models behave.
-  assert.deepEqual(found(scene), { head: false, feet: false, hair: false, ragdoll: false });
+  assert.deepEqual(found(scene), { head: false, feet: false, hair: false, limbs: false });
   scene.userData.dottedBones = true;
-  assert.deepEqual(found(scene), { head: true, feet: true, hair: true, ragdoll: true });
+  // The ragdoll keeps to the pelvis: driving the limbs is untuned.
+  assert.deepEqual(found(scene), { head: true, feet: true, hair: true, limbs: false });
 });
 
 test('the detailed model takes over the light one\'s bones and leaves one set of meshes', async () => {
