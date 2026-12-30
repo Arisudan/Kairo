@@ -14,7 +14,8 @@ import { KallaraSaveManager } from '../persistence/KallaraSaveSchema';
 import { KallaraPhysics } from '../physics/KallaraPhysics';
 import { KallaraForestEcosystem } from '../world/KallaraForestEcosystem';
 import { KallaraChunkManager } from '../world/KallaraChunkManager';
-import { KALLARA_CAVE_ENTRANCES } from '../world/KallaraIslandMap';
+import { KALLARA_CAVE_ENTRANCES, sampleIslandTerrain } from '../world/KallaraIslandMap';
+import { KallaraSurvivalSystem } from '../survival/KallaraSurvivalSystem';
 import { KallaraWeatherSystem } from '../environment/KallaraWeatherSystem';
 import { KallaraFirstPersonController } from '../player/KallaraFirstPersonController';
 import { TreeInteractionSystem } from '../survival/TreeInteractionSystem';
@@ -26,12 +27,19 @@ import { PerformanceMonitor, type BenchmarkSnapshot, type QualityPreset } from '
 export interface KallaraHudState {
   health: number;
   stamina: number;
+  hunger: number;
+  thirst: number;
+  energy: number;
+  temperature: number;
+  sanity: number;
   warmth: number;
   logs: number;
   timeOfDay: number;
   weather: string;
   prompt: string;
   enemyState: string;
+  warnings: string[];
+  dead: boolean;
   benchmark: BenchmarkSnapshot;
 }
 
@@ -62,6 +70,7 @@ export class KallaraGameMode {
   private campfire: CampfireSystem | null = null;
   private shelter: ShelterSystem | null = null;
   private enemy: HostileInhabitant | null = null;
+  private survival = new KallaraSurvivalSystem();
   private perf = new PerformanceMonitor();
 
   private rafId: number | null = null;
@@ -130,7 +139,7 @@ export class KallaraGameMode {
     const save = this.saveManager.data;
     this.player.position.set(...save.player.position);
     [this.player.yaw, this.player.pitch] = save.player.rotation;
-    this.player.health = save.survival.health;
+    this.survival = new KallaraSurvivalSystem(save.survival);
     this.weather.timeOfDay = save.world.timeOfDay;
     this.weather.weather = save.world.weather;
 
@@ -203,25 +212,56 @@ export class KallaraGameMode {
       this.campfire.position,
       this.campfire.lit,
       (dmg) => {
-        if (this.player) this.player.health = Math.max(0, this.player.health - dmg);
+        this.survival.applyDamage(dmg, true);
       },
     );
+
+    const terrain = sampleIslandTerrain(this.player.position.x, this.player.position.z);
+    const warmthBonus = this.campfire.getWarmthBonus(this.player.position);
+    const nearShelter = this.shelter.shelters.some((s) => s.completed && s.position.distanceTo(this.player!.position) < 4.5);
+    this.survival.update({
+      dt,
+      timeOfDay: this.weather.timeOfDay,
+      weather: this.weather.weather,
+      biome: terrain.biome,
+      inCave,
+      campfireWarmth: warmthBonus,
+      nearShelter,
+      nearEnemy: this.enemy.state === 'chase' || this.enemy.state === 'attack',
+      sprinting: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+    });
 
     this.hudTimer += dt;
     if (this.hudTimer >= 0.12 && this.renderer) {
       this.hudTimer = 0;
       const prompt = this.computePrompt();
       const logs = this.saveManager.data.inventory.items.log ?? 0;
-      const warmth = Math.round(this.campfire.getWarmthBonus(this.player.position) * 100);
+      const warmth = Math.round(warmthBonus * 100);
+      const s = this.survival.state;
+      const warnings: string[] = [];
+      if (s.bleeding > 0) warnings.push('BLEEDING');
+      if (s.infected) warnings.push('INFECTED');
+      if (s.temperature < 35.2) warnings.push('HYPOTHERMIA');
+      if (s.hunger < 20) warnings.push('STARVING');
+      if (s.thirst < 20) warnings.push('DEHYDRATED');
+      if (s.sanity < 30) warnings.push('LOW SANITY');
+
       this.onHudUpdate?.({
-        health: Math.round(this.player.health),
+        health: Math.round(s.health),
         stamina: Math.round(this.player.stamina),
+        hunger: Math.round(s.hunger),
+        thirst: Math.round(s.thirst),
+        energy: Math.round(s.energy),
+        temperature: Number(s.temperature.toFixed(1)),
+        sanity: Math.round(s.sanity),
         warmth,
         logs,
         timeOfDay: this.weather.timeOfDay,
         weather: this.weather.weather,
         prompt,
         enemyState: this.enemy.state,
+        warnings,
+        dead: s.dead,
         benchmark: this.perf.getSnapshot(this.renderer, this.physics.lastStepMs, this.enemy.lastUpdateMs),
       });
     }
@@ -255,7 +295,10 @@ export class KallaraGameMode {
         this.player.position.z,
       ];
       this.saveManager.data.player.rotation = [this.player.yaw, this.player.pitch];
-      this.saveManager.data.survival.health = this.player.health;
+      this.saveManager.data.survival = {
+        ...this.survival.state,
+        stamina: this.player.stamina,
+      };
       this.saveManager.data.world.timeOfDay = this.weather.timeOfDay;
       this.saveManager.data.world.weather = this.weather.weather;
     }

@@ -88,10 +88,11 @@ import Base from '../layouts/Base.astro';
         window.location.href = `${base}/`;
       },
       onHudUpdate: (hud) => {
-        statsEl.textContent = `HP ${hud.health} · Stamina ${hud.stamina} · Logs ${hud.logs} · Warmth ${hud.warmth}%`;
+        statsEl.textContent = `HP ${hud.health} · Stam ${hud.stamina} · Hung ${hud.hunger} · Thir ${hud.thirst} · Ener ${hud.energy} · ${hud.temperature}°C · San ${hud.sanity} · Logs ${hud.logs}`;
         const h = Math.floor(hud.timeOfDay).toString().padStart(2, '0');
         const m = Math.floor((hud.timeOfDay % 1) * 60).toString().padStart(2, '0');
-        envEl.textContent = `${h}:${m} · ${hud.weather} · Enemy: ${hud.enemyState}`;
+        const warn = hud.warnings.length > 0 ? ` · [${hud.warnings.join(', ')}]` : '';
+        envEl.textContent = `${h}:${m} · ${hud.weather} · Warmth ${hud.warmth}% · Enemy: ${hud.enemyState}${warn}`;
         if (hud.prompt) {
           promptEl.textContent = hud.prompt;
           promptEl.hidden = false;

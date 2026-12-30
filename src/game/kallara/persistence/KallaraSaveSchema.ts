@@ -18,8 +18,12 @@ export interface KallaraSaveData {
     stamina: number;
     hunger: number;
     thirst: number;
+    energy: number;
     temperature: number;
     sanity: number;
+    sleepDeprivation: number;
+    bleeding: number;
+    infected: boolean;
   };
   inventory: {
     items: Record<string, number>;
@@ -55,8 +59,12 @@ export function createDefaultKallaraSave(slotId = 1): KallaraSaveData {
       stamina: 100,
       hunger: 100,
       thirst: 100,
+      energy: 100,
       temperature: 37.0,
       sanity: 100,
+      sleepDeprivation: 0,
+      bleeding: 0,
+      infected: false,
     },
     inventory: {
       items: {},
