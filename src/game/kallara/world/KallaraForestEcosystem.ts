@@ -112,22 +112,29 @@ export class KallaraForestEcosystem {
       broadleaf.scene.traverse((obj) => {
         const m = obj as Mesh;
         if (m.isMesh && m.geometry) {
-          const g = m.geometry.clone();
+          const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
           m.updateWorldMatrix(true, false);
           g.applyMatrix4(m.matrixWorld);
           const matName = Array.isArray(m.material) ? '' : (m.material as { name?: string })?.name ?? '';
-          if (matName.includes('Leaf')) leafGeos.push(g);
+          const isLeaf = matName.includes('Leaf') || m.name.includes('Plane');
+          if (isLeaf) leafGeos.push(g);
           else barkGeos.push(g);
         }
       });
       if (barkGeos.length > 0) {
-        this.trunkGeo.dispose();
-        this.trunkGeo = mergeGeometries(barkGeos, false);
+        const mergedBark = mergeGeometries(barkGeos, false);
+        if (mergedBark) {
+          this.trunkGeo.dispose();
+          this.trunkGeo = mergedBark;
+        }
         barkGeos.forEach((g) => g.dispose());
       }
       if (leafGeos.length > 0) {
-        this.crownGeo.dispose();
-        this.crownGeo = mergeGeometries(leafGeos, false);
+        const mergedLeaf = mergeGeometries(leafGeos, false);
+        if (mergedLeaf) {
+          this.crownGeo.dispose();
+          this.crownGeo = mergedLeaf;
+        }
         leafGeos.forEach((g) => g.dispose());
       }
     }
