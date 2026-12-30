@@ -8,6 +8,7 @@ import {
   RGBAFormat,
   SRGBColorSpace,
   UnsignedByteType,
+  Vector4,
 } from 'three';
 
 function heightToNormalTexture(height: Float32Array, size: number, strength = 2.5): DataTexture {
@@ -143,6 +144,7 @@ export class KallaraPBRMaterials {
   readonly windUniforms = {
     uTime: { value: 0 },
     uStrength: { value: 0.6 },
+    uPush: { value: new Vector4(0, 0, 0, 1.4) },
   };
 
   private readonly disposables: Array<{ dispose: () => void }> = [];
@@ -189,13 +191,21 @@ export class KallaraPBRMaterials {
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uWindTime = this.windUniforms.uTime;
       shader.uniforms.uWindStrength = this.windUniforms.uStrength;
+      shader.uniforms.uPush = this.windUniforms.uPush;
       shader.vertexShader =
-        `uniform float uWindTime;\nuniform float uWindStrength;\n` +
+        `uniform float uWindTime;\nuniform float uWindStrength;\nuniform vec4 uPush;\n` +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
            float windFactor = max(0.0, position.y * 0.25);
-           transformed.x += sin(uWindTime * 2.1 + position.z * 0.7) * ${amp.toFixed(3)} * uWindStrength * windFactor;`,
+           transformed.x += sin(uWindTime * 2.1 + position.z * 0.7) * ${amp.toFixed(3)} * uWindStrength * windFactor;
+           #ifdef USE_INSTANCING
+           vec3 iw = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+           vec2 d2 = iw.xz - uPush.xz;
+           float dist = length(d2);
+           float pushK = (1.0 - smoothstep(0.1, uPush.w, dist)) * windFactor;
+           transformed.xz += (d2 / max(dist, 0.05)) * pushK * 0.45;
+           #endif`,
         );
     };
   }

@@ -256,6 +256,12 @@ export class KallaraGameMode {
     this.weather.update(dt, this.player.position.x, this.player.position.z, inCave);
     this.forest.materials.windUniforms.uTime.value = this.elapsed;
     this.forest.materials.windUniforms.uStrength.value = this.weather.windStrength;
+    this.forest.materials.windUniforms.uPush.value.set(
+      this.player.position.x,
+      this.player.position.y - 1.7,
+      this.player.position.z,
+      1.4,
+    );
     const isWet = this.weather.weather === 'rain' || this.weather.weather === 'storm' ? 1.0 : 0.0;
     this.forest.materials.setWetness(isWet);
     this.trees.update(dt, this.forest.harvestableTrees);
