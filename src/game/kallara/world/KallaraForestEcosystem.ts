@@ -56,6 +56,8 @@ export class KallaraForestEcosystem {
   private crownGeo: BufferGeometry;
   private fernGeo: BufferGeometry;
   private rockGeo: BufferGeometry;
+  private fallenGeo: BufferGeometry | null = null;
+  private floorGeo: BufferGeometry | null = null;
 
   readonly materials = new KallaraPBRMaterials();
   private get trunkMat() { return this.materials.barkMat; }
@@ -97,9 +99,11 @@ export class KallaraForestEcosystem {
       }
     };
 
-    const [fern, rock] = await Promise.all([
+    const [fern, rock, fallen, floor] = await Promise.all([
       extractMerged('kallara_fern.glb'),
       extractMerged('kallara_moss_rock.glb'),
+      extractMerged('kallara_fallen_tree.glb'),
+      extractMerged('kallara_forest_floor.glb'),
     ]);
     if (fern) {
       this.fernGeo.dispose();
@@ -109,6 +113,8 @@ export class KallaraForestEcosystem {
       this.rockGeo.dispose();
       this.rockGeo = rock;
     }
+    if (fallen) this.fallenGeo = fallen;
+    if (floor) this.floorGeo = floor;
     this.lastChunkKey = ''; // Rebuild active chunks with GLB geometries
   }
 
@@ -248,7 +254,41 @@ export class KallaraForestEcosystem {
     rockMesh.instanceMatrix.needsUpdate = true;
 
     this.scene.add(trunkMesh, crownMesh, fernMesh, rockMesh);
-    this.chunks.set(key, { meshes: [trunkMesh, crownMesh, fernMesh, rockMesh] });
+    const chunkMeshes: InstancedMesh[] = [trunkMesh, crownMesh, fernMesh, rockMesh];
+
+    if (this.fallenGeo) {
+      const fallenCount = Math.round(5 * densityMult);
+      const fallenMesh = new InstancedMesh(this.fallenGeo, this.trunkMat, fallenCount);
+      for (let i = 0; i < fallenCount; i++) {
+        const wx = ox + hash2D(cx * 41 + i, cz * 23) * CHUNK_SIZE;
+        const wz = oz + hash2D(cx * 29, cz * 59 + i) * CHUNK_SIZE;
+        const s = sampleIslandTerrain(wx, wz);
+        m.makeRotationY(hash2D(wx, wz) * Math.PI * 2);
+        m.setPosition(wx, s.height, wz);
+        fallenMesh.setMatrixAt(i, m);
+      }
+      fallenMesh.instanceMatrix.needsUpdate = true;
+      this.scene.add(fallenMesh);
+      chunkMeshes.push(fallenMesh);
+    }
+
+    if (this.floorGeo) {
+      const floorCount = Math.round(45 * densityMult);
+      const floorMesh = new InstancedMesh(this.floorGeo, this.fernMat, floorCount);
+      for (let i = 0; i < floorCount; i++) {
+        const wx = ox + hash2D(cx * 67 + i, cz * 31) * CHUNK_SIZE;
+        const wz = oz + hash2D(cx * 17, cz * 73 + i) * CHUNK_SIZE;
+        const s = sampleIslandTerrain(wx, wz);
+        m.makeRotationY(hash2D(wx, wz) * Math.PI * 2);
+        m.setPosition(wx, s.height, wz);
+        floorMesh.setMatrixAt(i, m);
+      }
+      floorMesh.instanceMatrix.needsUpdate = true;
+      this.scene.add(floorMesh);
+      chunkMeshes.push(floorMesh);
+    }
+
+    this.chunks.set(key, { meshes: chunkMeshes });
   }
 
   dispose(): void {
@@ -263,6 +303,8 @@ export class KallaraForestEcosystem {
     this.crownGeo.dispose();
     this.fernGeo.dispose();
     this.rockGeo.dispose();
+    this.fallenGeo?.dispose();
+    this.floorGeo?.dispose();
     this.materials.dispose();
   }
 }
