@@ -1,0 +1,83 @@
+{
+  "desktop/01-aerial-3q": {
+    "mode": "adventure",
+    "drawCalls": 677,
+    "triangles": 753608,
+    "textures": 419,
+    "geometries": 926,
+    "hour": 10.22,
+    "weather": "sunny"
+  },
+  "desktop/02-gate-apron-eye": {
+    "mode": "adventure",
+    "drawCalls": 419,
+    "triangles": 551752,
+    "textures": 423,
+    "geometries": 953,
+    "hour": 10.28,
+    "weather": "sunny"
+  },
+  "desktop/03-aircraft-close": {
+    "mode": "adventure",
+    "drawCalls": 410,
+    "triangles": 555506,
+    "textures": 423,
+    "geometries": 953,
+    "hour": 10.34,
+    "weather": "sunny"
+  },
+  "desktop/04-terminal-landside": {
+    "mode": "adventure",
+    "drawCalls": 712,
+    "triangles": 890404,
+    "textures": 423,
+    "geometries": 953,
+    "hour": 10.4,
+    "weather": "sunny"
+  },
+  "desktop/05-terminal-inside": {
+    "mode": "adventure",
+    "drawCalls": 531,
+    "triangles": 833324,
+    "textures": 443,
+    "geometries": 954,
+    "hour": 10.46,
+    "weather": "sunny"
+  },
+  "desktop/06-runway": {
+    "mode": "adventure",
+    "drawCalls": 105,
+    "triangles": 428496,
+    "textures": 443,
+    "geometries": 959,
+    "hour": 10.52,
+    "weather": "sunny"
+  },
+  "desktop/07-third-person-as-played": {
+    "mode": "adventure",
+    "drawCalls": 1149,
+    "triangles": 1152574,
+    "textures": 454,
+    "geometries": 1001,
+    "hour": 10.58,
+    "weather": "sunny"
+  },
+  "mobile/01-aerial-3q": {
+    "mode": "adventure",
+    "drawCalls": 418,
+    "triangles": 582764,
+    "textures": 213,
+    "geometries": 829,
+    "hour": 10.35,
+    "weather": "sunny"
+  },
+  "mobile/02-gate-apron-eye": {
+    "mode": "adventure",
+    "drawCalls": 331,
+    "triangles": 518972,
+    "textures": 251,
+    "geometries": 844,
+    "hour": 10.41,
+    "weather": "sunny"
+  }
+}
