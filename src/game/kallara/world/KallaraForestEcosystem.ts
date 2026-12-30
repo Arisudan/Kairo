@@ -6,6 +6,8 @@ import {
   Mesh,
   Scene,
 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   createBoulderGeometry,
   createDetailedTrunkGeometry,
@@ -50,10 +52,10 @@ export class KallaraForestEcosystem {
   private lastChunkKey = '';
   private quality: QualityPreset = 'high';
 
-  private readonly trunkGeo: BufferGeometry;
-  private readonly crownGeo: BufferGeometry;
-  private readonly fernGeo: BufferGeometry;
-  private readonly rockGeo: BufferGeometry;
+  private trunkGeo: BufferGeometry;
+  private crownGeo: BufferGeometry;
+  private fernGeo: BufferGeometry;
+  private rockGeo: BufferGeometry;
 
   readonly materials = new KallaraPBRMaterials();
   private get trunkMat() { return this.materials.barkMat; }
@@ -69,6 +71,45 @@ export class KallaraForestEcosystem {
     this.crownGeo = createLayeredCanopyGeometry();
     this.fernGeo = createFernClusterGeometry();
     this.rockGeo = createBoulderGeometry();
+  }
+
+  async loadGLBAssets(baseUrl = '/Kairo'): Promise<void> {
+    const loader = new GLTFLoader();
+    const extractMerged = async (file: string): Promise<BufferGeometry | null> => {
+      try {
+        const gltf = await loader.loadAsync(`${baseUrl}/models/kallara/${file}`);
+        const geos: BufferGeometry[] = [];
+        gltf.scene.traverse((obj) => {
+          const m = obj as Mesh;
+          if (m.isMesh && m.geometry) {
+            const g = m.geometry.clone();
+            m.updateWorldMatrix(true, false);
+            g.applyMatrix4(m.matrixWorld);
+            geos.push(g);
+          }
+        });
+        if (geos.length === 0) return null;
+        const merged = mergeGeometries(geos, false);
+        geos.forEach((g) => g.dispose());
+        return merged;
+      } catch {
+        return null;
+      }
+    };
+
+    const [fern, rock] = await Promise.all([
+      extractMerged('kallara_fern.glb'),
+      extractMerged('kallara_moss_rock.glb'),
+    ]);
+    if (fern) {
+      this.fernGeo.dispose();
+      this.fernGeo = fern;
+    }
+    if (rock) {
+      this.rockGeo.dispose();
+      this.rockGeo = rock;
+    }
+    this.lastChunkKey = ''; // Rebuild active chunks with GLB geometries
   }
 
   setQuality(q: QualityPreset): void {
