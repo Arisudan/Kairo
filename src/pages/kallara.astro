@@ -51,6 +51,7 @@ import Base from '../layouts/Base.astro';
     <div id="kallara-bench" class="kallara-bench">
       FPS: -- | 1% Low: -- | Calls: -- | Tris: -- | Quality: high (1/2/3)
     </div>
+    <div id="kallara-compass" class="kallara-compass">N · 0°</div>
 
     <div class="kallara-hint">
       Click to lock cursor · WASD Move · Shift Sprint · Space Jump · LMB Chop/Place · E Interact · B Shelter · T Weather
@@ -88,6 +89,12 @@ import Base from '../layouts/Base.astro';
       position: absolute; bottom: 50px; left: 16px;
       background: rgba(10, 16, 22, 0.72); padding: 6px 12px; border-radius: 8px;
       font-size: 11.5px; font-family: monospace; opacity: 0.88; pointer-events: none;
+    }
+    .kallara-compass {
+      position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+      background: rgba(10, 16, 22, 0.72); padding: 5px 14px; border-radius: 999px;
+      font-size: 12px; font-family: monospace; letter-spacing: 0.08em; border: 1px solid rgba(255,255,255,0.14);
+      pointer-events: none;
     }
     .kallara-hint {
       position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);

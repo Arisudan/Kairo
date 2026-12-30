@@ -192,8 +192,8 @@ export class KallaraForestEcosystem {
     const densityMult = this.quality === 'high' ? 1.0 : this.quality === 'medium' ? 0.65 : 0.35;
 
     const maxTrees = Math.round(55 * densityMult);
-    const maxFerns = Math.round(140 * densityMult);
-    const maxRocks = Math.round(18 * densityMult);
+    const maxFerns = Math.round(280 * densityMult);
+    const maxRocks = Math.round(22 * densityMult);
 
     const trunkMesh = new InstancedMesh(this.trunkGeo, this.trunkMat, maxTrees);
     const crownMesh = new InstancedMesh(this.crownGeo, this.crownMat, maxTrees);
