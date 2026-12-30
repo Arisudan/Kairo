@@ -189,6 +189,10 @@ export class KallaraGameMode {
       (c) => Math.hypot(this.player!.position.x - c.position[0], this.player!.position.z - c.position[1]) < 4.5,
     );
     this.weather.update(dt, this.player.position.x, this.player.position.z, inCave);
+    this.forest.materials.windUniforms.uTime.value = this.elapsed;
+    this.forest.materials.windUniforms.uStrength.value = this.weather.windStrength;
+    const isWet = this.weather.weather === 'rain' || this.weather.weather === 'storm' ? 1.0 : 0.0;
+    this.forest.materials.setWetness(isWet);
     this.trees.update(dt, this.forest.harvestableTrees);
     this.campfire.update(dt, this.elapsed, this.player.position);
     this.shelter.updateGhost(this.player.position, this.player.yaw);

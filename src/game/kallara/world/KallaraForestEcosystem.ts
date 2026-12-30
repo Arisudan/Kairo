@@ -1,14 +1,18 @@
 import {
-  ConeGeometry,
-  CylinderGeometry,
-  DodecahedronGeometry,
+  type BufferGeometry,
   Group,
   InstancedMesh,
   Matrix4,
   Mesh,
-  MeshStandardMaterial,
   Scene,
 } from 'three';
+import {
+  createBoulderGeometry,
+  createDetailedTrunkGeometry,
+  createFernClusterGeometry,
+  createLayeredCanopyGeometry,
+} from './KallaraForestAssets';
+import { KallaraPBRMaterials } from './KallaraPBRMaterials';
 import type { QualityPreset } from '../benchmark/PerformanceMonitor';
 import type { KallaraPhysics } from '../physics/KallaraPhysics';
 import { sampleIslandTerrain, type KallaraBiome, type KallaraRegionId } from './KallaraIslandMap';
@@ -46,23 +50,25 @@ export class KallaraForestEcosystem {
   private lastChunkKey = '';
   private quality: QualityPreset = 'high';
 
-  private readonly trunkGeo = new CylinderGeometry(0.2, 0.34, 4.4, 7);
-  private readonly crownGeo = new ConeGeometry(2.0, 5.2, 7);
-  private readonly fernGeo = new ConeGeometry(0.45, 0.65, 5);
-  private readonly rockGeo = new DodecahedronGeometry(0.65, 0);
+  private readonly trunkGeo: BufferGeometry;
+  private readonly crownGeo: BufferGeometry;
+  private readonly fernGeo: BufferGeometry;
+  private readonly rockGeo: BufferGeometry;
 
-  private readonly trunkMat = new MeshStandardMaterial({ color: 0x38271c, roughness: 0.95 });
-  private readonly crownMat = new MeshStandardMaterial({ color: 0x172d1b, roughness: 0.88 });
-  private readonly fernMat = new MeshStandardMaterial({ color: 0x264222, roughness: 0.9 });
-  private readonly rockMat = new MeshStandardMaterial({ color: 0x484b49, roughness: 0.93 });
+  readonly materials = new KallaraPBRMaterials();
+  private get trunkMat() { return this.materials.barkMat; }
+  private get crownMat() { return this.materials.foliageMat; }
+  private get fernMat() { return this.materials.fernMat; }
+  private get rockMat() { return this.materials.rockMat; }
 
   constructor(
     private readonly scene: Scene,
     private readonly physics: KallaraPhysics,
   ) {
-    this.trunkGeo.translate(0, 2.2, 0);
-    this.crownGeo.translate(0, 5.6, 0);
-    this.fernGeo.translate(0, 0.32, 0);
+    this.trunkGeo = createDetailedTrunkGeometry();
+    this.crownGeo = createLayeredCanopyGeometry();
+    this.fernGeo = createFernClusterGeometry();
+    this.rockGeo = createBoulderGeometry();
   }
 
   setQuality(q: QualityPreset): void {
@@ -216,9 +222,6 @@ export class KallaraForestEcosystem {
     this.crownGeo.dispose();
     this.fernGeo.dispose();
     this.rockGeo.dispose();
-    this.trunkMat.dispose();
-    this.crownMat.dispose();
-    this.fernMat.dispose();
-    this.rockMat.dispose();
+    this.materials.dispose();
   }
 }
