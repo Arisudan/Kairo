@@ -54,8 +54,13 @@ function drive(lane: RoadLane, index: number, size: LaneSize, speed: number): Po
   // A run-in to settle the heading, then one lap to record.
   const lead = Math.min(total, RUN_IN);
   const ease = 1 - Math.exp(-TURN_RATE * dt);
-  for (let travelled = 0; travelled < lead + total; travelled += speed * dt) {
-    let go = speed * dt;
+  let step = speed * dt;
+  for (let travelled = 0; travelled < lead + total; travelled += step) {
+    // Straight ahead with the wheel centred, nothing changes between one pose and the next.
+    const ahead = points[next];
+    const straight = Math.abs(Math.sin(Math.atan2(ahead.x - x, ahead.z - z) - yaw)) < 1e-4 && Math.hypot(ahead.x - x, ahead.z - z) > SPACING;
+    step = straight ? SPACING : speed * dt;
+    let go = step;
     let heading = yaw;
     while (go > 0) {
       const to = points[next];
