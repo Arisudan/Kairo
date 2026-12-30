@@ -2,7 +2,6 @@ import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import { drawByKinds } from '../world/firstPicture';
-import { PictureQueue } from './PictureQueue';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import { clearTownStreets, parkedCars, RoadLights } from '../world/Roads.ts';
 import { boardsAtNight } from '../world/city/Boards.ts';
@@ -1935,7 +1934,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   let frame = { rawDtMs: 0, dt: 0, npcUpdateMs: 0 };
   /** Adds one more kind of material to the picture, until everything is drawn. */
   let addKind = () => {};
-  const pictures = new PictureQueue(renderer.getContext() as WebGL2RenderingContext);
   const stepFrame = (dt: number, t: number, rawDtMs: number, skipRender = false) => {
     // Input aggregation
     const forward =
@@ -2724,8 +2722,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (!skipRender) {
       if (firstRenderSent) {
         renderer.shadowMap.autoUpdate = true;
-        // Beside a picture that takes a second, preparing a few more kinds hardly shows.
-        for (let i = pictures.slow ? 3 : 1; i > 0; i--) addKind();
+        addKind();
       } else {
         scene.updateMatrixWorld();
         addKind = drawByKinds(scene, charCtrl.position, (meshes) => {
@@ -2818,9 +2815,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     // Behind the menu or the plain page nothing is seen, and pictures drawn there only pile up in the
     // graphics process: coming back then froze for as long as it took to work through them.
     const hidden = firstRenderSent && !document.documentElement.classList.contains('world-on');
-    const draw = !hidden && pictures.hasRoom(performance.now());
-    stepFrame(dt, t, rawDtMs, !draw);
-    if (draw) pictures.add(performance.now());
+    stepFrame(dt, t, rawDtMs, hidden);
   };
   rafId = requestAnimationFrame(loop);
 
