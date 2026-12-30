@@ -84,13 +84,19 @@ html.touch-hud #w-drive-train:not([hidden]) {
 html.touch-hud.touch-cab #w-touch { display: none; }
 html.touch-hud.touch-cab #w-prompt, html.touch-hud.touch-cab #w-minimap { display: none !important; }
 html.touch-hud #w-cab { top: 58px; bottom: auto !important; width: min(70vw, 520px) !important; padding: 6px 12px !important; }
-html.touch-hud #w-cab > :last-child { display: none !important; }
 html.touch-hud.touch-cab #w-desk {
   display: flex; gap: 6px; position: absolute; z-index: 5; justify-content: center;
   left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
 }
 #w-desk button { flex: 1; max-width: 110px; min-height: 56px; padding: 0 2px; background: rgba(20, 26, 36, .84); color: #fff6e3; box-shadow: none; }
 #w-desk button[data-desk='Space'] { background: #b02a1e; }
+
+#w-desk button[hidden] { display: none; }
+@media (max-width: 700px) { #w-desk button { font-size: 11px; } }
+/* The metro's strip stands beside the minimap, and messages below it. */
+html.touch-hud #w-metro { left: calc(max(10px, env(safe-area-inset-left)) + 108px); top: max(62px, calc(env(safe-area-inset-top) + 52px)); max-width: min(56vw, 420px); }
+html.touch-hud:not(.touch-mapped) #w-metro { left: max(10px, env(safe-area-inset-left)); }
+html.touch-hud body:has(#w-metro) #w-toast { top: 132px !important; }
 
 /* An upright phone: nothing to play until it is turned, and always a way out. */
 html.touch-hud.touch-gate #w-rotate {

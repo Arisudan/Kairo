@@ -44,7 +44,7 @@ export class GameHUD {
     this.toastEl.id = 'w-toast';
     const toastTop = window.innerWidth < 760 ? '148px' : '64px';
     this.toastEl.style.cssText =
-      `position:absolute;top:${toastTop};left:50%;transform:translateX(-50%);z-index:9;background:#2a2521;color:#fff6e3;padding:7px 14px;border-radius:999px;font:600 12.5px var(--font-body);opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;`;
+      `position:absolute;top:${toastTop};left:50%;transform:translateX(-50%);z-index:9;background:#2a2521;color:#fff6e3;padding:7px 14px;border-radius:999px;font:600 12.5px var(--font-body);opacity:0;pointer-events:none;transition:opacity .2s;text-align:center;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;`;
 
     const world = document.getElementById('world');
     world?.append(this.bar, this.panel, this.toastEl);

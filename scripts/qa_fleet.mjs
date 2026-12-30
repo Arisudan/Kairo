@@ -408,6 +408,76 @@ const parts = {
     assert.equal((await craft(id)).home, true, 'it did not come back to its stand');
     await shot('passenger-off');
   },
+  /** A helicopter flown at the metro's bridge and its island station: neither can be passed through. */
+  async bridge() {
+    const id = 'heli-sival';
+    await board(id, 427, -656, 0.6, 2, /Pilot/);
+    // Brings it over a place at a height, then to a stop facing `yaw`.
+    const over = (x, z, y, yaw) => ev(async ([id, x, z, y, yaw]) => {
+      const S = window.__QA_FLEET__;
+      const level = (to) => { const c = S.craft(id); S.press('ArrowUp', c.y < to - 1); S.press('ArrowDown', c.y > to + 1); };
+      const t = await S.run(200, (i) => {
+        const c = S.craft(id);
+        const d = Math.hypot(x - c.x, z - c.z);
+        level(90);
+        if (d < 5 && c.speed < 1.5 && Math.abs(c.y - 90) < 3) return true;
+        S.steer(c, d > 6 ? Math.atan2(x - c.x, z - c.z) : c.yaw, i, 0.06);
+        const want = Math.min(40, d * 0.2);
+        S.press('KeyW', c.y > 60 && Math.sin(c.yaw) * (x - c.x) + Math.cos(c.yaw) * (z - c.z) > 1 && c.speed < want);
+        S.press('Space', c.speed > want * 1.2 + 0.5);
+      });
+      S.clear();
+      S.press('Space', true);
+      await S.run(30, (i) => { const c = S.craft(id); S.steer(c, yaw, i, 0.04); return Math.abs(Math.sin(yaw - c.yaw)) < 0.03 && Math.cos(yaw - c.yaw) > 0 && c.speed < 0.5; });
+      S.press('KeyA', false); S.press('KeyD', false);
+      await S.run(60, () => { level(y); return Math.abs(S.craft(id).y - y) < 1.2; });
+      S.clear();
+      await S.run(2);
+      return t;
+    }, [id, x, z, y, yaw]);
+    /** Forward at no more than `top`, for at most `s` seconds or until it is past `x`; how far west it got. */
+    const west = (top, s, x) => ev(async ([id, top, s, x]) => {
+      const S = window.__QA_FLEET__;
+      let least = Infinity;
+      let said = '';
+      // The message of an earlier run stays in the element after it has faded.
+      const note = document.getElementById('w-toast');
+      if (note) note.textContent = '';
+      await S.run(s, () => {
+        const c = S.craft(id);
+        if (!window.__KAIRO__.fleet.aboard) return true;
+        least = Math.min(least, c.x);
+        S.press('KeyW', c.speed < top);
+        S.press('Space', c.speed > top + 1);
+        const toast = document.getElementById('w-toast')?.textContent ?? '';
+        if (/in the way|as far as it goes/.test(toast)) said = toast;
+        return c.x < x;
+      });
+      S.clear();
+      return { least, said };
+    }, [id, top, s, x]);
+    await ev(async (id) => { const S = window.__QA_FLEET__; S.press('KeyW', true); await S.run(40, () => S.craft(id).z < -700); S.clear(); await S.run(1); S.press('ArrowUp', true); await S.run(40, () => S.craft(id).y > 40); S.clear(); }, id);
+    // The bridge stands at about x 267 here, its wires 18 m up and its deck 11.
+    await over(300, 15, 13, -PI / 2);
+    await shot('bridge-before', 0.1);
+    const slow = await west(4, 25, 255);
+    await shot('bridge-stopped', 0.1);
+    assert.ok(slow.least > 268 && /in the way/.test(slow.said), `flew into the bridge: ${JSON.stringify(slow)}`);
+    // Down onto the station roof: it does not sink through.
+    await over(420, 128, 30, -PI / 2);
+    await ev(async () => { const S = window.__QA_FLEET__; S.press('ArrowDown', true); await S.run(15); S.clear(); });
+    const roof = await craft(id);
+    await shot('station-roof', 0.1);
+    assert.ok(roof.y > 17 && roof.clear, `sank into the station: ${JSON.stringify(roof)}`);
+    // Above the pylons the way is free.
+    await over(320, 15, 50, -PI / 2);
+    const above = await west(20, 25, 225);
+    assert.ok(above.least < 225 && !above.said, `stopped above the bridge: ${JSON.stringify(above)}`);
+    // And at speed it is the end of the flight.
+    await over(330, 15, 13, -PI / 2);
+    const fast = await west(25, 25, 225);
+    assert.ok(fast.least > 266 && /as far as it goes/.test(fast.said), `came through at speed: ${JSON.stringify(fast)}`);
+  },
   async hop() {
     await board('heli-tulva', 457, -656, 0.6, 3, /Contributor Island/);
     assert.ok(await ev(async () => (await window.__QA_FLEET__.run(500, () => !window.__KAIRO__.fleet.aboard)) < 500), 'the hop never ends');
