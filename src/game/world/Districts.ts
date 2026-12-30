@@ -7,6 +7,7 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  BufferAttribute,
   BufferGeometry,
   type Object3D,
 } from 'three';
@@ -94,6 +95,9 @@ type District = {
 };
 
 /** Collects coloured parts and merges them into one mesh per colour. */
+/** A cube of side 1. Every box is stamped from it: thousands are built while the player waits to start. */
+const CUBE = new BoxGeometry(1, 1, 1).toNonIndexed();
+
 export class Kit {
   readonly parts = new Map<number, BufferGeometry[]>();
   /** Building bodies: always drawn, however far away. */
@@ -119,7 +123,17 @@ export class Kit {
 
   /** A box from its footprint and the heights of its underside and top. */
   box(color: number, minX: number, maxX: number, y0: number, y1: number, minZ: number, maxZ: number) {
-    this.add(color, new BoxGeometry(maxX - minX, y1 - y0, maxZ - minZ).translate((minX + maxX) / 2, (y0 + y1) / 2, (minZ + maxZ) / 2));
+    const corners = CUBE.getAttribute('position').array.slice();
+    for (let i = 0; i < corners.length; i += 3) {
+      corners[i] = corners[i]! < 0 ? minX : maxX;
+      corners[i + 1] = corners[i + 1]! < 0 ? y0 : y1;
+      corners[i + 2] = corners[i + 2]! < 0 ? minZ : maxZ;
+    }
+    // The normals and texture coordinates are the cube's own, shared by all boxes.
+    this.add(color, new BufferGeometry()
+      .setAttribute('position', new BufferAttribute(corners, 3))
+      .setAttribute('normal', CUBE.getAttribute('normal'))
+      .setAttribute('uv', CUBE.getAttribute('uv')));
   }
 
   flat(color: number, a: Land, top: number) {
@@ -750,8 +764,12 @@ function paint(geometry: BufferGeometry, color: number): BufferGeometry {
   const { r, g, b } = new Color(color);
   const count = geometry.getAttribute('position').count;
   const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  for (let i = 0; i < colors.length; i += 3) {
+    colors[i] = r;
+    colors[i + 1] = g;
+    colors[i + 2] = b;
+  }
+  geometry.setAttribute('color', new BufferAttribute(colors, 3));
   return geometry;
 }
 

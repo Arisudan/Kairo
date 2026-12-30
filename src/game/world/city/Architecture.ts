@@ -2,7 +2,7 @@
  * The parts the city is put together from. Bodies go into `kit.walls`, which is always drawn; balconies,
  * canopies, roof plant and planting go into the districts' streamed chunks.
  */
-import { BoxGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import type { Kit } from '../Districts.ts';
 import type { Land } from '../land.ts';
 import { oval, rect, SHOP, type Look, type Outline } from './Facade.ts';
@@ -235,24 +235,37 @@ export function carPark(kit: Kit, r: Land, decks: number, entry: Side) {
   kit.solid('BLD_CarPark', r.minX, r.maxX, r.minZ, r.maxZ, top, CONCRETE, true);
 }
 
+/** The ball every crown is pressed from, and for each of its points the number its bump comes from. */
+const BALL = new IcosahedronGeometry(1, 1);
+const BUMPS = Array.from({ length: BALL.getAttribute('position').count }, (_, i) => {
+  const at = BALL.getAttribute('position');
+  // The same for every face that shares a corner, so the ball stays closed: hence the nudge off the halves.
+  const step = (v: number) => Math.round(v * 9 + 0.01);
+  return step(at.getX(i)) * 12.99 + step(at.getY(i)) * 78.23 + step(at.getZ(i)) * 37.72;
+});
+
 /** A crown of leaves: a ball whose surface is pushed in and out, so that no two sides match. */
 function leaves(x: number, y: number, z: number, r: number, flat: number, seed: number) {
-  const ball = new IcosahedronGeometry(r, 1);
-  const at = ball.getAttribute('position');
-  for (let i = 0; i < at.count; i++) {
-    const [px, py, pz] = [at.getX(i), at.getY(i), at.getZ(i)];
-    // The same for every face that shares a corner, so the ball stays closed.
-    const k = Math.sin(Math.round((px / r) * 9) * 12.99 + Math.round((py / r) * 9) * 78.23 + Math.round((pz / r) * 9) * 37.72 + seed) * 43758.5453;
-    const push = 0.84 + 0.3 * (k - Math.floor(k));
-    at.setXYZ(i, px * push, py * push * flat, pz * push);
+  const ball = BALL.getAttribute('position').array;
+  const at = new Float32Array(ball.length);
+  const normal = new Float32Array(ball.length);
+  for (let i = 0; i < ball.length; i += 3) {
+    const k = Math.sin(BUMPS[i / 3]! + seed) * 43758.5453;
+    const push = r * (0.84 + 0.3 * (k - Math.floor(k)));
+    const [px, py, pz] = [ball[i]! * push, ball[i + 1]! * push * flat, ball[i + 2]! * push];
+    // Lit as one round mass, not facet by facet.
+    const long = Math.hypot(px, py, pz);
+    at[i] = x + px;
+    at[i + 1] = y + py;
+    at[i + 2] = z + pz;
+    normal[i] = px / long;
+    normal[i + 1] = py / long;
+    normal[i + 2] = pz / long;
   }
-  // Lit as one round mass, not facet by facet.
-  const normal = ball.getAttribute('normal');
-  for (let i = 0; i < at.count; i++) {
-    const long = Math.hypot(at.getX(i), at.getY(i), at.getZ(i));
-    normal.setXYZ(i, at.getX(i) / long, at.getY(i) / long, at.getZ(i) / long);
-  }
-  return ball.translate(x, y, z);
+  return new BufferGeometry()
+    .setAttribute('position', new BufferAttribute(at, 3))
+    .setAttribute('normal', new BufferAttribute(normal, 3))
+    .setAttribute('uv', BALL.getAttribute('uv'));
 }
 
 /** Leaves on a branching trunk. Built from a few rough crowns, so an avenue costs little. */
