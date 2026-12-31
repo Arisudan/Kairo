@@ -629,9 +629,6 @@ function beach(kit: Kit) {
 
 function port(kit: Kit) {
   ground(kit, PORT_LAND, 0xa9a59c);
-  // South of the metro's station, clear of its lift and walls.
-  kit.building('BLD_PortWarehouse', 0xb9745a, 0x55606a, 120, 144, -83, -69, 2);
-  kit.door(132, -69, 1, 6);
   kit.building('BLD_HarbourOffice', 0xe9e4da, 0x2c6e7a, 82, 96, -31.4, -21.4, 2);
   kit.door(89, -21.4, 1);
   // Town blocks on the old quay: the freight has moved out to the cargo port.
