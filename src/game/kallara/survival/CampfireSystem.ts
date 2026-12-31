@@ -20,6 +20,8 @@ import { sampleIslandTerrain } from '../world/KallaraIslandMap.ts';
 export class CampfireSystem {
   readonly position: Vector3;
   lit = true;
+  fuel = 8; // logs; full fire starts with 8 logs
+  intensity = 0.8; // 0–1, affects warmth and consumption rate
   private readonly group = new Group();
   private readonly light: PointLight;
   private readonly flames: Mesh[] = [];
@@ -145,16 +147,39 @@ export class CampfireSystem {
   }
 
   getWarmthBonus(playerPos: Vector3): number {
-    if (!this.lit) return 0;
+    if (!this.lit || this.fuel <= 0) return 0;
     const d = Math.hypot(playerPos.x - this.position.x, playerPos.z - this.position.z);
-    return d < 6 ? Math.max(0, 1 - d / 6) : 0;
+    const proximity = d < 6 ? Math.max(0, 1 - d / 6) : 0;
+    return proximity * this.intensity;
   }
 
-  update(dt: number, time: number, playerPos: Vector3): void {
+  addFuel(logs: number): void {
+    this.fuel = Math.min(20, this.fuel + logs);
+    this.intensity = Math.min(1, this.intensity + logs * 0.08);
+  }
+
+  update(dt: number, time: number, playerPos: Vector3, rainIntensity = 0): void {
     if (!this.lit) return;
 
+    // Fuel consumption: hotter fires burn faster
+    const consumptionRate = 0.004 * (1 + this.intensity);
+    this.fuel = Math.max(0, this.fuel - consumptionRate * dt);
+    if (this.fuel <= 0) {
+      this.lit = false;
+      for (const f of this.flames) f.visible = false;
+      this.emberPoints.visible = false;
+      this.smokePoints.visible = false;
+      this.light.visible = false;
+      return;
+    }
+
+    // Intensity decays as fuel runs out or in rain
+    const targetIntensity = Math.max(0.1, (this.fuel / 8) * 0.9);
+    this.intensity += (targetIntensity - this.intensity) * Math.min(1, 0.12 * dt);
+    this.intensity *= Math.pow(1 - rainIntensity * 0.3, dt); // Rain weakens fire
+
     const flicker = 0.86 + Math.sin(time * 16) * 0.12 + Math.cos(time * 27) * 0.08;
-    this.light.intensity = 5.2 * flicker;
+    this.light.intensity = 5.2 * flicker * this.intensity;
 
     for (let i = 0; i < this.flames.length; i++) {
       const f = this.flames[i];

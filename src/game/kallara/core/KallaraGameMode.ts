@@ -310,9 +310,10 @@ export class KallaraGameMode {
       1.3,
     );
     const isWet = this.weather.weather === 'rain' || this.weather.weather === 'storm' ? 1.0 : 0.0;
+    const rainIntensity = this.weather.weather === 'storm' ? 1.0 : (this.weather.weather === 'rain' ? 0.5 : 0);
     this.forest.materials.setWetness(isWet);
     this.trees.update(dt);
-    for (const f of this.fires.values()) f.update(dt, this.elapsed, player.position);
+    for (const f of this.fires.values()) f.update(dt, this.elapsed, player.position, rainIntensity);
     this.construction.updateGhost(player.position, player.yaw);
 
     // Running and hard landings can be heard.
