@@ -316,12 +316,6 @@ function railway(kit: Kit) {
     kit.box(0xf0e9d6, -8, 42, 3.75, 4.0, -104 + side * 3.1 - 0.04, -104 + side * 3.1 + 0.04);
   }
   kit.box(0x7a3324, -8, 42, 4.9, 5.1, -104.15, -103.85);
-  kit.building('BLD_RailwayStation', 0xd9a066, 0x8a3b2a, -4, 32, -96, -84, 2);
-  kit.door(14, -96, -1, 4);
-  kit.door(14, -84, 1, 4);
-  // Clock tower.
-  kit.building('BLD_StationClock', 0xc98d54, 0x8a3b2a, 32, 37, -92, -87, 4);
-  kit.add(0xf5f1e6, new CylinderGeometry(1.4, 1.4, 0.15, 20).rotateX(Math.PI / 2).translate(34.5, 11.6, -87));
   // The tracks, trains, barriers and other platforms are built by `transport/Railway.ts`.
 }
 

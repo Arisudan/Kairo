@@ -23,7 +23,7 @@ export const PLATFORM = { halfLength: 32, halfWidth: 4.5, top: RAIL_Y + 1.1 };
 /** Height of the wire a train's pantograph runs along, above the rail. */
 export const WIRE = 5;
 
-export type StationId = 'm1-central' | 'm1-island';
+export type StationId = 'm1-central' | 'm1-island' | 'ring-central';
 export type StationPlan = {
   id: StationId;
   name: string;
@@ -34,6 +34,8 @@ export type StationPlan = {
   side: 1 | -1;
   /** Which end the line leaves from: +1 is `u` positive. */
   mouth: 1 | -1;
+  /** Turn of the station's `u` axis from +x, about the vertical. Zero for M1, which runs along x. */
+  yaw?: number;
 };
 /** Listed from the mainland out. */
 export const STATIONS: readonly [StationPlan, StationPlan] = [

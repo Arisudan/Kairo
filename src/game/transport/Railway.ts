@@ -9,7 +9,7 @@ import {
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   BARRIER_OFFSET, barrierStops, CAUSEWAY_FROM, CROSSINGS, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
-  OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
+  OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, RING_CENTRAL, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
 import type { Footprint } from '../vehicles/footprint';
@@ -22,6 +22,7 @@ import { detail, slide as slideDoors, type MetroCar } from './metro/MetroTrain.t
 import { frameAt, MetroWay, pier } from './metro/MetroWay.ts';
 import { Shape } from './metro/shape.ts';
 import { along, RailSim, type Path, type Train } from './RailSim.ts';
+import { MetroStation } from './metro/MetroStation.ts';
 import type { LineSignal } from './RailSim.ts';
 
 const GROUND = 0.17;
@@ -291,12 +292,15 @@ export class Railway {
     const flat = new Parts();
     for (const plan of [...LONG_TRAINS, ...GOODS_TRAINS]) lay(parts, flat, plan.line);
     // One row of piers carries both of the ring's tracks.
+    // The Central stop as a full station, on the ring's own tracks.
+    this.group.add(new MetroStation(this.metro.looks, RING_CENTRAL, 'Metro Ring').group);
     this.ringWay = new MetroWay(this.metro.looks, { centre: METRO_SPINE, from: 0, to: METRO_SPINE.total, half: () => RING_HALF, tracks: METRO_LINES });
     this.group.add(this.ringWay.group);
     this.shuttleWay = new MetroWay(this.metro.looks, { centre: SHUTTLE_OUT, from: 0, to: SHUTTLE_OUT.total, half: () => RING_HALF, tracks: [SHUTTLE_OUT] });
     this.group.add(this.shuttleWay.group);
     const stone = new Shape();
-    for (const at of [...piers(METRO_SPINE), ...piers(SHUTTLE_OUT)]) {
+    const inStation = (x: number, z: number) => STATION_FOOTPRINTS.some((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ);
+    for (const at of [...piers(METRO_SPINE), ...piers(SHUTTLE_OUT)].filter((p) => !inStation(p.x, p.z))) {
       pier(stone, { ...frameAt(METRO_SPINE, 0), x: at.x, y: at.y, z: at.z, yaw: at.yaw, right: [-Math.cos(at.yaw), Math.sin(at.yaw)] }, -2.62, 0, RING_HALF * 0.72, 1.3, 0.62);
       this.solids.push({ minX: at.x - 0.8, maxX: at.x + 0.8, minZ: at.z - 0.8, maxZ: at.z + 0.8 });
     }

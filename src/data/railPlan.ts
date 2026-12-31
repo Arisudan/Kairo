@@ -6,7 +6,7 @@
 import { overlap, type Footprint } from '../game/vehicles/footprint.ts';
 import { CARGO_CROSSING, LEVEL_CROSSING } from './roadPlan.ts';
 import { along, path, turnback, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
-import { M1_TRAINS, PLATFORM_TRACK, RAIL_Y } from './metroPlan.ts';
+import { M1_TRAINS, PLATFORM_TRACK, RAIL_Y, type StationPlan } from './metroPlan.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
 import { RAIL_HALL, UPPER } from './airportPlan.ts';
 
@@ -159,7 +159,7 @@ export const METRO_STOPS = [
  * the platform. The hall is 9 m across and 7 m deep, and its name goes on the front. At the Airport
  * Road stop the shuttle runs north from the entrance, so that hall stands 11 m to the west of it.
  */
-export const STATION_HALLS = METRO_STOPS.map((m) => {
+export const STATION_HALLS = METRO_STOPS.filter((m) => m.id !== 'central').map((m) => {
   const dx = m.entrance.x - m.at[0], dz = m.entrance.z - m.at[1];
   const len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
   const across = m.id === 'airport' ? -11 : 0;
@@ -197,6 +197,10 @@ export const RING_GAP = 2.05;
 
 /** Where the ring dips to a station's rail height and splays to its platform tracks. */
 const STOP_DIPS = [{ x: 14, z: -78 }];
+/** The Central stop as a full station, built like M1's Central District station: it runs along the ring. */
+export const RING_CENTRAL: StationPlan = { id: 'ring-central', name: 'Central', x: 14, z: -78, side: 1, mouth: 1, yaw: 0 };
+/** Its footprint on the ground, under the viaduct: the platform's length and the hall's width. */
+export const STATION_FOOTPRINTS = [{ minX: RING_CENTRAL.x - 32, maxX: RING_CENTRAL.x + 32, minZ: RING_CENTRAL.z - 11, maxZ: RING_CENTRAL.z + 11 }];
 /** 1 at a stop, easing to 0 across the 40 m beyond 30 m from it. */
 function stopWeight(x: number, z: number): number {
   let k = 0;

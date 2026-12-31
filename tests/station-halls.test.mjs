@@ -14,9 +14,20 @@ const rail = await import('../src/data/railPlan.ts');
 
 const overlaps = (a, b) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
 
-test('every metro stop has its own station house', () => {
-  assert.equal(rail.STATION_HALLS.length, rail.METRO_STOPS.length);
-  assert.deepEqual(rail.STATION_HALLS.map((h) => h.id), rail.METRO_STOPS.map((m) => m.id));
+test('every metro stop without a full station has its own station house', () => {
+  const houses = rail.METRO_STOPS.filter((m) => m.id !== 'central');
+  assert.equal(rail.STATION_HALLS.length, houses.length);
+  assert.deepEqual(rail.STATION_HALLS.map((h) => h.id), houses.map((m) => m.id));
+});
+
+test('the Central station footprint is clear of every building', async () => {
+  const { Group } = await import('three');
+  const { buildDistricts } = await import('../src/game/world/Districts.ts');
+  const { solids } = buildDistricts(new Group());
+  for (const b of rail.STATION_FOOTPRINTS) {
+    const clash = solids.filter((s) => s.height > 2.5 && overlaps(s, b));
+    assert.deepEqual(clash.map((s) => s.name), [], 'a building stands in the Central station footprint');
+  }
 });
 
 test('each station house stands beyond its stair, not on the platform', () => {
