@@ -17,8 +17,8 @@ import { DOOR_US } from './walkways.ts';
 const RIB = 0xe7e9ea, FRAME = 0x4a525b, TILE = 0xc4c3bd, STONE = 0x9fa19f, YELLOW = 0xe6b832, NAVY = 0x15306b, STEEL = 0xaab1b8, DARK = 0x23272d, WARM = 0xffd999;
 const TOP = PLATFORM.top;
 /** The vault: how far out and how high it springs from, and how far along it reaches. */
-// The crown is 20.5 m, level with the ring's track on the hub deck.
-const VAULT = { half: 10.6, foot: RAIL_Y - 0.3, rise: 12.8, u0: -44, u1: 88 };
+// The crown is 22.5 m: 2 m above the ring's track on the hub deck, so the glass covers the track.
+const VAULT = { half: 10.6, foot: RAIL_Y - 0.3, rise: 14.8, u0: -44, u1: 88 };
 const STEPS = 22;
 
 /** The vault's outline, `t` from -1 at one foot to 1 at the other. */

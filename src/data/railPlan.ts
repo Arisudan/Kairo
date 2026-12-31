@@ -216,7 +216,7 @@ function rounded(points: readonly Point[], steps = 8): Point[] {
 /** Half the distance between the ring's two tracks. */
 export const RING_GAP = 2.05;
 
-/** The Central hub: the ring's height over the hub is 20.5 m, level with the crown of M1's glass vault. */
+/** The Central hub: the ring's height over the hub is 20.5 m, inside M1's glass vault, which crowns at 22.5 m. */
 const HUB = { height: 20.5, fall: 40 };
 export const HUB_RING_HEIGHT = HUB.height;
 /** The second-floor deck the ring runs on: 9 m wide along `span`, carried on beams and pillars. */

@@ -50,15 +50,18 @@ test('no two station houses overlap', () => {
   }));
 });
 
-test('the ring over the Central hub clears the M1 vault crown', () => {
-  const crown = 20.5;
-  assert.ok(rail.HUB_RING_HEIGHT >= crown + 2, `ring ${rail.HUB_RING_HEIGHT} m must clear the crown ${crown} m by 2 m`);
+test('the M1 vault crown covers the ring track over the Central hub by 2 m', () => {
+  const crown = 22.5;
+  assert.ok(crown >= rail.HUB_RING_HEIGHT + 2, `crown ${crown} m must sit 2 m above the ring ${rail.HUB_RING_HEIGHT} m`);
 });
 
-test('the hub deck clears the vault crown and sits under the ring', () => {
-  const crown = 20.5;
+test('the hub deck sits inside the vault shell and under the ring', () => {
+  // The shell at the deck's edge (4.5 m out from the centre line), with the vault's own curve.
+  const [half, foot, rise] = [10.6, 7.7, 14.8];
+  const t = Math.asin(Math.min(1, (4.5 / half) ** (1 / 0.82)));
+  const shell = foot + Math.cos(t) ** 0.82 * rise;
   const d = rail.HUB_DECK;
-  for (const b of d.beams) assert.ok(d.beamBottom > crown + 0.4, `beam at x ${b.x} must clear the vault crown`);
+  assert.ok(d.top < shell - 1, `deck top ${d.top} m must sit at least 1 m under the shell ${shell.toFixed(2)} m at its edge`);
   assert.ok(d.top < rail.HUB_RING_HEIGHT, 'the ring track must sit on the deck');
   for (const b of rail.STATION_FOOTPRINTS) for (const z of d.pillarZ) assert.ok(z < b.minZ || z > b.maxZ, 'a pillar stands in the hall');
 });
