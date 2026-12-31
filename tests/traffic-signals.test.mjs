@@ -143,7 +143,7 @@ test('each crossing walker walks over a zebra', () => {
   for (const p of CROSSERS) {
     const [a, b] = [p.schedule[0].target, p.schedule[1].target];
     assert.ok(CROSSINGS.some((c) => p.spawn[0] > c.minX && p.spawn[0] < c.maxX && c.minZ < Math.max(a[1], b[1]) && c.maxZ > Math.min(a[1], b[1])),
-      `${p.name} crosses away from the zebra`);
+      `${p.id} crosses away from the zebra`);
   }
 });
 

@@ -1185,7 +1185,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     missions.recordNpcTalk();
     audio.playChime(540, 0.12);
     card.querySelector('.c-kicker')!.textContent = `${npc.def.role} · ${npc.def.category.replace('_', ' ')}`;
-    card.querySelector('.c-title')!.textContent = npc.def.name;
+    card.querySelector('.c-title')!.textContent = npc.def.role;
     card.querySelector('.c-text')!.textContent = `${dlg.greeting} ${dlg.body}`;
 
     const factsEl = card.querySelector('.c-facts') as HTMLElement;
@@ -1209,7 +1209,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         linksEl.appendChild(btn);
       }
     }
-    cardFocus?.open(npc.def.name);
+    cardFocus?.open(npc.def.role);
   };
 
   // Project markers
@@ -2401,7 +2401,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         promptEl.textContent = `${USE} — Ferry to ${getIslandConfig(ferry.to).name}`;
         promptEl.classList.add('on');
       } else if (nearestNpc && !card?.classList.contains('on')) {
-        promptEl.textContent = `${USE} — Talk to ${nearestNpc.def.name}`;
+        promptEl.textContent = `${USE} — Talk to ${nearestNpc.def.role}`;
         promptEl.classList.add('on');
       } else if (best && !card?.classList.contains('on')) {
         promptEl.textContent = `${USE} to inspect ${best.pin.title}`;
@@ -2570,7 +2570,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get cars() { return trafficMgr.cars.map((c) => ({ id: c.id, pos: [Number(c.position.x.toFixed(2)), Number(c.position.z.toFixed(2))], footprint: footprintOf(c), wheelSpin: c.wheels[0]?.rotation.x ?? 0 })); },
         get npcs() { return npcMgr.getAll().map((n) => ({
           id: n.def.id,
-          name: n.def.name,
+          name: n.def.role,
           archetype: n.def.archetype,
           state: n.fsm.state,
           pos: [Number(n.position.x.toFixed(2)), Number(n.position.z.toFixed(2))],

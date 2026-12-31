@@ -22,7 +22,6 @@ export type NPCScheduleStep = {
 
 export type NPCDef = {
   id: string;
-  name: string;
   role: string;
   category: NPCCategory;
   archetype: NPCArchetypeId;
@@ -40,7 +39,6 @@ export type NPCDef = {
 export const NPC_REGISTRY: NPCDef[] = [
   {
     id: 'npc_survivor',
-    name: 'Rohan',
     role: 'Survivor',
     category: 'resident',
     archetype: 'npc_male_survival',
@@ -59,7 +57,6 @@ export const NPC_REGISTRY: NPCDef[] = [
   },
   {
     id: 'npc_eng_lead',
-    name: 'Karthik',
     role: 'Systems Engineer',
     category: 'engineer',
     archetype: 'npc_male_eng',
@@ -80,7 +77,6 @@ export const NPC_REGISTRY: NPCDef[] = [
   },
   {
     id: 'npc_depot_tech',
-    name: 'Meera',
     role: 'Logistics Researcher',
     category: 'researcher',
     archetype: 'npc_female_res',
@@ -101,7 +97,6 @@ export const NPC_REGISTRY: NPCDef[] = [
   },
   {
     id: 'npc_resident_park',
-    name: 'Ananya',
     role: 'Local Resident',
     category: 'resident',
     archetype: 'npc_female_casual',
@@ -122,7 +117,6 @@ export const NPC_REGISTRY: NPCDef[] = [
   },
   {
     id: 'npc_gardener',
-    name: 'Suresh',
     role: 'Campus Gardener',
     category: 'gardener',
     archetype: 'npc_male_senior',
@@ -143,7 +137,6 @@ export const NPC_REGISTRY: NPCDef[] = [
   },
   {
     id: 'npc_harbour_worker',
-    name: 'Vikram',
     role: 'Harbour Dock Technician',
     category: 'harbour_worker',
     archetype: 'npc_male_senior',
@@ -164,7 +157,6 @@ export const NPC_REGISTRY: NPCDef[] = [
   },
   {
     id: 'npc_student',
-    name: 'Divya',
     role: 'Robotics Intern',
     category: 'student',
     archetype: 'npc_female_casual',
@@ -185,7 +177,6 @@ export const NPC_REGISTRY: NPCDef[] = [
   },
   {
     id: 'npc_bus_passenger',
-    name: 'Rohan',
     role: 'Commuter',
     category: 'railway_passenger',
     archetype: 'npc_male_eng',
@@ -206,7 +197,6 @@ export const NPC_REGISTRY: NPCDef[] = [
   },
   {
     id: 'npc_maintenance',
-    name: 'Arjun',
     role: 'Facility Maintenance',
     category: 'maintenance',
     archetype: 'npc_male_eng',
