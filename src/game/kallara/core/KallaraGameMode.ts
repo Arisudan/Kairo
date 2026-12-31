@@ -155,7 +155,7 @@ export class KallaraGameMode {
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
     this.player = new KallaraFirstPersonController(this.camera);
     this.scene.add(this.animator.group);
-    this.animator.load('/Kairo/models/characters/explorer_male.glb').catch(() => {});
+    this.animator.load('/Kairo/models/characters/male.glb').catch(() => {});
     this.trees = new TreeInteractionSystem(this.scene, this.physics);
     this.campfire = new CampfireSystem(this.scene, 0, 1474);
     this.shelter = new ShelterSystem(this.scene);
