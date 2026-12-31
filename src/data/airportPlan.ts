@@ -119,6 +119,8 @@ export const GARDEN = { x: 40, z: -629, rx: 6, rz: 2.4 };
 export const UPPER = { y: 5.4, minX: TERMINAL.minX + 0.4, maxX: TERMINAL.maxX - 0.4 };
 /** The airport metro's second-floor hall: the train comes in through a gap in the west wall at this z. */
 export const RAIL_HALL = { z: -644, halfWidth: 4, minX: TERMINAL.minX, maxX: -44 };
+/** The stair from the concourse up to the rail hall: its foot at `bottom`, rising north to the hall's south edge at `top`. */
+export const RAIL_STAIR = { minX: -98, maxX: -92, top: RAIL_HALL.z + RAIL_HALL.halfWidth, bottom: RAIL_HALL.z + RAIL_HALL.halfWidth + 8.4, steps: 30 };
 const swell = (x: number) => 2.6 * Math.exp(-(((x - ATRIUM.x) / 26) ** 2));
 export const galleryEdge = (x: number) => -651 + swell(x);
 export const mezzanineEdge = (x: number) => -621.5 - swell(x);
