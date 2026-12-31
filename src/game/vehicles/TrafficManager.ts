@@ -1,5 +1,6 @@
 import { VEHICLE_MODEL_SCALE } from '../world/scale.ts';
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three';
+import { vehicleSurface } from '../graphics/vehicleSurface.ts';
 import { POLICE_BIKES } from '../../data/policePlan.ts';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LEVEL_CROSSING } from '../../data/roadPlan.ts';
@@ -156,6 +157,8 @@ export type TrafficCar = {
 export function createStylizedCarMesh(colorHex: number, kind: TrafficCar['kind']): { group: Group; wheels: Mesh[] } {
   const g = new Group();
   const bodyMat = new MeshStandardMaterial({ color: colorHex, roughness: 0.38, metalness: 0.15 });
+  // Paint, not glass or tyres: a fine grain so each car does not read as one flat colour.
+  vehicleSurface(bodyMat, { tile: 0.9, contrast: 0.08, gloss: 0.1 });
   const glassMat = new MeshStandardMaterial({ color: '#2b3e4f', roughness: 0.15, metalness: 0.3 });
   const wheelMat = new MeshStandardMaterial({ color: '#202226', roughness: 0.85 });
 
