@@ -9,7 +9,7 @@ import {
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   BARRIER_OFFSET, barrierStops, CAUSEWAY_FROM, CROSSINGS, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
-  PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
+  OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
 import type { Footprint } from '../vehicles/footprint';
@@ -439,6 +439,22 @@ export class Railway {
       this.sign([h.name.toUpperCase(), 'STATION'], h.x + h.ux * 3.6, 4.5, h.z + h.uz * 3.6, h.yaw, 6, 1.4, '#1f4e79');
       this.solids.push(h.aabb);
     }
+    // The outside station on the west side of the line: a platform on the track, a hall beside it.
+    const deck = along(SHUTTLE_OUT, OUTSIDE_S).y;
+    const { x: sx, z: sz } = OUTSIDE_STATION;
+    parts.box(0x9a9ca0, sx, deck - 0.55, sz, 6, 0.25, 30, 0);
+    parts.box(0xd8cfc0, -273, 3, sz - 2, 13, 6, 26, 0);
+    parts.box(0x2c6e7a, -273, 6.25, sz - 2, 13.6, 0.5, 26.6, 0);
+    this.sign(['AIRPORT', 'GATE'], -266.2, 4.5, sz - 2, Math.PI / 2, 4, 1.2, '#1f4e79');
+    this.solids.push({ minX: -279.5, maxX: -266.5, minZ: sz - 15, maxZ: sz + 11 });
+    // Public walkway to the airport, two lanes, along the road that comes out of the fence to the terminal forecourt.
+    for (const [z, colour] of [[-585.6, 0xcfc8b8], [-584.4, 0xb8b1a1]] as const) parts.box(colour, -158, 0.08, z, 216, 0.16, 1.1);
+    this.sign(['TO AIRPORT', 'ENTRANCE'], -92, 3, -583.4, 0, 3.2, 1.1, '#1f4e79');
+    // Staff walkway: two lanes, raised to the second floor level, from the station north past the fence
+    // and east along the north side of the rail, to the terminal's upper gallery. Staff only.
+    for (const [x, colour] of [[-262.4, 0x6f7a81], [-261.6, 0x8a8f96]] as const) parts.box(colour, x, 5.2, (-562 + -652) / 2, 0.55, 0.4, 90);
+    for (const [z, colour] of [[-652.4, 0x6f7a81], [-651.6, 0x8a8f96]] as const) parts.box(colour, -192, 5.2, z, 140, 0.4, 0.55);
+    this.sign(['AIRPORT STAFF', 'ONLY'], -200, 7.8, -651.6, 0, 4.5, 1.1, '#8a3b2a');
     // The shuttle's second-floor platform inside the terminal, and its sign.
     parts.box(0x9a9ca0, (RAIL_HALL.minX + RAIL_HALL.maxX) / 2, UPPER.y - 0.15, RAIL_HALL.z, RAIL_HALL.maxX - RAIL_HALL.minX, 0.3, RAIL_HALL.halfWidth * 2);
     this.sign(['AIRPORT', 'SHUTTLE'], -80, UPPER.y + 3, RAIL_HALL.z - RAIL_HALL.halfWidth + 0.3, 0, 2.3, 1.4, '#1f4e79');

@@ -49,6 +49,25 @@ test('the shuttle also stops at the Airport Road stop on the metro ring', () => 
   assert.ok(Math.hypot(p.x - stop.at[0], p.z - stop.at[1]) < 20, `shuttle stop ${p.x},${p.z} is away from ${stop.at}`);
 });
 
+test('the shuttle track bends in curves, never kinks', () => {
+  const pts = rail.SHUTTLE_TOP;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]);
+    const b = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]);
+    const turn = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+    assert.ok(turn < 0.3, `a ${(turn * 180 / Math.PI).toFixed(0)} degree kink at (${pts[i][0].toFixed(0)}, ${pts[i][1].toFixed(0)})`);
+  }
+});
+
+test('the shuttle calls at the outside airport gate station on both legs', () => {
+  const gates = rail.SHUTTLE_STOPS.filter((s) => s.id.startsWith('shuttle-outside'));
+  assert.equal(gates.length, 2);
+  for (const s of gates) {
+    const p = along(rail.SHUTTLE_LINE, s.s);
+    assert.ok(Math.hypot(p.x - rail.OUTSIDE_STATION.x, p.z - rail.OUTSIDE_STATION.z) < 4, `${s.id} is ${p.x},${p.z}, not at the gate`);
+  }
+});
+
 test('every shuttle stop lies on its line', () => {
   for (const s of rail.SHUTTLE_STOPS) {
     assert.ok(s.s > 0 && s.s < rail.SHUTTLE_LINE.total, `${s.id} is off the line`);

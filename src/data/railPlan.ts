@@ -222,15 +222,43 @@ export const METRO_TRAINS: TrainPlan[] = METRO_LINES.flatMap((line, way) => {
  * The airport shuttle: from the metro's Airport Road stop, north along the airport road's side to a
  * platform by the terminal, then back the same way. One train on one track.
  */
+/**
+ * Turns each corner of a route into a curve `radius` long, so the track bends rather than kinks.
+ * Each corner is a quadratic curve from the point before it to the point after it, with the corner as
+ * its control point; the height is carried along the same curve.
+ */
+function curved(points: readonly Point[], radius: number): Point[] {
+  const out: Point[] = [points[0]!];
+  for (let i = 1; i < points.length - 1; i++) {
+    const [ax, az] = points[i - 1]!, [bx, bz] = points[i]!, [cx, cz] = points[i + 1]!;
+    const [ah, bh, ch] = [points[i - 1]![2] ?? 0, points[i]![2] ?? 0, points[i + 1]![2] ?? 0];
+    const l1 = Math.hypot(bx - ax, bz - az), l2 = Math.hypot(cx - bx, cz - bz);
+    const t = Math.min(radius, l1 / 2, l2 / 2);
+    const from: Point = [bx + ((ax - bx) / l1) * t, bz + ((az - bz) / l1) * t, bh + ((ah - bh) * t) / l1];
+    const to: Point = [bx + ((cx - bx) / l2) * t, bz + ((cz - bz) / l2) * t, bh + ((ch - bh) * t) / l2];
+    const steps = 12;
+    for (let k = 0; k <= steps; k++) {
+      const u = k / steps, v = 1 - u;
+      out.push([
+        v * v * from[0] + 2 * v * u * bx + u * u * to[0],
+        v * v * from[1] + 2 * v * u * bz + u * u * to[1],
+        v * v * (from[2] ?? 0) + 2 * v * u * bh + u * u * (to[2] ?? 0),
+      ]);
+    }
+  }
+  out.push(points[points.length - 1]!);
+  return out;
+}
+
 /** The shuttle's rail height on the second floor: the walking deck plus the rail's own height. */
 const RAIL_FLOOR = UPPER.y + 0.35;
 /** Out of the city by the west edge, north past the hangars, then east through the terminal's west wall. */
-export const SHUTTLE_TOP: Point[] = [
+export const SHUTTLE_TOP: Point[] = curved([
   [-75, -143, METRO_HEIGHT],
   [-255, -143, METRO_HEIGHT],
   [-255, RAIL_HALL.z, RAIL_FLOOR],
   [-44, RAIL_HALL.z, RAIL_FLOOR],
-];
+], 30);
 export const SHUTTLE_OUT = path(SHUTTLE_TOP);
 const SHUTTLE_HOME = path([...SHUTTLE_TOP].reverse());
 const SHUTTLE_LEN = SHUTTLE_OUT.total;
@@ -238,14 +266,31 @@ export const SHUTTLE_LINE = turnback([
   { line: SHUTTLE_OUT, from: 0, to: SHUTTLE_LEN },
   { line: SHUTTLE_HOME, from: 0, to: SHUTTLE_LEN },
 ]);
-/** Where the middle of the train stands: the platform by the terminal, and the Airport Road stop. */
+/** The outside station, west of the airport fence: the nearest point of the out leg to it. */
+export const OUTSIDE_STATION = { x: -255, z: -560 };
+function nearestS(line: Path, x: number, z: number): number {
+  let best = 0, gap = Infinity;
+  for (let s = 0; s <= line.total; s += 0.5) {
+    const p = along(line, s);
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d < gap) { gap = d; best = s; }
+  }
+  return best;
+}
+export const OUTSIDE_S = nearestS(SHUTTLE_OUT, OUTSIDE_STATION.x, OUTSIDE_STATION.z);
+/**
+ * The stops in the order they lie on the line. The outside station is on both legs, so the train
+ * calls at it going out and again coming back; the terminal sits between them.
+ */
 export const SHUTTLE_STOPS: Stop[] = [
+  { id: 'shuttle-outside', name: 'Airport Gate', s: OUTSIDE_S, dwell: 14 },
   { id: 'shuttle-terminal', name: 'Airport Terminal', s: SHUTTLE_LEN - METRO_LENGTH / 2, dwell: 20 },
+  { id: 'shuttle-outside-back', name: 'Airport Gate', s: 2 * SHUTTLE_LEN - OUTSIDE_S, dwell: 14 },
   { id: 'shuttle-road', name: 'Airport Road', s: 2 * SHUTTLE_LEN - 14, dwell: 14 },
 ];
 export const SHUTTLE_TRAINS: TrainPlan[] = [{
   id: 'shuttle-airport-0', name: 'Airport Shuttle', line: SHUTTLE_LINE, length: METRO_LENGTH, speed: 15,
-  start: 1, stops: SHUTTLE_STOPS, electric: true,  // an index into the stops: the Airport Road stop
+  start: 3, stops: SHUTTLE_STOPS, electric: true,  // an index into the stops: the Airport Road stop
 }];
 
 /** The two goods trains of the cargo port, each on a track of its own. */
