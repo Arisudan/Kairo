@@ -39,6 +39,25 @@ export type NPCDef = {
 
 export const NPC_REGISTRY: NPCDef[] = [
   {
+    id: 'npc_survivor',
+    name: 'Rohan',
+    role: 'Survivor',
+    category: 'resident',
+    archetype: 'npc_male_survival',
+    skinColor: 0xb07a58,
+    walkSpeed: 1.4,
+    defaultEmotion: 'focused',
+    jacketColor: 0x4a5a3a,
+    pantsColor: 0x2b303a,
+    hairColor: 0x1e1916,
+    spawn: [-1.5, 8.5],
+    schedule: [
+      { action: 'look', target: [-1.5, 8.5], duration: 4.0, faceYaw: 0.0 },
+      { action: 'work', target: [-1.5, 8.5], duration: 4.0, faceYaw: Math.PI },
+    ],
+    dialogueId: 'survivor',
+  },
+  {
     id: 'npc_eng_lead',
     name: 'Karthik',
     role: 'Systems Engineer',

@@ -81,3 +81,5 @@ Adapted with `blender/scripts/import_rail_downloads.py` (cut, reduced, textures 
 The metro's trains, stations, bridge, track and signs are original KAIRO work built in code (`src/game/transport/metro/`), as are its sounds. They add no third-party assets.
 
 The female player body (`female.glb`) is an owner-supplied Blender file (`TF_char_main.blend`) whose author and licence are still to be confirmed before release. It is skinned onto the game's Rigify rig.
+
+The Survivor male NPC (`npcs/npc_male_survival.glb`) comes from an owner-supplied Blender file (`Survival_Character.blend`), whose author and licence are still to be confirmed before release. It is skinned onto the male NPC rig; its textures were not supplied, so the model uses plain colours.
