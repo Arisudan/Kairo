@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   BufferGeometry,
   CanvasTexture,
+  Color,
   CylinderGeometry,
   DodecahedronGeometry,
   Float32BufferAttribute,
@@ -14,6 +15,7 @@ import {
   PointsMaterial,
   Scene,
   Vector3,
+  BoxGeometry,
 } from 'three';
 import { sampleIslandTerrain } from '../world/KallaraIslandMap.ts';
 
@@ -30,6 +32,7 @@ export class CampfireSystem {
   private readonly disposables: Array<{ dispose: () => void }> = [];
   private audioCtx: AudioContext | null = null;
   private crackleTimer = 0;
+  private cookingMeshes: Mesh[] = []; // Visual representation of cooking items
 
   /** `bare` skips the stones and logs, for a campfire the player built from its own parts. */
   constructor(private readonly scene: Scene, x = 0, z = 1474, bare = false) {
@@ -156,6 +159,36 @@ export class CampfireSystem {
   addFuel(logs: number): void {
     this.fuel = Math.min(20, this.fuel + logs);
     this.intensity = Math.min(1, this.intensity + logs * 0.08);
+  }
+
+  /**
+   * Show visual representation of cooking meat on the fire.
+   */
+  showCookingMeat(count: number): void {
+    // Remove old cooking meshes
+    for (const mesh of this.cookingMeshes) {
+      this.group.remove(mesh);
+      (mesh.geometry as any)?.dispose?.();
+      (mesh.material as any)?.dispose?.();
+    }
+    this.cookingMeshes = [];
+
+    // Add new cooking meat meshes (simple slabs above the fire)
+    const meatGeo = new BoxGeometry(0.3, 0.1, 0.25);
+    for (let i = 0; i < count; i++) {
+      const hue = 0.98 - i * 0.05; // Varies from raw (reddish) to cooked (brown)
+      const meatMat = new MeshStandardMaterial({
+        color: new Color().setHSL(0, hue * 0.3, hue * 0.4),
+        roughness: 0.9,
+      });
+      const meat = new Mesh(meatGeo, meatMat);
+      meat.position.set((i - count / 2) * 0.4, 0.4 + Math.sin(i) * 0.1, 0);
+      meat.castShadow = true;
+      meat.receiveShadow = true;
+      this.group.add(meat);
+      this.cookingMeshes.push(meat);
+      this.disposables.push(meatMat);
+    }
   }
 
   update(dt: number, time: number, playerPos: Vector3, rainIntensity = 0): void {

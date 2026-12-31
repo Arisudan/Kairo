@@ -218,7 +218,7 @@ export class KallaraGameMode {
 
     // Phase C: Wildlife, Fishing, and Cooking
     this.wildlife = new WildlifeSystem(this.scene);
-    this.fishing = new FishingSystem();
+    this.fishing = new FishingSystem(this.scene);
     this.cooking = new CookingSystem();
     // Spawn initial animals (deer and boar in various locations)
     this.wildlife.spawnAnimal('deer', 120, 1200);

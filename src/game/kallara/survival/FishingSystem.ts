@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector3, Group, Mesh, SphereGeometry, MeshStandardMaterial, BoxGeometry, Scene } from 'three';
 import { sampleIslandTerrain } from '../world/KallaraIslandMap';
 
 export interface FishingSpot {
@@ -22,6 +22,7 @@ export interface GatheringSpot {
   respawnTime: number; // seconds
   lastHarvest: number; // time
   available: boolean;
+  visual?: Group; // 3D visualization
 }
 
 export const GATHERING_SPOTS: GatheringSpot[] = [
@@ -33,8 +34,76 @@ export const GATHERING_SPOTS: GatheringSpot[] = [
 
 export class FishingSystem {
   private spots = [...FISHING_SPOTS];
-  private gatheringSpots = [...GATHERING_SPOTS];
+  private gatheringSpots: GatheringSpot[] = [];
   private lastCatchTime: Record<string, number> = {};
+  private disposables: Array<{ dispose: () => void }> = [];
+  private elapsed = 0;
+
+  constructor(scene: Scene) {
+    // Create visual plants for gathering spots
+    this.gatheringSpots = GATHERING_SPOTS.map(spot => ({
+      ...spot,
+      visual: this.createPlantVisual(spot, scene),
+    }));
+  }
+
+  private createPlantVisual(spot: GatheringSpot, scene: Scene): Group {
+    const visual = new Group();
+    visual.position.copy(spot.position);
+
+    if (spot.plant === 'berries') {
+      // Berry bush: cluster of small spheres
+      const berryMat = new MeshStandardMaterial({ color: 0x8b1a1a, roughness: 0.6 });
+      this.disposables.push(berryMat);
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const radius = 0.4;
+        const berryGeo = new SphereGeometry(0.15, 6, 6);
+        const berry = new Mesh(berryGeo, berryMat);
+        berry.position.set(Math.cos(angle) * radius, 0.3 + Math.sin(angle * 2) * 0.2, Math.sin(angle) * radius);
+        berry.castShadow = true;
+        visual.add(berry);
+        this.disposables.push(berryGeo);
+      }
+      // Bush stem
+      const stemGeo = new BoxGeometry(0.3, 0.6, 0.3);
+      const stemMat = new MeshStandardMaterial({ color: 0x3a5a2a, roughness: 0.9 });
+      const stem = new Mesh(stemGeo, stemMat);
+      stem.position.y = 0.3;
+      stem.castShadow = true;
+      visual.add(stem);
+      this.disposables.push(stemGeo, stemMat);
+    } else if (spot.plant === 'mushroom') {
+      // Mushroom cluster
+      for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2;
+        const mushroomGeo = new SphereGeometry(0.2, 8, 6);
+        const capMat = new MeshStandardMaterial({ color: 0xaa4444, roughness: 0.8 });
+        const cap = new Mesh(mushroomGeo, capMat);
+        cap.scale.y = 0.6;
+        cap.position.set(Math.cos(angle) * 0.3, 0.2, Math.sin(angle) * 0.3);
+        cap.castShadow = true;
+        visual.add(cap);
+        this.disposables.push(mushroomGeo, capMat);
+      }
+    } else if (spot.plant === 'medicinal_herbs') {
+      // Herb patch: tall thin stems with leaves
+      const herbMat = new MeshStandardMaterial({ color: 0x4a7a3a, roughness: 0.9 });
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        const stemGeo = new BoxGeometry(0.08, 0.5, 0.08);
+        const herb = new Mesh(stemGeo, herbMat);
+        herb.position.set(Math.cos(angle) * 0.25, 0.25, Math.sin(angle) * 0.25);
+        herb.castShadow = true;
+        visual.add(herb);
+        this.disposables.push(stemGeo);
+      }
+      this.disposables.push(herbMat);
+    }
+
+    scene.add(visual);
+    return visual;
+  }
 
   /**
    * Try to catch fish at a spot. Returns null if unavailable or time since last catch is too short.
