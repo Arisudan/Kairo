@@ -1,6 +1,15 @@
-import { AnimationAction, AnimationMixer, Group, LoopRepeat } from 'three';
+import { AnimationAction, AnimationMixer, Group, LoopOnce, LoopRepeat } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { LocomotionState } from './KallaraLocomotion';
+
+const STATE_TO_CLIP: Record<LocomotionState, string[]> = {
+  idle: ['player_idle', 'player_breathe'],
+  walk: ['player_walk', 'player_fastwalk'],
+  jog: ['player_run', 'player_fastwalk'],
+  sprint: ['player_sprint', 'player_run'],
+  airborne: ['player_jump', 'player_fall'],
+  landing: ['player_land', 'player_idle'],
+};
 
 /**
  * Skeletal character animator for Kallara third-person/shadow/observer rigs.
@@ -13,36 +22,45 @@ export class KallaraCharacterAnimator {
   private currentClip = '';
   private lodAccum = 0;
 
-  async load(glbUrl = '/Kairo/models/characters/explorer_male.glb'): Promise<void> {
+  async load(glbUrl = '/Kairo/models/characters/male.glb'): Promise<void> {
     const loader = new GLTFLoader();
     const gltf = await loader.loadAsync(glbUrl);
     this.group.add(gltf.scene);
     this.mixer = new AnimationMixer(gltf.scene);
 
     for (const clip of gltf.animations) {
+      const key = clip.name.toLowerCase();
       const action = this.mixer.clipAction(clip);
-      action.setLoop(LoopRepeat, Infinity);
-      this.actions.set(clip.name.toLowerCase(), action);
+      if (key === 'player_jump' || key === 'player_land') {
+        action.setLoop(LoopOnce, 1);
+        action.clampWhenFinished = true;
+      } else {
+        action.setLoop(LoopRepeat, Infinity);
+      }
+      this.actions.set(key, action);
     }
     this.playState('idle', 0);
   }
 
   playState(state: LocomotionState, fadeSec = 0.18): void {
-    const targetKey =
-      state === 'sprint' || state === 'jog'
-        ? 'run'
-        : state === 'walk'
-          ? 'walk'
-          : state === 'airborne'
-            ? 'jump'
-            : 'idle';
+    const candidates = STATE_TO_CLIP[state] ?? STATE_TO_CLIP.idle;
+    let targetKey = '';
+    let next: AnimationAction | undefined;
+    for (const candidate of candidates) {
+      const action = this.actions.get(candidate);
+      if (action) {
+        targetKey = candidate;
+        next = action;
+        break;
+      }
+    }
+    if (!next) {
+      next = this.findAction(state) ?? this.actions.get('player_idle');
+      targetKey = state;
+    }
+    if (!next || targetKey === this.currentClip) return;
 
-    if (targetKey === this.currentClip) return;
-
-    const next = this.findAction(targetKey) ?? this.findAction('idle');
-    const prev = this.findAction(this.currentClip);
-    if (!next) return;
-
+    const prev = this.actions.get(this.currentClip) ?? this.findAction(this.currentClip);
     next.reset().fadeIn(fadeSec).play();
     if (prev && prev !== next) {
       prev.fadeOut(fadeSec);
