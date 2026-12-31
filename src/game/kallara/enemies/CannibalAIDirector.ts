@@ -44,6 +44,8 @@ export interface CannibalAgent {
   reaction: number;
   blockedFor: number;
   detour: number;
+  /** 0 standing to 1 lying on the ground. */
+  fallen: number;
 }
 
 const STATE_CLIPS: Record<CannibalAIState, string> = {
@@ -54,7 +56,8 @@ const STATE_CLIPS: Record<CannibalAIState, string> = {
   hold: 'player_listen',
   attack: 'player_idle',
   retreat: 'player_sprint',
-  dead: 'player_fallbackward',
+  // The rig's fall clips fold the legs, so the dead hold a neutral pose while the body tips over.
+  dead: 'player_idle',
 };
 
 /** Ground speed each locomotion clip looks right at, to keep feet from sliding. */
@@ -113,6 +116,7 @@ export class CannibalAIDirector {
     agent.mixer = mixer;
     agent.actions = actions;
     this.syncAgentAnimation(agent);
+    mixer.update(0.3); // Never show the bind pose, even for the dead.
   }
 
   private play(agent: CannibalAgent, clip: string, fade = 0.2): void {
@@ -158,7 +162,7 @@ export class CannibalAIDirector {
       const agent: CannibalAgent = {
         id, archetype: arch, group,
         brain: createBrain(id, arch, at, route, center),
-        reaction: 0, blockedFor: 0, detour: 0,
+        reaction: 0, blockedFor: 0, detour: 0, fallen: 0,
       };
       this.agents.push(agent);
       this.attachHumanoidRig(agent);
@@ -217,6 +221,7 @@ export class CannibalAIDirector {
       if (!ids.includes(agent.id)) continue;
       agent.brain.health = 0;
       setState(agent.brain, 'dead');
+      agent.fallen = 1;
     }
   }
 
@@ -225,6 +230,20 @@ export class CannibalAIDirector {
     for (const { brain } of this.agents) {
       brain.awareness = 0;
       setState(brain, 'patrol');
+    }
+  }
+
+  /** Keeps the player from walking through the living. */
+  pushOut(player: Vector3, clearance = 0.75): void {
+    for (const { brain } of this.agents) {
+      if (brain.state === 'dead') continue;
+      const dx = player.x - brain.x;
+      const dz = player.z - brain.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.001 && d < clearance) {
+        player.x += (dx / d) * (clearance - d);
+        player.z += (dz / d) * (clearance - d);
+      }
     }
   }
 
@@ -283,10 +302,12 @@ export class CannibalAIDirector {
       if (intent.face && !intent.moveTo) this.turn(brain, intent.face.x - brain.x, intent.face.z - brain.z, dt);
 
       group.position.set(brain.x, sampleIslandTerrain(brain.x, brain.z).height, brain.z);
-      group.rotation.y = brain.heading;
+      if (brain.state === 'dead') agent.fallen = Math.min(1, agent.fallen + dt / 0.7);
+      group.rotation.set((-Math.PI / 2) * agent.fallen * agent.fallen, brain.heading, 0, 'YXZ');
+      group.position.y += 0.16 * agent.fallen;
       agent.reaction = Math.max(0, agent.reaction - dt);
       this.syncAgentAnimation(agent);
-      if (group.visible && agent.mixer) {
+      if (group.visible && agent.mixer && agent.fallen < 1) {
         const rate = agent.currentClip ? CLIP_SPEED[agent.currentClip] : undefined;
         if (rate && intent.speed > 0) agent.actions?.get(agent.currentClip!)?.setEffectiveTimeScale(intent.speed / rate);
         agent.mixer.update(dt);

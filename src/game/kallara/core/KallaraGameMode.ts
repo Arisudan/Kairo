@@ -210,8 +210,9 @@ export class KallaraGameMode {
 
     // Patrols around the three camps: all five archetypes.
     const groups: Array<[number, CannibalArchetype[]]> = [
-      [0, ['scout', 'hunter', 'warrior']],
-      [1, ['hunter', 'fire_carrier']],
+      // The eastern camp is nearest the beach, so the first encounter happens there.
+      [1, ['scout', 'hunter', 'warrior']],
+      [0, ['hunter', 'fire_carrier']],
       [2, ['leader', 'warrior', 'fire_carrier']],
     ];
     for (const [camp, archetypes] of groups) {
@@ -270,6 +271,7 @@ export class KallaraGameMode {
 
     this.physics.step(dt);
     this.player.update(dt, this.keys, this.physics);
+    this.cannibalDirector.pushOut(this.player.position);
     this.animator.group.visible = true;
     this.animator.group.position.set(this.player.position.x, this.player.position.y - 1.7, this.player.position.z);
     this.animator.group.rotation.y = this.player.yaw + Math.PI;

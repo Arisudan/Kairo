@@ -166,3 +166,21 @@ test('director: groups never spawn beside the player, and kills stay dead after 
   assert.equal(leader.brain.state, 'dead');
   assert.equal(director.agentInFront(player, 0, 500), null);
 });
+
+test('director: the living block the player, the fallen lie down and do not', () => {
+  const director = new CannibalAIDirector(new Scene(), null, false);
+  const away = new Vector3(0, 3.5, 1480);
+  director.spawnPatrolGroup(new Vector3(-38, 0, 1425), ['warrior'], away);
+  const [a] = director.agents;
+  const at = () => new Vector3(a.brain.x + 0.2, 3.5, a.brain.z);
+  const pos = at();
+  director.pushOut(pos);
+  assert.ok(Math.hypot(pos.x - a.brain.x, pos.z - a.brain.z) >= 0.74);
+
+  assert.equal(director.damageAgent(a.id, 999, away), true);
+  const through = at();
+  director.pushOut(through);
+  assert.deepEqual(through.toArray(), at().toArray());
+  for (let i = 0; i < 30; i++) director.update(0.05, away, false, [], () => {});
+  assert.ok(Math.abs(a.group.rotation.x + Math.PI / 2) < 1e-6, 'lying flat');
+});
