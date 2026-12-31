@@ -13,6 +13,7 @@ import {
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
 import { FLOOR, HUB_WAY, STATIONS } from '../../data/metroPlan.ts';
+import { hubCab } from './metro/walkways.ts';
 import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
 import { DISTRICT_ROADS, ROAD_PADS } from '../world/Districts';
@@ -239,6 +240,8 @@ import { PortOps } from './PortOps.ts';
 export class Railway {
   readonly group = new Group();
   readonly sim = new RailSim(RAIL_PLANS);
+  /** The Central lift car, drawn where the walkway has it. */
+  private hubCar: Mesh | null = null;
   /** Line M1, whose trains are boarded and walked about in. The ring's trains share its looks. */
   readonly metro = new Metro(this.sim);
   private ringWay: MetroWay | null = null;
@@ -463,12 +466,19 @@ export class Railway {
     parts.box(0x9a9ca0, (RAIL_HALL.minX + RAIL_HALL.maxX) / 2, UPPER.y - 0.15, RAIL_HALL.z, RAIL_HALL.maxX - RAIL_HALL.minX, 0.3, RAIL_HALL.halfWidth * 2);
     this.sign(['AIRPORT', 'SHUTTLE'], -80, UPPER.y + 3, RAIL_HALL.z - RAIL_HALL.halfWidth + 0.3, 0, 2.3, 1.4, '#1f4e79');
     // The hub's second-floor deck for the ring: a deck on two cross-beams, each beam on a pair of pillars outside the hall.
+    // The deck follows the ring's path through the hub, one box a segment.
     const hub = HUB_DECK;
-    parts.span(0x9a9ca0, hub.minX, hub.maxX, hub.bottom, hub.top, hub.minZ, hub.maxZ);
-    for (const x of [hub.minX + 0.6, hub.maxX - 0.6]) {
-      parts.span(0x6f7a81, x - 0.6, x + 0.6, hub.beamBottom, hub.bottom, hub.beamZ.min, hub.beamZ.max);
-      for (const z of hub.pillarZ) parts.span(0x6f7a81, x - 0.4, x + 0.4, 0, hub.beamBottom, z - 0.4, z + 0.4);
+    for (let i = 1; i < hub.span.length; i++) {
+      const [[ax, az], [bx, bz]] = [hub.span[i - 1]!, hub.span[i]!];
+      parts.box(0x9a9ca0, (ax + bx) / 2, (hub.bottom + hub.top) / 2, (az + bz) / 2, 2 * hub.half, hub.top - hub.bottom, Math.hypot(bx - ax, bz - az) + 0.2, Math.atan2(bx - ax, bz - az));
     }
+    for (const b of hub.beams) {
+      parts.span(0x6f7a81, b.x - 0.6, b.x + 0.6, hub.beamBottom, hub.bottom, b.z[0], b.z[1]);
+      for (const z of hub.pillarZ) parts.span(0x6f7a81, b.x - 0.4, b.x + 0.4, 0, hub.beamBottom, z - 0.4, z + 0.4);
+    }
+    const end = hub.endBeam;
+    parts.span(0x6f7a81, end.x[0], end.x[1], hub.beamBottom, hub.bottom, end.z - 0.6, end.z + 0.6);
+    for (const x of end.x) parts.span(0x6f7a81, x - 0.4, x + 0.4, 0, hub.beamBottom, end.z - 0.4, end.z + 0.4);
     // The way up to the deck: a stair north of the hall on pillars, and a glass lift tower on the south side.
     const central = STATIONS.find((s) => s.id === 'm1-central')!;
     const [cx, cz, way] = [central.x, central.z, HUB_WAY];
@@ -481,6 +491,10 @@ export class Railway {
     const L = way.lift;
     parts.span(0xbfe3ea, cx + L.u0, cx + L.u1, FLOOR, way.deckTop, cz + L.v0, cz + L.v1);
     parts.span(0x33373d, cx + L.u0, cx + L.u1, way.deckTop, way.deckTop + 0.2, cz + L.v0, cz + L.v1);
+    // The lift car, which moves up and down inside the glass.
+    this.hubCar = new Mesh(new BoxGeometry(L.u1 - L.u0 - 0.2, 2.4, L.v1 - L.v0 - 0.2), new MeshStandardMaterial({ color: 0xd8dde2 }));
+    this.hubCar.position.set(cx + (L.u0 + L.u1) / 2, FLOOR + 1.2, cz + (L.v0 + L.v1) / 2);
+    this.group.add(this.hubCar);
     parts.into(this.group);
 
     // Departures for the three long platforms.
@@ -765,6 +779,8 @@ export class Railway {
    */
   update(dt: number, person: Spot | null, vehicles: readonly TrafficCar[], sky = { dark: 0, wet: 0 }): { spot: Spot; name: string } | null {
     this.time += dt;
+    hubCab.update(dt);
+    if (this.hubCar) this.hubCar.position.y = hubCab.y + 1.2;
     this.sky = sky;
     this.sim.step(dt, {
       person: this.riding ? null : person,

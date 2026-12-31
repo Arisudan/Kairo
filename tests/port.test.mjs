@@ -41,7 +41,9 @@ test('the viaduct piers stand clear of buildings, roads and track', async () => 
   const { piers } = await import('../src/game/transport/Railway.ts');
   const { buildDistricts, DISTRICT_ROADS } = await import('../src/game/world/Districts.ts');
   const { Group } = await import('three');
-  const found = piers(plan.METRO_SPINE);
+  // As Railway builds them: no piers stand inside a station's footprint, where the hall and platform are.
+  const footprints = plan.STATION_FOOTPRINTS;
+  const found = piers(plan.METRO_SPINE).filter((p) => !footprints.some((b) => p.x > b.minX && p.x < b.maxX && p.z > b.minZ && p.z < b.maxZ));
   assert.ok(found.length > 35, `${found.length} piers`);
   const solids = buildDistricts(new Group()).solids;
   for (const p of found) {

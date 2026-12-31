@@ -4,7 +4,9 @@
  * says where they may step and how high they are. Pure, so the tests can walk every way up.
  */
 import { FLOOR, HUB_WAY, LANES, LIFT, M1_CARS, M1_LENGTH, PLATFORM, RISE, STATIONS, type StationPlan } from '../../../data/metroPlan.ts';
+import { HUB_DECK, spanDistance } from '../../../data/railPlan.ts';
 import { DOOR_HALF, doorsOf } from './MetroTrain.ts';
+import { HubLift } from './hubLift.ts';
 
 export type Spot = { x: number; y: number; z: number };
 type Surface = { holds: (u: number, v: number) => boolean; height: (u: number, v: number) => number; carry: number };
@@ -14,6 +16,10 @@ const FOOT = 0.8;
 /** How close to the edge of the platform someone may stand. */
 const EDGE = PLATFORM.halfWidth - 0.42;
 const inside = (n: number, a: number, b: number) => n >= a && n <= b;
+
+/** Central's lift car: the walker stands on its floor, which moves. */
+export const hubCab = new HubLift();
+const CENTRAL = STATIONS.find((s) => s.id === 'm1-central')!;
 
 const climb = (u: number) => FLOOR + ((PLATFORM.top - FLOOR) * (u - RISE.foot)) / (RISE.top - RISE.foot);
 const SURFACES: Surface[] = [
@@ -38,12 +44,16 @@ const HUB: Surface[] = [
     height: (_, v) => FLOOR + ((HUB_WAY.deckTop - FLOOR) * (v - HUB_WAY.footV)) / (HUB_WAY.topV - HUB_WAY.footV), carry: 0,
   },
   {
-    holds: (u, v) => inside(u, HUB_WAY.deck.u0, HUB_WAY.deck.u1) && inside(v, HUB_WAY.deck.v0, HUB_WAY.deck.v1),
+    holds: (u, v) => spanDistance(CENTRAL.x + u, CENTRAL.z + v) <= HUB_DECK.half,
     height: () => HUB_WAY.deckTop, carry: 0,
   },
   {
     holds: (u, v) => inside(u, HUB_WAY.landing.u0, HUB_WAY.landing.u1) && inside(v, HUB_WAY.landing.v0, HUB_WAY.landing.v1),
     height: () => HUB_WAY.deckTop, carry: 0,
+  },
+  {
+    holds: (u, v) => inside(u, HUB_WAY.lift.u0, HUB_WAY.lift.u1) && inside(v, HUB_WAY.lift.v0, HUB_WAY.lift.v1),
+    height: () => hubCab.y, carry: 0,
   },
 ];
 const surfacesOf = (station: StationPlan): Surface[] => (station.id === 'm1-central' ? [...SURFACES, ...HUB] : SURFACES);
@@ -54,7 +64,7 @@ export function stationHere(p: { x: number; z: number }, pad = 0): { station: St
     const [u, v] = [p.x - station.x, p.z - station.z];
     // Central's reach takes in the ring deck and its stair; the other stations stop at the platform's ends.
     const reach = station.id === 'm1-central'
-      ? { u0: HUB_WAY.deck.u0, u1: HUB_WAY.deck.u1, v0: HUB_WAY.footV - FOOT, v1: 10 }
+      ? { u0: HUB_WAY.reach.u0, u1: HUB_WAY.reach.u1, v0: HUB_WAY.footV - FOOT, v1: HUB_WAY.reach.v1 }
       : { u0: -PLATFORM.halfLength, u1: PLATFORM.halfLength, v0: -10, v1: 10 };
     if (u >= reach.u0 - pad && u <= reach.u1 + pad && v >= reach.v0 - pad && v <= reach.v1 + pad) return { station, u, v };
   }
@@ -83,7 +93,8 @@ export function walkwayStep(p: Spot, dx: number, dz: number, dt: number): Spot |
     const next = surfacesOf(station).find((s) => s.holds(nu, nv) && Math.abs(s.height(nu, nv) - p.y) < 0.45);
     if (next) return { x: station.x + nu, y: next.height(nu, nv), z: station.z + nv };
   }
-  return p.y < FLOOR + 0.4 && (du || dz) ? null : { ...p };
+  // Standing still, the walker stays put, but goes up or down with a moving floor under them.
+  return p.y < FLOOR + 0.4 && (du || dz) ? null : { x: p.x, y: from.height(u, v), z: p.z };
 }
 
 /** Where a train's doors stand along the platform when it is at its mark, as `u`. */

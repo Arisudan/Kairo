@@ -225,15 +225,16 @@ export const LIFT = { u0: 15, u1: 17.4, half: 1.25 };
 
 /**
  * The way up from the ground to the ring deck over Central, in the Central station's `u` and `v`: a stair north
- * of the hall from its foot at `footV` to the deck's north edge at `topV`, then the deck (x 84..148 at z -98..-90
- * in the world). The lift is a tower on the deck's south side, its landing beside it.
+ * of the hall from its foot at `footV` to the deck's north edge at `topV`, then the deck, which follows the ring's path
+ * through the hub (see `railPlan.ts`). The lift is a tower on the deck's south side, its landing beside it.
  */
 export const HUB_WAY = {
   stairU: 1.5, footV: -44, topV: -4, deckTop: 20.1,
-  deck: { u0: -26, u1: 38, v0: -4, v1: 4 },
+  reach: { u0: -30, u1: 45, v1: 27 },
   landing: { u0: 2, u1: 10, v0: 4, v1: 9 },
   lift: { u0: 4, u1: 7.4, v0: 9, v1: 12.4 },
 };
+
 /** The hall under the platform. */
 export const HALL = { u0: -30, u1: 21, half: 9 };
 export const GATES_U = -17;

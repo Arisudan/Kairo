@@ -138,8 +138,24 @@ export const LONG_TRAINS: TrainPlan[] = [
 ];
 
 /** The metro's middle line, in the order the outer track runs it. */
+/** Points along a circular arc of radius `r` about (cx, cz), from angle a0 to a1 in radians, one every ~3 m. */
+function arc(cx: number, cz: number, r: number, a0: number, a1: number): Point[] {
+  const n = Math.max(1, Math.ceil((Math.abs(a1 - a0) * r) / 3));
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / n;
+    return [cx + r * Math.cos(a), cz + r * Math.sin(a)] as Point;
+  });
+}
+/** The ring's way into the Central hub: a reverse S of two 40 m arcs, 16 m across, down to the hub's straight. */
+const S_ARCS: Point[] = [
+  ...arc(40, -118, 40, Math.PI / 2, Math.atan2(32, 24)),
+  ...arc(88, -54, 40, Math.atan2(-32, -24), -Math.PI / 2).slice(1),
+];
+/** The turn south at the hub's east end: a 26 m arc from (124,-94) to (150,-68). */
+const HUB_EXIT: Point[] = arc(124, -68, 26, -Math.PI / 2, 0);
+
 const RING: Point[] = [
-  [14, -78], [70, -78], [84, -94], [150, -94], [150, -60], [148, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
+  [14, -78], ...S_ARCS, [124, -94], ...HUB_EXIT.slice(1), [150, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
   [-90, 38], [-108, 8], [-118, -30], [-145, -55], [-158, -92], [-142, -128], [-108, -143], [-62, -143],
   [-44, -136], [-32, -118], [-28, -92], [-14, -79],
 ];
@@ -195,24 +211,33 @@ function rounded(points: readonly Point[], steps = 8): Point[] {
 /** Half the distance between the ring's two tracks. */
 export const RING_GAP = 2.05;
 
-/** The Central hub: the ring runs over M1's Central District platforms on the second floor. */
-const HUB = { minX: 78, maxX: 150, minZ: -100, maxZ: -88, height: 20.5, fall: 40 };
-/** The ring's height over the hub: above M1's glass vault, which crowns at 18.1 m. */
+/** The Central hub: the ring's height over the hub is 20.5 m, above M1's glass vault (crown 18.1 m). */
+const HUB = { height: 20.5, fall: 40 };
 export const HUB_RING_HEIGHT = HUB.height;
-/**
- * The second-floor deck the ring runs on over the hub. It is carried on two cross-beams, one at each
- * end, which rest on pillars outside the hall, so nothing stands in the vault or the platforms.
- */
+/** The second-floor deck the ring runs on: 9 m wide along `span`, carried on beams and pillars. */
 export const HUB_DECK = {
-  minX: 84, maxX: 148, minZ: -98, maxZ: -90, bottom: 19.4, top: 20.1,
-  beamBottom: 18.6, beamZ: { min: -106.6, max: -81.4 }, pillarZ: [-106, -82] as const,
+  span: [[84, -94], ...HUB_EXIT] as Point[], half: 4.5, bottom: 19.4, top: 20.1, beamBottom: 18.6,
+  beams: [{ x: 84, z: [-106.6, -81.4] }, { x: 124, z: [-106.6, -81.4] }] as const,
+  endBeam: { z: -68, x: [144, 156] } as const,
+  pillarZ: [-106, -82] as const,
 };
+/** How far a place is from the deck's centre line, along the ring's path through the hub. */
+export function spanDistance(x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 1; i < HUB_DECK.span.length; i++) {
+    const [ax, az] = HUB_DECK.span[i - 1]!;
+    const [bx, bz] = HUB_DECK.span[i]!;
+    const [dx, dz] = [bx - ax, bz - az];
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
+  }
+  return best;
+}
 /** The hub's ground footprint: M1's platform and hall, which the viaduct piers must not stand in. */
 export const STATION_FOOTPRINTS = [{ minX: 78, maxX: 142, minZ: -104, maxZ: -84 }];
-/** 1 inside the hub, falling to 0 over `fall` metres beyond it. */
+/** 1 on the deck, falling to 0 over `fall` metres beyond its edge. */
 function hubWeight(x: number, z: number): number {
-  const dx = Math.max(HUB.minX - x, 0, x - HUB.maxX), dz = Math.max(HUB.minZ - z, 0, z - HUB.maxZ);
-  const t = Math.min(1, Math.hypot(dx, dz) / HUB.fall);
+  const t = Math.min(1, Math.max(0, (spanDistance(x, z) - HUB_DECK.half) / HUB.fall));
   return 1 - t * t * (3 - 2 * t);
 }
 
