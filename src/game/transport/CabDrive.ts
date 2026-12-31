@@ -282,9 +282,9 @@ export class CabDrive {
       this.fault('Warning not acknowledged.');
     }
     this.over = train.speed > this.limit + 1.5 ? this.over + dt : 0;
+    // Overspeed costs a star (a fault), but never stops the train: the driver keeps control, as in GTA.
     if (this.over > OVERSPEED_GRACE) {
       this.over = 0;
-      this.brakeHard();
       this.fault('Overspeed.');
     }
 
