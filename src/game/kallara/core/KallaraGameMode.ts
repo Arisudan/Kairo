@@ -34,6 +34,9 @@ import { TreeInteractionSystem } from '../survival/TreeInteractionSystem';
 import { CampfireSystem } from '../survival/CampfireSystem';
 import { ShelterSystem } from '../building/ShelterSystem';
 import { HostileInhabitant } from '../enemies/HostileInhabitant';
+import { CannibalAIDirector } from '../enemies/CannibalAIDirector';
+import { CannibalCampSystem } from '../world/CannibalCampSystem';
+import { BuildingBookSystem } from '../building/BuildingBookSystem';
 import { PerformanceMonitor, type BenchmarkSnapshot, type QualityPreset } from '../benchmark/PerformanceMonitor';
 
 export interface KallaraHudState {
@@ -82,7 +85,10 @@ export class KallaraGameMode {
   private trees: TreeInteractionSystem | null = null;
   private campfire: CampfireSystem | null = null;
   private shelter: ShelterSystem | null = null;
+  private buildingBook: BuildingBookSystem | null = null;
   private enemy: HostileInhabitant | null = null;
+  private cannibalDirector: CannibalAIDirector | null = null;
+  private camps: CannibalCampSystem | null = null;
   private survival = new KallaraSurvivalSystem();
   readonly inventory = new KallaraInventorySystem();
   private perf = new PerformanceMonitor();
@@ -162,7 +168,19 @@ export class KallaraGameMode {
     this.trees = new TreeInteractionSystem(this.scene, this.physics);
     this.campfire = new CampfireSystem(this.scene, 0, 1474);
     this.shelter = new ShelterSystem(this.scene);
+    this.buildingBook = new BuildingBookSystem(() => {
+      if (this.shelter && !this.shelter.placementMode) {
+        this.shelter.togglePlacementMode();
+      }
+    });
     this.enemy = new HostileInhabitant(this.scene);
+    this.cannibalDirector = new CannibalAIDirector(this.scene);
+    this.cannibalDirector.spawnPatrolGroup(
+      this.player.position.clone().set(-42, 0, 1432),
+      ['scout', 'hunter', 'warrior'],
+      this.player.position,
+    );
+    this.camps = new CannibalCampSystem(this.scene);
 
     const save = this.saveManager.data;
     this.player.position.set(...save.player.position);
@@ -386,7 +404,10 @@ export class KallaraGameMode {
     this.trees?.dispose();
     this.campfire?.dispose();
     this.shelter?.dispose();
+    this.buildingBook?.dispose();
     this.enemy?.dispose();
+    this.cannibalDirector?.dispose();
+    this.camps?.dispose();
     this.animator.dispose();
     this.physics.dispose();
     this.renderer?.dispose();
