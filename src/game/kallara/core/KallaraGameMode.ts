@@ -424,7 +424,7 @@ export class KallaraGameMode {
   private readonly onKeyDown = (e: KeyboardEvent) => {
     this.keys.add(e.code);
     if (e.code === 'KeyB') {
-      this.shelter?.togglePlacementMode();
+      this.buildingBook?.toggle();
     } else if (e.code === 'KeyT') {
       this.weather?.cycleWeather();
     } else if (e.code === 'KeyN') {
