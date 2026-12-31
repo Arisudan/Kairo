@@ -6,7 +6,7 @@
 import { overlap, type Footprint } from '../game/vehicles/footprint.ts';
 import { CARGO_CROSSING, LEVEL_CROSSING } from './roadPlan.ts';
 import { along, path, turnback, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
-import { M1_TRAINS } from './metroPlan.ts';
+import { M1_TRAINS, PLATFORM_TRACK, RAIL_Y } from './metroPlan.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
 import { RAIL_HALL, UPPER } from './airportPlan.ts';
 
@@ -195,18 +195,32 @@ function rounded(points: readonly Point[], steps = 8): Point[] {
 /** Half the distance between the ring's two tracks. */
 export const RING_GAP = 2.05;
 
-/** The ring moved sideways, for one of its two tracks. */
-function offset(points: readonly Point[], by: number): Point[] {
+/** Where the ring dips to a station's rail height and splays to its platform tracks. */
+const STOP_DIPS = [{ x: 14, z: -78 }];
+/** 1 at a stop, easing to 0 across the 40 m beyond 30 m from it. */
+function stopWeight(x: number, z: number): number {
+  let k = 0;
+  for (const s of STOP_DIPS) {
+    const t = Math.min(1, Math.max(0, (Math.hypot(x - s.x, z - s.z) - 30) / 40));
+    k = Math.max(k, 1 - t * t * (3 - 2 * t));
+  }
+  return k;
+}
+
+/** The ring moved sideways by `side` (+1 or -1; 0 for the middle), and dipped at its stops. */
+function offset(points: readonly Point[], side: number): Point[] {
   return points.map(([x, z], i) => {
     const [ax, az] = points[(i + points.length - 1) % points.length]!;
     const [bx, bz] = points[(i + 1) % points.length]!;
     const d = Math.hypot(bx - ax, bz - az);
-    return [x + ((bz - az) / d) * by, z - ((bx - ax) / d) * by, METRO_HEIGHT];
+    const k = stopWeight(x, z);
+    const by = side * (RING_GAP + (PLATFORM_TRACK - RING_GAP) * k);
+    return [x + ((bz - az) / d) * by, z - ((bx - ax) / d) * by, METRO_HEIGHT + (RAIL_Y - METRO_HEIGHT) * k];
   });
 }
 
 const CURVED = rounded(RING);
-export const METRO_LINES = [path(offset(CURVED, RING_GAP), true), path(offset(CURVED, -RING_GAP).reverse(), true)];
+export const METRO_LINES = [path(offset(CURVED, 1), true), path(offset(CURVED, -1).reverse(), true)];
 /** The middle of the viaduct, between the two tracks, where its piers stand. */
 export const METRO_SPINE = path(offset(CURVED, 0), true);
 const WAYS = ['Outer ring', 'Inner ring'];
