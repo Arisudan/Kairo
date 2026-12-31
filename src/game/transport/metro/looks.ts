@@ -3,6 +3,7 @@ import {
   DataTexture, DoubleSide, EquirectangularReflectionMapping, LinearFilter, MeshBasicMaterial, MeshStandardMaterial, RGBAFormat,
   SRGBColorSpace,
 } from 'three';
+import { vehicleSurface } from '../../graphics/vehicleSurface.ts';
 
 /** A small painted sky and skyline for steel, glass and wet concrete to reflect. */
 function skyline(): DataTexture {
@@ -53,6 +54,8 @@ export class Looks {
   private wetness = 0;
 
   constructor() {
+    // Painted and brushed metal gets a fine grain, so it does not read as one flat colour.
+    for (const m of [this.steel, this.metal]) vehicleSurface(m);
     // The light inside shows each surface in its own colour, not as one glow over everything.
     this.inside.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
