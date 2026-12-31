@@ -1,13 +1,20 @@
 import {
+  AnimationAction,
+  AnimationMixer,
   BoxGeometry,
   CylinderGeometry,
   Group,
+  LoopOnce,
+  LoopRepeat,
   Mesh,
   MeshStandardMaterial,
+  Object3D,
   Scene,
   SphereGeometry,
   Vector3,
 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { sampleIslandTerrain } from '../world/KallaraIslandMap';
 
 export type CannibalArchetype = 'scout' | 'hunter' | 'warrior' | 'leader' | 'fire_carrier';
@@ -42,13 +49,86 @@ export interface CannibalAgent {
   targetPos: Vector3;
   stateTimer: number;
   attackCooldown: number;
+  mixer?: AnimationMixer;
+  actions?: Map<string, AnimationAction>;
+  currentClip?: string;
 }
 
 export class CannibalAIDirector {
   readonly agents: CannibalAgent[] = [];
   private readonly disposables: Array<{ dispose: () => void }> = [];
+  private rigTemplate: { scene: Object3D; animations: import('three').AnimationClip[] } | null = null;
 
-  constructor(private readonly scene: Scene) {}
+  constructor(private readonly scene: Scene) {
+    const loader = new GLTFLoader();
+    loader
+      .loadAsync('/Kairo/models/characters/male.glb')
+      .then((gltf) => {
+        this.rigTemplate = { scene: gltf.scene, animations: gltf.animations };
+        for (const agent of this.agents) {
+          this.attachHumanoidRig(agent);
+        }
+      })
+      .catch(() => {
+        // Keep fallback geometry if GLB fails
+      });
+  }
+
+  private attachHumanoidRig(agent: CannibalAgent): void {
+    if (!this.rigTemplate || agent.mixer) return;
+    const spec = CANNIBAL_ARCHETYPES[agent.archetype];
+    const rig = cloneSkeleton(this.rigTemplate.scene);
+    rig.scale.setScalar(spec.scale);
+    rig.traverse((obj) => {
+      if ((obj as Mesh).isMesh) {
+        const m = obj as Mesh;
+        m.castShadow = true;
+        m.receiveShadow = true;
+      }
+    });
+    // Replace primitive body/head children (keep any torch/weapon props)
+    const toRemove = agent.group.children.filter((c) => c.name !== 'archetype_prop');
+    for (const c of toRemove) agent.group.remove(c);
+    agent.group.add(rig);
+
+    const mixer = new AnimationMixer(rig);
+    const actions = new Map<string, AnimationAction>();
+    for (const clip of this.rigTemplate.animations) {
+      const key = clip.name.toLowerCase();
+      const action = mixer.clipAction(clip);
+      if (key === 'player_fallforward') {
+        action.setLoop(LoopOnce, 1);
+        action.clampWhenFinished = true;
+      } else {
+        action.setLoop(LoopRepeat, Infinity);
+      }
+      actions.set(key, action);
+    }
+    agent.mixer = mixer;
+    agent.actions = actions;
+    this.syncAgentAnimation(agent);
+  }
+
+  private syncAgentAnimation(agent: CannibalAgent): void {
+    if (!agent.mixer || !agent.actions) return;
+    const clipMap: Record<CannibalAIState, string> = {
+      patrol: 'player_walk',
+      investigate: 'player_fastwalk',
+      search: 'player_lookaround',
+      chase: 'player_run',
+      attack: 'player_interact',
+      retreat: 'player_sprint',
+      dead: 'player_fallforward',
+    };
+    const target = clipMap[agent.state] ?? 'player_idle';
+    if (target === agent.currentClip) return;
+    const next = agent.actions.get(target) ?? agent.actions.get('player_idle');
+    const prev = agent.currentClip ? agent.actions.get(agent.currentClip) : undefined;
+    if (!next) return;
+    next.reset().fadeIn(0.18).play();
+    if (prev && prev !== next) prev.fadeOut(0.18);
+    agent.currentClip = target;
+  }
 
   spawnPatrolGroup(center: Vector3, archetypes: CannibalArchetype[], playerPos: Vector3): void {
     if (center.distanceTo(playerPos) < 35) return; // Never spawn beside player
@@ -71,6 +151,7 @@ export class CannibalAIDirector {
         const torchGeo = new BoxGeometry(0.08, 0.45, 0.08);
         const torchMat = new MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff4500, emissiveIntensity: 1.6 });
         const torch = new Mesh(torchGeo, torchMat);
+        torch.name = 'archetype_prop';
         torch.position.set(0.32, 1.2, 0.25);
         group.add(torch);
         this.disposables.push(torchGeo, torchMat);
@@ -90,7 +171,7 @@ export class CannibalAIDirector {
         new Vector3(center.x - 12, 0, center.z + 12),
       ];
 
-      this.agents.push({
+      const agent: CannibalAgent = {
         id: `${arch}_${this.agents.length}`,
         archetype: arch,
         group,
@@ -101,7 +182,9 @@ export class CannibalAIDirector {
         targetPos: patrolPoints[idx % patrolPoints.length].clone(),
         stateTimer: 0,
         attackCooldown: 0,
-      });
+      };
+      this.agents.push(agent);
+      this.attachHumanoidRig(agent);
     });
   }
 
@@ -136,6 +219,8 @@ export class CannibalAIDirector {
   update(dt: number, playerPos: Vector3, isNight: boolean, campfirePos: Vector3, campfireLit: boolean, onAttackPlayer: (dmg: number) => void): void {
     const nightMult = isNight ? 1.25 : 1.0;
     for (const agent of this.agents) {
+      agent.mixer?.update(dt);
+      this.syncAgentAnimation(agent);
       if (agent.state === 'dead') continue;
       const spec = CANNIBAL_ARCHETYPES[agent.archetype];
       agent.stateTimer += dt;
