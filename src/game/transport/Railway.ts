@@ -12,6 +12,7 @@ import {
   HUB_DECK, OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
+import { FLOOR, HUB_WAY, STATIONS } from '../../data/metroPlan.ts';
 import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
 import { DISTRICT_ROADS, ROAD_PADS } from '../world/Districts';
@@ -468,6 +469,18 @@ export class Railway {
       parts.span(0x6f7a81, x - 0.6, x + 0.6, hub.beamBottom, hub.bottom, hub.beamZ.min, hub.beamZ.max);
       for (const z of hub.pillarZ) parts.span(0x6f7a81, x - 0.4, x + 0.4, 0, hub.beamBottom, z - 0.4, z + 0.4);
     }
+    // The way up to the deck: a stair north of the hall on pillars, and a glass lift tower on the south side.
+    const central = STATIONS.find((s) => s.id === 'm1-central')!;
+    const [cx, cz, way] = [central.x, central.z, HUB_WAY];
+    const rise = way.deckTop - FLOOR, run = way.topV - way.footV;
+    const height = (v: number) => FLOOR + (rise * (v - way.footV)) / run;
+    const mid = (way.footV + way.topV) / 2;
+    parts.box(0x9a9ca0, cx, height(mid) - 0.2, cz + mid, 2 * way.stairU, 0.4, Math.hypot(run, rise), 0, Math.atan2(rise, run));
+    for (let v = way.footV + 0.5; v < way.topV; v += 0.5) parts.span(0xe2ddd0, cx - way.stairU, cx + way.stairU, height(v) - 0.05, height(v) + 0.02, cz + v - 0.2, cz + v + 0.2);
+    for (const v of [-40, -32, -24, -16]) parts.span(0x6f7a81, cx - 0.3, cx + 0.3, 0, height(v) - 0.4, cz + v - 0.3, cz + v + 0.3);
+    const L = way.lift;
+    parts.span(0xbfe3ea, cx + L.u0, cx + L.u1, FLOOR, way.deckTop, cz + L.v0, cz + L.v1);
+    parts.span(0x33373d, cx + L.u0, cx + L.u1, way.deckTop, way.deckTop + 0.2, cz + L.v0, cz + L.v1);
     parts.into(this.group);
 
     // Departures for the three long platforms.
