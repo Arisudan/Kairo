@@ -79,6 +79,11 @@ export function pbrSurface(
   return material;
 }
 
+/** The colour map of a set alone, for materials that do their own lighting. Null without a browser. */
+export function colourMap(set: SurfaceSet): Texture | null {
+  return canLoad() ? map(set, 'color', true) : null;
+}
+
 /**
  * Sets a geometry's UVs from its X and Z in the space it is built in, so the texture keeps the
  * same scale on every face: one tile per `metres`. Call it before the geometry is moved.
@@ -93,3 +98,19 @@ export function worldUvs<G extends BufferGeometry>(geometry: G, metres: number):
   geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
   return geometry;
 }
+
+/**
+ * Colours the city is built from, and the scan that replaces each one. Parts painted with one of
+ * these colours are merged into one mesh that carries the scan, tiled once every `metres`.
+ */
+export const KIT_SURFACES = new Map<number, { set: SurfaceSet; metres: number }>([
+  [0x565a60, { set: 'road_asphalt_009', metres: 4 }], // main road asphalt (Roads.ts)
+  [0x43464b, { set: 'road_asphalt_010', metres: 4 }], // Districts.ts road and car park
+  [0xc4beb2, { set: 'paving_070', metres: 2 }], // pavements (Roads.ts)
+  [0xcac4b8, { set: 'paving_004', metres: 2 }], // pavements (City.ts)
+  [0xd8cfc0, { set: 'paving_070', metres: 2 }], // hospital ground (Districts.ts)
+  [0xd9d3c6, { set: 'tiles_084', metres: 1.5 }], // plaza tiles (City.ts)
+  [0x6f9a55, { set: 'ground_019', metres: 3 }], // city lawns (City.ts)
+  [0x739c58, { set: 'ground_054', metres: 3 }], // park grass (Districts.ts)
+  [0x8a8378, { set: 'ground_029', metres: 3 }], // dirt base under the town (Districts.ts)
+]);

@@ -316,16 +316,26 @@ test('the real city models keep no parked car in a traffic lane, and each has a 
 });
 
 test('the drawn asphalt, not only the plan, lies under every lane', () => {
-  const surface = buildDistricts(new Group()).group.getObjectByName('Roads');
-  const position = surface.geometry.getAttribute('position');
-  const color = surface.geometry.getAttribute('color');
+  const built = buildDistricts(new Group()).group;
+  // The asphalt is either a vertex-coloured part of the Roads mesh or, with its scan, the Surface_Roads mesh made only of asphalt.
   const asphalt = new Color(0x565a60);
   const triangles = [];
+  const add = (a, b, c, area) => { if (Math.abs(area) > 1e-6) triangles.push([a, b, c, area]); }; // the sides of slabs have none from above
+  const roads = built.getObjectByName('Roads');
+  const position = roads.geometry.getAttribute('position');
+  const color = roads.geometry.getAttribute('color');
   for (let i = 0; i < position.count; i += 3) {
     if (Math.abs(color.getX(i) - asphalt.r) > 1e-4 || Math.abs(color.getZ(i) - asphalt.b) > 1e-4) continue;
     const [a, b, c] = [0, 1, 2].map((k) => ({ x: position.getX(i + k), y: position.getY(i + k), z: position.getZ(i + k) }));
-    const area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
-    if (Math.abs(area) > 1e-6) triangles.push([a, b, c, area]); // the sides of slabs have none from above
+    add(a, b, c, (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z));
+  }
+  const scanned = built.getObjectByName('Surface_Roads_565a60');
+  if (scanned) {
+    const p = scanned.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => ({ x: p.getX(i + k), y: p.getY(i + k), z: p.getZ(i + k) }));
+      add(a, b, c, (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z));
+    }
   }
   assert.ok(triangles.length > 0);
   const paints = (x, z) => triangles.some(([a, b, c, area]) => [[a, b], [b, c], [c, a]]

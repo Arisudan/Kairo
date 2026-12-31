@@ -57,7 +57,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 ## 1d. Surface Textures
 | Asset | Source | Author | License | Rights | Use |
 | --- | --- | --- | --- | --- | --- |
-| **Road, paving, tile, ground and rock scans** (`public/textures/kairo/`: `road_asphalt_009`, `road_asphalt_010`, `road_lines_020c`, `paving_070`, `paving_004`, `tiles_084`, `ground_019`, `ground_054`, `ground_055s`, `ground_029`, `rock_006`, `rock_025`) | Supplied by the owner as downloads (`Road009A_1K-JPG` … `Rocks025_2K-JPG`); the file names follow the Poly Haven convention, source page not recorded | Not recorded (owner-supplied) | **To confirm before release** (Poly Haven scans are CC0 1.0) | Pending owner confirmation; the source and licence must be recorded here | Colour, normal (OpenGL), roughness, ambient occlusion and, for road lines, opacity maps, resized to 1024 px JPG; used by `src/game/world/PbrSurface.ts` |
+| **Road, paving, tile, ground and rock scans** (`public/textures/kairo/`: `road_asphalt_009`, `road_asphalt_010`, `road_lines_020c`, `paving_070`, `paving_004`, `tiles_084`, `ground_019`, `ground_054`, `ground_055s`, `ground_029`, `rock_006`, `rock_025`) | Supplied by the owner, made by the owner's friends for this project | The owner's friends | Used with the owner's permission; no licence required | Owner-approved for this project | Colour, normal (OpenGL), roughness, ambient occlusion and, for road lines, opacity maps, resized to 1024 px JPG; used by `src/game/world/PbrSurface.ts` for roads, pavements, plazas, lawns, the dirt base and the airport hills |
 
 ## 2. Offline Blender Tooling (Not Bundled in Browser Runtime)
 
