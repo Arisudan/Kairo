@@ -70,6 +70,7 @@ import { ImportedDressing } from '../world/ImportedDressing';
 import { DeliveryBeacon } from '../world/DeliveryBeacon';
 import { DeliveryTracker } from '../ui/DeliveryTracker';
 import { NavigationManager } from '../navigation/NavigationManager';
+import { RouteGuide } from '../navigation/RouteGuide';
 import { NPCManager } from '../npcs/NPCManager';
 import { createCardFocus } from './cardFocus';
 import type { NPCController } from '../npcs/NPCController';
@@ -378,6 +379,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   destRing.position.y = 0.19;
   scene.add(destRing);
   let ringAlpha = 0;
+  const routeGuide = new RouteGuide();
+  scene.add(routeGuide.group);
 
   const loadedRoots: Group[] = [];
   const islandRoots = await Promise.all(islandLoads);
@@ -730,6 +733,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     else {
       const { car } = at;
       const side = VEHICLES[car.kind].halfExtents[0] + 0.7;
+      routeGuide.clear();
       charCtrl.setPath([new Vector3(car.position.x + Math.cos(car.yaw) * side, 0.16, car.position.z - Math.sin(car.yaw) * side)]);
       boardingCar = { car, drive: action === 'pilot', left: 5 };
     }
@@ -1000,7 +1004,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (pickedNpc) {
         openNpcDialogue(pickedNpc);
         const path = nav.findPath(charCtrl.position, pickedNpc.position);
-        if (path.length > 0) charCtrl.setPath(path);
+        if (path.length > 0) {
+          routeGuide.clear();
+          charCtrl.setPath(path);
+        }
         return;
       }
 
@@ -1035,6 +1042,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         const path = nav.findPath(charCtrl.position, hitPt);
         if (path.length > 0) {
           charCtrl.setPath(path);
+          routeGuide.set([{ x: charCtrl.position.x, z: charCtrl.position.z }, ...path]);
           const last = path[path.length - 1];
           destRing.position.set(last.x, 0.19, last.z);
           ringAlpha = 0.95;
@@ -1451,6 +1459,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       guideTo = null;
       guideEl.hidden = true;
       charCtrl.setPath(points.map((p) => new Vector3(p.x, 0.16, p.z)));
+      routeGuide.set([{ x: charCtrl.position.x, z: charCtrl.position.z }, ...points]);
       const end = points[points.length - 1];
       showDestination(end.x, end.z);
       const seen = route.status === 'ferry' ? end : place;
@@ -2258,6 +2267,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       waterTex.offset.x = (t * 0.012) % 1;
       waterTex.offset.y = (t * 0.008) % 1;
     }
+
+    if (charCtrl.walking) routeGuide.update(charCtrl.position);
+    else routeGuide.clear();
 
     if (ringAlpha > 0) {
       ringAlpha = Math.max(0, ringAlpha - dt * 0.9);
