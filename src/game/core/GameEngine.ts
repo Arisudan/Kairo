@@ -2556,6 +2556,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         playerPlayable: true,
         get standInReady() { return charCtrl.isStandInActive; },
         get authoredAvatarReady() { return charCtrl.isAuthoredAvatarReady; },
+        get detailedExplorerReady() { return charCtrl.isDetailedExplorerReady; },
         get authoredAvatarFailed() { return charCtrl.authoredAvatarFailed; },
         get ragdollState() { return charCtrl.ragdollState; },
         get clipCount() { return charCtrl.getActiveClipNames().length; },
@@ -2766,12 +2767,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         const warmResidents = () => {
           if (residentsWarmupStarted) return;
           residentsWarmupStarted = true;
+          const upgradeExplorer = () => void charCtrl.upgradeMaleExplorer(prepare).catch((error) => {
+            console.error('Detailed explorer failed to load; keeping the light one:', error);
+          });
+          upgradeExplorer(); // a male player: at once, alongside the companion
           void (async () => {
             // Stream the inactive player rig first, but keep it invisible until selected.
             setBootPhase('Streaming your second explorer in the background…');
             try {
               await charCtrl.preloadInactiveGender();
               document.dispatchEvent(new CustomEvent('kairo:companion-ready'));
+              upgradeExplorer(); // a female player: the male companion has only now arrived
             } catch (error) {
               console.error('Inactive explorer preload failed:', error);
               document.dispatchEvent(new CustomEvent('kairo:companion-error'));

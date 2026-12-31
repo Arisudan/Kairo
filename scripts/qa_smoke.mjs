@@ -1100,7 +1100,7 @@ try {
     }
     return Number(best.toFixed(3));
   };
-  const avatarUrl = '**/models/characters/male.glb';
+  const avatarUrl = '**/models/characters/hero_male_far.glb';
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await seedProfile(ctx);
@@ -1124,6 +1124,11 @@ try {
     assert(after.authored && !after.standIn && !after.failed, `Authored state is wrong: ${JSON.stringify(after)}`);
     assert(await p.evaluate(() => performance.getEntriesByName('kairo:authored-avatar-ready').length === 1),
       'Authored avatar readiness was not recorded');
+    // The detailed male Explorer replaces the light one once the world is up.
+    await p.waitForFunction(() => {
+      window.__KAIRO__.stepSimulation(1, 0.05);
+      return window.__KAIRO__.detailedExplorerReady;
+    }, null, { timeout: 120000, polling: 250 });
     results.checks.avatarReadiness = { before, standInMoved, after };
     await ctx.close();
   }
