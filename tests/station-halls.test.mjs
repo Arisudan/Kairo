@@ -51,12 +51,12 @@ test('no two station houses overlap', () => {
 });
 
 test('the ring over the Central hub clears the M1 vault crown', () => {
-  const crown = 18.1;
+  const crown = 20.5;
   assert.ok(rail.HUB_RING_HEIGHT >= crown + 2, `ring ${rail.HUB_RING_HEIGHT} m must clear the crown ${crown} m by 2 m`);
 });
 
 test('the hub deck clears the vault crown and sits under the ring', () => {
-  const crown = 18.1;
+  const crown = 20.5;
   const d = rail.HUB_DECK;
   for (const b of d.beams) assert.ok(d.beamBottom > crown + 0.4, `beam at x ${b.x} must clear the vault crown`);
   assert.ok(d.top < rail.HUB_RING_HEIGHT, 'the ring track must sit on the deck');
