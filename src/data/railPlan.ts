@@ -6,7 +6,7 @@
 import { overlap, type Footprint } from '../game/vehicles/footprint.ts';
 import { CARGO_CROSSING, LEVEL_CROSSING } from './roadPlan.ts';
 import { along, path, turnback, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
-import { M1_TRAINS } from './metroPlan.ts';
+import { M1_TRAINS, STATIONS } from './metroPlan.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
 import { RAIL_HALL, UPPER } from './airportPlan.ts';
 
@@ -65,28 +65,29 @@ export const ISLAND_PLATFORM = { minX: 327.2, maxX: 337.2, minZ: 22, maxZ: 80 };
 
 /** Platforms along Central's tracks; the first is the station's own. */
 export const PLATFORMS = [
-  { minX: -16, maxX: 56, minZ: -108.4, maxZ: -101 },
-  { minX: -10, maxX: 52, minZ: -118.2, maxZ: -114 },
-  { minX: -10, maxX: 52, minZ: -126.2, maxZ: -122 },
+  { minX: 74, maxX: 146, minZ: -108.4, maxZ: -101 },
+  { minX: 80, maxX: 142, minZ: -118.2, maxZ: -114 },
+  { minX: 80, maxX: 142, minZ: -126.2, maxZ: -122 },
 ];
 /** Where a passenger presses E for each long-distance platform. */
-export const PLATFORM_SPOTS = [{ x: 14, z: -107 }, { x: 14, z: -116 }, { x: 14, z: -124 }];
+export const PLATFORM_SPOTS = [{ x: 104, z: -107 }, { x: 104, z: -116 }, { x: 104, z: -124 }];
 export const ISLAND_SPOT = { x: 331, z: 50 };
 
-const CENTRAL_X = 20;
+const CENTRAL_X = 110;
 const SEA: Point[] = [
   [250, -120, 0], [286, -118, 3.5], [308, -112, 6], [320, -100, 7], [325, -84, 7], [325, -55, 7], [325, -30, 7],
   [325, -8, 4], [325, 16, 0], [325, 80, 0],
 ];
 
 // From the buffers at Central, westward.
-const west = path([[50, TRACKS_Z[0]!], [-230, TRACKS_Z[0]!], [-300, -120], [-440, -156], [-560, -170], [-800, -172],
+const west = path([[140, TRACKS_Z[0]!], [70, TRACKS_Z[0]!], [40, TRACKS_Z[2]!], [-130, TRACKS_Z[2]!], [-180, TRACKS_Z[0]!],
+  [-230, TRACKS_Z[0]!], [-300, -120], [-440, -156], [-560, -170], [-800, -172],
   [-1050, -200], [-1500, -200], [-1650, -240], [-2440, -240]]);
 /** Where the West Line's curves begin and end, and the speed through each, in metres a second. */
 const CURVES = [[-230, -560, 16], [-800, -1050, 20], [-1500, -1650, 16]] as const;
 const bend = (x: number) => nearest(west, x, x > -230 ? TRACKS_Z[0]! : x > -560 ? -150 : x > -1050 ? -185 : -220);
-const express = path([[-10, TRACKS_Z[1]!], ...SEA]);
-const local = path([[-10, TRACKS_Z[2]!], [75, TRACKS_Z[2]!], [112, TRACKS_Z[1]!], ...SEA]);
+const express = path([[80, TRACKS_Z[1]!], ...SEA]);
+const local = path([[80, TRACKS_Z[2]!], [140, TRACKS_Z[2]!], [170, TRACKS_Z[1]!], ...SEA]);
 
 /** Where the cargo road crosses one of the Island lines, in metres along it. */
 const cargoCrossing = (line: Path) =>
@@ -118,7 +119,7 @@ export const LONG_TRAINS: TrainPlan[] = [
     id: 'west', name: 'West Line', line: west, length: LONG_LENGTH, speed: 32, start: 0,
     stops: [stop(west, 'central-1', 'KAIRO Central, platform 1', CENTRAL_X, TRACKS_Z[0]!, 25),
       ...HALTS.map((h, i) => stop(west, h.id, h.name, h.x, h.z, i === HALTS.length - 1 ? 30 : 12))],
-    crossings: [{ id: 'road', from: 50 - CROSSING.maxX, to: 50 - CROSSING.minX }],
+    crossings: [{ id: 'road', from: nearest(west, CROSSING.maxX, TRACKS_Z[2]!), to: nearest(west, CROSSING.minX, TRACKS_Z[2]!) }],
     limits: CURVES.map(([from, to, speed]) => ({ from: bend(from), to: bend(to), speed })),
     // A signal stands before each curve, both ways, and clears for a train slow enough for it.
     signals: CURVES.flatMap(([from, to, speed]) => [
@@ -146,23 +147,26 @@ function arc(cx: number, cz: number, r: number, a0: number, a1: number): Point[]
     return [cx + r * Math.cos(a), cz + r * Math.sin(a)] as Point;
   });
 }
-/** The ring's way into the Central hub: a reverse S of two 40 m arcs, 16 m across, down to the hub's straight. */
-const S_ARCS: Point[] = [
-  ...arc(40, -118, 40, Math.PI / 2, Math.atan2(32, 24)),
-  ...arc(88, -54, 40, Math.atan2(-32, -24), -Math.PI / 2).slice(1),
+/** Central's middle: the ring's hub straight runs over the hall. */
+const [HX, HZ] = [STATIONS[0].x, STATIONS[0].z];
+/** The ring's way out of the hub: an S of two 40 m arcs, 26 m across, then east, then the turn south at x 150. */
+const S_PHI = Math.acos(1 - 13 / 40);
+const HUB_EXIT: Point[] = [
+  ...arc(HX + 14, HZ + 40, 40, -Math.PI / 2, -Math.PI / 2 + S_PHI),
+  ...arc(HX + 73, HZ - 14, 40, Math.PI / 2 + S_PHI, Math.PI / 2).slice(1),
+  [HX + 104, HZ + 26], ...arc(HX + 104, HZ + 52, 26, -Math.PI / 2, 0).slice(1),
 ];
-/** The turn south at the hub's east end: a 26 m arc from (124,-94) to (150,-68). */
-const HUB_EXIT: Point[] = arc(124, -68, 26, -Math.PI / 2, 0);
 
 const RING: Point[] = [
-  [14, -78], ...S_ARCS, [124, -94], ...HUB_EXIT.slice(1), [150, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
+  // Starts 30 m east of the old start, so the piers beyond the hub keep their places.
+  [HX - 18, HZ], [HX + 14, HZ], ...HUB_EXIT.slice(1), [150, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
   [-90, 38], [-108, 8], [-118, -30], [-145, -55], [-158, -92], [-142, -128], [-108, -143], [-62, -143],
-  [-44, -136], [-32, -118], [-28, -92], [-14, -79],
+  [-44, -136], [-32, -118], [HX - 48, HZ],
 ];
 
 /** The metro's stops, and where on the ground a passenger gets on and off. */
 export const METRO_STOPS = [
-  { id: 'central', name: 'Central', at: [110, -94], entrance: { x: 110, z: -84 } },
+  { id: 'central', name: 'Central', at: [HX, HZ], entrance: { x: HX, z: HZ + 10 } },
   { id: 'port', name: 'Port', at: [140, -45], entrance: { x: 135, z: -32.4 } },
   { id: 'beach', name: 'Beach', at: [30, 46], entrance: { x: 30, z: 40 } },
   { id: 'hospital', name: 'Hospital', at: [-108, 8], entrance: { x: -102, z: 8 } },
@@ -216,10 +220,10 @@ const HUB = { height: 20.5, fall: 40 };
 export const HUB_RING_HEIGHT = HUB.height;
 /** The second-floor deck the ring runs on: 9 m wide along `span`, carried on beams and pillars. */
 export const HUB_DECK = {
-  span: [[84, -94], ...HUB_EXIT] as Point[], half: 4.5, bottom: 19.4, top: 20.1, beamBottom: 18.6,
-  beams: [{ x: 84, z: [-106.6, -81.4] }, { x: 124, z: [-106.6, -81.4] }] as const,
-  endBeam: { z: -68, x: [144, 156] } as const,
-  pillarZ: [-106, -82] as const,
+  span: [[HX - 26, HZ], ...HUB_EXIT] as Point[], half: 4.5, bottom: 19.4, top: 20.1, beamBottom: 18.6,
+  beams: [{ x: HX - 26, z: [HZ - 12.6, HZ + 12.6] }, { x: HX + 14, z: [HZ - 12.6, HZ + 12.6] }] as const,
+  endBeam: { z: HZ + 52, x: [144, 156] } as const,
+  pillarZ: [HZ - 12, HZ + 12] as const,
 };
 /** How far a place is from the deck's centre line, along the ring's path through the hub. */
 export function spanDistance(x: number, z: number): number {
@@ -234,7 +238,7 @@ export function spanDistance(x: number, z: number): number {
   return best;
 }
 /** The hub's ground footprint: M1's platform and hall, which the viaduct piers must not stand in. */
-export const STATION_FOOTPRINTS = [{ minX: 78, maxX: 142, minZ: -104, maxZ: -84 }];
+export const STATION_FOOTPRINTS = [{ minX: HX - 32, maxX: HX + 32, minZ: HZ - 10, maxZ: HZ + 10 }];
 /** 1 on the deck, falling to 0 over `fall` metres beyond its edge. */
 function hubWeight(x: number, z: number): number {
   const t = Math.min(1, Math.max(0, (spanDistance(x, z) - HUB_DECK.half) / HUB.fall));

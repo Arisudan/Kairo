@@ -70,7 +70,7 @@ test('metro trains on one track never run into each other', () => {
 
 test('the west train stops short of someone on its line', () => {
   const sim = new RailSim(plan.RAIL_PLANS);
-  const person = { x: -90, z: -112 };
+  const person = { x: -90, z: -128 };
   const t = train(sim, 'west');
   run(sim, 200, { person }, () => {
     const at = along(t.plan.line, t.s);

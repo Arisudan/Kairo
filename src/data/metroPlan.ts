@@ -39,7 +39,7 @@ export type StationPlan = {
 };
 /** Listed from the mainland out. */
 export const STATIONS: readonly [StationPlan, StationPlan] = [
-  { id: 'm1-central', name: 'Central District', x: 110, z: -94, side: 1, mouth: -1 },
+  { id: 'm1-central', name: 'Central District', x: 20, z: -104, side: 1, mouth: -1 },
   { id: 'm1-island', name: 'Contributor Island', x: 420, z: 128, side: -1, mouth: 1 },
 ];
 /** Made ground for the island terminal, joined to the island's south shore. */
@@ -91,7 +91,8 @@ const smooth = (t: number) => {
 
 /** From the buffers behind Central to the buffers beyond the island terminal. */
 const TAIL = 35;
-const flat = centreLine([STATIONS[0].x - TAIL, STATIONS[0].z], CORNERS, [STATIONS[1].x + TAIL, STATIONS[1].z]);
+/** Level through Central's platform, then a gentle tilt from x 60 on to the first corner. */
+const flat = centreLine([STATIONS[0].x - TAIL, STATIONS[0].z], [[60, STATIONS[0].z], ...CORNERS], [STATIONS[1].x + TAIL, STATIONS[1].z]);
 const level = path(flat);
 export const LINE_LENGTH = level.total;
 /** Metres along the middle of the line to the middle of each platform. */
@@ -247,8 +248,9 @@ export const M1_TRAINS: TrainPlan[] = [0, 1].map((start) => ({
 }));
 
 /** The bridge: from shore to shore, and its two pylons, as metres along the middle of the line. */
-export const BRIDGE_SPAN = { from: 100, to: LINE_LENGTH - 72 };
-const mid = LINE_LENGTH / 2;
+/** Measured back from the island's end, so that moving Central along the line leaves the bridge where it was. */
+export const BRIDGE_SPAN = { from: LINE_LENGTH - 432.5, to: LINE_LENGTH - 72 };
+const mid = LINE_LENGTH - 266.25;
 export const PYLONS = [mid - 36, mid + 36];
 /** How far along the deck from a pylon each pair of cables is anchored. */
 export const CABLES = [8, 14, 20, 26, 32];

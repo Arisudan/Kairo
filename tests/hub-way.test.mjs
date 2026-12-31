@@ -19,8 +19,8 @@ const { walkwayStep, onWalkway, hubCab } = await import('../src/game/transport/m
 const central = STATIONS.find((s) => s.id === 'm1-central');
 
 test('the deck runs from the Central straight to the turn south', () => {
-  assert.deepEqual(HUB_DECK.span[0], [84, -94]);
-  assert.deepEqual(HUB_DECK.span.at(-1), [150, -68]);
+  assert.deepEqual(HUB_DECK.span[0], [central.x - 26, central.z]);
+  assert.deepEqual(HUB_DECK.span.at(-1), [150, central.z + 52]);
   assert.ok(HUB_WAY.deckTop === HUB_DECK.top);
 });
 
@@ -38,8 +38,8 @@ test('the ring through the hub turns smoothly: curvature stays under 1 in 16 m',
 });
 
 test('the deck covers both ring tracks along the hub', () => {
-  for (let x = 90; x <= 120; x += 5) {
-    for (const z of [-94 - 2.05, -94 + 2.05]) assert.ok(spanDistance(x, z) <= HUB_DECK.half, `track at ${x},${z} off the deck`);
+  for (let x = central.x - 20; x <= central.x + 10; x += 5) {
+    for (const z of [central.z - 2.05, central.z + 2.05]) assert.ok(spanDistance(x, z) <= HUB_DECK.half, `track at ${x},${z} off the deck`);
   }
 });
 
