@@ -227,6 +227,7 @@ export class KallaraGameMode {
 
     this.physics.step(dt);
     this.player.update(dt, this.keys, this.physics);
+    this.animator.group.visible = false;
     this.animator.group.position.set(this.player.position.x, this.player.position.y - 1.7, this.player.position.z);
     this.animator.group.rotation.y = this.player.yaw + Math.PI;
     this.animator.update(dt, this.player.locomotion.state, 0);
