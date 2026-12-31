@@ -11,7 +11,7 @@ registerHooks({
     } catch (error) {
       if (specifier.startsWith('.')) return next(`${specifier}.ts`, context);
       throw error;
-    },
+    }
   },
 });
 
