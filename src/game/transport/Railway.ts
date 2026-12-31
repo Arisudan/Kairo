@@ -13,7 +13,7 @@ import {
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
 import { FLOOR, HUB_WAY, STATIONS } from '../../data/metroPlan.ts';
-import { hubCab } from './metro/walkways.ts';
+import { besideDoor, hubCab } from './metro/walkways.ts';
 import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
 import { DISTRICT_ROADS, ROAD_PADS } from '../world/Districts';
@@ -734,11 +734,19 @@ export class Railway {
     return this.calls.shift() ?? this.metro.announcement();
   }
 
+  private hasSpot(stop: string): boolean {
+    return stop.startsWith('central-') || stop === 'island' || HALTS.some((h) => h.id === stop)
+      || STATIONS.some((s) => s.id === stop) || METRO_STOPS.some((m) => m.id === stop);
+  }
+
   private exit(stop: string): Spot {
     if (stop.startsWith('central-')) return PLATFORM_SPOTS[Number(stop.slice(8)) - 1]!;
     if (stop === 'island') return ISLAND_SPOT;
     const halt = HALTS.find((h) => h.id === stop);
     if (halt) return halt.spot;
+    // An M1 station: the platform beside its first door, where a driver put off the train is set down.
+    const station = STATIONS.find((s) => s.id === stop);
+    if (station) return besideDoor(station, 0);
     return METRO_STOPS.find((m) => m.id === stop)!.entrance;
   }
 
@@ -806,8 +814,11 @@ export class Railway {
         }
       } else if (person && !this.ride && train.phase === 'closing' && !train.plan.id.startsWith('goods') && !this.metro.trains.includes(train)) {
         // Passengers hear the doors; goods trains have none.
-        const exit = this.exit(stop.id);
-        if ( Math.hypot(person.x - exit.x, person.z - exit.z) < 20) this.calls.push('Doors closing.');
+        // Airport shuttle stops have no platform spot here; there is nothing to call out for them.
+        if (this.hasSpot(stop.id)) {
+          const exit = this.exit(stop.id);
+          if (Math.hypot(person.x - exit.x, person.z - exit.z) < 20) this.calls.push('Doors closing.');
+        }
       }
     });
     this.draw();

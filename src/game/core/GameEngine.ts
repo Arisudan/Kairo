@@ -2495,7 +2495,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get hasExistingSave() { return save.hasExistingSave; },
         get migratedFrom() { return save.migratedFrom; },
         travelToIsland,
-      teleportPlayer: (x: number, z: number) => charCtrl.teleport(new Vector3(x, 0.16, z)),
+      /** For browser checks: stands the player at (x, z), on the ground unless a height is given, e.g. a platform's top. */
+      teleportPlayer: (x: number, z: number, y = 0.16) => charCtrl.teleport(new Vector3(x, y, z)),
       setPlayerGender: (gender: 'male' | 'female') => setCharacter(gender),
       /** For browser checks: stands a resident, or parks a free car, beside the player. */
       bringToPlayer: (what: 'npc' | 'car') => {
