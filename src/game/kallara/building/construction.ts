@@ -116,15 +116,18 @@ export function footprintsOverlap(a: Footprint, b: Footprint, margin = 0.15): bo
   return true;
 }
 
-export function footprintHitsCircle(f: Footprint, c: CircleObstacle): boolean {
+/** Ground distance from a point to the nearest edge of the footprint; 0 inside it. */
+export function distanceToFootprint(f: Footprint, x: number, z: number): number {
   const [ax, az] = axes(f.yaw);
-  const dx = c.x - f.x;
-  const dz = c.z - f.z;
+  const dx = x - f.x;
+  const dz = z - f.z;
   const lx = dx * ax[0] + dz * ax[1];
   const lz = dx * az[0] + dz * az[1];
-  const nx = Math.max(-f.hx, Math.min(f.hx, lx));
-  const nz = Math.max(-f.hz, Math.min(f.hz, lz));
-  return Math.hypot(lx - nx, lz - nz) < c.radius;
+  return Math.hypot(Math.max(0, Math.abs(lx) - f.hx), Math.max(0, Math.abs(lz) - f.hz));
+}
+
+export function footprintHitsCircle(f: Footprint, c: CircleObstacle): boolean {
+  return distanceToFootprint(f, c.x, c.z) < c.radius;
 }
 
 export interface TerrainFit {

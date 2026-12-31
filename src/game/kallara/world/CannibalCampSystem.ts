@@ -27,9 +27,9 @@ export class CannibalCampSystem {
 
   private spawnInitialCamps(): void {
     const campSpecs: Array<{ id: string; name: string; x: number; z: number }> = [
-      { id: 'camp_south_ridge', name: 'Southern Ridge Outpost', x: -38, z: 1425 },
+      { id: 'camp_south_ridge', name: 'Southern Ridge Outpost', x: 38, z: 1375 },
       { id: 'camp_east_clearing', name: 'Eastern Hunting Camp', x: 46, z: 1410 },
-      { id: 'camp_inland_village', name: 'Inland Tribal Settlement', x: -12, z: 1340 },
+      { id: 'camp_inland_village', name: 'Inland Tribal Settlement', x: 38, z: 1340 },
     ];
 
     const woodMat = new MeshStandardMaterial({ color: 0x4a3320, roughness: 0.9 });

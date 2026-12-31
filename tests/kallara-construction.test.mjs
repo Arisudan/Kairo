@@ -198,3 +198,13 @@ test('a save written before construction still loads', async () => {
   system.restore([{ id: 'old', type: 'temporary_shelter', position: [0, 2, 0], yaw: 0 }]);
   assert.equal(progress(system.sites[0].state), 0);
 });
+
+test('every structure can be worked on from where it was placed', async () => {
+  const p = await physics();
+  for (const type of ['temporary_shelter', 'campfire', 'defensive_wall', 'log_holder']) {
+    const { system } = setup(p);
+    const site = build(system, type);
+    assert.equal(system.nearest(player(), true), site, type);
+    assert.equal(system.nearest(new Vector3(0, 3.7, 6), true), null, `${type} is out of reach from 10 m`);
+  }
+});

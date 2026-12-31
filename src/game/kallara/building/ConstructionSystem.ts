@@ -5,6 +5,7 @@ import type { KallaraInventorySystem } from '../inventory/KallaraInventorySystem
 import {
   contribute,
   createSite,
+  distanceToFootprint,
   fitTerrain,
   footprintOf,
   isBuildable,
@@ -26,6 +27,8 @@ import {
 
 export const PLACEMENT_DISTANCE = 3.8;
 export const ROTATION_STEP = Math.PI / 12;
+/** How far from a structure's edge the player can work on it. */
+export const REACH = 3.6;
 
 export interface FireEffect {
   readonly position: Vector3;
@@ -173,17 +176,23 @@ export class ConstructionSystem {
     }
   }
 
-  /** The closest structure within reach, optionally only unfinished ones. */
-  nearest(player: Vector3, unfinishedOnly = false): Site | null {
+  /**
+   * The closest structure within reach, optionally only unfinished ones. With `yaw`, a
+   * structure the player is facing wins over one behind them.
+   */
+  nearest(player: Vector3, unfinishedOnly = false, yaw?: number): Site | null {
     let best: Site | null = null;
     let bestDist = Infinity;
     for (const site of this.sites) {
       if (unfinishedOnly && isComplete(site.state)) continue;
       const f = footprintOf(site.state.type, site.state.position[0], site.state.position[2], site.state.yaw);
-      const d = Math.hypot(player.x - f.x, player.z - f.z);
-      if (d < Math.max(f.hx, f.hz) + 1.9 && d < bestDist) {
+      const d = distanceToFootprint(f, player.x, player.z);
+      if (d >= REACH) continue;
+      const behind = yaw !== undefined && d > 0 && (f.x - player.x) * -Math.sin(yaw) + (f.z - player.z) * -Math.cos(yaw) < 0;
+      const score = behind ? d + REACH : d;
+      if (score < bestDist) {
         best = site;
-        bestDist = d;
+        bestDist = score;
       }
     }
     return best;

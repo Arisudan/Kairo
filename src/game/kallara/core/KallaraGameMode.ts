@@ -34,6 +34,9 @@ import { CannibalCampSystem } from '../world/CannibalCampSystem';
 import { BuildingBookSystem } from '../building/BuildingBookSystem';
 import { PerformanceMonitor, type BenchmarkSnapshot, type QualityPreset } from '../benchmark/PerformanceMonitor';
 
+/** Ground distance within which an item counts as underfoot. */
+const AT_FEET = 1.1;
+
 export interface KallaraHudState {
   health: number;
   stamina: number;
@@ -152,7 +155,9 @@ export class KallaraGameMode {
     this.sun.shadow.camera.right = d;
     this.sun.shadow.camera.top = d;
     this.sun.shadow.camera.bottom = -d;
-    this.scene.add(ambient, hemi, this.sun);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.03;
+    this.scene.add(ambient, hemi, this.sun, this.sun.target);
 
     this.weather = new KallaraWeatherSystem(this.scene, this.sun, hemi, ambient);
     this.chunks = new KallaraChunkManager(this.scene);
@@ -276,6 +281,9 @@ export class KallaraGameMode {
       (c) => Math.hypot(this.player!.position.x - c.position[0], this.player!.position.z - c.position[1]) < 4.5,
     );
     this.weather.update(dt, this.player.position.x, this.player.position.z, inCave);
+    // The shadow box is small, so it travels with the player.
+    this.sun!.position.add(this.player.position);
+    this.sun!.target.position.copy(this.player.position);
     this.forest.materials.windUniforms.uTime.value = this.elapsed;
     this.forest.materials.windUniforms.uStrength.value = this.weather.windStrength;
     this.forest.materials.windUniforms.uPush.value.set(
@@ -375,7 +383,9 @@ export class KallaraGameMode {
       return `${state} · [R] Rotate · [B] Cancel`;
     }
     const pos = this.player.position;
-    const unfinished = this.building.nearest(pos, true);
+    const atFeet = this.gathering.nearest(pos, AT_FEET);
+    if (atFeet) return `[E] Pick up ${KALLARA_ITEM_REGISTRY[atFeet.itemId]?.name ?? atFeet.itemId}`;
+    const unfinished = this.building.nearest(pos, true, this.player.yaw);
     if (unfinished && nextMaterial(unfinished.state, this.inventory)) {
       const item = nextMaterial(unfinished.state, this.inventory)!;
       return `[E] Add ${KALLARA_ITEM_REGISTRY[item].name} · [X] Remove blueprint`;
@@ -387,7 +397,7 @@ export class KallaraGameMode {
         .map((l) => `${l.remaining} × ${KALLARA_ITEM_REGISTRY[l.item].name}`).join(', ');
       return `You need ${need} · [X] Remove blueprint`;
     }
-    const site = this.building.nearest(pos);
+    const site = this.building.nearest(pos, false, this.player.yaw);
     if (site?.state.type === 'temporary_shelter') return '[E] Rest for two hours · [X] Dismantle';
     if (site?.state.type === 'campfire') return `[E] ${site.state.lit ? 'Extinguish' : 'Light'} Campfire · [X] Dismantle`;
     if (site?.state.type === 'log_holder') return `[E] Store log · [F] Take log (${site.state.stored}/${LOG_HOLDER_CAPACITY}) · [X] Dismantle`;
@@ -403,7 +413,7 @@ export class KallaraGameMode {
 
   /** Required, added and remaining materials for the structure within reach. */
   private describeSite(): string {
-    const site = this.player && this.building?.nearest(this.player.position);
+    const site = this.player && this.building?.nearest(this.player.position, false, this.player.yaw);
     if (!site) return '';
     const { name } = recipeFor(site.state.type);
     if (isComplete(site.state)) return `${name} · complete`;
@@ -577,7 +587,15 @@ export class KallaraGameMode {
     if (!this.player || !this.campfire || !this.building || !this.gathering || this.survival.state.dead) return;
     const pos = this.player.position;
 
-    const unfinished = this.building.nearest(pos, true);
+    // Something right at the player's feet is picked up before anything is built.
+    const atFeet = this.gathering.nearest(pos, AT_FEET);
+    if (atFeet && this.inventory.addItem(atFeet.itemId, 1)) {
+      this.gathering.take(atFeet);
+      this.saveProgress();
+      return;
+    }
+
+    const unfinished = this.building.nearest(pos, true, this.player.yaw);
     if (unfinished && this.building.contribute(unfinished, this.inventory)) {
       if (isComplete(unfinished.state)) this.say(`${recipeFor(unfinished.state.type).name} finished`);
       this.noise(14);
@@ -601,7 +619,7 @@ export class KallaraGameMode {
       return;
     }
 
-    const site = this.building.nearest(pos);
+    const site = this.building.nearest(pos, false, this.player.yaw);
     if (site?.state.type === 'temporary_shelter') {
       if (this.cannibalDirector?.threat === 'chase' || this.cannibalDirector?.threat === 'attack') {
         this.say('You cannot rest while you are hunted');
@@ -623,13 +641,13 @@ export class KallaraGameMode {
   }
 
   private handleTake(): void {
-    const site = this.player && this.building?.nearest(this.player.position);
+    const site = this.player && this.building?.nearest(this.player.position, false, this.player.yaw);
     if (site && this.building!.takeLog(site, this.inventory)) this.saveProgress();
   }
 
   private handleDemolish(): void {
     if (!this.player || !this.building || !this.gathering) return;
-    const site = this.building.nearest(this.player.position);
+    const site = this.building.nearest(this.player.position, false, this.player.yaw);
     if (!site) return;
     // Finished work is only torn down on a second press.
     if (isComplete(site.state) && !(this.demolishArmed?.site === site && this.elapsed < this.demolishArmed.until)) {
