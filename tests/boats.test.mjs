@@ -14,6 +14,7 @@ const { atRest, CRAFT, move, sail } = await import('../src/game/transport/boats/
 const { Boats } = await import('../src/game/transport/boats/Boats.ts');
 const { Waters } = await import('../src/game/transport/boats/Waters.ts');
 const { BERTHS } = await import('../src/data/moorings.ts');
+const { overlap } = await import('../src/game/vehicles/footprint.ts');
 const { FERRY_PATH } = await import('../src/game/transport/TransportManager.ts');
 const { isOnLand } = await import('../src/game/world/land.ts');
 const { SEA_LEVEL, Sea, swellAt, WAVES } = await import('../src/game/world/look/Sea.ts');
@@ -203,4 +204,54 @@ test('the ship at the marina can go straight ahead from its berth', () => {
   const { hull, go } = aboard('marina-ship');
   go(30, helm(1));
   assert.ok(Math.abs(hull.z + 350) > 100, `${hull.z}`);
+});
+
+/** The ferry's hull at either end of its route, as the engine hands it to the boats. */
+const ferryAt = ([x, z], [nx, nz]) => ({ x, z, yaw: Math.atan2(nx - x, nz - z), halfWidth: 3.6, halfLength: 9 });
+const FERRY_BERTHS = [['harbour', ferryAt(FERRY_PATH[0], FERRY_PATH[1])], ['island jetty', ferryAt(FERRY_PATH.at(-1), FERRY_PATH.at(-2))]];
+/** A boat left at a spot with nobody aboard, and one frame with the ferry at a pose. */
+function leftWith(id, where, ferry) {
+  const boats = new Boats(flat);
+  const craft = boats.crafts.find((c) => c.berth.id === id);
+  Object.assign(craft.hull, atRest(...where));
+  boats.update(DT, DT, helm(), ferry, 1);
+  return craft;
+}
+const home = ({ hull, berth }) => hull.x === berth.x && hull.z === berth.z && hull.yaw === berth.yaw && hull.ahead === 0;
+
+test('a boat left in either ferry berth goes home when the ferry comes, and stays there', () => {
+  for (const [name, ferry] of FERRY_BERTHS) for (const berth of BERTHS) {
+    const craft = leftWith(berth.id, [ferry.x, ferry.z, ferry.yaw], ferry);
+    assert.ok(home(craft), `${berth.id} left at the ${name}`);
+  }
+  // Every home berth is clear of both of the ferry's, so nothing is sent back and forth.
+  for (const [name, ferry] of FERRY_BERTHS) for (const berth of BERTHS) {
+    const craft = leftWith(berth.id, [berth.x, berth.z, berth.yaw], ferry);
+    assert.ok(home(craft), `${berth.id} with the ferry at the ${name}`);
+  }
+});
+
+test('a boat left clear of the ferry stays put, and the one being driven is never sent home', () => {
+  for (const [, ferry] of FERRY_BERTHS) {
+    const parked = leftWith('harbour-boat', [ferry.x, ferry.z + 15, ferry.yaw], ferry);
+    assert.deepEqual([parked.hull.x, parked.hull.z], [ferry.x, ferry.z + 15]);
+    const { hull, go } = aboard('harbour-boat', [ferry.x, ferry.z, ferry.yaw]);
+    go(0.1, helm(), ferry);
+    assert.ok(Math.hypot(hull.x - ferry.x, hull.z - ferry.z) < 1, 'the driven boat was moved');
+  }
+});
+
+test('a boat left on the ferry\'s way is gone before the ferry is in it, arriving or departing', () => {
+  for (const path of [FERRY_PATH, [...FERRY_PATH].reverse()]) {
+    const boats = new Boats(flat);
+    const craft = boats.crafts.find((c) => c.berth.id === 'harbour-boat');
+    Object.assign(craft.hull, atRest(322, 105, 0));
+    for (let i = 1; i < path.length; i++) for (let t = 0; t <= 1; t += 0.02) {
+      const [[ax, az], [bx, bz]] = [path[i - 1], path[i]];
+      const ferry = ferryAt([ax + (bx - ax) * t, az + (bz - az) * t], [ax + (bx - ax) * (t + 1), az + (bz - az) * (t + 1)]);
+      boats.update(DT, t, helm(), ferry, 1);
+      assert.ok(overlap(ferry, { ...craft.hull, halfWidth: craft.spec.halfWidth * 0.9, halfLength: craft.spec.halfLength * 0.95 }) <= 0);
+    }
+    assert.ok(home(craft));
+  }
 });

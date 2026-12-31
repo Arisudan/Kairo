@@ -142,6 +142,10 @@ export class Boats {
           sail(craft.hull, craft.spec, helm, part);
           move(craft.hull, craft.spec, part, hits);
         }
+      } else if (overlap(print(craft), ferry) > 0) {
+        // The ferry is moved to whichever island the player is on, and does not steer round a boat
+        // left in its way: that boat goes back to its own berth.
+        craft.hull = atRest(craft.berth.x, craft.berth.z, craft.berth.yaw);
       }
       this.float(craft, dt, time, calm);
       this.place(craft);
