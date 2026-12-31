@@ -12,7 +12,7 @@ registerHooks({
 });
 const rail = await import('../src/data/railPlan.ts');
 const { along } = await import('../src/game/transport/RailSim.ts');
-const { TERMINAL } = await import('../src/data/airportPlan.ts');
+const { TERMINAL, UPPER, RAIL_HALL } = await import('../src/data/airportPlan.ts');
 
 const at = (id) => along(rail.SHUTTLE_LINE, rail.SHUTTLE_STOPS.find((s) => s.id === id).s);
 
@@ -21,10 +21,26 @@ test('the airport shuttle is one of the rail trains', () => {
   assert.ok(rail.RAIL_PLANS.includes(rail.SHUTTLE_TRAINS[0]));
 });
 
-test('the shuttle stops by the airport terminal', () => {
+test('the shuttle stops on the second floor inside the terminal', () => {
   const p = at('shuttle-terminal');
   assert.ok(p.x > TERMINAL.minX && p.x < TERMINAL.maxX, `x ${p.x} is off the terminal`);
-  assert.ok(Math.abs(p.z - TERMINAL.maxZ) < 30, `z ${p.z} is more than 30 m from the terminal`);
+  assert.ok(Math.abs(p.z - RAIL_HALL.z) <= RAIL_HALL.halfWidth, `z ${p.z} is off the rail hall`);
+  assert.ok(p.y > UPPER.y && p.y < UPPER.y + 1, `height ${p.y} is not the second floor (${UPPER.y})`);
+});
+
+test('the shuttle track runs clear of every building; low fences and walls are passed on the viaduct', async () => {
+  const { Group } = await import('three');
+  const { buildDistricts } = await import('../src/game/world/Districts.ts');
+  const { solids } = buildDistricts(new Group());
+  const pts = rail.SHUTTLE_TOP;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+    const m = 2;
+    // Low fences and walls are passed on the viaduct; only buildings count.
+    const hits = solids.filter((s) => s.height > 2.5 && s.minX < Math.max(ax, bx) + m && s.maxX > Math.min(ax, bx) - m
+      && s.minZ < Math.max(az, bz) + m && s.maxZ > Math.min(az, bz) - m);
+    assert.deepEqual(hits.map((s) => s.name), [], `leg ${i} runs into a building`);
+  }
 });
 
 test('the shuttle also stops at the Airport Road stop on the metro ring', () => {

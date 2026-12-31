@@ -11,6 +11,7 @@ import {
   BARRIER_OFFSET, barrierStops, CAUSEWAY_FROM, CROSSINGS, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
   PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
+import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
 import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
 import { DISTRICT_ROADS, ROAD_PADS } from '../world/Districts';
@@ -438,10 +439,9 @@ export class Railway {
       this.sign([h.name.toUpperCase(), 'STATION'], h.x + h.ux * 3.6, 4.5, h.z + h.uz * 3.6, h.yaw, 6, 1.4, '#1f4e79');
       this.solids.push(h.aabb);
     }
-    // The shuttle's platform by the terminal: a deck, a canopy and its sign.
-    parts.box(0x9a9ca0, -75, METRO_HEIGHT - 0.55, -577, 6, 0.25, 30, 0);
-    parts.span(0x2c6e7a, -78.5, -71.5, METRO_HEIGHT + 0.5, METRO_HEIGHT + 3, -588, -566);
-    this.sign(['AIRPORT', 'SHUTTLE'], -79.3, METRO_HEIGHT + 2, -577, Math.PI / 2, 2.3, 1.4, '#1f4e79');
+    // The shuttle's second-floor platform inside the terminal, and its sign.
+    parts.box(0x9a9ca0, (RAIL_HALL.minX + RAIL_HALL.maxX) / 2, UPPER.y - 0.15, RAIL_HALL.z, RAIL_HALL.maxX - RAIL_HALL.minX, 0.3, RAIL_HALL.halfWidth * 2);
+    this.sign(['AIRPORT', 'SHUTTLE'], -80, UPPER.y + 3, RAIL_HALL.z - RAIL_HALL.halfWidth + 0.3, 0, 2.3, 1.4, '#1f4e79');
     parts.into(this.group);
 
     // Departures for the three long platforms.

@@ -8,6 +8,7 @@ import { CARGO_CROSSING, LEVEL_CROSSING } from './roadPlan.ts';
 import { along, path, turnback, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
 import { M1_TRAINS } from './metroPlan.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
+import { RAIL_HALL, UPPER } from './airportPlan.ts';
 
 export const LONG_LENGTH = 51;
 export const METRO_LENGTH = 26;
@@ -221,7 +222,15 @@ export const METRO_TRAINS: TrainPlan[] = METRO_LINES.flatMap((line, way) => {
  * The airport shuttle: from the metro's Airport Road stop, north along the airport road's side to a
  * platform by the terminal, then back the same way. One train on one track.
  */
-export const SHUTTLE_TOP: Point[] = [[-75, -143, METRO_HEIGHT], [-75, -590, METRO_HEIGHT]];
+/** The shuttle's rail height on the second floor: the walking deck plus the rail's own height. */
+const RAIL_FLOOR = UPPER.y + 0.35;
+/** Out of the city by the west edge, north past the hangars, then east through the terminal's west wall. */
+export const SHUTTLE_TOP: Point[] = [
+  [-75, -143, METRO_HEIGHT],
+  [-255, -143, METRO_HEIGHT],
+  [-255, RAIL_HALL.z, RAIL_FLOOR],
+  [-44, RAIL_HALL.z, RAIL_FLOOR],
+];
 export const SHUTTLE_OUT = path(SHUTTLE_TOP);
 const SHUTTLE_HOME = path([...SHUTTLE_TOP].reverse());
 const SHUTTLE_LEN = SHUTTLE_OUT.total;

@@ -117,6 +117,8 @@ export const GARDEN = { x: 40, z: -629, rx: 6, rz: 2.4 };
 
 /** The upper floor: a gallery along the airfield side and another over the shops, both swelling out round the atrium. */
 export const UPPER = { y: 5.4, minX: TERMINAL.minX + 0.4, maxX: TERMINAL.maxX - 0.4 };
+/** The airport metro's second-floor hall: the train comes in through a gap in the west wall at this z. */
+export const RAIL_HALL = { z: -644, halfWidth: 4, minX: TERMINAL.minX, maxX: -44 };
 const swell = (x: number) => 2.6 * Math.exp(-(((x - ATRIUM.x) / 26) ** 2));
 export const galleryEdge = (x: number) => -651 + swell(x);
 export const mezzanineEdge = (x: number) => -621.5 - swell(x);
