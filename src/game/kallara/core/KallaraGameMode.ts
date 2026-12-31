@@ -208,6 +208,7 @@ export class KallaraGameMode {
 
     this.cannibalDirector = new CannibalAIDirector(this.scene, this.physics);
     this.cannibalDirector.spawnPatrolGroup(new Vector3(50, 0, 1430), ['scout', 'hunter', 'warrior'], this.player.position);
+    this.cannibalDirector.spawnPatrolGroup(new Vector3(60, 0, 1330), ['leader', 'fire_carrier'], this.player.position);
 
     this.spawnResources();
     save.environmentalChanges.droppedItems.forEach((d, i) => this.spawnWorldPickup(d.itemId, d.x, d.z, `drop_saved_${i}`, true));

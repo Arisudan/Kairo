@@ -20,6 +20,7 @@ import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { realHeightScale } from '../player/rigScale.ts';
 import type { KallaraPhysics } from '../physics/KallaraPhysics.ts';
 import { sampleIslandTerrain } from '../world/KallaraIslandMap.ts';
+import { dressRig, addGear, createAttackClip } from './cannibalModel.ts';
 
 export type CannibalArchetype = 'scout' | 'hunter' | 'warrior' | 'leader' | 'fire_carrier';
 export type CannibalAIState = 'patrol' | 'investigate' | 'search' | 'chase' | 'attack' | 'retreat' | 'dead';
@@ -114,25 +115,14 @@ export class CannibalAIDirector {
     const spec = CANNIBAL_ARCHETYPES[agent.archetype];
     const rig = cloneSkeleton(this.rigTemplate.scene);
     rig.scale.setScalar(spec.scale * this.rigTemplate.scale);
-    const tinted = new Map<Material, Material>();
-    rig.traverse((obj) => {
-      const m = obj as Mesh;
-      if (!m.isMesh) return;
-      m.castShadow = true;
-      m.receiveShadow = true;
-      const tint = (src: Material): Material => {
-        if (/backpack/i.test(src.name)) m.visible = false;
-        let mat = tinted.get(src);
-        if (!mat) {
-          tinted.set(src, (mat = this.weather(src, spec.color)));
-          this.disposables.push(mat);
-        }
-        return mat;
-      };
-      m.material = Array.isArray(m.material) ? m.material.map(tint) : tint(m.material);
-    });
     for (const c of agent.group.children.filter((k) => k.name !== 'archetype_prop')) agent.group.remove(c);
     agent.group.add(rig);
+
+    // Dress the rig with archetype-specific colors and add gear
+    const skinnedMats = dressRig(rig, agent.archetype);
+    this.disposables.push(...skinnedMats);
+    const gearItems = addGear(rig, agent.archetype);
+    this.disposables.push(...gearItems);
 
     const mixer = new AnimationMixer(rig);
     const actions = new Map<string, AnimationAction>();
@@ -143,6 +133,11 @@ export class CannibalAIDirector {
       action.setLoop(once ? LoopOnce : LoopRepeat, once ? 1 : Infinity);
       action.clampWhenFinished = once;
       actions.set(key, action);
+    }
+    // Add custom attack clip with archetype-aware animation
+    const attackClip = createAttackClip(rig, this.rigTemplate.animations.find(c => c.name === 'player_idle') || this.rigTemplate.animations[0]);
+    if (attackClip) {
+      actions.set(CLIPS.attack.toLowerCase(), mixer.clipAction(attackClip));
     }
     agent.mixer = mixer;
     agent.actions = actions;
