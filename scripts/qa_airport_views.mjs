@@ -47,7 +47,6 @@ await page.locator('#entry-play').click();
 await page.waitForFunction(() => window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready'), null, { timeout: 180000 });
 // The button may not be listening yet on a busy machine, so press it until the mode has changed.
 for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure'; i++) {
-  await page.locator('#w-mode-adv').click({ force: true });
   await page.waitForTimeout(500);
 }
 if ((await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure') throw new Error('Adventure Mode did not start');

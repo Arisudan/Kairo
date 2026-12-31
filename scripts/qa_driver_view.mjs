@@ -26,7 +26,6 @@ for (const [name, options, touch] of [
   await page.locator('#entry-play').click();
   await page.waitForFunction(() => window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready'));
   for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure'; i++) {
-    await page.locator('#w-mode-adv').click({ force: true });
     await page.waitForTimeout(500);
   }
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));

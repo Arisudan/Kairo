@@ -23,7 +23,6 @@ page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(url);
 await page.locator('#entry-play').click({ timeout: 90_000 });
 await page.waitForFunction(() => window.__KAIRO__?.playerPlayable, null, { timeout: 120_000 });
-await page.locator('#w-mode-adv').click();
 await page.waitForTimeout(2500);
 
 await page.evaluate(() => {

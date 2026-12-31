@@ -503,15 +503,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(npcMgr.group);
 
   // Restore saved mode
-  const setMode = (mode: GameMode) => {
-    camMgr.setMode(mode, charCtrl.position);
-    if (mode === 'town' && document.pointerLockElement) document.exitPointerLock();
-    document.documentElement.classList.toggle('adventure-on', mode === 'adventure');
-    $('w-mode-town')?.classList.toggle('active', mode === 'town');
-    $('w-mode-adv')?.classList.toggle('active', mode === 'adventure');
-    save.update({ mode });
+  // Adventure is the only view.
+  const setMode = () => {
+    camMgr.setMode('adventure', charCtrl.position);
+    document.documentElement.classList.add('adventure-on');
+    save.update({ mode: 'adventure' });
   };
-  setMode(save.data.mode);
+  setMode();
 
   const setCharacter = async (gender: CharacterGender) => {
     // Switching swaps places with the partner, who is not on board.
@@ -593,7 +591,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   /** Takes over the train standing at this platform. False when there is none to take. */
   function takeTrain(): boolean {
     if (vehicleCtrl.isDriving || aboard() || !railway.takeControls(railway.stationAt(charCtrl.position))) return false;
-    if (camMgr.currentMode !== 'adventure') setMode('adventure');
+    if (camMgr.currentMode !== 'adventure') setMode();
     camMgr.cabOutside = false;
     keys.clear();
     return true;
@@ -989,8 +987,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       holdMouse();
     }
 
-    // Point-and-click in Town View: check NPC pick first, then walkable ground
-    if (!moved && camMgr.currentMode === 'town' && pointers.size === 0) {
+    // Tap to walk on touch: check NPC pick first, then walkable ground. A mouse click takes hold of the view instead.
+    if (!moved && e.pointerType !== 'mouse' && pointers.size === 0) {
       const ndc = new Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
       const pickedNpc = npcMgr.pickAtScreen(ndc, camMgr.ortho);
       if (pickedNpc) {
@@ -1652,7 +1650,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         if (!metro.aboard) charCtrl.triggerInteract();
         onMetro.run();
         if (railway.cab) {
-          if (camMgr.currentMode !== 'adventure') setMode('adventure');
+          if (camMgr.currentMode !== 'adventure') setMode();
           camMgr.cabOutside = false;
           keys.clear();
         }
@@ -1841,13 +1839,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     guideToIsland('contributor_island');
   });
 
-  // Mode Switch & Character Switch buttons
-  $('w-mode-town')?.addEventListener('click', () => setMode('town'));
-  $('w-mode-adv')?.addEventListener('click', () => {
-    titleCard?.classList.add('gone');
-    setMode('adventure');
-    holdMouse();
-  });
+  // Character Switch button
   $('w-char-switch')?.addEventListener('click', () => {
     void setCharacter(charCtrl.gender === 'male' ? 'female' : 'male').catch((error) => {
       console.error('Could not load the selected explorer:', error);
@@ -2605,7 +2597,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           trafficPaused = true;
           trafficMgr.group.visible = false;
           npcMgr.setupCorridorTestFixture();
-          camMgr.setMode('town');
+          camMgr.setMode('adventure');
           camMgr.focusPoint(4.5, 6, coarse ? 0.33 : 0.4);
           camMgr.isoTarget.set(4.5, 1.0, 6);
           camMgr.isoZoom = coarse ? 0.33 : 0.4;
@@ -2654,7 +2646,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           pilotPreviewGroup.add(root);
           pilotPreviewGroup.position.set(1.5, 0.25, 2.5);
           scene.add(pilotPreviewGroup);
-          camMgr.setMode('town');
+          camMgr.setMode('adventure');
           camMgr.focusPoint(1.5, 2.5, 1.55);
           camMgr.isoTarget.set(1.5, 0.4, 2.5);
           camMgr.isoZoom = 1.55;
@@ -2692,7 +2684,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         },
         /** Puts the town camera over a spot, for a picture of it. */
         lookAt: (x: number, z: number, zoom: number) => {
-          camMgr.setMode('town');
+          camMgr.setMode('adventure');
           camMgr.focusPoint(x, z, zoom);
           camMgr.isoTarget.set(x, 1, z);
           camMgr.isoZoom = zoom;

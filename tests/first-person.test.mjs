@@ -32,8 +32,9 @@ test('driving and town view never use the explorer eyes', () => {
   for (let i = 0; i < 100; i++) camera.update(0.05, player, [], true);
   assert.ok(camera.persp.position.distanceTo(player) > 6);
   assert.equal(camera.isAtEyes(true), false);
+  // Town View is gone: asking for it stays in Adventure.
   camera.setMode('town');
-  assert.equal(camera.isAtEyes(), false);
+  assert.equal(camera.currentMode, 'adventure');
 });
 
 test('the camera button goes through every distance and first person', () => {

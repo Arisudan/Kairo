@@ -79,7 +79,8 @@ type Vehicle = { x: number; z: number; yaw: number; y?: number; reach?: number }
 export class CameraManager {
   readonly ortho: OrthographicCamera;
   readonly persp: PerspectiveCamera;
-  private mode: GameMode = 'town';
+  // Adventure is the only view; the mode is never town.
+  private mode: GameMode = 'adventure';
 
   // Town View (Orthographic) state
   private isoOffset = new Vector3(72, 60, 72);
@@ -211,13 +212,10 @@ export class CameraManager {
     this.ortho.updateProjectionMatrix();
   }
 
-  setMode(mode: GameMode, playerPos?: Vector3) {
-    this.mode = mode;
-    if (mode === 'adventure' && playerPos) {
-      this.tpLookAt.set(playerPos.x, playerPos.y + 1.4, playerPos.z);
-    } else if (mode === 'town' && playerPos) {
-      this.isoGoalTarget.set(playerPos.x, 1.0, playerPos.z);
-    }
+  setMode(_mode: GameMode, playerPos?: Vector3) {
+    // Adventure is the only view: any request for another mode stays in Adventure.
+    this.mode = 'adventure';
+    if (playerPos) this.tpLookAt.set(playerPos.x, playerPos.y + 1.4, playerPos.z);
   }
 
   get firstPerson(): boolean {

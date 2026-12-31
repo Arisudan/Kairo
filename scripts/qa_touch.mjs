@@ -24,7 +24,6 @@ page.on('pageerror', (e) => errors.push(e.message));
 const enter = async () => {
   await page.locator('#entry-play').tap({ timeout: 90_000 });
   await page.waitForFunction(() => window.__KAIRO__?.playerPlayable, null, { timeout: 120_000 });
-  await page.evaluate(() => document.querySelector('#w-mode-adv').click());
   await page.waitForFunction(() => window.__KAIRO__.authoredAvatarReady, null, { timeout: 120_000 });
   await page.waitForFunction(() => { const boot = document.getElementById('world-boot'); return !boot || !boot.offsetParent || getComputedStyle(boot).visibility === 'hidden' || getComputedStyle(boot).opacity === '0'; }, null, { timeout: 60_000 });
 };

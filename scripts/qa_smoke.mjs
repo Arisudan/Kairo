@@ -291,7 +291,6 @@ try {
   // Nobody has touched a key: the explorer still stands where a new game puts them.
   const slid = Math.hypot(firstPlayableStart[0] + 3.6, firstPlayableStart[2] - 6.6);
   assert(slid < 0.5, `The explorer moved ${slid.toFixed(1)} m before any input`);
-  await page.click('#w-mode-adv');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.05));
   await page.keyboard.down('KeyW');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(8, 0.05));
@@ -308,7 +307,6 @@ try {
     standInAllowed: true,
   };
   await page.evaluate((position) => window.__KAIRO__.teleportPlayer(position[0], position[2]), firstPlayableStart);
-  await page.click('#w-mode-town');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.05));
 
   const startupMetrics = await page.evaluate(() => window.__KAIRO_STARTUP__);
@@ -393,7 +391,6 @@ try {
     await page.screenshot({ path: path.join(OUT, 'map-route-in-world.png') });
     // Adventure Mode only guides: the player stays put until they steer.
     await page.evaluate((p) => window.__KAIRO__.teleportPlayer(p[0], p[2]), start);
-    await page.click('#w-mode-adv');
     await page.click('#w-map-open');
     assert((await page.locator('#w-map .wmap-list button[data-id="drone15"]').count()) === 0, 'The removed pin is still listed');
     await page.click('#w-map .wmap-list button[data-id="toolkit"]');
@@ -406,7 +403,6 @@ try {
     const guide = await page.textContent('.wguide span');
     assert(/Field Workbench: \d+ m /.test(guide), `No guidance shown: ${guide}`);
     await page.click('.wguide button');
-    await page.click('#w-mode-town');
     results.checks.worldMapDesktop = { ...preview, walkedMeters: Number(moved.toFixed(2)), guide };
 
     // Every city place, on the real scene: standing where its route ends, the map says you are there.
@@ -584,7 +580,6 @@ try {
   await walker.goto(URL);
   await enterGame(walker);
   await walker.evaluate(() => window.__KAIRO__.setManualStepping(true));
-  await walker.click('#w-mode-adv');
   // A spot with nothing to bump into, so travel must match the pressed direction exactly
   const open = await walker.evaluate(() => {
     const clear = (x, z) => {
@@ -808,8 +803,6 @@ try {
     window.__KAIRO__.stepSimulation(2, 0.03);
   });
   // Town View centres on the player when it is entered, not when they are moved.
-  await page.click('#w-mode-adv');
-  await page.click('#w-mode-town');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(3, 0.03));
   const plot2Pt = await page.evaluate(() => window.__KAIRO__.projectWorldToScreen(-27, 1.48, 7));
   assert(plot2Pt.visible, 'Expected plot_town_02 visible on screen');
@@ -945,7 +938,7 @@ try {
     rawSave: JSON.parse(localStorage.getItem('kairo_save_v1') || '{}'),
   }));
   assert(sanitized.saveVersion === 6, 'Expected saveVersion 6');
-  assert(sanitized.mode === 'town' && sanitized.character === 'male' && sanitized.islandId === 'main_city' && sanitized.weather === 'sunny', 'Expected invalid enums normalized');
+  assert(sanitized.mode === 'adventure' && sanitized.character === 'male' && sanitized.islandId === 'main_city' && sanitized.weather === 'sunny', 'Expected invalid enums normalized');
   assert(sanitized.playerPos.every((n) => typeof n === 'number' && Number.isFinite(n)), 'Expected finite position vector');
   assert(sanitized.township.currency === 0 && sanitized.township.reputation === 10, 'Expected currency clamped to 0 and NaN rep fallback to default 10');
   assert(sanitized.township.inventory.wood === 4 && sanitized.township.inventory.planks === 0 && sanitized.township.inventory.components === 9999 && !('hacked_item' in sanitized.township.inventory), 'Expected polluted inventory sanitized and components clamped to 9999');
@@ -1035,7 +1028,6 @@ try {
   assert(Object.values(navSea).every(Boolean), `Nav boundary failed: ${JSON.stringify(navSea)}`);
   results.checks.navigation = navSea;
 
-  await page.click('#w-mode-adv');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
   assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'adventure', 'Expected adventure mode');
   const beforeChar = await page.evaluate(() => window.__KAIRO__.character);
@@ -1043,9 +1035,8 @@ try {
   // The other GLB streams asynchronously; wait for the real controller state, not one simulation tick.
   await page.waitForFunction((previous) => window.__KAIRO__.character !== previous, beforeChar, { timeout: 120000 });
   assert((await page.evaluate(() => window.__KAIRO__.character)) !== beforeChar, 'Expected deferred character toggle');
-  await page.click('#w-mode-town');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.03));
-  assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'town', 'Expected town mode');
+  assert((await page.evaluate(() => window.__KAIRO__.mode)) === 'adventure', 'Expected adventure to stay the only mode');
 
   // Mid-tier startup profile: Chromium, 4x CPU slowdown, 20 Mbps down, 2 Mbps up, 100 ms RTT.
   // Each isolated context gives one cold-cache boot followed by one warm-cache reload.
@@ -1087,7 +1078,6 @@ try {
   }));
   const walk = async (p) => {
     await p.evaluate(() => window.__KAIRO__.setManualStepping(true));
-    await p.click('#w-mode-adv');
     const from = await p.evaluate(() => window.__KAIRO__.playerPos);
     let best = 0;
     // Try both ways so a wall behind the spawn point cannot hide working input.
@@ -1185,7 +1175,6 @@ try {
   await mPage.setViewportSize({ width: 844, height: 390 });
   await mPage.locator('#w-rotate').waitFor({ state: 'hidden' });
   await openTouchMenu(mPage);
-  await mPage.click('#w-mode-adv');
   // Turned upright and back again in play, the running game holds still and then carries on.
   await mPage.setViewportSize({ width: 390, height: 844 });
   await mPage.locator('#w-rotate').waitFor({ state: 'visible' });
@@ -1288,9 +1277,8 @@ try {
   }
   for (const [width, height] of [[568, 320], [844, 390]]) {
     await mPage.setViewportSize({ width, height });
-    for (const mode of ['town', 'adv']) {
+    for (const mode of ['adv']) {
       await openTouchMenu(mPage);
-      await mPage.click(`#w-mode-${mode}`);
       await mPage.waitForTimeout(400);
       const exit = await mPage.evaluate(() => {
         const button = document.getElementById('w-plain');
@@ -1333,14 +1321,13 @@ try {
   // Leaving on a phone must show the plain page itself, readable and uncovered, and offer the way back.
   for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
     await pPage.setViewportSize({ width, height });
-    for (const mode of width < height ? ['upright'] : ['town', 'adv']) {
+    for (const mode of width < height ? ['upright'] : ['adv']) {
       if (!(await pPage.evaluate(() => document.documentElement.classList.contains('world-on')))) {
         await pPage.click('#mode-toggle');
         await pPage.click('#entry-play');
       }
       if (mode !== 'upright') {
         await openTouchMenu(pPage);
-        await pPage.click(`#w-mode-${mode}`);
       }
       await pPage.tap(mode === 'upright' ? '#w-rotate-leave' : '#w-plain');
       await pPage.waitForTimeout(300);

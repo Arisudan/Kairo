@@ -17,7 +17,6 @@ await page.goto(url);
 await page.locator('#entry-play').click();
 await page.waitForFunction(() => window.__KAIRO__ && document.getElementById('world')?.classList.contains('ready'), null, { timeout: 180000 });
 for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure'; i++) {
-  await page.locator('#w-mode-adv').click({ force: true });
   await page.waitForTimeout(500);
 }
 

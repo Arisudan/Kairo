@@ -24,7 +24,6 @@ const boot = async () => {
   for (let i = 0; i < 40 && (await page.evaluate(() => window.__KAIRO__.mode)) !== 'adventure'; i++) {
     // On a touch screen the modes are in the menu.
     if (await page.locator('#w-touch-menu').isVisible() && await page.locator('#w-touch-drawer').isHidden()) await page.locator('#w-touch-menu').click();
-    await page.locator('#w-mode-adv').click({ force: true });
     await page.waitForTimeout(300);
   }
 };

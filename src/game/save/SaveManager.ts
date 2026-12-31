@@ -10,7 +10,7 @@ const LEGACY_KEYS = ['arisudan_world_save_v1'] as const;
 
 const DEFAULT_SAVE: SaveData = {
   version: 6,
-  mode: 'town',
+  mode: 'adventure',
   character: 'male',
   islandId: 'main_city',
   position: [-3.6, 0.16, 6.6],
@@ -207,7 +207,8 @@ export class SaveManager {
       return a;
     };
 
-    const mode = rawParsed.mode === 'adventure' ? 'adventure' : 'town';
+    // Adventure is the only view; saves from the old Town View load in Adventure.
+    const mode = 'adventure';
     const character = rawParsed.character === 'female' ? 'female' : 'male';
     const islandId = typeof rawParsed.islandId === 'string' && allowedIslands.has(rawParsed.islandId)
       ? rawParsed.islandId

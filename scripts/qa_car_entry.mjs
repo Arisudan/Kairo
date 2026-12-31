@@ -20,7 +20,6 @@ await page.goto(`${url}?qa`);
 await page.locator('#entry-play').click();
 await page.waitForFunction(() => window.__KAIRO__?.meshCounts.traffic > 30 && window.__KAIRO__.townspeople.some(Boolean), null, { timeout: 180000 });
 await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
-if (await page.evaluate(() => window.__KAIRO__.mode !== 'adventure')) await page.locator('#w-mode-adv').click();
 
 const state = () => page.evaluate((id) => {
   const k = window.__KAIRO__;
