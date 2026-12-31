@@ -59,8 +59,10 @@ export function legAt(line: Path, s: number): number {
  */
 export function along(line: Path, s: number, out = { x: 0, y: 0, z: 0, yaw: 0 }, ahead = 0): { x: number; y: number; z: number; yaw: number } {
   if (line.legs) {
-    const leg = line.legs[legAt(line, s)]!;
-    return along(leg.line, leg.from + (((s % line.total) + line.total) % line.total) - leg.base + ahead, out);
+    // The run is chosen by the point itself, so a part of a train that reaches over a turn is found on the next run.
+    const at = (((s + ahead) % line.total) + line.total) % line.total;
+    const leg = line.legs[legAt(line, at)]!;
+    return along(leg.line, leg.from + at - leg.base, out);
   }
   s += ahead;
   const at = line.closed ? ((s % line.total) + line.total) % line.total : Math.min(line.total, Math.max(0, s));

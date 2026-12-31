@@ -143,7 +143,7 @@ export class MetroRide {
       this.at = stepInside(this.at, du, dv, docked !== null);
       if (this.at === before) speed = 0;
       this.yaw = Math.atan2(wx, wz);
-      if (docked && this.at.v < -1.35 && byDoor(this.at.u) !== null) return { off: this.leave()! };
+      if (docked && this.at.v > 1.35 && byDoor(this.at.u) !== null) return { off: this.leave()! };
       // Shut out of the doorway as the doors close.
       pose = seatPose(train, this.at);
     }

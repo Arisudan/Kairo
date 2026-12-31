@@ -389,14 +389,18 @@ test('a desk worked by touch never names a key', () => {
   assert.ok(said >= 4, `${said} messages`);
 });
 
-test('a place in the train is the same place after it turns back', () => {
+test('a seat moves smoothly through the island U-turn', () => {
   const sim = new RailSim(plan.M1_TRAINS);
   const t = sim.trains[0];
-  t.s = plan.M1_STOPS[1].s - 0.001;
-  const before = seatPose(t, { u: 12, v: 0.4 });
-  t.s = plan.M1_STOPS[1].s;
-  const after = seatPose(t, { u: -12, v: -0.4 });
-  assert.ok(Math.hypot(before.x - after.x, before.z - after.z) < 0.05, JSON.stringify([before, after]));
+  const turn = plan.M1_RING.legs[1].base;
+  let last = null;
+  for (let s = turn - 30; s < turn + 30; s += 0.25) {
+    t.s = s;
+    const now = seatPose(t, { u: 12, v: 0.4 });
+    // A seat 12 m out on the 6.1 m-radius U swings about twice as fast as the train: at most ~0.5 m per 0.25 m of track.
+    if (last) assert.ok(Math.hypot(now.x - last.x, now.z - last.z) < 0.5, `seat jumped at ${s}`);
+    last = now;
+  }
 });
 
 test('the view behind a player on the platform stays off the tracks', () => {
@@ -425,4 +429,21 @@ test('a viaduct laid piece by piece ends up the same as one laid at once', async
   await new Promise((done) => setTimeout(done));
   assert.ok(first > 0 && first < whole.group.children.length, 'only the near ones at once');
   assert.deepEqual(parts(pieces), parts(whole));
+});
+
+test('M1 trains on the two-face loop never overlap, and both reach the island', () => {
+  const sim = new RailSim(plan.M1_TRAINS);
+  const total = plan.M1_RING.total;
+  const island = new Set();
+  run(sim, 900, () => {
+    for (const a of sim.trains) {
+      for (const b of sim.trains) {
+        if (a === b) continue;
+        const gap = (b.s - a.s + total) % total;
+        assert.ok(gap > plan.M1_LENGTH + 2, `${a.plan.id} is ${gap.toFixed(1)} m behind ${b.plan.id}`);
+      }
+      if (a.stop === 1) island.add(a.plan.id);
+    }
+  });
+  assert.equal(island.size, 2, 'both trains should dock at the island');
 });

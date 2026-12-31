@@ -55,7 +55,7 @@ export function fits({ u, v }: Place, open = false): boolean {
   if (Math.abs(u) > CAB_DOOR) return false;
   const car = carAt(u);
   const on = u - car.middle;
-  if (byDoor(u) !== null) return open ? v > -1.62 && v < 1.12 : Math.abs(v) < 1.12;
+  if (byDoor(u) !== null) return open ? v > -1.12 && v < 1.62 : Math.abs(v) < 1.12;
   // Through the gangway.
   if (Math.abs(on) > CAR_LENGTH / 2 - 0.45) return Math.abs(v) < 0.42;
   if (car.benches.some(([a, b]) => on > a - 0.25 && on < b + 0.25)) return Math.abs(v) < 0.6;
@@ -87,4 +87,8 @@ export function dockedAt(train: Train): StationPlan | null {
 export const toTrain = (station: StationPlan, u: number, v: number): Place => ({ u: u * station.mouth, v: (v - station.side * PLATFORM_TRACK) * station.mouth });
 export const toPlatform = (station: StationPlan, { u, v }: Place): Place => ({ u: u * station.mouth, v: v * station.mouth + station.side * PLATFORM_TRACK });
 
-export const legOf = (train: Train) => legAt(train.plan.line, train.s);
+/**
+ * Which run a train is on. The line turns its trains round on U-turns, so a train's heading turns smoothly and
+ * its seats never face about: nothing is mirrored, and this stays 0.
+ */
+export const legOf = (_train: Train) => 0;

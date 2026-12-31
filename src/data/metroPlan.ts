@@ -39,8 +39,8 @@ export type StationPlan = {
 };
 /** Listed from the mainland out. */
 export const STATIONS: readonly [StationPlan, StationPlan] = [
-  { id: 'm1-central', name: 'Central District', x: 110, z: -94, side: 1, mouth: 1 },
-  { id: 'm1-island', name: 'Contributor Island', x: 420, z: 128, side: -1, mouth: -1 },
+  { id: 'm1-central', name: 'Central District', x: 110, z: -94, side: 1, mouth: -1 },
+  { id: 'm1-island', name: 'Contributor Island', x: 420, z: 128, side: -1, mouth: 1 },
 ];
 /** Made ground for the island terminal, joined to the island's south shore. */
 export const ISLAND_TERMINAL_LAND: Box = { minX: 383, maxX: 456, minZ: 110, maxZ: 141 };
@@ -126,25 +126,43 @@ export function beside(v: (s: number) => number, from = 0, to = LINE_LENGTH): Po
   });
 }
 
-/** Track A runs out to the island and track B back; both are laid from buffer to buffer. */
+/**
+ * Track A runs out to the island on the left of the line and track B runs home on the right; neither crosses
+ * the other. Each station is an island platform with a track either side: a train arrives on one face and
+ * leaves from the other, so an arrival and a departure can use the platform together.
+ */
 export const TRACK_A = path(beside((s) => -spread(s)));
 export const TRACK_B = path(beside(spread));
-const outward = (s: number) => {
-  const crossed = smooth((s - STATION_S[0] - CLOSED_UP) / (CROSSED - CLOSED_UP));
-  return spread(s) * (1 - 2 * crossed);
-};
-const homeward = (s: number) => {
-  const crossed = smooth((STATION_S[1] - s - CLOSED_UP) / (CROSSED - CLOSED_UP));
-  return spread(s) * (2 * crossed - 1);
-};
-/** What a train runs over: out by the crossover at Central to track A, home by the island's to B. */
-export const RUN_OUT = path(beside(outward));
-export const RUN_HOME = path([...beside(homeward)].reverse());
-/** The crossovers alone, for laying their track. */
-export const CROSSOVERS = [
-  path(beside(outward, STATION_S[0] + CLOSED_UP - 1, STATION_S[0] + CROSSED + 1)),
-  path(beside(homeward, STATION_S[1] - CROSSED - 1, STATION_S[1] - CLOSED_UP + 1)),
-];
+export const RUN_OUT = TRACK_A;
+export const RUN_HOME = path([...beside(spread)].reverse());
+
+/** The U-turn at one buffer end, joining track A's end to track B's: 0 for Central, 1 for the island. */
+function turnAt(end: 0 | 1): Path {
+  const pts = CENTRE.points;
+  const [c, n] = end ? [pts[pts.length - 1]!, pts[pts.length - 2]!] : [pts[0]!, pts[1]!];
+  const d = Math.hypot(c[0] - n[0], c[1] - n[1]);
+  // The unit direction along the line, and across it (to the right, as `beside` offsets).
+  const [dx, dz] = end ? [(c[0] - n[0]) / d, (c[1] - n[1]) / d] : [(n[0] - c[0]) / d, (n[1] - c[1]) / d];
+  const across = [-dz, dx] as const;
+  const out = end ? [dx, dz] as const : [-dx, -dz] as const;
+  const S = PLATFORM_TRACK;
+  const R = S;
+  // Semicircle from track A (left, -S) round the buffers to track B (right, +S).
+  const mid = [c[0], c[1]] as const;
+  const steps = 12;
+  const points: Point[] = Array.from({ length: steps + 1 }, (_, i) => {
+    const phi = (Math.PI * i) / steps;
+    const x = mid[0] + R * (-Math.cos(phi) * across[0] + Math.sin(phi) * out[0]);
+    const z = mid[1] + R * (-Math.cos(phi) * across[1] + Math.sin(phi) * out[1]);
+    return [x, z, RAIL_Y] as const;
+  });
+  // Run from track A into track B at the island; from track B into track A at Central.
+  return path(end ? points : [...points].reverse());
+}
+export const TURN_CENTRAL = turnAt(0);
+export const TURN_ISLAND = turnAt(1);
+/** The U-turns alone, for laying their track. */
+export const CROSSOVERS = [TURN_CENTRAL, TURN_ISLAND];
 
 /** Metres along a line to where it passes nearest a place, between its points as well as at them. */
 export function nearestTo(line: Path, x: number, z: number): number {
@@ -160,50 +178,71 @@ export function nearestTo(line: Path, x: number, z: number): number {
   }
   return best;
 }
-const mark = (line: Path, n: 0 | 1) => {
+/** Where a station's platform on this track is: Central's arrivals on track B, the island's on track A. */
+const onFace = (line: Path, n: 0 | 1) => {
   const { x, z, side } = STATIONS[n];
   return nearestTo(line, x, z + side * PLATFORM_TRACK);
 };
-/** The whole trip as one ring: out, turn back at the island, home, turn back at Central. */
+
+/** The whole trip as one ring: out on A, the island's U-turn, home on B, Central's U-turn. */
+const T_A = RUN_OUT.total;
+const T_UI = TURN_ISLAND.total;
+const T_B = RUN_HOME.total;
+const T_UC = TURN_CENTRAL.total;
 export const M1_RING = turnback([
-  { line: RUN_OUT, from: mark(RUN_OUT, 0), to: mark(RUN_OUT, 1) },
-  { line: RUN_HOME, from: mark(RUN_HOME, 1), to: mark(RUN_HOME, 0) },
+  { line: RUN_OUT, from: 0, to: T_A },
+  { line: TURN_ISLAND, from: 0, to: T_UI },
+  { line: RUN_HOME, from: 0, to: T_B },
+  { line: TURN_CENTRAL, from: 0, to: T_UC },
 ]);
-const OUT = M1_RING.legs![1]!.base;
 const ROUND = M1_RING.total;
+/** Where track B's leg starts on the ring: home from the island. */
+export const HOME_FROM = T_A + T_UI;
+/** Ring metres of each stop: the island on track A, Central on track B. */
+const ISLAND_S = onFace(RUN_OUT, 1);
+const CENTRAL_S = HOME_FROM + onFace(RUN_HOME, 0);
 
-/** Distances round the ring to the ends of each curve, for its speed limit. */
-const curveEnds = (() => {
-  const reach = (n: 0 | 1) => nearestTo(CENTRE, CORNERS[n][0], CORNERS[n][1]);
-  const half = (RADIUS * Math.atan2(CORNERS[1][1] - CORNERS[0][1], CORNERS[1][0] - CORNERS[0][0])) / 2;
-  return [reach(0), reach(1)].map((s) => [s - half - STATION_S[0], s + half - STATION_S[0]] as const);
-})();
-const CURVE_SPEED = 12;
-const THROAT_SPEED = 9;
-
-/**
- * Sections only one train may be in. The platform and crossover at each end are one section, as a
- * train leaving crosses the path of one coming in; the line between is cut in two each way.
- */
+/** Sections only one train may be in. Each turn and each platform approach is one section per track. */
+const TURN = 6;
 const HOLD = CROSSED + 6;
+const SPLIT = 2;
+const between = (id: string, from: number, to: number) => {
+  const n = SPLIT;
+  return Array.from({ length: n }, (_, i) => ({ id: `${id}${i + 1}`, from: from + ((to - from) * i) / n, to: from + ((to - from) * (i + 1)) / n }));
+};
 export const SECTIONS = [
-  { id: 'Central', from: ROUND - HOLD, to: HOLD },
-  { id: 'A1', from: HOLD, to: OUT / 2 },
-  { id: 'A2', from: OUT / 2, to: OUT - HOLD },
-  { id: 'Island', from: OUT - HOLD, to: OUT + HOLD },
-  { id: 'B1', from: OUT + HOLD, to: OUT + (ROUND - OUT) / 2 },
-  { id: 'B2', from: OUT + (ROUND - OUT) / 2, to: ROUND - HOLD },
+  { id: 'Island-A', from: T_A - HOLD, to: T_A - TURN },
+  { id: 'Island-turn', from: T_A - TURN, to: HOME_FROM + TURN },
+  { id: 'Island-B', from: HOME_FROM + TURN, to: HOME_FROM + HOLD },
+  ...between('A', HOLD, T_A - HOLD),
+  ...between('B', HOME_FROM + HOLD, ROUND - T_UC - HOLD),
+  { id: 'Central-B', from: ROUND - T_UC - HOLD, to: ROUND - T_UC - TURN },
+  { id: 'Central-turn', from: ROUND - T_UC - TURN, to: TURN },
+  { id: 'Central-A', from: TURN, to: HOLD },
 ];
 
 const DWELL = 26;
-export const M1_STOPS = STATIONS.map(({ id, name }, n) => ({ id, name, s: n ? OUT : 0, dwell: DWELL }));
+export const M1_STOPS = STATIONS.map(({ id, name }, n) => ({ id, name, s: n ? ISLAND_S : CENTRAL_S, dwell: DWELL }));
+
+/** Ring metres for a point on each track, from the line's own metres. */
+const onA = (s: number) => s;
+const onB = (s: number) => HOME_FROM + (LINE_LENGTH - s);
+
+/** The speed limits: through each U-turn, and round each curve on the line, on both tracks. */
+const CURVE_SPEED = 12;
+const THROAT_SPEED = 9;
+const curveSpans = (() => {
+  const reach = (n: 0 | 1) => nearestTo(CENTRE, CORNERS[n][0], CORNERS[n][1]);
+  const half = (RADIUS * Math.atan2(CORNERS[1][1] - CORNERS[0][1], CORNERS[1][0] - CORNERS[0][0])) / 2;
+  return [reach(0), reach(1)].map((s) => [s - half, s + half] as const);
+})();
 export const M1_TRAINS: TrainPlan[] = [0, 1].map((start) => ({
   id: `m1-${start}`, name: 'Metro M1', line: M1_RING, length: M1_LENGTH, speed: 22, start, stops: M1_STOPS,
   sections: SECTIONS, electric: true, termini: true,
   limits: [
-    { from: 0, to: CROSSED, speed: THROAT_SPEED }, { from: OUT - CROSSED, to: OUT + CROSSED, speed: THROAT_SPEED },
-    { from: ROUND - CROSSED, to: ROUND, speed: THROAT_SPEED },
-    ...curveEnds.flatMap(([a, b]) => [{ from: a, to: b, speed: CURVE_SPEED }, { from: ROUND - b, to: ROUND - a, speed: CURVE_SPEED }]),
+    { from: T_A - CROSSED, to: HOME_FROM + CROSSED, speed: THROAT_SPEED },
+    { from: ROUND - CROSSED, to: ROUND, speed: THROAT_SPEED }, { from: 0, to: CROSSED, speed: THROAT_SPEED },
+    ...curveSpans.flatMap(([a, b]) => [{ from: onA(a), to: onA(b), speed: CURVE_SPEED }, { from: onB(b), to: onB(a), speed: CURVE_SPEED }]),
   ],
 }));
 
