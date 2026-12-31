@@ -153,6 +153,24 @@ export const METRO_STOPS = [
   { id: 'airport', name: 'Airport Road', at: [-75, -143], entrance: { x: -75, z: -155 } },
 ] as const;
 
+/**
+ * Each metro stop's station house: a hall 7 m out from the foot of its stair, on the side away from
+ * the platform. The hall is 9 m across and 7 m deep, and its name goes on the front. At the Airport
+ * Road stop the shuttle runs north from the entrance, so that hall stands 11 m to the west of it.
+ */
+export const STATION_HALLS = METRO_STOPS.map((m) => {
+  const dx = m.entrance.x - m.at[0], dz = m.entrance.z - m.at[1];
+  const len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
+  const across = m.id === 'airport' ? -11 : 0;
+  const x = m.entrance.x + ux * 7 + -uz * across, z = m.entrance.z + uz * 7 + ux * across;
+  const half = { along: 3.5, across: 4.5 };
+  const reach = { x: Math.abs(ux) * half.along + Math.abs(uz) * half.across, z: Math.abs(uz) * half.along + Math.abs(ux) * half.across };
+  return {
+    id: m.id, name: m.name, x, z, ux, uz, yaw: Math.atan2(ux, uz),
+    aabb: { minX: x - reach.x, maxX: x + reach.x, minZ: z - reach.z, maxZ: z + reach.z },
+  };
+});
+
 /** The ring's corners rounded into curves that still pass through every point given. */
 function rounded(points: readonly Point[], steps = 8): Point[] {
   return points.flatMap((p1, i) => {

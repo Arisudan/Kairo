@@ -9,7 +9,7 @@ import {
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   BARRIER_OFFSET, barrierStops, CAUSEWAY_FROM, CROSSINGS, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
-  PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT,
+  PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
@@ -430,6 +430,13 @@ export class Railway {
       for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
         this.sign(['METRO', m.name.toUpperCase()], bx + Math.sin(turn) * 1.23, 3.4, bz + Math.cos(turn) * 1.23, turn, 2.3, 1.4, '#1f4e79');
       }
+    }
+    // Each metro stop's station house, its name over the front, and solid for people and cars.
+    for (const h of STATION_HALLS) {
+      parts.box(0xd8cfc0, h.x, 3, h.z, 9, 6, 7, h.yaw);
+      parts.box(0x2c6e7a, h.x, 6.25, h.z, 9.6, 0.5, 7.6, h.yaw);
+      this.sign([h.name.toUpperCase(), 'STATION'], h.x + h.ux * 3.6, 4.5, h.z + h.uz * 3.6, h.yaw, 6, 1.4, '#1f4e79');
+      this.solids.push(h.aabb);
     }
     // The shuttle's platform by the terminal: a deck, a canopy and its sign.
     parts.box(0x9a9ca0, -75, METRO_HEIGHT - 0.55, -577, 6, 0.25, 30, 0);

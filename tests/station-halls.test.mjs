@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+
+registerHooks({
+  resolve: (spec, context, next) => {
+    try { return next(spec, context); } catch (error) {
+      if (spec.startsWith('.')) return next(`${spec}.ts`, context);
+      throw error;
+    }
+  },
+});
+const rail = await import('../src/data/railPlan.ts');
+
+const overlaps = (a, b) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
+
+test('every metro stop has its own station house', () => {
+  assert.equal(rail.STATION_HALLS.length, rail.METRO_STOPS.length);
+  assert.deepEqual(rail.STATION_HALLS.map((h) => h.id), rail.METRO_STOPS.map((m) => m.id));
+});
+
+test('each station house stands beyond its stair, not on the platform', () => {
+  for (const h of rail.STATION_HALLS) {
+    const m = rail.METRO_STOPS.find((s) => s.id === h.id);
+    const beyond = (h.x - m.entrance.x) * h.ux + (h.z - m.entrance.z) * h.uz;
+    assert.ok(beyond >= 6.5, `${h.id} station house is ${beyond.toFixed(1)} m beyond its entrance`);
+  }
+});
+
+test('no station house stands on the airport shuttle track', () => {
+  const track = { minX: -75 - 4.65, maxX: -75 + 4.65, minZ: -590, maxZ: -143 };
+  for (const h of rail.STATION_HALLS) assert.ok(!overlaps(h.aabb, track), `${h.id} station house is on the shuttle track`);
+});
+
+test('no two station houses overlap', () => {
+  rail.STATION_HALLS.forEach((a, i) => rail.STATION_HALLS.slice(i + 1).forEach((b) => {
+    assert.ok(!overlaps(a.aabb, b.aabb), `${a.id} and ${b.id} overlap`);
+  }));
+});
