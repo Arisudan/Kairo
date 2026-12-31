@@ -299,8 +299,12 @@ test('the metro crosses clear above the road bridge and the island railway', () 
   const sea = rail.LONG_TRAINS[1].line;
   for (let s = 0; s < sea.total; s += 2) {
     const at = along(sea, s);
-    const near = Math.min(...plan.CENTRE.points.map(([x, z]) => Math.hypot(x - at.x, z - at.z)));
-    assert.ok(near > 9, `the island railway passes ${near.toFixed(1)} m from the metro`);
+    // Where it comes within 9 m of the metro's island leg it must be 3 m or more above or below it (the bridge, or under the ramp).
+    const [near, over] = plan.CENTRE.points.reduce((best, [x, z, y = 0]) => {
+      const d = Math.hypot(x - at.x, z - at.z);
+      return d < best[0] ? [d, y] : best;
+    }, [Infinity, 0]);
+    if (near <= 9) assert.ok(Math.abs(at.y - over) > 3, `the island railway passes ${near.toFixed(1)} m from the metro, ${(at.y - over).toFixed(1)} m above it`);
   }
 });
 

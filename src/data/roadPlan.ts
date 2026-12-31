@@ -53,7 +53,7 @@ export const LEVEL_CROSSING: RoadRect = { minX: AIRPORT_ROAD.minX, maxX: AIRPORT
 /** The cargo road, straight from the main road across the Island trains' line to the causeway. */
 export const CARGO_LINK: RoadRect = { minX: 151, maxX: 161, minZ: -135, maxZ: -48.25 };
 /** Where it crosses that line. */
-export const CARGO_CROSSING: RoadRect = { minX: CARGO_LINK.minX, maxX: CARGO_LINK.maxX, minZ: -126, maxZ: -114 };
+export const CARGO_CROSSING: RoadRect = { minX: CARGO_LINK.minX, maxX: CARGO_LINK.maxX, minZ: -82.7, maxZ: -70.7 };
 
 /** Across a downtown street, from its middle: the middle of each lane, the parking bay, the kerb; then the pavement. */
 export const STREET = { lane: 1.95, bay: 3.75, half: 6.2, pavement: 4.6 } as const;

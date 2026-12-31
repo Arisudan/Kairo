@@ -15,7 +15,7 @@ export type TransportTerminal = {
 export const TRANSPORT_TERMINALS: TransportTerminal[] = [
   { id: 'term_harbour', kind: 'harbour', name: 'Harbour Ferry Pier', position: new Vector3(87, 0.2, 14), to: 'contributor_island' },
   { id: 'term_island', kind: 'harbour', name: 'Island Jetty', position: new Vector3(365, 0.2, 101.8), to: 'main_city' },
-  { id: 'term_transit', kind: 'railway', name: 'KAIRO Railway Station', position: new Vector3(104, 0.2, -104) },
+  { id: 'term_transit', kind: 'railway', name: 'KAIRO Railway Station', position: new Vector3(104, 0.2, -92) },
 ];
 
 /** Open water from the harbour berth (beside the first pier), under the metro bridge between its pylons, to the island jetty. */

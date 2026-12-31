@@ -17,7 +17,7 @@ import { DOOR_US } from './walkways.ts';
 const RIB = 0xe7e9ea, FRAME = 0x4a525b, TILE = 0xc4c3bd, STONE = 0x9fa19f, YELLOW = 0xe6b832, NAVY = 0x15306b, STEEL = 0xaab1b8, DARK = 0x23272d, WARM = 0xffd999;
 const TOP = PLATFORM.top;
 /** The vault: how far out and how high it springs from, and how far along it reaches. */
-const VAULT = { half: 10.6, foot: RAIL_Y - 0.3, rise: 10.4, u0: -40, u1: 40 };
+const VAULT = { half: 10.6, foot: RAIL_Y - 0.3, rise: 10.4, u0: -44, u1: 88 };
 const STEPS = 22;
 
 /** The vault's outline, `t` from -1 at one foot to 1 at the other. */

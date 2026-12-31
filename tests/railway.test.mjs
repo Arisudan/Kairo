@@ -70,7 +70,7 @@ test('metro trains on one track never run into each other', () => {
 
 test('the west train stops short of someone on its line', () => {
   const sim = new RailSim(plan.RAIL_PLANS);
-  const person = { x: -90, z: -128 };
+  const person = { x: -90, z: -112 };
   const t = train(sim, 'west');
   run(sim, 200, { person }, () => {
     const at = along(t.plan.line, t.s);
@@ -93,8 +93,9 @@ test('road traffic never meets a train on the level crossing', () => {
     traffic.crossingClosed = sim.crossings.get('road').closed;
     traffic.update(0.05, phys, far);
     crossed += traffic.cars.filter((c) => fouls(c.position.x, c.position.z, 0)).length;
-    const x = along(west.plan.line, west.s).x;
-    const onIt = x + plan.LONG_LENGTH / 2 > CROSSING.minX && x - plan.LONG_LENGTH / 2 < CROSSING.maxX;
+    // Along the line, not by x: the West Line now turns north just east of the crossing.
+    const { from, to } = west.plan.crossings.find((c) => c.id === 'road');
+    const onIt = west.s + plan.LONG_LENGTH / 2 > from && west.s - plan.LONG_LENGTH / 2 < to;
     if (onIt && !there) passes++;
     there = onIt;
     if (!onIt) return;

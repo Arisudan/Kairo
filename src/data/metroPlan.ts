@@ -47,7 +47,7 @@ export const ISLAND_TERMINAL_LAND: Box = { minX: 383, maxX: 456, minZ: 110, maxZ
 
 const RADIUS = 60;
 /** Where the two curves would meet if they were corners. */
-const CORNERS = [[247, -94], [286, 128]] as const;
+const CORNERS = [[247, -104], [286, 128]] as const;
 
 /** Straights and true arcs from `from`, round each corner, to `to`, a point every couple of metres. */
 function centreLine(from: readonly [number, number], corners: readonly (readonly [number, number])[], to: readonly [number, number]): Point[] {
@@ -91,7 +91,7 @@ const smooth = (t: number) => {
 
 /** From the buffers behind Central to the buffers beyond the island terminal. */
 const TAIL = 35;
-/** Level through Central's platform, then a gentle tilt from x 60 on to the first corner. */
+/** Level from Central's platform to the first corner, then down the island leg. */
 const flat = centreLine([STATIONS[0].x - TAIL, STATIONS[0].z], [[60, STATIONS[0].z], ...CORNERS], [STATIONS[1].x + TAIL, STATIONS[1].z]);
 const level = path(flat);
 export const LINE_LENGTH = level.total;
@@ -277,7 +277,7 @@ export const HUB_WAY = {
 };
 
 /** The hall under the platform. */
-export const HALL = { u0: -30, u1: 21, half: 9 };
+export const HALL = { u0: -44, u1: 88, half: 9 };
 export const GATES_U = -17;
 /** Fare gates: cabinets with walkways between them. */
 export const GATE_POSTS = [-7.2, -5.6, -4, -2.4, -0.8, 0.8, 2.4, 4, 5.6, 7.2];

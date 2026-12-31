@@ -13,7 +13,7 @@ import { RAIL_HALL, UPPER } from './airportPlan.ts';
 export const LONG_LENGTH = 51;
 export const METRO_LENGTH = 26;
 export const METRO_HEIGHT = 12;
-export const TRACKS_Z = [-112, -120, -128];
+export const TRACKS_Z = [-84.7, -76.7, -68.7];
 /**
  * The West Line's halts, out along a causeway over the western sea. Listed from Central outwards;
  * each has a platform on its south side and `spot` is where a passenger stands on it.
@@ -65,27 +65,29 @@ export const ISLAND_PLATFORM = { minX: 327.2, maxX: 337.2, minZ: 22, maxZ: 80 };
 
 /** Platforms along Central's tracks; the first is the station's own. */
 export const PLATFORMS = [
-  { minX: 74, maxX: 146, minZ: -108.4, maxZ: -101 },
-  { minX: 80, maxX: 142, minZ: -118.2, maxZ: -114 },
-  { minX: 80, maxX: 142, minZ: -126.2, maxZ: -122 },
+  { minX: 90, maxX: 146, minZ: -95.7, maxZ: -88.3 },
+  { minX: 80, maxX: 142, minZ: -82.7, maxZ: -78.5 },
+  { minX: 80, maxX: 142, minZ: -74.7, maxZ: -70.5 },
 ];
 /** Where a passenger presses E for each long-distance platform. */
-export const PLATFORM_SPOTS = [{ x: 104, z: -107 }, { x: 104, z: -116 }, { x: 104, z: -124 }];
+export const PLATFORM_SPOTS = [{ x: 104, z: -89.7 }, { x: 104, z: -80.7 }, { x: 104, z: -72.7 }];
 export const ISLAND_SPOT = { x: 331, z: 50 };
 
 const CENTRAL_X = 110;
+// Over the sea from the second track, up on a deck over the metro's island leg (its crest is 11 m), then down.
 const SEA: Point[] = [
-  [250, -120, 0], [286, -118, 3.5], [308, -112, 6], [320, -100, 7], [325, -84, 7], [325, -55, 7], [325, -30, 7],
-  [325, -8, 4], [325, 16, 0], [325, 80, 0],
+  [212, TRACKS_Z[1]!, 0], [232, TRACKS_Z[1]!, 14], [258, TRACKS_Z[1]!, 18], [274, TRACKS_Z[1]!, 12], [290, TRACKS_Z[1]!, 7],
+  [325, TRACKS_Z[1]!, 7], [325, -55, 7], [325, -30, 7], [325, -8, 4], [325, 16, 0], [325, 80, 0],
 ];
 
 // From the buffers at Central, westward.
-const west = path([[140, TRACKS_Z[0]!], [70, TRACKS_Z[0]!], [40, TRACKS_Z[2]!], [-130, TRACKS_Z[2]!], [-180, TRACKS_Z[0]!],
-  [-230, TRACKS_Z[0]!], [-300, -120], [-440, -156], [-560, -170], [-800, -172],
+// West along the first track, north past the metro's buffers, then west at z -112 across the airport road.
+const west = path([[140, TRACKS_Z[0]!], [-24, TRACKS_Z[0]!], [-24, -112], [-180, -112],
+  [-230, -112], [-300, -120], [-440, -156], [-560, -170], [-800, -172],
   [-1050, -200], [-1500, -200], [-1650, -240], [-2440, -240]]);
 /** Where the West Line's curves begin and end, and the speed through each, in metres a second. */
 const CURVES = [[-230, -560, 16], [-800, -1050, 20], [-1500, -1650, 16]] as const;
-const bend = (x: number) => nearest(west, x, x > -230 ? TRACKS_Z[0]! : x > -560 ? -150 : x > -1050 ? -185 : -220);
+const bend = (x: number) => nearest(west, x, x > -230 ? -112 : x > -560 ? -150 : x > -1050 ? -185 : -220);
 const express = path([[80, TRACKS_Z[1]!], ...SEA]);
 const local = path([[80, TRACKS_Z[2]!], [140, TRACKS_Z[2]!], [170, TRACKS_Z[1]!], ...SEA]);
 
@@ -119,7 +121,7 @@ export const LONG_TRAINS: TrainPlan[] = [
     id: 'west', name: 'West Line', line: west, length: LONG_LENGTH, speed: 32, start: 0,
     stops: [stop(west, 'central-1', 'KAIRO Central, platform 1', CENTRAL_X, TRACKS_Z[0]!, 25),
       ...HALTS.map((h, i) => stop(west, h.id, h.name, h.x, h.z, i === HALTS.length - 1 ? 30 : 12))],
-    crossings: [{ id: 'road', from: nearest(west, CROSSING.maxX, TRACKS_Z[2]!), to: nearest(west, CROSSING.minX, TRACKS_Z[2]!) }],
+    crossings: [{ id: 'road', from: nearest(west, CROSSING.maxX, -112), to: nearest(west, CROSSING.minX, -112) }],
     limits: CURVES.map(([from, to, speed]) => ({ from: bend(from), to: bend(to), speed })),
     // A signal stands before each curve, both ways, and clears for a train slow enough for it.
     signals: CURVES.flatMap(([from, to, speed]) => [
