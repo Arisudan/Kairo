@@ -169,7 +169,6 @@ const RING: Point[] = [
 /** The metro's stops, and where on the ground a passenger gets on and off. */
 export const METRO_STOPS = [
   { id: 'central', name: 'Central', at: [HX, HZ], entrance: { x: HX, z: HZ + 10 } },
-  { id: 'port', name: 'Port', at: [140, -45], entrance: { x: 135, z: -32.4 } },
   { id: 'beach', name: 'Beach', at: [30, 46], entrance: { x: 30, z: 40 } },
   { id: 'hospital', name: 'Hospital', at: [-108, 8], entrance: { x: -102, z: 8 } },
   { id: 'park', name: 'West Park', at: [-150, -70], entrance: { x: -144, z: -70 } },
