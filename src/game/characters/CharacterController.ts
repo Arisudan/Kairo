@@ -1,5 +1,6 @@
 import { CHARACTER_MODEL_SCALE, CHARACTER_STRIDE } from '../world/scale.ts';
-import { BoxGeometry, CapsuleGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
+import { adoptMeshes } from './adoptMeshes';
+import { BoxGeometry, CapsuleGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3, Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharacterGender } from '../core/types';
 import type { AABB2D, NavigationManager } from '../navigation/NavigationManager';
@@ -33,6 +34,15 @@ export type InputState = {
   /** Held down: walk low, or slide out of a run. */
   crouch?: boolean;
 };
+
+function castAndReceiveShadows(root: Object3D) {
+  root.traverse((o) => {
+    if (o instanceof Mesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+}
 
 /** The biggest drop walked down without falling, matching the capsule's snap to ground. */
 const STEP_DOWN = 0.3;
@@ -231,7 +241,9 @@ export class CharacterController {
     if (pending) return pending;
 
     const loading = (async () => {
-      const gltf = await this.loader.loadAsync(`${this.baseUrl}/models/characters/${gender}.glb`, (progress) => {
+      // The male Explorer starts as the light model; upgradeMaleExplorer() adds the detail later.
+      const model = gender === 'male' ? 'hero_male_far' : gender;
+      const gltf = await this.loader.loadAsync(`${this.baseUrl}/models/characters/${model}.glb`, (progress) => {
         if (!progress.lengthComputable || progress.total <= 0) return;
         document.dispatchEvent(new CustomEvent('kairo:progress', {
           detail: {
@@ -243,13 +255,9 @@ export class CharacterController {
         }));
       });
       const root = gltf.scene;
-      root.scale.setScalar(CHARACTER_MODEL_SCALE[`characters/${gender}.glb`]);
-      root.traverse((o) => {
-        if (o instanceof Mesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-        }
-      });
+      root.scale.setScalar(CHARACTER_MODEL_SCALE[`characters/${model}.glb`]);
+      root.userData.dottedBones = gender === 'male';
+      castAndReceiveShadows(root);
 
       const anim = new AnimationManager(root, gltf.animations);
       const facial = new FacialAnimationManager();
@@ -278,6 +286,37 @@ export class CharacterController {
     } finally {
       if (this.rigLoads.get(gender) === loading) this.rigLoads.delete(gender);
     }
+  }
+
+  private upgrading: Promise<void> | null = null;
+  private detailed = false;
+
+  /** The male Explorer is wearing the detailed model. */
+  get isDetailedExplorerReady(): boolean {
+    return this.detailed;
+  }
+
+  /**
+   * Swaps the light male Explorer for the detailed one, once the light one has arrived. Does nothing
+   * if it has not been asked for. `prepare` makes the new shaders before the meshes are shown.
+   */
+  upgradeMaleExplorer(prepare?: (meshes: Object3D[]) => Promise<unknown>): Promise<void> {
+    return this.upgrading ??= (async () => {
+      await this.rigLoads.get('male');
+      const rig = this.rigs.male;
+      if (!rig) {
+        this.upgrading = null;
+        return;
+      }
+      const gltf = await this.loader.loadAsync(`${this.baseUrl}/models/characters/hero_male.glb`);
+      castAndReceiveShadows(gltf.scene);
+      const meshes: Object3D[] = [];
+      gltf.scene.traverse((o) => { if (o instanceof Mesh) meshes.push(o); });
+      await prepare?.(meshes);
+      adoptMeshes(rig.root, gltf.scene);
+      rig.facial.bind(rig.root);
+      this.detailed = true;
+    })();
   }
 
   /** Streams the inactive avatar during idle time without making it visible prematurely. */

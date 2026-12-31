@@ -102,6 +102,7 @@ import { MODES, waitsAtKerb } from '../traffic/signals';
 import { CROSSERS, PASSENGERS } from '../npcs/Passengers';
 import { CHECK_IN, GATE, ISLAND_BOARD, STANDS, TERMINAL } from '../../data/airportPlan';
 import { indoors } from '../airport/AirportScene.ts';
+import { AirportDoors } from '../airport/entranceDoors.ts';
 import { Ferry } from '../transport/Ferry';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
@@ -272,6 +273,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   airfield.restoreFreight(save.data.freight);
   const nav = new NavigationManager();
   const physWorld = new PhysicsWorld();
+  const airportDoors = new AirportDoors();
+  airfield.group.add(airportDoors.group);
+  airportDoors.system.restore(save.data.doors);
   const camMgr = new CameraManager();
   const npcMgr = new NPCManager();
   const trafficMgr = new TrafficManager();
@@ -1983,6 +1987,18 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     clock.update(dt);
     economy.update(dt);
     hud.update(dt);
+    // The player, the other explorer, residents and townspeople all work the doors.
+    const atDoors: { id: string; x: number; y: number; z: number; radius: number }[] = [];
+    const atDoor = (id: string, x: number, y: number, z: number) => {
+      if (airportDoors.near(x, z)) atDoors.push({ id, x, y, z, radius: 0.35 });
+    };
+    atDoor('player', charCtrl.position.x, charCtrl.position.y, charCtrl.position.z);
+    const [px, py, pz] = charCtrl.getPartnerTransform().position;
+    atDoor('partner', px, py, pz);
+    npcMgr.getAll().forEach((n, i) => atDoor(`resident:${i}`, n.position.x, n.position.y, n.position.z));
+    crowd.some((x, z) => { atDoor(`crowd:${atDoors.length}`, x, 0, z); return false; });
+    airportDoors.update(dt, atDoors);
+    for (const leaf of airportDoors.colliders()) physWorld.syncKinematicBox(leaf.key, leaf);
     physWorld.step(dt);
 
     signals.update(dt);
@@ -2552,6 +2568,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         playerPlayable: true,
         get standInReady() { return charCtrl.isStandInActive; },
         get authoredAvatarReady() { return charCtrl.isAuthoredAvatarReady; },
+        get detailedExplorerReady() { return charCtrl.isDetailedExplorerReady; },
         get authoredAvatarFailed() { return charCtrl.authoredAvatarFailed; },
         get ragdollState() { return charCtrl.ragdollState; },
         get clipCount() { return charCtrl.getActiveClipNames().length; },
@@ -2740,6 +2757,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         partnerYaw: partnerT.yaw,
         timeOfDay: Number(clock.timeOfDay.toFixed(2)),
         weather: envMgr.weather,
+        doors: airportDoors.system.serialize(),
       });
     }
 
@@ -2761,12 +2779,17 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         const warmResidents = () => {
           if (residentsWarmupStarted) return;
           residentsWarmupStarted = true;
+          const upgradeExplorer = () => void charCtrl.upgradeMaleExplorer(prepare).catch((error) => {
+            console.error('Detailed explorer failed to load; keeping the light one:', error);
+          });
+          upgradeExplorer(); // a male player: at once, alongside the companion
           void (async () => {
             // Stream the inactive player rig first, but keep it invisible until selected.
             setBootPhase('Streaming your second explorer in the background…');
             try {
               await charCtrl.preloadInactiveGender();
               document.dispatchEvent(new CustomEvent('kairo:companion-ready'));
+              upgradeExplorer(); // a female player: the male companion has only now arrived
             } catch (error) {
               console.error('Inactive explorer preload failed:', error);
               document.dispatchEvent(new CustomEvent('kairo:companion-error'));

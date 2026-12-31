@@ -3,7 +3,7 @@
 This project uses open-source Blender tools and assets during offline 3D character authoring. None of the Blender add-ons or Python scripts are bundled into or executed by the browser runtime; only exported `.glb` assets (meshes, deform skeletons, materials, and baked keyframe animation clips) are served in `public/models/`.
 
 
-The two playable Explorers (`male.glb`, `female.glb`) are an MPFB2 CC0 base body with Rigify skinning; their clothes, hair and gear are original to this repository (`blender/characters/shared/explorer_outfit.py`). Their printed "KAIRO" lettering is mesh converted from the font bundled with Blender.
+The female Explorer (`female.glb`) and the earlier male Explorer (`male.glb`) are an MPFB2 CC0 base body with Rigify skinning; their clothes, hair and gear are original to this repository (`blender/characters/shared/explorer_outfit.py`). Their printed "KAIRO" lettering is mesh converted from the font bundled with Blender.
 
 ## 1. MPFB2 (MakeHuman Plugin For Blender 2)
 
@@ -79,3 +79,32 @@ Adapted with `blender/scripts/import_rail_downloads.py` (cut, reduced, textures 
 
 ## Metro line M1
 The metro's trains, stations, bridge, track and signs are original KAIRO work built in code (`src/game/transport/metro/`), as are its sounds. They add no third-party assets.
+
+## ICT-FaceKit (male Explorer's face)
+The male Explorer (`public/models/characters/hero_male.glb`, `hero_male_far.glb`) has a face built on the ICT-FaceKit light model
+(https://github.com/ICT-VGL/ICT-FaceKit, commit `da5f95a607f5e6b37755b38d3385d7f2853732e5`). Its hands are the CC0 MPFB2 hands of
+`male.glb` (section 1); everything else on it was made for this project.
+
+```
+MIT License
+
+Copyright (c) 2020 USC Institute for Creative Technologies
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

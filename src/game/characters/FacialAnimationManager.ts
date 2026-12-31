@@ -1,3 +1,4 @@
+import { boneName } from './boneName';
 import { ProceduralOffsets } from './ProceduralOffsets';
 import { Bone, Group, MathUtils, Mesh, Vector3 } from 'three';
 
@@ -47,8 +48,8 @@ export class FacialAnimationManager {
 
     root.traverse((o) => {
       if (o instanceof Bone) {
-        if (o.name === 'DEF-spine.006') this.headBone = o;
-        if (o.name === 'DEF-spine.005') this.neckBone = o;
+        if (boneName(root, o) === 'DEF-spine.006') this.headBone = o;
+        if (boneName(root, o) === 'DEF-spine.005') this.neckBone = o;
       } else if (o instanceof Mesh && o.morphTargetDictionary && o.morphTargetInfluences) {
         this.morphRefs.push({
           mesh: o,
