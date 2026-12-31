@@ -12,6 +12,7 @@ import {
   type Object3D,
 } from 'three';
 import { stamp } from './stamp.ts';
+import { cargoPortConcept } from './CargoPortConcept.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   AIRPORT_LAND,
@@ -681,6 +682,7 @@ function cargoPort(kit: Kit) {
   kit.box(0xc4452f, 409.9, 505.1, -0.8, 0.3, SHIP_Z - 9.05, SHIP_Z + 9.05);
   kit.box(0xf0e9d6, 490, 503, 1.6, 10, SHIP_Z - 7, SHIP_Z + 7);
   for (let i = 0; i < 6; i++) kit.box(colors[i % colors.length]!, 414 + i * 12, 424 + i * 12, 1.6, 2.6, SHIP_Z - 8, SHIP_Z + 8);
+  cargoPortConcept(kit);
 }
 
 /** The ground of the underground station; its model arrives by itself (`ImportedDressing.ts`). */
