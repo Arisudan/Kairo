@@ -154,12 +154,12 @@ const S_PHI = Math.acos(1 - 13 / 40);
 const HUB_EXIT: Point[] = [
   ...arc(HX + 14, HZ + 40, 40, -Math.PI / 2, -Math.PI / 2 + S_PHI),
   ...arc(HX + 73, HZ - 14, 40, Math.PI / 2 + S_PHI, Math.PI / 2).slice(1),
-  [HX + 104, HZ + 26], ...arc(HX + 104, HZ + 52, 26, -Math.PI / 2, 0).slice(1),
+  [124, HZ + 26], ...arc(124, HZ + 52, 26, -Math.PI / 2, 0).slice(1), // the turn south stays at x 150
 ];
 
 const RING: Point[] = [
-  // Starts 30 m east of the old start, so the piers beyond the hub keep their places.
-  [HX - 18, HZ], [HX + 14, HZ], ...HUB_EXIT.slice(1), [150, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
+  // Starts where it did before the hub moved east, so the piers beyond the hub keep their places.
+  [HX - 28, HZ], [HX + 14, HZ], ...HUB_EXIT.slice(1), [150, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
   [-90, 38], [-108, 8], [-118, -30], [-145, -55], [-158, -92], [-142, -128], [-108, -143], [-62, -143],
   [-44, -136], [-32, -118], [HX - 48, HZ],
 ];

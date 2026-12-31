@@ -39,7 +39,7 @@ export type StationPlan = {
 };
 /** Listed from the mainland out. */
 export const STATIONS: readonly [StationPlan, StationPlan] = [
-  { id: 'm1-central', name: 'Central District', x: 20, z: -104, side: 1, mouth: -1 },
+  { id: 'm1-central', name: 'Central District', x: 30, z: -104, side: 1, mouth: -1 },
   { id: 'm1-island', name: 'Contributor Island', x: 420, z: 128, side: -1, mouth: 1 },
 ];
 /** Made ground for the island terminal, joined to the island's south shore. */
