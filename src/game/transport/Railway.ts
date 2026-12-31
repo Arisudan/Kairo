@@ -447,13 +447,15 @@ export class Railway {
     parts.box(0x2c6e7a, -273, 6.25, sz - 2, 13.6, 0.5, 26.6, 0);
     this.sign(['AIRPORT', 'GATE'], -266.2, 4.5, sz - 2, Math.PI / 2, 4, 1.2, '#1f4e79');
     this.solids.push({ minX: -279.5, maxX: -266.5, minZ: sz - 15, maxZ: sz + 11 });
+    // The connector from the hall's north side to the public walkway.
+    parts.box(0xcfc8b8, -265, 0.08, (sz - 15 + -585) / 2, 2.2, 0.16, Math.abs(-585 - (sz - 15)));
     // Public walkway to the airport, two lanes, along the road that comes out of the fence to the terminal forecourt.
-    for (const [z, colour] of [[-585.6, 0xcfc8b8], [-584.4, 0xb8b1a1]] as const) parts.box(colour, -158, 0.08, z, 216, 0.16, 1.1);
+    for (const [z, colour] of [[-585.6, 0xcfc8b8], [-584.4, 0xb8b1a1]] as const) parts.box(colour, -129, 0.08, z, 274, 0.16, 1.1);
     this.sign(['TO AIRPORT', 'ENTRANCE'], -92, 3, -583.4, 0, 3.2, 1.1, '#1f4e79');
     // Staff walkway: two lanes, raised to the second floor level, from the station north past the fence
     // and east along the north side of the rail, to the terminal's upper gallery. Staff only.
-    for (const [x, colour] of [[-262.4, 0x6f7a81], [-261.6, 0x8a8f96]] as const) parts.box(colour, x, 5.2, (-562 + -652) / 2, 0.55, 0.4, 90);
-    for (const [z, colour] of [[-652.4, 0x6f7a81], [-651.6, 0x8a8f96]] as const) parts.box(colour, -192, 5.2, z, 140, 0.4, 0.55);
+    for (const [x, colour] of [[-262.4, 0x6f7a81], [-261.6, 0x8a8f96]] as const) parts.box(colour, x, 5.2, (sz - 652) / 2, 0.55, 0.4, Math.abs(sz - -652));
+    for (const [z, colour] of [[-652.4, 0x6f7a81], [-651.6, 0x8a8f96]] as const) parts.box(colour, -191, 5.2, z, 142, 0.4, 0.55);
     this.sign(['AIRPORT STAFF', 'ONLY'], -200, 7.8, -651.6, 0, 4.5, 1.1, '#8a3b2a');
     // The shuttle's second-floor platform inside the terminal, and its sign.
     parts.box(0x9a9ca0, (RAIL_HALL.minX + RAIL_HALL.maxX) / 2, UPPER.y - 0.15, RAIL_HALL.z, RAIL_HALL.maxX - RAIL_HALL.minX, 0.3, RAIL_HALL.halfWidth * 2);

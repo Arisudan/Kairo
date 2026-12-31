@@ -12,7 +12,7 @@ registerHooks({
 });
 const rail = await import('../src/data/railPlan.ts');
 const { along } = await import('../src/game/transport/RailSim.ts');
-const { TERMINAL, UPPER, RAIL_HALL } = await import('../src/data/airportPlan.ts');
+const { TERMINAL, UPPER, RAIL_HALL, STAFF_DOOR } = await import('../src/data/airportPlan.ts');
 
 const at = (id) => along(rail.SHUTTLE_LINE, rail.SHUTTLE_STOPS.find((s) => s.id === id).s);
 
@@ -66,6 +66,22 @@ test('the shuttle calls at the outside airport gate station on both legs', () =>
     const p = along(rail.SHUTTLE_LINE, s.s);
     assert.ok(Math.hypot(p.x - rail.OUTSIDE_STATION.x, p.z - rail.OUTSIDE_STATION.z) < 4, `${s.id} is ${p.x},${p.z}, not at the gate`);
   }
+});
+
+test('the gate station hall stands clear of every building, beside the Kairo Arena latitude', async () => {
+  const { Group } = await import('three');
+  const { buildDistricts } = await import('../src/game/world/Districts.ts');
+  const { solids } = buildDistricts(new Group());
+  const { x, z } = rail.OUTSIDE_STATION;
+  const hall = { minX: -279.5, maxX: -266.5, minZ: z - 15, maxZ: z + 11 };
+  const clash = solids.filter((s) => s.height > 2.5 && s.minX < hall.maxX && s.maxX > hall.minX && s.minZ < hall.maxZ && s.maxZ > hall.minZ);
+  assert.deepEqual(clash.map((s) => s.name), []);
+  const arena = solids.find((s) => s.name === 'BLD_Arena');
+  assert.ok(Math.abs((arena.minZ + arena.maxZ) / 2 - z) < 25, 'the gate is not level with the Arena');
+});
+
+test('the staff walkway passes through a door in the terminal west wall into the upper gallery', () => {
+  assert.ok(STAFF_DOOR.minZ <= -652.4 && STAFF_DOOR.maxZ >= -651.6, 'the door does not take both lanes');
 });
 
 test('every shuttle stop lies on its line', () => {

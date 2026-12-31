@@ -267,7 +267,7 @@ export const SHUTTLE_LINE = turnback([
   { line: SHUTTLE_HOME, from: 0, to: SHUTTLE_LEN },
 ]);
 /** The outside station, west of the airport fence: the nearest point of the out leg to it. */
-export const OUTSIDE_STATION = { x: -255, z: -560 };
+export const OUTSIDE_STATION = { x: -255, z: -514 };
 function nearestS(line: Path, x: number, z: number): number {
   let best = 0, gap = Infinity;
   for (let s = 0; s <= line.total; s += 0.5) {

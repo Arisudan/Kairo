@@ -36,6 +36,7 @@ import {
   FREIGHT_TERMINAL, GA, KERB_PILLARS, KERB_RAMP, MOVER, MOVER_POSTS, PARKED_CARS,
   CHECK_IN_ROW, CHECK_IN_ROWS, KIOSKS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
   RAIL_HALL,
+  STAFF_DOOR,
 } from '../../data/airportPlan.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
 import { AIRPORT_ROAD, CARGO_LINK, CITY_STREETS, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD } from '../../data/roadPlan.ts';
@@ -358,7 +359,8 @@ function terminal(kit: Kit) {
   }
   stretch(from, maxX, maxZ - 0.5, maxZ);
   stretch(minX, maxX, minZ, minZ + 0.5);
-  stretch(minX, minX + 0.5, minZ + 0.5, RAIL_HALL.z - RAIL_HALL.halfWidth);
+  stretch(minX, minX + 0.5, minZ + 0.5, STAFF_DOOR.minZ);
+  stretch(minX, minX + 0.5, STAFF_DOOR.maxZ, RAIL_HALL.z - RAIL_HALL.halfWidth);
   stretch(minX, minX + 0.5, RAIL_HALL.z + RAIL_HALL.halfWidth, maxZ - 0.5);
   stretch(maxX - 0.5, maxX, minZ + 0.5, maxZ - 0.5);
   const { z, gap } = SECURITY;
