@@ -9,7 +9,7 @@ import {
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   BARRIER_OFFSET, barrierStops, CAUSEWAY_FROM, CROSSINGS, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
-  OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, RING_CENTRAL, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
+  OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
 import type { Footprint } from '../vehicles/footprint';
@@ -22,7 +22,6 @@ import { detail, slide as slideDoors, type MetroCar } from './metro/MetroTrain.t
 import { frameAt, MetroWay, pier } from './metro/MetroWay.ts';
 import { Shape } from './metro/shape.ts';
 import { along, RailSim, type Path, type Train } from './RailSim.ts';
-import { MetroStation } from './metro/MetroStation.ts';
 import type { LineSignal } from './RailSim.ts';
 
 const GROUND = 0.17;
@@ -292,8 +291,6 @@ export class Railway {
     const flat = new Parts();
     for (const plan of [...LONG_TRAINS, ...GOODS_TRAINS]) lay(parts, flat, plan.line);
     // One row of piers carries both of the ring's tracks.
-    // The Central stop as a full station, on the ring's own tracks.
-    this.group.add(new MetroStation(this.metro.looks, RING_CENTRAL, 'Metro Ring').group);
     this.ringWay = new MetroWay(this.metro.looks, { centre: METRO_SPINE, from: 0, to: METRO_SPINE.total, half: () => RING_HALF, tracks: METRO_LINES });
     this.group.add(this.ringWay.group);
     this.shuttleWay = new MetroWay(this.metro.looks, { centre: SHUTTLE_OUT, from: 0, to: SHUTTLE_OUT.total, half: () => RING_HALF, tracks: [SHUTTLE_OUT] });

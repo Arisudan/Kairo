@@ -25,7 +25,8 @@ test('the Central station footprint is clear of every building', async () => {
   const { buildDistricts } = await import('../src/game/world/Districts.ts');
   const { solids } = buildDistricts(new Group());
   for (const b of rail.STATION_FOOTPRINTS) {
-    const clash = solids.filter((s) => s.height > 2.5 && overlaps(s, b));
+    // The metro's own station parts (PROP_Metro*) are the station, not the houses it must clear.
+    const clash = solids.filter((s) => s.height > 2.5 && !s.name.startsWith('PROP_Metro') && overlaps(s, b));
     assert.deepEqual(clash.map((s) => s.name), [], 'a building stands in the Central station footprint');
   }
 });

@@ -6,7 +6,7 @@
 import { overlap, type Footprint } from '../game/vehicles/footprint.ts';
 import { CARGO_CROSSING, LEVEL_CROSSING } from './roadPlan.ts';
 import { along, path, turnback, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
-import { M1_TRAINS, PLATFORM_TRACK, RAIL_Y, type StationPlan } from './metroPlan.ts';
+import { M1_TRAINS } from './metroPlan.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
 import { RAIL_HALL, UPPER } from './airportPlan.ts';
 
@@ -139,14 +139,14 @@ export const LONG_TRAINS: TrainPlan[] = [
 
 /** The metro's middle line, in the order the outer track runs it. */
 const RING: Point[] = [
-  [14, -78], [70, -78], [105, -72], [132, -55], [148, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
+  [14, -78], [70, -78], [84, -94], [150, -94], [150, -60], [148, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
   [-90, 38], [-108, 8], [-118, -30], [-145, -55], [-158, -92], [-142, -128], [-108, -143], [-62, -143],
   [-44, -136], [-32, -118], [-28, -92], [-14, -79],
 ];
 
 /** The metro's stops, and where on the ground a passenger gets on and off. */
 export const METRO_STOPS = [
-  { id: 'central', name: 'Central', at: [14, -78], entrance: { x: 14, z: -73 } },
+  { id: 'central', name: 'Central', at: [110, -94], entrance: { x: 110, z: -84 } },
   { id: 'port', name: 'Port', at: [140, -45], entrance: { x: 135, z: -32.4 } },
   { id: 'beach', name: 'Beach', at: [30, 46], entrance: { x: 30, z: 40 } },
   { id: 'hospital', name: 'Hospital', at: [-108, 8], entrance: { x: -102, z: 8 } },
@@ -195,20 +195,15 @@ function rounded(points: readonly Point[], steps = 8): Point[] {
 /** Half the distance between the ring's two tracks. */
 export const RING_GAP = 2.05;
 
-/** Where the ring dips to a station's rail height and splays to its platform tracks. */
-const STOP_DIPS = [{ x: 14, z: -78 }];
-/** The Central stop as a full station, built like M1's Central District station: it runs along the ring. */
-export const RING_CENTRAL: StationPlan = { id: 'ring-central', name: 'Central', x: 14, z: -78, side: 1, mouth: 1, yaw: 0 };
-/** Its footprint on the ground, under the viaduct: the platform's length and the hall's width. */
-export const STATION_FOOTPRINTS = [{ minX: RING_CENTRAL.x - 32, maxX: RING_CENTRAL.x + 32, minZ: RING_CENTRAL.z - 11, maxZ: RING_CENTRAL.z + 11 }];
-/** 1 at a stop, easing to 0 across the 40 m beyond 30 m from it. */
-function stopWeight(x: number, z: number): number {
-  let k = 0;
-  for (const s of STOP_DIPS) {
-    const t = Math.min(1, Math.max(0, (Math.hypot(x - s.x, z - s.z) - 30) / 40));
-    k = Math.max(k, 1 - t * t * (3 - 2 * t));
-  }
-  return k;
+/** The Central hub: the ring runs over M1's Central District platforms on the second floor. */
+const HUB = { minX: 78, maxX: 150, minZ: -100, maxZ: -88, height: 15, fall: 25 };
+/** The hub's ground footprint: M1's platform and hall, which the viaduct piers must not stand in. */
+export const STATION_FOOTPRINTS = [{ minX: 78, maxX: 142, minZ: -104, maxZ: -84 }];
+/** 1 inside the hub, falling to 0 over `fall` metres beyond it. */
+function hubWeight(x: number, z: number): number {
+  const dx = Math.max(HUB.minX - x, 0, x - HUB.maxX), dz = Math.max(HUB.minZ - z, 0, z - HUB.maxZ);
+  const t = Math.min(1, Math.hypot(dx, dz) / HUB.fall);
+  return 1 - t * t * (3 - 2 * t);
 }
 
 /** The ring moved sideways by `side` (+1 or -1; 0 for the middle), and dipped at its stops. */
@@ -217,9 +212,8 @@ function offset(points: readonly Point[], side: number): Point[] {
     const [ax, az] = points[(i + points.length - 1) % points.length]!;
     const [bx, bz] = points[(i + 1) % points.length]!;
     const d = Math.hypot(bx - ax, bz - az);
-    const k = stopWeight(x, z);
-    const by = side * (RING_GAP + (PLATFORM_TRACK - RING_GAP) * k);
-    return [x + ((bz - az) / d) * by, z - ((bx - ax) / d) * by, METRO_HEIGHT + (RAIL_Y - METRO_HEIGHT) * k];
+    const k = hubWeight(x, z);
+    return [x + ((bz - az) / d) * side * RING_GAP, z - ((bx - ax) / d) * side * RING_GAP, METRO_HEIGHT + (HUB.height - METRO_HEIGHT) * k];
   });
 }
 
