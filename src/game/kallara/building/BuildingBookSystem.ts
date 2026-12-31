@@ -1,71 +1,4 @@
-export type BuildingCategory = 'shelters' | 'defence' | 'storage' | 'survival';
-
-export interface BuildingRecipe {
-  id: string;
-  name: string;
-  category: BuildingCategory;
-  description: string;
-  requirements: Record<string, number>;
-}
-
-export const BUILDING_RECIPES: BuildingRecipe[] = [
-  {
-    id: 'temporary_shelter',
-    name: 'Temporary Shelter',
-    category: 'shelters',
-    description: 'Lean-to frame of timber logs. Protects from rain and wind.',
-    requirements: { log: 4 },
-  },
-  {
-    id: 'small_cabin',
-    name: 'Small Cabin',
-    category: 'shelters',
-    description: 'Enclosed log cabin offering full weather insulation and rest.',
-    requirements: { log: 8 },
-  },
-  {
-    id: 'defensive_wall',
-    name: 'Defensive Wall',
-    category: 'defence',
-    description: 'Palisade wall of sharpened logs to block hostile inhabitants.',
-    requirements: { log: 5 },
-  },
-  {
-    id: 'defensive_spikes',
-    name: 'Defensive Spikes',
-    category: 'defence',
-    description: 'Angled wooden stakes that deter and injure charging enemies.',
-    requirements: { stick: 6 },
-  },
-  {
-    id: 'log_holder',
-    name: 'Log Holder',
-    category: 'storage',
-    description: 'Timber rack for storing felled logs near your camp.',
-    requirements: { stick: 6 },
-  },
-  {
-    id: 'campfire',
-    name: 'Campfire',
-    category: 'survival',
-    description: 'Stone-ringed fire pit for warmth, light, and cooking.',
-    requirements: { stick: 4, small_stone: 4 },
-  },
-  {
-    id: 'drying_rack',
-    name: 'Drying Rack',
-    category: 'survival',
-    description: 'Wooden frame for curing raw meat so it lasts longer.',
-    requirements: { stick: 5 },
-  },
-  {
-    id: 'water_collector',
-    name: 'Water Collector',
-    category: 'survival',
-    description: 'Elevated basin that gathers clean rainwater.',
-    requirements: { stick: 4, log: 2 },
-  },
-];
+import { BUILDING_RECIPES, type BuildingRecipe } from './BuildingRecipes.ts';
 
 export class BuildingBookSystem {
   isOpen = false;
@@ -111,7 +44,7 @@ export class BuildingBookSystem {
           <h2 style="margin:4px 0 12px;font-size:22px;">Structures</h2>
           <div style="display:flex;flex-direction:column;gap:6px;">
             ${BUILDING_RECIPES.map(
-              (r) => `<button data-recipe="${r.id}" style="text-align:left;padding:8px 10px;border-radius:4px;border:1px solid ${r.id === selected.id ? '#5c4328' : '#cbbba0'};background:${r.id === selected.id ? '#d5c3a3' : 'transparent'};color:#2a1f14;cursor:pointer;font-family:inherit;font-size:14px;">${r.name} <span style="opacity:0.65;font-size:11px;">(${r.category})</span></button>`,
+              (r) => `<button data-recipe="${r.id}" style="text-align:left;padding:8px 10px;border-radius:4px;border:1px solid ${r.id === selected.id ? '#5c4328' : '#cbbba0'};background:${r.id === selected.id ? '#d5c3a3' : 'transparent'};color:#2a1f14;cursor:pointer;font-family:inherit;font-size:14px;opacity:${r.available ? 1 : 0.5};">${r.name} <span style="opacity:0.65;font-size:11px;">(${r.available ? r.category : 'not available yet'})</span></button>`,
             ).join('')}
           </div>
         </div>
@@ -125,8 +58,8 @@ export class BuildingBookSystem {
             </div>
           </div>
           <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;">
-            <button id="kallara-book-close" style="padding:8px 14px;background:transparent;border:1px solid #5c4328;border-radius:4px;cursor:pointer;font-family:inherit;">Close (B)</button>
-            <button id="kallara-book-place" style="padding:8px 16px;background:#4a3520;color:#f5ebd6;border:none;border-radius:4px;cursor:pointer;font-family:inherit;">Place Blueprint</button>
+            <button id="kallara-book-close" style="padding:8px 14px;background:transparent;color:#2a1f14;border:1px solid #5c4328;border-radius:4px;cursor:pointer;font-family:inherit;">Close (B)</button>
+            <button id="kallara-book-place" ${selected.available ? '' : 'disabled'} style="padding:8px 16px;background:${selected.available ? '#4a3520' : '#9c8f78'};color:#f5ebd6;border:none;border-radius:4px;cursor:${selected.available ? 'pointer' : 'not-allowed'};font-family:inherit;">${selected.available ? 'Place Blueprint' : 'Not available yet'}</button>
           </div>
         </div>
       </div>
@@ -140,8 +73,8 @@ export class BuildingBookSystem {
     });
     this.root.querySelector('#kallara-book-close')?.addEventListener('click', () => this.toggle());
     this.root.querySelector('#kallara-book-place')?.addEventListener('click', () => {
-      this.onSelectBlueprint?.(selected);
       this.toggle();
+      this.onSelectBlueprint?.(selected);
     });
   }
 

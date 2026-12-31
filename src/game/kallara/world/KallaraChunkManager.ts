@@ -1,17 +1,22 @@
 import {
   CanvasTexture,
+  Box3,
   Color,
+  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   Mesh,
+  type Object3D,
   MeshStandardMaterial,
   PlaneGeometry,
   RepeatWrapping,
   Scene,
   SRGBColorSpace,
+  Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { KallaraPhysics } from '../physics/KallaraPhysics';
 import { sampleIslandTerrain, type KallaraBiome } from './KallaraIslandMap';
 
 const CHUNK_SIZE = 128;
@@ -36,7 +41,10 @@ export class KallaraChunkManager {
   private readonly shipwreck = new Group();
   private lastChunkKey = '';
 
-  constructor(private readonly scene: Scene) {
+  constructor(
+    private readonly scene: Scene,
+    private readonly physics: KallaraPhysics,
+  ) {
     const groundTex = this.createGroundDetailTexture();
     this.mat = new MeshStandardMaterial({
       vertexColors: true,
@@ -121,6 +129,8 @@ export class KallaraChunkManager {
         }
       });
       this.shipwreck.add(root);
+      this.replaceFloatingMast(root);
+      this.addWreckCollider('shipwreck', root, this.shipwreck);
     });
     const wreckY = sampleIslandTerrain(-14, 1492).height - 0.35;
     this.shipwreck.position.set(-14, wreckY, 1492);
@@ -143,7 +153,53 @@ export class KallaraChunkManager {
       root.position.set(0, crashY, 120);
       root.rotation.set(0.04, 0.55, -0.08);
       this.scene.add(root);
+      this.addWreckCollider('aircraft', root, root);
     });
+  }
+
+  /**
+   * The exported mast and spar lie lengthwise in the air above the deck, because the Blender script took Y as up.
+   * Hide them and stand a broken mast in the hull, with its top half fallen over the side.
+   */
+  private replaceFloatingMast(root: Object3D): void {
+    let rigging: Object3D | null = null;
+    root.traverse((o) => {
+      const m = o as Mesh;
+      if (m.isMesh && (m.material as MeshStandardMaterial).name === 'WaterloggedLowerHull') rigging = m.parent;
+    });
+    for (const c of (rigging as Object3D | null)?.children ?? []) {
+      if (((c as Mesh).material as MeshStandardMaterial | undefined)?.name !== 'CorrodedIron') c.visible = false;
+    }
+    const wood = new MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.9 });
+    const stump = new Mesh(new CylinderGeometry(0.17, 0.22, 3.6, 10), wood);
+    stump.position.set(0.1, 2.0, -0.4);
+    stump.rotation.set(0.08, 0, 0.1);
+    const from = new Vector3(1.7, 2.35, 0.4);
+    const to = new Vector3(6.8, 1.65, 2.4);
+    const fallen = new Mesh(new CylinderGeometry(0.1, 0.16, from.distanceTo(to), 10), wood);
+    fallen.position.lerpVectors(from, to, 0.5);
+    fallen.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), to.clone().sub(from).normalize());
+    for (const m of [stump, fallen]) {
+      m.castShadow = m.receiveShadow = true;
+      this.shipwreck.add(m);
+    }
+  }
+
+  /** Solid box around a wreck's hull. `placed` carries its position and heading. */
+  private addWreckCollider(id: string, root: Object3D, placed: Object3D): void {
+    if (!this.physics.isReady) return;
+    const { position: p, rotation: r } = placed;
+    const saved = [p.clone(), r.clone()] as const;
+    p.set(0, 0, 0);
+    r.set(0, 0, 0);
+    placed.updateWorldMatrix(true, true);
+    const box = new Box3().setFromObject(root);
+    p.copy(saved[0]);
+    r.copy(saved[1]);
+    placed.updateWorldMatrix(true, true);
+    const size = box.getSize(new Vector3()).multiplyScalar(0.5);
+    const c = box.getCenter(new Vector3()).applyAxisAngle(new Vector3(0, 1, 0), r.y).add(p);
+    this.physics.addStaticBox(id, c.x, c.y, c.z, size.x * 0.85, size.y, size.z * 0.92, r.y);
   }
 
   update(playerX: number, playerZ: number, time = 0): void {

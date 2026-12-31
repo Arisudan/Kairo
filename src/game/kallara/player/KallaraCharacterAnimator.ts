@@ -1,6 +1,7 @@
 import { AnimationAction, AnimationMixer, Group, LoopOnce, LoopRepeat, Mesh, Material } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { LocomotionState } from './KallaraLocomotion';
+import { realHeightScale } from './rigScale';
 
 const STATE_TO_CLIP: Record<LocomotionState, string[]> = {
   idle: ['player_idle', 'player_breathe'],
@@ -12,7 +13,7 @@ const STATE_TO_CLIP: Record<LocomotionState, string[]> = {
 };
 
 /**
- * Skeletal character animator for Kallara third-person/shadow/observer rigs.
+ * Skeletal animator for the player's shadow. Kallara is first person only, so the body itself is never drawn.
  * Reuses KAIRO's existing character GLBs without modifying shared KAIRO controllers.
  */
 export class KallaraCharacterAnimator {
@@ -25,6 +26,7 @@ export class KallaraCharacterAnimator {
   async load(glbUrl = '/Kairo/models/characters/male.glb'): Promise<void> {
     const loader = new GLTFLoader();
     const gltf = await loader.loadAsync(glbUrl);
+    gltf.scene.scale.setScalar(realHeightScale(gltf.scene));
     this.group.add(gltf.scene);
     this.mixer = new AnimationMixer(gltf.scene);
 
@@ -110,5 +112,11 @@ export class KallaraCharacterAnimator {
     this.mixer?.stopAllAction();
     this.actions.clear();
     this.mixer = null;
+    this.group.traverse((obj) => {
+      const m = obj as Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.dispose();
+    });
   }
 }

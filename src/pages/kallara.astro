@@ -53,8 +53,17 @@ import Base from '../layouts/Base.astro';
     </div>
     <div id="kallara-compass" class="kallara-compass">N · 0°</div>
 
+    <div id="kallara-build" class="kallara-build" hidden></div>
+    <div id="kallara-notice" class="kallara-notice" role="status" hidden></div>
+
     <div class="kallara-hint">
-      Click to lock cursor · WASD Move · Shift Sprint · Space Jump · LMB Chop/Place · E Interact · B Shelter · T Weather
+      Click to lock cursor · WASD Move · Shift Sprint · Space Jump · LMB Chop/Strike/Place · E Interact · B Build · I Pack
+    </div>
+
+    <div id="kallara-dead" class="kallara-dead" hidden>
+      <strong>YOU DIED</strong>
+      <p>You keep your pack and everything you have built.</p>
+      <button id="kallara-respawn" type="button">Wake on the beach (Enter)</button>
     </div>
   </main>
 
@@ -101,6 +110,26 @@ import Base from '../layouts/Base.astro';
       background: rgba(10, 16, 22, 0.72); padding: 7px 14px; border-radius: 999px;
       font-size: 12px; opacity: 0.85; pointer-events: none; white-space: nowrap;
     }
+    .kallara-build {
+      position: absolute; top: 61%; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none;
+    }
+    .kallara-build[hidden], .kallara-notice[hidden], .kallara-dead[hidden] { display: none; }
+    .kallara-build :global(span) {
+      background: rgba(10, 16, 22, 0.82); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px;
+      padding: 6px 12px; font-size: 12.5px; white-space: nowrap;
+    }
+    .kallara-build :global(span.done) { border-color: #66b28a; color: #a9e0c0; }
+    .kallara-notice {
+      position: absolute; top: 24%; left: 50%; transform: translateX(-50%); pointer-events: none;
+      background: rgba(10, 16, 22, 0.86); padding: 8px 16px; border-radius: 8px; font-size: 14px;
+    }
+    .kallara-dead {
+      position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 14px;
+      align-items: center; justify-content: center; background: rgba(28, 4, 4, 0.82);
+    }
+    .kallara-dead strong { font-size: 40px; letter-spacing: 0.16em; }
+    .kallara-dead p { margin: 0; opacity: 0.85; }
+    .kallara-dead button { background: #e8eef2; color: #1b0808; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 15px; cursor: pointer; }
     .kallara-inv-modal {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
       width: min(760px, 92vw); max-height: 78vh;
@@ -112,7 +141,7 @@ import Base from '../layouts/Base.astro';
     .inv-header { display: flex; justify-content: space-between; align-items: center; }
     .inv-header strong { letter-spacing: 0.08em; font-size: 15px; margin-right: 12px; }
     .inv-header span { font-size: 12.5px; opacity: 0.75; }
-    .inv-header button, .inv-tabs button, .inv-actions button {
+    .inv-header button, .inv-tabs button, .inv-details :global(button) {
       background: rgba(24, 34, 44, 0.9); color: #e8eef2; border: 1px solid rgba(255,255,255,0.18);
       padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 12.5px;
     }
@@ -120,15 +149,15 @@ import Base from '../layouts/Base.astro';
     .inv-tabs button.active { background: #2c4a3e; border-color: #4f8a6e; }
     .inv-body { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; min-height: 260px; overflow: hidden; }
     .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; overflow-y: auto; align-content: start; }
-    .inv-slot {
+    .inv-grid :global(.inv-slot) {
       background: rgba(20, 28, 36, 0.85); border: 1px solid rgba(255,255,255,0.12);
       border-radius: 8px; padding: 10px; cursor: pointer; text-align: left; color: #e8eef2;
       display: flex; flex-direction: column; gap: 4px;
     }
-    .inv-slot.selected { border-color: #66b28a; background: rgba(34, 54, 44, 0.6); }
-    .inv-slot .qty { font-size: 11px; opacity: 0.75; }
+    .inv-grid :global(.inv-slot.selected) { border-color: #66b28a; background: rgba(34, 54, 44, 0.6); }
+    .inv-grid :global(.inv-slot .qty) { font-size: 11px; opacity: 0.75; }
     .inv-details { background: rgba(16, 22, 29, 0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .inv-actions { display: flex; gap: 8px; margin-top: auto; }
+    .inv-details :global(.inv-actions) { display: flex; gap: 8px; margin-top: auto; }
   </style>
 
   <script>
@@ -139,6 +168,11 @@ import Base from '../layouts/Base.astro';
     const envEl = document.getElementById('kallara-env')!;
     const promptEl = document.getElementById('kallara-prompt')!;
     const benchEl = document.getElementById('kallara-bench')!;
+    const buildEl = document.getElementById('kallara-build')!;
+    const noticeEl = document.getElementById('kallara-notice')!;
+    const deadEl = document.getElementById('kallara-dead')!;
+    const compassEl = document.getElementById('kallara-compass')!;
+    const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
     enterKallaraMode({
@@ -152,6 +186,15 @@ import Base from '../layouts/Base.astro';
         const m = Math.floor((hud.timeOfDay % 1) * 60).toString().padStart(2, '0');
         const warn = hud.warnings.length > 0 ? ` · [${hud.warnings.join(', ')}]` : '';
         envEl.textContent = `${h}:${m} · ${hud.weather} · Warmth ${hud.warmth}% · Enemy: ${hud.enemyState}${warn}`;
+        compassEl.textContent = `${POINTS[Math.round(hud.heading / 45) % 8]} · ${Math.round(hud.heading) % 360}°`;
+        noticeEl.textContent = hud.notice;
+        noticeEl.hidden = !hud.notice;
+        buildEl.hidden = !hud.construction;
+        buildEl.innerHTML = (hud.construction ?? [])
+          .map((c) => `<span class="${c.have >= c.need ? 'done' : ''}">${c.name} ${c.have}/${c.need} · ${c.need - c.have} to go · ${c.inPack} in pack</span>`)
+          .join('');
+        if (hud.dead && deadEl.hidden && document.pointerLockElement) document.exitPointerLock();
+        deadEl.hidden = !hud.dead;
         if (hud.prompt) {
           promptEl.textContent = hud.prompt;
           promptEl.hidden = false;
@@ -159,9 +202,12 @@ import Base from '../layouts/Base.astro';
           promptEl.hidden = true;
         }
         const b = hud.benchmark;
-        benchEl.textContent = `FPS: ${b.fps} | 1% Low: ${b.onePercentLowFps} | CPU: ${b.cpuFrameMs}ms | Phys: ${b.physicsMs}ms | AI: ${b.aiMs}ms | Calls: ${b.drawCalls} | Tris: ${b.triangles} | Quality: ${b.preset} (1/2/3)`;
+        benchEl.textContent = `FPS: ${b.fps} | 1% Low: ${b.onePercentLowFps} | Frame p50/p95/p99: ${b.frameMs.p50}/${b.frameMs.p95}/${b.frameMs.p99}ms | CPU: ${b.cpuFrameMs}ms | Phys: ${b.physicsMs}ms | AI: ${b.aiMs}ms | Calls: ${b.drawCalls} | Tris: ${b.triangles} | Quality: ${b.preset} (1/2/3)`;
       },
     }).then((mode) => {
+      // Opt-in handle for scripts/qa_kallara.mjs.
+      if (new URLSearchParams(location.search).has('qa')) (window as unknown as { __kallara: typeof mode }).__kallara = mode;
+      document.getElementById('kallara-respawn')?.addEventListener('click', () => mode.respawn());
       const invModal = document.getElementById('kallara-inv-modal')!;
       const invGrid = document.getElementById('inv-grid')!;
       const invDetails = document.getElementById('inv-details')!;

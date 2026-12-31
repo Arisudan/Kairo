@@ -1,9 +1,25 @@
-import { KALLARA_CONFIG } from '../core/config';
+import { KALLARA_CONFIG } from '../core/config.ts';
 
 export const KALLARA_SAVE_VERSION = 1;
 const STORAGE_PREFIX = 'kairo_kallara_save_v1_slot_';
 
 export type KallaraWeather = 'clear' | 'fog' | 'rain' | 'storm' | 'snow';
+
+export interface SavedStructure {
+  id: string;
+  type: string;
+  position: [number, number, number];
+  yaw: number;
+  /** Units of each material already added. Absent in saves made before construction existed. */
+  contributed?: Record<string, number>;
+  storedLogs?: number;
+}
+
+export interface SavedDrop {
+  itemId: string;
+  x: number;
+  z: number;
+}
 
 export interface KallaraSaveData {
   version: number;
@@ -37,7 +53,11 @@ export interface KallaraSaveData {
   gatheredResources: string[];
   environmentalChanges: {
     felledTrees: string[];
-    builtStructures: Array<{ id: string; type: string; position: [number, number, number]; yaw: number }>;
+    builtStructures: SavedStructure[];
+    /** Items the player dropped and has not picked up again. */
+    droppedItems: SavedDrop[];
+    /** Campfires that are out: `starter` or a structure id. */
+    unlitFires: string[];
   };
   story: {
     discoveredClues: string[];
@@ -79,6 +99,8 @@ export function createDefaultKallaraSave(slotId = 1): KallaraSaveData {
     environmentalChanges: {
       felledTrees: [],
       builtStructures: [],
+      droppedItems: [],
+      unlitFires: [],
     },
     story: {
       discoveredClues: [],
@@ -115,9 +137,17 @@ export class KallaraSaveManager {
       if (!parsed || typeof parsed !== 'object' || parsed.version !== KALLARA_SAVE_VERSION) {
         return createDefaultKallaraSave(slotId);
       }
+      // Merge each section, so a save from an older build gains the fields added since.
+      const base = createDefaultKallaraSave(slotId);
       return {
-        ...createDefaultKallaraSave(slotId),
+        ...base,
         ...parsed,
+        player: { ...base.player, ...parsed.player },
+        survival: { ...base.survival, ...parsed.survival },
+        inventory: { ...base.inventory, ...parsed.inventory },
+        world: { ...base.world, ...parsed.world },
+        environmentalChanges: { ...base.environmentalChanges, ...parsed.environmentalChanges },
+        story: { ...base.story, ...parsed.story },
         slotId,
       };
     } catch {

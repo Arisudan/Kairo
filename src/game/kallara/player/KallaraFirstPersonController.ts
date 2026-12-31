@@ -13,12 +13,14 @@ import type { KallaraPhysics } from '../physics/KallaraPhysics';
 import { KALLARA_ISLAND_BOUNDS, sampleIslandTerrain } from '../world/KallaraIslandMap';
 import { KallaraLocomotion } from './KallaraLocomotion';
 
+/** Terrain height, relative to the sea surface, below which the player cannot wade further. */
+const MAX_WADE = -1.0;
+
 export class KallaraFirstPersonController {
   readonly position = new Vector3(...KALLARA_CONFIG.defaultSpawn);
   yaw = 0;
   pitch = 0;
   stamina = 100;
-  health = 100;
 
   private velocity = new Vector3();
   private verticalVel = 0;
@@ -71,7 +73,25 @@ export class KallaraFirstPersonController {
     return true;
   }
 
+  /** True only while the sprint key is actually moving the player faster. */
+  sprinting = false;
+  /** Downward speed at the moment of landing this frame, otherwise 0. */
+  landedSpeed = 0;
+
+  get feetY(): number {
+    return this.position.y - this.eyeHeight;
+  }
+
+  respawnAt(x: number, y: number, z: number): void {
+    this.position.set(x, y, z);
+    this.velocity.set(0, 0, 0);
+    this.verticalVel = 0;
+    this.stamina = 100;
+  }
+
   update(dt: number, keys: Set<string>, physics: KallaraPhysics): void {
+    const wasGrounded = this.grounded;
+    this.landedSpeed = 0;
     let moveF = 0;
     let moveR = 0;
     if (keys.has('KeyW') || keys.has('ArrowUp')) moveF += 1;
@@ -80,6 +100,7 @@ export class KallaraFirstPersonController {
     if (keys.has('KeyA') || keys.has('ArrowLeft')) moveR -= 1;
 
     const wantsSprint = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && moveF > 0 && this.stamina > 5;
+    this.sprinting = wantsSprint;
     if (wantsSprint) {
       this.stamina = Math.max(0, this.stamina - 18 * dt);
     } else {
@@ -90,6 +111,10 @@ export class KallaraFirstPersonController {
     this.forward.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).normalize();
     this.right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).normalize();
 
+    // Diagonal input must not be faster than straight input.
+    const inputLen = Math.max(1, Math.hypot(moveF, moveR));
+    moveF /= inputLen;
+    moveR /= inputLen;
     const desiredX = (this.forward.x * moveF + this.right.x * moveR) * targetSpeed;
     const desiredZ = (this.forward.z * moveF + this.right.z * moveR) * targetSpeed;
 
@@ -97,6 +122,8 @@ export class KallaraFirstPersonController {
     this.velocity.x += (desiredX - this.velocity.x) * Math.min(1, accel * dt);
     this.velocity.z += (desiredZ - this.velocity.z) * Math.min(1, accel * dt);
 
+    const fromX = this.position.x;
+    const fromZ = this.position.z;
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
 
@@ -104,7 +131,15 @@ export class KallaraFirstPersonController {
     this.position.x = Math.max(-KALLARA_ISLAND_BOUNDS, Math.min(KALLARA_ISLAND_BOUNDS, this.position.x));
     this.position.z = Math.max(-KALLARA_ISLAND_BOUNDS, Math.min(KALLARA_ISLAND_BOUNDS, this.position.z));
 
-    physics.resolveHorizontalPushout(this.position, 0.42);
+    physics.resolveHorizontalPushout(this.position, 0.42, this.feetY + 0.3, this.position.y);
+
+    // There is no swimming, so deep water stops the player instead of letting them walk the sea bed.
+    const depth = sampleIslandTerrain(this.position.x, this.position.z).height;
+    if (depth < MAX_WADE && depth < sampleIslandTerrain(fromX, fromZ).height) {
+      this.position.x = fromX;
+      this.position.z = fromZ;
+      this.velocity.set(0, 0, 0);
+    }
 
     if (keys.has('Space') && this.grounded) {
       this.verticalVel = 5.4;
@@ -120,6 +155,7 @@ export class KallaraFirstPersonController {
       this.position.y = groundY;
       this.verticalVel = 0;
       this.grounded = true;
+      if (!wasGrounded) this.landedSpeed = -prevVelY;
     }
 
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
@@ -137,12 +173,14 @@ export class KallaraFirstPersonController {
       this.swingTimer = Math.max(0, this.swingTimer - dt);
       const t = 1 - this.swingTimer / 0.32;
       const swing = Math.sin(t * Math.PI);
-      this.axeGroup.rotation.set(0.2 - swing * 1.1, -0.3 + swing * 0.35, 0.15 + swing * 0.4);
+      // Drop and push the grip as the head comes over, so the end of the forearm stays below the view.
+      this.axeGroup.position.set(0.24 - swing * 0.1, -0.28 - swing * 0.11, -0.38 - swing * 0.2);
+      this.axeGroup.rotation.set(0.2 - swing * 0.7, -0.3 + swing * 0.3, 0.15 + swing * 0.25);
     } else {
       const bob = (Math.hypot(this.velocity.x, this.velocity.z) > 0.4 && this.grounded)
         ? Math.sin(performance.now() * 0.008) * 0.015
         : 0;
-      this.axeGroup.position.y = -0.28 + bob;
+      this.axeGroup.position.set(0.24, -0.28 + bob, -0.38);
       this.axeGroup.rotation.set(0.2, -0.3, 0.15);
     }
   }

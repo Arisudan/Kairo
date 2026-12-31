@@ -60,13 +60,18 @@ export class KallaraWeatherSystem {
     return this.weather;
   }
 
-  update(dt: number, playerX: number, playerZ: number, inCave: boolean): void {
+  update(dt: number, playerX: number, playerY: number, playerZ: number, inCave: boolean): void {
     // Advance time (1 full day = ~12 minutes)
     this.timeOfDay = (this.timeOfDay + dt * (24 / 720)) % 24;
 
     const angle = ((this.timeOfDay - 6) / 24) * Math.PI * 2;
     const sunElev = Math.sin(angle);
-    this.sun.position.set(Math.cos(angle) * 40, Math.max(4, sunElev * 45), 18);
+    // Keep the light, and so its shadow map, centred on the player. Whole-metre steps stop shadow edges crawling.
+    const sx = Math.round(playerX);
+    const sy = Math.round(playerY);
+    const sz = Math.round(playerZ);
+    this.sun.target.position.set(sx, sy, sz);
+    this.sun.position.set(sx + Math.cos(angle) * 40, sy + Math.max(12, sunElev * 45), sz + 18);
 
     const dayFactor = Math.max(0, Math.min(1, (sunElev + 0.15) / 0.85));
     if (this.timeOfDay >= 5 && this.timeOfDay < 8) {
@@ -100,7 +105,7 @@ export class KallaraWeatherSystem {
       const raining = !inCave && (this.weather === 'rain' || this.weather === 'storm');
       this.rainPoints.visible = raining;
       if (raining) {
-        this.rainPoints.position.set(playerX, 0, playerZ);
+        this.rainPoints.position.set(playerX, playerY - 4, playerZ);
         const attr = this.rainPoints.geometry.getAttribute('position') as Float32BufferAttribute;
         const speed = this.weather === 'storm' ? 22 : 15;
         for (let i = 0; i < attr.count; i++) {

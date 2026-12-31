@@ -54,6 +54,8 @@ export class KallaraSurvivalSystem {
 
   constructor(initial?: Partial<SurvivalState>) {
     this.state = { ...createDefaultSurvivalState(), ...initial };
+    // A save written at the moment of death must not load into a game that cannot be played.
+    if (this.state.dead || !(this.state.health > 0)) this.respawn();
   }
 
   update(env: SurvivalEnvironmentInput): void {

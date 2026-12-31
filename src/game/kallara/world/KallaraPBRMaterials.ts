@@ -2,6 +2,8 @@ import {
   CanvasTexture,
   DataTexture,
   DoubleSide,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   MeshStandardMaterial,
   NoColorSpace,
   RepeatWrapping,
@@ -36,6 +38,11 @@ function heightToNormalTexture(height: Float32Array, size: number, strength = 2.
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
   tex.colorSpace = NoColorSpace;
+  // DataTexture defaults to unfiltered, which made distant leaves and bark shimmer.
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -65,6 +72,7 @@ function createBarkMaps(): { map: CanvasTexture; normalMap: DataTexture } {
     ctx.fillRect(x, 0, w, size);
   }
   const map = new CanvasTexture(c);
+  map.anisotropy = 4;
   map.wrapS = RepeatWrapping;
   map.wrapT = RepeatWrapping;
   map.repeat.set(2, 4);
@@ -98,6 +106,7 @@ function createFoliageMaps(): { map: CanvasTexture; normalMap: DataTexture } {
     ctx.fillRect(x, y, 3, 10);
   }
   const map = new CanvasTexture(c);
+  map.anisotropy = 4;
   map.wrapS = RepeatWrapping;
   map.wrapT = RepeatWrapping;
   map.colorSpace = SRGBColorSpace;
@@ -129,6 +138,7 @@ function createRockMaps(): { map: CanvasTexture; normalMap: DataTexture } {
     ctx.fillRect(x, y, r, r);
   }
   const map = new CanvasTexture(c);
+  map.anisotropy = 4;
   map.wrapS = RepeatWrapping;
   map.wrapT = RepeatWrapping;
   map.colorSpace = SRGBColorSpace;
@@ -171,13 +181,9 @@ export class KallaraPBRMaterials {
     });
     this.applyWindShader(this.foliageMat, 0.08);
 
-    this.fernMat = new MeshStandardMaterial({
-      map: foliage.map,
-      normalMap: foliage.normalMap,
-      color: 0x3b6334,
-      roughness: 0.82,
-    });
-    this.applyWindShader(this.fernMat, 0.14);
+    // Colour comes from the per-instance tint; a dark leaf map on top turned undergrowth black.
+    this.fernMat = new MeshStandardMaterial({ roughness: 0.85, side: DoubleSide });
+    this.applyWindShader(this.fernMat, 0.14, true);
 
     this.rockMat = new MeshStandardMaterial({
       map: rock.map,
@@ -187,7 +193,21 @@ export class KallaraPBRMaterials {
     });
   }
 
-  private applyWindShader(mat: MeshStandardMaterial, amp: number): void {
+  /** @param grass  sways strongly at the tips and bends away from the player's feet */
+  private applyWindShader(mat: MeshStandardMaterial, amp: number, grass = false): void {
+    const flex = grass ? 'position.y * position.y * 2.2' : 'max(0.0, position.y * 0.25)';
+    const push = `
+           #ifdef USE_INSTANCING
+           vec3 iw = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+           vec2 d2 = iw.xz - uPush.xz;
+           float dist = length(d2);
+           float pushK = (1.0 - smoothstep(0.15, uPush.w, dist)) * step(abs(iw.y - uPush.y), 1.0);
+           vec3 awayWorld = vec3(d2.x, 0.0, d2.y) / max(dist, 0.05);
+           vec3 awayLocal = transpose(mat3(instanceMatrix)) * awayWorld / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
+           float bend = pushK * windFactor;
+           transformed += awayLocal * bend * 0.75;
+           transformed.y *= 1.0 - 0.6 * pushK;
+           #endif`;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uWindTime = this.windUniforms.uTime;
       shader.uniforms.uWindStrength = this.windUniforms.uStrength;
@@ -197,17 +217,13 @@ export class KallaraPBRMaterials {
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-           float windFactor = max(0.0, position.y * 0.25);
+           float windFactor = ${flex};
            transformed.x += sin(uWindTime * 2.1 + position.z * 0.7) * ${amp.toFixed(3)} * uWindStrength * windFactor;
-           #ifdef USE_INSTANCING
-           vec3 iw = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-           vec2 d2 = iw.xz - uPush.xz;
-           float dist = length(d2);
-           float pushK = (1.0 - smoothstep(0.1, uPush.w, dist)) * windFactor;
-           transformed.xz += (d2 / max(dist, 0.05)) * pushK * 0.45;
-           #endif`,
+           ${grass ? push : ''}`,
         );
     };
+    // three.js reuses programs by the callback's source text, which is identical for both variants.
+    mat.customProgramCacheKey = () => `kallara-wind-${amp}-${grass}`;
   }
 
   setWetness(wet: number): void {

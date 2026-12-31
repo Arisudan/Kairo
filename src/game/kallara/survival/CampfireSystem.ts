@@ -15,7 +15,7 @@ import {
   Scene,
   Vector3,
 } from 'three';
-import { sampleIslandTerrain } from '../world/KallaraIslandMap';
+import { sampleIslandTerrain } from '../world/KallaraIslandMap.ts';
 
 export class CampfireSystem {
   readonly position: Vector3;
@@ -29,14 +29,15 @@ export class CampfireSystem {
   private audioCtx: AudioContext | null = null;
   private crackleTimer = 0;
 
-  constructor(private readonly scene: Scene, x = 0, z = 1474) {
+  /** `bare` skips the stones and logs, for a campfire the player built from its own parts. */
+  constructor(private readonly scene: Scene, x = 0, z = 1474, bare = false) {
     const y = sampleIslandTerrain(x, z).height;
     this.position = new Vector3(x, y, z);
     this.group.position.copy(this.position);
 
     const stoneGeo = new DodecahedronGeometry(0.18, 1);
     const stoneMat = new MeshStandardMaterial({ color: 0x3b3e40, roughness: 0.95 });
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < (bare ? 0 : 9); i++) {
       const a = (i / 9) * Math.PI * 2;
       const s = new Mesh(stoneGeo, stoneMat);
       s.position.set(Math.cos(a) * 0.56, 0.08, Math.sin(a) * 0.56);
@@ -46,7 +47,7 @@ export class CampfireSystem {
 
     const logGeo = new CylinderGeometry(0.06, 0.075, 0.78, 7);
     const logMat = new MeshStandardMaterial({ color: 0x2b1b11, roughness: 0.95 });
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < (bare ? 0 : 4); i++) {
       const l = new Mesh(logGeo, logMat);
       l.rotation.z = Math.PI / 2 - 0.18;
       l.rotation.y = (i / 4) * Math.PI;
@@ -145,7 +146,7 @@ export class CampfireSystem {
 
   getWarmthBonus(playerPos: Vector3): number {
     if (!this.lit) return 0;
-    const d = playerPos.distanceTo(this.position);
+    const d = Math.hypot(playerPos.x - this.position.x, playerPos.z - this.position.z);
     return d < 6 ? Math.max(0, 1 - d / 6) : 0;
   }
 
@@ -205,6 +206,7 @@ export class CampfireSystem {
   }
 
   dispose(): void {
+    this.scene.remove(this.group);
     for (const d of this.disposables) d.dispose();
     this.audioCtx?.close().catch(() => {});
   }

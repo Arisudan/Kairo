@@ -3,6 +3,7 @@ import {
   ConeGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
+  Float32BufferAttribute,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -86,4 +87,65 @@ export function createFernClusterGeometry(): BufferGeometry {
 
 export function createBoulderGeometry(): BufferGeometry {
   return new DodecahedronGeometry(0.75, 1);
+}
+
+/** Original grass tuft: curved, tapered blades fanned around the root. */
+export function createGrassTuftGeometry(blades = 13): BufferGeometry {
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i < blades; i++) {
+    const a = i * 2.39996;
+    const root = 0.03 + (i % 5) * 0.035;
+    const height = 0.42 + ((i * 7) % 5) * 0.09;
+    const lean = 0.1 + ((i * 3) % 4) * 0.07;
+    const width = 0.022;
+    const ox = Math.cos(a) * root;
+    const oz = Math.sin(a) * root;
+    const base = pos.length / 3;
+    for (const [t, w] of [[0, 1], [0.55, 0.75], [1, 0]]) {
+      const out = lean * t * t;
+      for (const side of w > 0 ? [-1, 1] : [0]) {
+        pos.push(ox + Math.cos(a) * out - Math.sin(a) * width * w * side, height * t, oz + Math.sin(a) * out + Math.cos(a) * width * w * side);
+        norm.push(Math.cos(a) * 0.35, 0.94, Math.sin(a) * 0.35);
+        uv.push(side * 0.5 + 0.5, t);
+      }
+    }
+    index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(norm, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  return g;
+}
+
+/** Far version of an ez-tree crown: every third leaf card, enlarged to keep the same cover. */
+export function thinLeafCards(src: BufferGeometry, keepEvery = 3, scale = 1.7): BufferGeometry {
+  const idx = src.index!;
+  const pos = src.attributes.position;
+  const CARD = 4;
+  const out = src.clone();
+  const p = out.attributes.position;
+  for (let c = 0; c + CARD <= pos.count; c += CARD) {
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (let k = 0; k < CARD; k++) {
+      cx += pos.getX(c + k) / CARD;
+      cy += pos.getY(c + k) / CARD;
+      cz += pos.getZ(c + k) / CARD;
+    }
+    for (let k = 0; k < CARD; k++) {
+      p.setXYZ(c + k, cx + (pos.getX(c + k) - cx) * scale, cy + (pos.getY(c + k) - cy) * scale, cz + (pos.getZ(c + k) - cz) * scale);
+    }
+  }
+  const kept: number[] = [];
+  for (let i = 0; i < idx.count; i += 3) {
+    if (Math.floor(idx.getX(i) / CARD) % keepEvery === 0) kept.push(idx.getX(i), idx.getX(i + 1), idx.getX(i + 2));
+  }
+  out.setIndex(kept);
+  return out;
 }
