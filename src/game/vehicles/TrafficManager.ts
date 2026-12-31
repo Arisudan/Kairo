@@ -1,5 +1,6 @@
 import { VEHICLE_MODEL_SCALE } from '../world/scale.ts';
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three';
+import { POLICE_BIKES } from '../../data/policePlan.ts';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LEVEL_CROSSING } from '../../data/roadPlan.ts';
 import type { AABB2D } from '../navigation/NavigationManager';
@@ -320,6 +321,25 @@ export class TrafficManager {
     this.rightOfWay = this.planZones();
     // Whoever starts inside a zone has it.
     for (const c of this.cars) this.giveWay(c, { room: 0 }, Infinity);
+  }
+
+  /**
+   * The forecourt's police motorcycles: one authored model, copied to each bay. It is a static mesh,
+   * so it stands where it is put. A bike that fails to load is simply not shown.
+   */
+  async loadParkedBikes(loader: Pick<GLTFLoader, 'loadAsync'>, base: string) {
+    try {
+      const gltf = await loader.loadAsync(`${base}/models/vehicles/police_motorcycle.glb`);
+      for (const { x, z, yaw } of POLICE_BIKES) {
+        const bike = gltf.scene.clone(true);
+        // The mesh is centred on its origin, 0.717 m below its lowest point: lift it so the tyres meet the ground.
+        bike.position.set(x, 0.16 + 0.717, z);
+        bike.rotation.y = yaw;
+        this.group.add(bike);
+      }
+    } catch (error) {
+      console.warn('KAIRO: no police motorcycles on the forecourt', error);
+    }
   }
 
   /** Load the authored models; a car whose model fails keeps its placeholder. */

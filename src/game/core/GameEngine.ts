@@ -483,6 +483,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   trafficMgr.init(physWorld);
   for (const at of RAMP_FLEET) trafficMgr.addParked(physWorld, at);
   void trafficMgr.loadModels(loader, cleanBase); // not awaited: the placeholders drive until the models arrive
+  void trafficMgr.loadParkedBikes(loader, cleanBase);
   scene.add(trafficMgr.group);
   scene.add(ferryBoat.group);
   void ferryBoat.load(loader, cleanBase);
