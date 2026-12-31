@@ -34,6 +34,9 @@ export type InputState = {
   crouch?: boolean;
 };
 
+/** The biggest drop walked down without falling, matching the capsule's snap to ground. */
+const STEP_DOWN = 0.3;
+
 export class CharacterController {
   readonly group = new Group();
   private rigs: Partial<Record<CharacterGender, RigBundle>> = {};
@@ -652,6 +655,7 @@ export class CharacterController {
         moveZ * groundSpeed * dt,
       );
       const fromX = this.position.x;
+      const fromY = this.position.y;
       const fromZ = this.position.z;
       const res = this.charPhys.move(delta);
       this.position.copy(res.position);
@@ -662,7 +666,13 @@ export class CharacterController {
         this.landTimer = 0.18;
       } else if (res.grounded && this.vy <= 0) {
         this.grounded = true;
+      } else if (this.grounded && !res.grounded && this.overDrop()) {
+        // Walked off a ledge: fall from rest rather than carry on across the air.
+        this.grounded = false;
+        this.vy = 0;
       }
+      // A head knocked on something ends the climb.
+      if (this.vy > 0 && res.position.y - fromY < delta.y * 0.5) this.vy = 0;
       // The capsule ignores mound colliders: raised ground is followed here, and the capsule moved with it.
       const floor = this.floorAt(this.position.x, this.position.z);
       // Only on or just off raised ground: on the flat, Rapier's step up onto kerbs must stand.
@@ -762,6 +772,14 @@ export class CharacterController {
 
   private floorAt(x: number, z: number): number {
     return this.groundY + terrainHeight(x, z);
+  }
+
+  /** Nothing within a step below: well above the ground, with no collider close under the feet. */
+  private overDrop(): boolean {
+    const { x, y, z } = this.position;
+    if (y - this.floorAt(x, z) <= STEP_DOWN) return false;
+    const under = this.charPhys?.sampleGroundY(x, y, z) ?? null;
+    return under === null || y - under > STEP_DOWN;
   }
 
   /** The physics colliders overhang the water, so the coast is enforced here. */
