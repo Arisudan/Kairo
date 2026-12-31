@@ -67,6 +67,8 @@ import { FreightDuty } from '../economy/FreightDuty';
 import { FreightTracker } from '../ui/FreightTracker';
 import { PortDressing } from '../transport/PortDressing';
 import { ImportedDressing } from '../world/ImportedDressing';
+import { PortBoats } from '../world/PortBoats.ts';
+import { harbourWater } from '../world/HarbourWater.ts';
 import { DeliveryBeacon } from '../world/DeliveryBeacon';
 import { DeliveryTracker } from '../ui/DeliveryTracker';
 import { NavigationManager } from '../navigation/NavigationManager';
@@ -424,6 +426,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const seaTime = { value: 0 };
   addWaves(waterMat, seaTime);
   scene.add(waterMesh);
+  scene.add(harbourWater(seaTime));
   const sky = skyDome();
   scene.add(sky);
   scene.add(meadow(seaTime));
@@ -560,6 +563,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   void airfield.load(loader, cleanBase);
   const dressing = new ImportedDressing();
   scene.add(dressing.group);
+  const portBoats = new PortBoats();
+  scene.add(portBoats.group);
+  void portBoats.load(loader, cleanBase);
   charCtrl.vehicleBoxes = () => [...(trafficPaused ? [] : trafficMgr.boxes()), ...railway.boxes()];
   charCtrl.walkway = (at, dx, dz, dt) => metro.ride.step(at, dx, dz, dt);
   scene.add(charCtrl.group);
