@@ -12,6 +12,8 @@ import { VEHICLE_MODEL_SCALE } from '../world/scale';
 const MAX = 5;
 /** Metres from the nearest road point within which a chaser is left to its lane. */
 const CLOSE = 15;
+/** Metres back along its lane that a new chaser starts, so that it drives up to the train rather than appearing beside it. */
+const BEHIND = 12;
 /** Where a retired chaser's collision box is put, out of the way. */
 const AWAY = new Vector3(0, -500, 0);
 
@@ -76,9 +78,24 @@ export class Pursuit {
     while (this.out.length) this.retireOne();
   }
 
+  /** The waypoint BEHIND metres back along the road point's lane, and where the chaser starts from. */
+  private behind(road: Road): { wpIdx: number; point: Vector3 } {
+    const { waypoints } = road.lane;
+    let wpIdx = road.wpIdx, walked = 0;
+    for (;;) {
+      const prev = (wpIdx - 1 + waypoints.length) % waypoints.length;
+      const step = waypoints[wpIdx]!.distanceTo(waypoints[prev]!);
+      if (prev === road.wpIdx || walked + step > BEHIND) break;
+      walked += step;
+      wpIdx = prev;
+    }
+    return { wpIdx, point: waypoints[wpIdx]!.clone() };
+  }
+
   private spawn(x: number, z: number): boolean {
     const road = this.nearestRoad(x, z);
     if (!road) return false;
+    const from = this.behind(road);
     const slot = this.out.length;
     let car = this.made[slot];
     if (!car) {
@@ -91,16 +108,16 @@ export class Pursuit {
       this.made[slot] = car;
     }
     const { waypoints } = road.lane;
-    const wpIdx = (road.wpIdx + 1) % waypoints.length;
+    const wpIdx = (from.wpIdx + 1) % waypoints.length;
     const next = waypoints[wpIdx]!;
     car.lane = road.lane;
     car.wpIdx = wpIdx;
-    car.position.copy(road.point);
-    car.yaw = Math.atan2(next.x - road.point.x, next.z - road.point.z);
+    car.position.copy(from.point);
+    car.yaw = Math.atan2(next.x - from.point.x, next.z - from.point.z);
     car.speed = road.lane.speed;
     car.join = undefined;
     car.parked = false;
-    car.group.position.copy(road.point);
+    car.group.position.copy(from.point);
     car.group.rotation.y = car.yaw;
     this.traffic.group.add(car.group);
     this.traffic.cars.push(car);

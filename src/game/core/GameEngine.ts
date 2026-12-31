@@ -325,7 +325,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const at = metro.seatOf(train);
     pursuit.sync(chasersFor(wanted.stars), at.x, at.z);
     pursuit.steer(at.x, at.z);
-    const near = pursuit.nearest(at.x, at.z);
+    // The police come to the road under the train, not to the train itself: on an elevated platform the road is out of arm's reach.
+    const kerb = pursuit.nearestRoad(at.x, at.z);
+    const near = kerb ? pursuit.nearest(kerb.point.x, kerb.point.z) : Infinity;
     if (driving && wanted.stars > 0 && arrested(near, train.speed)) return arrest(train);
     const shed = wanted.tick(dt, driving, near);
     if (shed) bus.emit('toast', { message: `One star less: ${wanted.stars} left` });
