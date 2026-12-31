@@ -12,7 +12,7 @@ import {
   HUB_DECK, OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
-import { FLOOR, HUB_WAY, STATIONS } from '../../data/metroPlan.ts';
+import { ESCALATORS, FLOOR, HUB_WAY, PLATFORM, STATIONS } from '../../data/metroPlan.ts';
 import { besideDoor, hubCab } from './metro/walkways.ts';
 import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
@@ -491,6 +491,16 @@ export class Railway {
     const L = way.lift;
     parts.span(0xbfe3ea, cx + L.u0, cx + L.u1, FLOOR, way.deckTop, cz + L.v0, cz + L.v1);
     parts.span(0x33373d, cx + L.u0, cx + L.u1, way.deckTop, way.deckTop + 0.2, cz + L.v0, cz + L.v1);
+    // Central's escalator pair: each a flight of steps in its lane, with a handrail either side.
+    for (const e of ESCALATORS) {
+      const height = (u: number) => FLOOR + ((PLATFORM.top - FLOOR) * (u - e.foot)) / (e.top - e.foot);
+      for (let u = Math.min(e.foot, e.top); u < Math.max(e.foot, e.top) - 0.01; u += 0.5) {
+        const [from, to] = [cx + u, cx + Math.min(u + 0.5, Math.max(e.foot, e.top))];
+        const top = height(u + 0.25);
+        parts.span(0xe2ddd0, from, to, FLOOR, top, cz + e.v0, cz + e.v1);
+        for (const v of [e.v0 - 0.15, e.v1 + 0.15]) parts.span(0x33373d, from, to, top + 0.95, top + 1.05, cz + v - 0.04, cz + v + 0.04);
+      }
+    }
     // The lift car, which moves up and down inside the glass.
     this.hubCar = new Mesh(new BoxGeometry(L.u1 - L.u0 - 0.2, 2.4, L.v1 - L.v0 - 0.2), new MeshStandardMaterial({ color: 0xd8dde2 }));
     this.hubCar.position.set(cx + (L.u0 + L.u1) / 2, FLOOR + 1.2, cz + (L.v0 + L.v1) / 2);

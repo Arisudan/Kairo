@@ -3,7 +3,7 @@
  * escalators. Ground walking is left to the physics; once someone is on one of these, this alone
  * says where they may step and how high they are. Pure, so the tests can walk every way up.
  */
-import { FLOOR, HUB_WAY, LANES, LIFT, M1_CARS, M1_LENGTH, PLATFORM, RISE, STATIONS, type StationPlan } from '../../../data/metroPlan.ts';
+import { ESCALATORS, FLOOR, HUB_WAY, LANES, LIFT, M1_CARS, M1_LENGTH, PLATFORM, RISE, STATIONS, type StationPlan } from '../../../data/metroPlan.ts';
 import { HUB_DECK, spanDistance } from '../../../data/railPlan.ts';
 import { DOOR_HALF, doorsOf } from './MetroTrain.ts';
 import { HubLift } from './hubLift.ts';
@@ -22,19 +22,37 @@ export const hubCab = new HubLift();
 const CENTRAL = STATIONS.find((s) => s.id === 'm1-central')!;
 
 const climb = (u: number) => FLOOR + ((PLATFORM.top - FLOOR) * (u - RISE.foot)) / (RISE.top - RISE.foot);
-const SURFACES: Surface[] = [
-  {
-    // The platform, less the well the stairs come up through and the lift.
-    holds: (u, v) => Math.abs(u) <= PLATFORM.halfLength - 0.5 && Math.abs(v) <= EDGE
-      && !(inside(u, RISE.foot - 0.4, RISE.top) && Math.abs(v) < RISE.halfWidth + 0.35)
-      && !(inside(u, LIFT.u0 - 0.3, LIFT.u1 + 0.3) && Math.abs(v) < LIFT.half + 0.3),
-    height: () => PLATFORM.top, carry: 0,
-  },
-  ...LANES.flatMap((lane): Surface[] => [
-    { holds: (u, v) => inside(u, RISE.foot, RISE.top) && inside(v, lane.v0, lane.v1), height: climb, carry: lane.carry },
-    { holds: (u, v) => u >= RISE.foot - FOOT && u < RISE.foot && inside(v, lane.v0, lane.v1), height: () => FLOOR, carry: 0 },
-  ]),
-];
+/** A cut through the platform, where an escalator comes up or down. */
+type Well = { u0: number; u1: number; v0: number; v1: number };
+/** The platform, less the wells the stairs and lift come up through, and any escalator's well. */
+const platform = (wells: readonly Well[]): Surface => ({
+  holds: (u, v) => Math.abs(u) <= PLATFORM.halfLength - 0.5 && Math.abs(v) <= EDGE
+    && !(inside(u, RISE.foot - 0.4, RISE.top) && Math.abs(v) < RISE.halfWidth + 0.35)
+    && !(inside(u, LIFT.u0 - 0.3, LIFT.u1 + 0.3) && Math.abs(v) < LIFT.half + 0.3)
+    && !wells.some((w) => inside(u, w.u0, w.u1) && inside(v, w.v0, w.v1)),
+  height: () => PLATFORM.top, carry: 0,
+});
+const LANE_SURFACES: Surface[] = LANES.flatMap((lane): Surface[] => [
+  { holds: (u, v) => inside(u, RISE.foot, RISE.top) && inside(v, lane.v0, lane.v1), height: climb, carry: lane.carry },
+  { holds: (u, v) => u >= RISE.foot - FOOT && u < RISE.foot && inside(v, lane.v0, lane.v1), height: () => FLOOR, carry: 0 },
+]);
+const SURFACES: Surface[] = [platform([]), ...LANE_SURFACES];
+/** Central's escalators: each a ramp between its foot and its top, and the plate on the hall floor at its foot. */
+const ESCALATOR_WELLS: Well[] = ESCALATORS.map((e) => ({ u0: Math.min(e.foot, e.top), u1: Math.max(e.foot, e.top), v0: e.v0, v1: e.v1 }));
+const ESCALATOR_SURFACES: Surface[] = ESCALATORS.flatMap((e): Surface[] => {
+  const side = Math.sign(e.top - e.foot);
+  return [
+    {
+      holds: (u, v) => inside(u, Math.min(e.foot, e.top), Math.max(e.foot, e.top)) && inside(v, e.v0, e.v1),
+      height: (u) => FLOOR + ((PLATFORM.top - FLOOR) * (u - e.foot)) / (e.top - e.foot), carry: e.carry,
+    },
+    {
+      holds: (u, v) => inside(u, Math.min(e.foot, e.foot - side * FOOT), Math.max(e.foot, e.foot - side * FOOT)) && inside(v, e.v0, e.v1),
+      height: () => FLOOR, carry: 0,
+    },
+  ];
+});
+const CENTRAL_SURFACES: Surface[] = [platform(ESCALATOR_WELLS), ...LANE_SURFACES, ...ESCALATOR_SURFACES];
 
 /** Central's way up to the ring deck: a stair from its foot, then the deck and the lift's landing. */
 const HUB: Surface[] = [
@@ -56,7 +74,7 @@ const HUB: Surface[] = [
     height: () => hubCab.y, carry: 0,
   },
 ];
-const surfacesOf = (station: StationPlan): Surface[] => (station.id === 'm1-central' ? [...SURFACES, ...HUB] : SURFACES);
+const surfacesOf = (station: StationPlan): Surface[] => (station.id === 'm1-central' ? [...CENTRAL_SURFACES, ...HUB] : SURFACES);
 
 /** The station whose ground this is, with the place in its own `u` and `v`. */
 export function stationHere(p: { x: number; z: number }, pad = 0): { station: StationPlan; u: number; v: number } | null {

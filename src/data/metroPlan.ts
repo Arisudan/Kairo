@@ -263,6 +263,15 @@ export const LANES = [
   { id: 'down', v0: 0.95, v1: 1.9, carry: -0.75 },
 ] as const;
 export const LIFT = { u0: 15, u1: 17.4, half: 1.25 };
+/**
+ * Central's escalator pair, past the fare line on each end of the platform: one climbs from the hall to the
+ * platform, the other drops from the platform to the hall. Each has a lane of its own, clear of the gate posts,
+ * the lift and the columns. `foot` is on the hall floor and `top` on the platform, both in Central's `u`.
+ */
+export const ESCALATORS = [
+  { id: 'climb-west', foot: -33, top: -16, v0: -0.55, v1: 0.55, carry: 0.75 },
+  { id: 'drop-east', foot: 31.5, top: 14.5, v0: 2.2, v1: 3.6, carry: 0.75 },
+] as const;
 
 /**
  * The way up from the ground to the ring deck over Central, in the Central station's `u` and `v`: a stair north
@@ -271,7 +280,7 @@ export const LIFT = { u0: 15, u1: 17.4, half: 1.25 };
  */
 export const HUB_WAY = {
   stairU: 1.5, footV: -44, topV: -4, deckTop: 20.1,
-  reach: { u0: -30, u1: 45, v1: 27 },
+  reach: { u0: -36, u1: 45, v1: 27 },
   landing: { u0: 2, u1: 10, v0: 4, v1: 9 },
   lift: { u0: 4, u1: 7.4, v0: 9, v1: 12.4 },
 };
