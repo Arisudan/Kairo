@@ -5,7 +5,7 @@
  */
 import { overlap, type Footprint } from '../game/vehicles/footprint.ts';
 import { CARGO_CROSSING, LEVEL_CROSSING } from './roadPlan.ts';
-import { along, path, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
+import { along, path, turnback, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
 import { M1_TRAINS } from './metroPlan.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
 
@@ -199,6 +199,28 @@ export const METRO_TRAINS: TrainPlan[] = METRO_LINES.flatMap((line, way) => {
   }));
 });
 
+/**
+ * The airport shuttle: from the metro's Airport Road stop, north along the airport road's side to a
+ * platform by the terminal, then back the same way. One train on one track.
+ */
+export const SHUTTLE_TOP: Point[] = [[-75, -143, METRO_HEIGHT], [-75, -590, METRO_HEIGHT]];
+export const SHUTTLE_OUT = path(SHUTTLE_TOP);
+const SHUTTLE_HOME = path([...SHUTTLE_TOP].reverse());
+const SHUTTLE_LEN = SHUTTLE_OUT.total;
+export const SHUTTLE_LINE = turnback([
+  { line: SHUTTLE_OUT, from: 0, to: SHUTTLE_LEN },
+  { line: SHUTTLE_HOME, from: 0, to: SHUTTLE_LEN },
+]);
+/** Where the middle of the train stands: the platform by the terminal, and the Airport Road stop. */
+export const SHUTTLE_STOPS: Stop[] = [
+  { id: 'shuttle-terminal', name: 'Airport Terminal', s: SHUTTLE_LEN - METRO_LENGTH / 2, dwell: 20 },
+  { id: 'shuttle-road', name: 'Airport Road', s: 2 * SHUTTLE_LEN - 14, dwell: 14 },
+];
+export const SHUTTLE_TRAINS: TrainPlan[] = [{
+  id: 'shuttle-airport-0', name: 'Airport Shuttle', line: SHUTTLE_LINE, length: METRO_LENGTH, speed: 15,
+  start: 1, stops: SHUTTLE_STOPS, electric: true,  // an index into the stops: the Airport Road stop
+}];
+
 /** The two goods trains of the cargo port, each on a track of its own. */
 export const GOODS_TRAINS: TrainPlan[] = GOODS_Z.map((z, i) => {
   const line = path([[DEPOT_X - 30, z], [QUAY_X + 40, z]]);
@@ -208,4 +230,4 @@ export const GOODS_TRAINS: TrainPlan[] = GOODS_Z.map((z, i) => {
   };
 });
 
-export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS, ...GOODS_TRAINS, ...M1_TRAINS];
+export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS, ...GOODS_TRAINS, ...M1_TRAINS, ...SHUTTLE_TRAINS];
