@@ -449,6 +449,11 @@ export class CharacterController {
     ragdoll.activate(this.position, this.yaw, impulse);
   }
 
+  /** Whether a walk is under way. */
+  get walking(): boolean {
+    return this.path.length > 0;
+  }
+
   setPath(waypoints: Vector3[]) {
     this.sitting = false;
     this.path = waypoints;
