@@ -79,3 +79,6 @@ Adapted with `blender/scripts/import_rail_downloads.py` (cut, reduced, textures 
 
 ## Metro line M1
 The metro's trains, stations, bridge, track and signs are original KAIRO work built in code (`src/game/transport/metro/`), as are its sounds. They add no third-party assets.
+
+## Surface textures
+The road, paving, tile, ground and rock maps in `public/textures/kairo/` are supplied by the owner. The file names follow the Poly Haven convention. The source page and licence have not been recorded yet; they are listed as pending in `ASSET_SOURCES_AND_LICENSES.md` section 1d and must be confirmed before release.
