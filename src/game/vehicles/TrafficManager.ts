@@ -257,6 +257,11 @@ export class TrafficManager {
         id: `car_bridge_${kind}`, color: [0xc4452f, 0x2c6e7a, 0x7a8699, 0xf0e9d6][i], kind, lane: BRIDGE_ROUTE,
         wpIdx: Math.floor((BRIDGE_ROUTE.waypoints.length * i) / 4),
       })),
+      // Patrol cars from the police headquarters, one on each way round downtown.
+      ...CITY_RINGS.map((lane, way) => ({
+        id: `car_police_ring_${way}`, color: 0xf5f5f0, kind: 'police' as const, lane,
+        wpIdx: Math.floor(lane.waypoints.length * (0.125 + 0.5 * way)),
+      })),
       // Round downtown both ways, one at each corner.
       ...CITY_RINGS.flatMap((lane, way) => (way ? ['taxi', 'coupe', 'van', 'sedan'] as const : ['sedan', 'sports', 'taxi', 'coupe'] as const).map((kind, i) => ({
         id: `car_ring_${way}_${i}`, color: [0x3b729c, 0xc4452f, 0xe6b832, 0x7a8699][i]!, kind, lane,

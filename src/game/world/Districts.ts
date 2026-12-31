@@ -67,6 +67,7 @@ export const LANDMARKS = [
 ];
 
 import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from './terrain.ts';
+import { policeHeadquarters } from './PoliceHeadquarters.ts';
 
 /** Roads, as the areas they cover. Their shape is planned in `data/roadPlan.ts` and drawn in `Roads.ts`. */
 export const DISTRICT_ROADS: Land[] = [
@@ -767,6 +768,7 @@ const DISTRICTS: District[] = [
   { name: 'CargoPort', build: cargoPort },
   { name: 'Underground', build: underground },
   { name: 'Harbour', build: harbour },
+  { name: 'PoliceHeadquarters', build: policeHeadquarters },
 ];
 
 /** One material for all district parts: each vertex carries its own colour. */
