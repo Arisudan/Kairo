@@ -30,4 +30,5 @@ This project uses open-source Blender tools and assets during offline 3D charact
 ## 5. Browser Runtime Dependencies
 
 - **@dimforge/rapier3d-compat** (https://github.com/dimforge/rapier.js) — **Apache-2.0 License**. Used for real-time WASM rigid-body physics, character collision capsules, ground/slope raycasting, and articulated 11-body ragdoll simulation.
+- **@dgreenheck/ez-tree** (https://github.com/dgreenheck/ez-tree) — **MIT License**. Generates Kallara's trees at run time.
 - **Three.js** (https://github.com/mrdoob/three.js) — **MIT License**. Used for WebGL rendering, `GLTFLoader`, `AnimationMixer`, and `SkeletonUtils`.

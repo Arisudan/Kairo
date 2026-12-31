@@ -38,3 +38,14 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 |---|---|---|---|---|
 | **Three.js (`^0.187.0`)** | https://github.com/mrdoob/three.js | Three.js Authors | **MIT** | WebGL rendering, `GLTFLoader`, `AnimationMixer`, `SkeletonUtils` |
 | **@dimforge/rapier3d-compat** | https://github.com/dimforge/rapier.js | Dimforge | **Apache-2.0** | Real-time WASM 3D rigid-body physics, character collision capsules, articulated ragdoll bodies & joint constraints |
+
+---
+
+## The Curse of Kallara
+
+| Asset | Source | License | Use |
+| :--- | :--- | :--- | :--- |
+| `public/models/kallara/kallara_fp_hands.glb`, `kallara_survival_axe.glb` | Made for this project in Blender | Project | First-person view model |
+| `public/models/kallara/kallara_shipwreck.glb`, `kallara_aircraft_wreck.glb` | `blender/build_kallara_shipwreck.py`, `blender/build_kallara_aircraft.py` | Project | Landmarks |
+| Trees | `@dgreenheck/ez-tree` (https://github.com/dgreenheck/ez-tree) | MIT | Generated at run time |
+| Grass, structures, pickups | `src/game/kallara/` | Project | Generated at run time |
