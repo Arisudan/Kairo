@@ -40,3 +40,11 @@ test('clearing the guide hides it and an empty route is never shown', () => {
   assert.equal(guide.group.visible, false);
   assert.equal(guide.update({ x: 0, z: 0 }), null);
 });
+
+test('a straight walk from the explorer shows a ribbon and a turn arrow', () => {
+  const guide = new RouteGuide();
+  guide.set([{ x: 0, z: 0 }, { x: 6, z: 0 }]);
+  assert.equal(guide.group.visible, true);
+  assert.equal(guide.update({ x: 0, z: 0 }).x, 6);
+  assert.ok(Math.abs(guide.arrow.position.x - 3) < 1e-9);
+});
