@@ -12,11 +12,11 @@ export const QUAY_X = 456;
 /** The ship lies off the north quay. */
 export const SHIP_Z = -434;
 
-/** Where the player signs on for freight duty, east of the container yard. */
-export const PORT_POST = { x: 446, z: -350 };
-/** Where each task of a shipment is done: all clear of the track and the crane legs. */
+/** Where the player signs on for freight duty: at the yard entrance, by the causeway. */
+export const PORT_POST = { x: 229, z: -300 };
+/** Where each task of a shipment is done: by the entrance and the yard, and on the quay by the cranes. */
 export const PORT_SPOTS = {
-  manifest: { x: 455, z: -360 },
-  tally: { x: 443, z: -368 },
-  clearance: { x: 488, z: -370 },
+  manifest: { x: 233, z: -312 },
+  tally: { x: 449, z: -336 },
+  clearance: { x: 474, z: -320 },
 };

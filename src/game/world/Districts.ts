@@ -658,11 +658,13 @@ function cargoPort(kit: Kit) {
   parapet(north!.maxX - 0.4, north!.maxX, east!.maxZ, north!.maxZ);
   parapet(north!.minX, east!.maxX, east!.minZ, east!.minZ + 0.4);
   parapet(north!.maxX, east!.maxX, east!.maxZ - 0.4, east!.maxZ);
-  // Sheds along the south side.
-  for (let x = 240; x < 440; x += 52) {
-    kit.building('BLD_CargoShed', 0xb9745a, 0x55606a, x, x + 34, -262, -236, 2);
-    kit.door(x + 17, -262, -1, 8);
+  // Warehouses along the south side, each with its loading door, as in the concept's shed row.
+  for (const x of [240, 294, 348]) {
+    kit.building('BLD_CargoShed', 0xb9745a, 0x55606a, x, x + 40, -262, -236, 2);
+    kit.door(x + 20, -262, -1, 8);
   }
+  // Mooring bollards along the quay edge, clear of the crane legs and the cargo spots.
+  for (let z = -414; z <= -330; z += 20) kit.post(0x33373d, 455, z, GROUND, GROUND + 0.9, 0.2);
   // Container yard.
   const colors = [0xc4452f, 0x2c6e7a, 0xd99b26, 0x6b8f4e, 0x7a8699];
   for (let row = 0; row < 4; row++) {
