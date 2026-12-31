@@ -8,15 +8,18 @@ import { M1_CARS, M1_LENGTH, PLATFORM_TRACK, STATIONS, type StationPlan } from '
 import { along, legAt, type Path, type Train } from '../RailSim.ts';
 import { benches, BOGIE_SPREAD, CAB, CAR_FLOOR, DOOR_HALF, doorsOf } from './MetroTrain.ts';
 
-export type Pose = { x: number; y: number; z: number; yaw: number };
+export type Pose = { x: number; y: number; z: number; yaw: number; pitch?: number };
 export type Place = { u: number; v: number };
 
-/** Where a car stands: on its two bogies, which each follow the rails. */
+/** Where a car stands: on its two bogies, which each follow the rails. `pitch` is the nose-up slope between them. */
 export function carPose(line: Path, s: number, offset: number, length: number): Pose {
   const half = (length * BOGIE_SPREAD) / 2;
   const a = along(line, s, undefined, offset - half);
   const b = along(line, s, undefined, offset + half);
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+  return {
+    x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2,
+    yaw: Math.atan2(b.x - a.x, b.z - a.z), pitch: Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)),
+  };
 }
 
 export const CAR_LENGTH = (M1_LENGTH - (M1_CARS - 1)) / M1_CARS;

@@ -268,7 +268,7 @@ export class Metro {
       cars.forEach((car, i) => {
         const at = carPose(train.plan.line, train.s, CARS[i]!.middle, CAR_LENGTH);
         car.group.position.set(at.x, at.y, at.z);
-        car.group.rotation.set(0, at.yaw, 0);
+        car.group.rotation.set(-(at.pitch ?? 0), at.yaw, 0, 'YXZ'); // the body follows the slope of the rails, nose down when they fall
         const far = Math.hypot(at.x - eye.x, at.z - eye.z);
         close = Math.min(close, far);
         detail(car, far);
