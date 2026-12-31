@@ -196,7 +196,9 @@ function rounded(points: readonly Point[], steps = 8): Point[] {
 export const RING_GAP = 2.05;
 
 /** The Central hub: the ring runs over M1's Central District platforms on the second floor. */
-const HUB = { minX: 78, maxX: 150, minZ: -100, maxZ: -88, height: 15, fall: 25 };
+const HUB = { minX: 78, maxX: 150, minZ: -100, maxZ: -88, height: 20.5, fall: 40 };
+/** The ring's height over the hub: above M1's glass vault, which crowns at 18.1 m. */
+export const HUB_RING_HEIGHT = HUB.height;
 /** The hub's ground footprint: M1's platform and hall, which the viaduct piers must not stand in. */
 export const STATION_FOOTPRINTS = [{ minX: 78, maxX: 142, minZ: -104, maxZ: -84 }];
 /** 1 inside the hub, falling to 0 over `fall` metres beyond it. */

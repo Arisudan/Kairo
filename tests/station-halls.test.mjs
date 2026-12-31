@@ -49,3 +49,8 @@ test('no two station houses overlap', () => {
     assert.ok(!overlaps(a.aabb, b.aabb), `${a.id} and ${b.id} overlap`);
   }));
 });
+
+test('the ring over the Central hub clears the M1 vault crown', () => {
+  const crown = 18.1;
+  assert.ok(rail.HUB_RING_HEIGHT >= crown + 2, `ring ${rail.HUB_RING_HEIGHT} m must clear the crown ${crown} m by 2 m`);
+});
