@@ -2,7 +2,6 @@ import {
   type AnimationAction,
   type AnimationClip,
   AnimationMixer,
-  BoxGeometry,
   CylinderGeometry,
   Group,
   LoopOnce,
@@ -18,6 +17,7 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { realHeightScale } from '../player/rigScale.ts';
+import { addGear, createAttackClip, LOOKS } from './cannibalModel.ts';
 import type { KallaraPhysics } from '../physics/KallaraPhysics.ts';
 import { sampleIslandTerrain } from '../world/KallaraIslandMap.ts';
 
@@ -47,7 +47,7 @@ const CLIPS: Record<CannibalAIState, string> = {
   investigate: 'player_fastwalk',
   search: 'player_lookaround',
   chase: 'player_run',
-  attack: 'player_interact',
+  attack: 'cannibal_attack',
   retreat: 'player_sprint',
   dead: 'player_fallforward',
 };
@@ -60,6 +60,8 @@ const ATTACK_INTERVAL = 1.4;
 const FIRE_FEAR_RADIUS = 4.5;
 /** Inhabitants wade but do not swim. */
 const MIN_GROUND = -0.4;
+/** Beyond this from the player an inhabitant is neither drawn nor simulated. */
+const ACTIVE_RANGE = 140;
 
 export interface CannibalAgent {
   id: string;
@@ -103,7 +105,11 @@ export class CannibalAIDirector {
       .loadAsync(rigUrl)
       .then((gltf) => {
         if (this.disposed) return;
-        this.rigTemplate = { scene: gltf.scene, animations: gltf.animations, scale: realHeightScale(gltf.scene) };
+        const animations = [...gltf.animations];
+        const idle = animations.find((c) => c.name.toLowerCase() === 'player_idle');
+        const attack = idle && createAttackClip(gltf.scene, idle);
+        if (attack) animations.push(attack);
+        this.rigTemplate = { scene: gltf.scene, animations, scale: realHeightScale(gltf.scene) };
         for (const agent of this.agents) this.attachHumanoidRig(agent);
       })
       .catch((err) => console.error('Kallara: the inhabitant model failed to load', err));
@@ -124,14 +130,16 @@ export class CannibalAIDirector {
         if (/backpack/i.test(src.name)) m.visible = false;
         let mat = tinted.get(src);
         if (!mat) {
-          tinted.set(src, (mat = this.weather(src, spec.color)));
+          tinted.set(src, (mat = this.weather(src, agent.archetype)));
           this.disposables.push(mat);
         }
         return mat;
       };
       m.material = Array.isArray(m.material) ? m.material.map(tint) : tint(m.material);
     });
-    for (const c of agent.group.children.filter((k) => k.name !== 'archetype_prop')) agent.group.remove(c);
+    // Gear is fitted while the rig is still unrotated, so it sits upright on every archetype.
+    this.disposables.push(...addGear(rig, agent.archetype));
+    agent.group.clear();
     agent.group.add(rig);
 
     const mixer = new AnimationMixer(rig);
@@ -139,7 +147,7 @@ export class CannibalAIDirector {
     for (const clip of this.rigTemplate.animations) {
       const key = clip.name.toLowerCase();
       const action = mixer.clipAction(clip);
-      const once = key === CLIPS.dead;
+      const once = key === CLIPS.dead || key === CLIPS.attack;
       action.setLoop(once ? LoopOnce : LoopRepeat, once ? 1 : Infinity);
       action.clampWhenFinished = once;
       actions.set(key, action);
@@ -153,7 +161,8 @@ export class CannibalAIDirector {
    * Replaces the city outfit colours with hide tones, and the skin with one ash-grey, cursed pallor for
    * everyone, so that the inhabitants read as supernatural and not as any real people.
    */
-  private weather(src: Material, hide: number): Material {
+  private weather(src: Material, archetype: CannibalArchetype): Material {
+    const look = LOOKS[archetype];
     const mat = src.clone() as MeshStandardMaterial;
     if (!mat.color) return mat;
     if (/skin/i.test(src.name)) {
@@ -163,7 +172,7 @@ export class CannibalAIDirector {
     }
     else if (/jacket|pants|belt|shoe/i.test(src.name)) {
       mat.map = null;
-      mat.color.setHex(hide).multiplyScalar(/jacket/i.test(src.name) ? 1.5 : 1);
+      mat.color.setHex(/jacket/i.test(src.name) ? look.hide : look.leg);
       mat.roughness = 0.95;
     }
     return mat;
@@ -195,16 +204,6 @@ export class CannibalAIDirector {
       head.position.y = 1.7 * spec.scale;
       group.add(body, head);
       this.disposables.push(bodyGeo, bodyMat, headGeo);
-
-      if (arch === 'fire_carrier') {
-        const torchGeo = new BoxGeometry(0.08, 0.45, 0.08);
-        const torchMat = new MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff4500, emissiveIntensity: 1.6 });
-        const torch = new Mesh(torchGeo, torchMat);
-        torch.name = 'archetype_prop';
-        torch.position.set(0.32, 1.2, 0.25);
-        group.add(torch);
-        this.disposables.push(torchGeo, torchMat);
-      }
 
       const angle = (idx / Math.max(1, archetypes.length)) * Math.PI * 2;
       group.position.set(center.x + Math.cos(angle) * 4, 0, center.z + Math.sin(angle) * 4);
@@ -330,6 +329,8 @@ export class CannibalAIDirector {
     const nightMult = isNight ? 1.25 : 1.0;
     for (const agent of this.agents) {
       const pos = agent.group.position;
+      agent.group.visible = flat(pos, playerPos) < ACTIVE_RANGE;
+      if (!agent.group.visible) continue;
       agent.stateTimer += dt;
       if (agent.state !== 'dead') this.think(agent, pos, dt, playerPos, nightMult, litFires, onAttackPlayer, playerAlive);
       this.syncAgentAnimation(agent);
@@ -423,7 +424,10 @@ export class CannibalAIDirector {
             if (dist <= ATTACK_RANGE + 0.3 && agent.seesPlayer) onAttackPlayer(spec.damage);
           }
         } else if (dist > ATTACK_RANGE + 0.4 || !agent.seesPlayer) this.setState(agent, 'chase');
-        else if (agent.attackCooldown <= 0) agent.windup = ATTACK_WINDUP;
+        else if (agent.attackCooldown <= 0) {
+          agent.windup = ATTACK_WINDUP;
+          agent.actions?.get(CLIPS.attack)?.reset().play();
+        }
         break;
       case 'retreat': {
         const away = pos.clone().sub(agent.fleeFrom).setY(0);

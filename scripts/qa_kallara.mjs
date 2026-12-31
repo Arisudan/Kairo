@@ -539,7 +539,15 @@ async function enemies(page) {
     step(8);
     return d.agents.map((a, i) => ({ type: a.archetype, state: a.state, moved: +a.group.position.distanceTo(from[i]).toFixed(1), clip: a.currentClip, animated: a.mixer.time > t0[i] + 7, skinned: !!a.group.getObjectByProperty('isSkinnedMesh', true) }));
   });
-  check('ai', 'three rigged humanoids patrol with walking animation', first.every((a) => a.state === 'patrol' && a.moved > 2 && a.animated && a.skinned && a.clip === 'player_walk'), first);
+  check('ai', 'five rigged humanoids patrol with walking animation', first.length === 5 && first.every((a) => a.state === 'patrol' && a.moved > 2 && a.animated && a.skinned && a.clip === 'player_walk'), first);
+  // The checks below are about the first group; the leader's group goes back to its own camp.
+  await page.evaluate(() => {
+    for (const a of window.__kallara.cannibalDirector.agents.slice(3)) {
+      a.group.position.set(60, 0, 1330);
+      a.patrolPoints = [a.group.position.clone()];
+      a.patrolIdx = 0;
+    }
+  });
   const look = (dist) => page.evaluate((r) => {
     const m = window.__kallara;
     const a = m.cannibalDirector.agents[0].group;

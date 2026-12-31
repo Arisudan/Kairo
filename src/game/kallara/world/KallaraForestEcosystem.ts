@@ -4,6 +4,7 @@ import {
   InstancedMesh,
   type Material,
   Matrix4,
+  Vector3,
   Scene,
 } from 'three';
 import { Tree } from '@dgreenheck/ez-tree';
@@ -41,6 +42,18 @@ function hash2D(x: number, z: number): number {
   return s - Math.floor(s);
 }
 
+/** Trees closer than this get the full model. */
+const NEAR_TREE_RANGE = 36;
+/** How far the player walks before the near trees are picked again. */
+const NEAR_REFRESH = 4;
+/** Share of the trunk mesh kept far away: ez-tree lists the large branches first, the twigs last. */
+const FAR_TRUNK_SHARE = 0.4;
+const MAX_NEAR_TREES = 64;
+
+function treeMatrix(t: HarvestableTree, out: Matrix4): Matrix4 {
+  return out.makeRotationY(t.yaw).scale(new Vector3(t.scale, t.scale, t.scale)).setPosition(t.x, t.y, t.z);
+}
+
 interface VegChunk {
   meshes: InstancedMesh[];
   trunks: InstancedMesh;
@@ -53,6 +66,9 @@ export class KallaraForestEcosystem implements TreeSource {
   private readonly chunks = new Map<string, VegChunk>();
   private lastChunkKey = '';
   private quality: QualityPreset = 'high';
+  private nearTrunks!: InstancedMesh;
+  private nearCrowns!: InstancedMesh;
+  private nearFrom: { x: number; z: number } | null = null;
 
   private readonly trunkGeo: BufferGeometry;
   private readonly crownGeo: BufferGeometry;
@@ -81,6 +97,8 @@ export class KallaraForestEcosystem implements TreeSource {
     const far = this.generateTree({ 0: 5, 1: 3, 2: 3, 3: 3 });
     this.farTrunkGeo = far.branchesMesh.geometry.clone();
     this.farCrownGeo = thinLeafCards(this.crownGeo);
+    const farIndex = this.farTrunkGeo.index!;
+    this.farTrunkGeo.setIndex(Array.from(farIndex.array.slice(0, Math.floor((farIndex.count * FAR_TRUNK_SHARE) / 3) * 3)));
 
     const p = this.trunkGeo.attributes.position;
     let r = 0.3;
@@ -89,6 +107,16 @@ export class KallaraForestEcosystem implements TreeSource {
       if (p.getY(i) < 3 && radial < 4) r = Math.max(r, radial);
     }
     this.trunkRadius = r * 0.92;
+
+    this.nearTrunks = new InstancedMesh(this.trunkGeo, this.trunkMat, MAX_NEAR_TREES);
+    this.nearCrowns = new InstancedMesh(this.crownGeo, this.materials.foliageMat, MAX_NEAR_TREES);
+    for (const mesh of [this.nearTrunks, this.nearCrowns]) {
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+    }
+    this.nearTrunks.receiveShadow = true;
   }
 
   private generateTree(segments: Record<number, number>): Tree {
@@ -131,6 +159,37 @@ export class KallaraForestEcosystem implements TreeSource {
       }
       c.trees.delete(tree.id);
     }
+    this.nearFrom = null;
+    this.refreshNear(tree.x, tree.z);
+  }
+
+  /** Draws the trees around the player at full detail, and hides their far copies meanwhile. */
+  private refreshNear(x: number, z: number): void {
+    if (this.nearFrom && Math.hypot(x - this.nearFrom.x, z - this.nearFrom.z) < NEAR_REFRESH) return;
+    this.nearFrom = { x, z };
+    const m = new Matrix4();
+    const hidden = new Matrix4().makeScale(0, 0, 0);
+    let n = 0;
+    for (const chunk of this.chunks.values()) {
+      for (const { tree, index } of chunk.trees.values()) {
+        const near = n < MAX_NEAR_TREES && Math.hypot(tree.x - x, tree.z - z) < NEAR_TREE_RANGE;
+        treeMatrix(tree, m);
+        if (near) {
+          this.nearTrunks.setMatrixAt(n, m);
+          this.nearCrowns.setMatrixAt(n, m);
+          n++;
+        }
+        for (const mesh of [chunk.trunks, chunk.crowns]) {
+          mesh.setMatrixAt(index, near ? hidden : m);
+          mesh.instanceMatrix.needsUpdate = true;
+        }
+      }
+    }
+    for (const mesh of [this.nearTrunks, this.nearCrowns]) {
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.nearTrunks.castShadow = this.nearCrowns.castShadow = this.quality !== 'low';
   }
 
   setQuality(q: QualityPreset): void {
@@ -155,7 +214,10 @@ export class KallaraForestEcosystem implements TreeSource {
     const cx = Math.floor(playerX / CHUNK_SIZE);
     const cz = Math.floor(playerZ / CHUNK_SIZE);
     const key = `${cx},${cz},${this.quality}`;
-    if (key === this.lastChunkKey) return;
+    if (key === this.lastChunkKey) {
+      this.refreshNear(playerX, playerZ);
+      return;
+    }
     this.lastChunkKey = key;
 
     const needed = new Set<string>();
@@ -171,11 +233,8 @@ export class KallaraForestEcosystem implements TreeSource {
 
     for (const k of [...this.chunks.keys()]) if (!needed.has(k)) this.dropChunk(k);
 
-    for (const [k, chunk] of this.chunks) {
-      const here = k === `${cx},${cz}`;
-      chunk.trunks.geometry = here ? this.trunkGeo : this.farTrunkGeo;
-      chunk.crowns.geometry = here ? this.crownGeo : this.farCrownGeo;
-    }
+    this.nearFrom = null;
+    this.refreshNear(playerX, playerZ);
   }
 
   private buildChunk(cx: number, cz: number, key: string): void {
@@ -187,8 +246,8 @@ export class KallaraForestEcosystem implements TreeSource {
     const maxTufts = Math.round(1500 * densityMult);
     const maxRocks = Math.round(28 * densityMult);
 
-    const trunkMesh = new InstancedMesh(this.trunkGeo, this.trunkMat, maxTrees);
-    const crownMesh = new InstancedMesh(this.crownGeo, this.materials.foliageMat, maxTrees);
+    const trunkMesh = new InstancedMesh(this.farTrunkGeo, this.trunkMat, maxTrees);
+    const crownMesh = new InstancedMesh(this.farCrownGeo, this.materials.foliageMat, maxTrees);
     const fernMesh = new InstancedMesh(this.tuftGeo, this.materials.fernMat, maxTufts);
     const rockMesh = new InstancedMesh(this.rockGeo, this.materials.rockMat, maxRocks);
     const trees: VegChunk['trees'] = new Map();
@@ -283,6 +342,9 @@ export class KallaraForestEcosystem implements TreeSource {
     fernMesh.instanceMatrix.needsUpdate = true;
     rockMesh.instanceMatrix.needsUpdate = true;
 
+    // Fixed now, while every tree is in place: near trees are hidden from these meshes later.
+    trunkMesh.computeBoundingSphere();
+    crownMesh.computeBoundingSphere();
     this.scene.add(trunkMesh, crownMesh, fernMesh, rockMesh);
     const chunkMeshes = [trunkMesh, crownMesh, fernMesh, rockMesh];
     this.chunks.set(key, { meshes: chunkMeshes, trunks: trunkMesh, crowns: crownMesh, trees, colliders });
@@ -290,6 +352,10 @@ export class KallaraForestEcosystem implements TreeSource {
 
   dispose(): void {
     for (const key of [...this.chunks.keys()]) this.dropChunk(key);
+    for (const mesh of [this.nearTrunks, this.nearCrowns]) {
+      this.scene.remove(mesh);
+      mesh.dispose();
+    }
     for (const g of [this.trunkGeo, this.crownGeo, this.farTrunkGeo, this.farCrownGeo, this.tuftGeo, this.rockGeo]) g.dispose();
     this.trunkMat.dispose();
     this.materials.dispose();

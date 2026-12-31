@@ -137,3 +137,19 @@ test('a dead player is left alone', async () => {
   assert.equal(hits.length, 0);
   assert.equal(ai.isHunting, false);
 });
+
+test('the leader and fire carrier start at the inland settlement, and rest while the player is far off', async () => {
+  const { ai, run } = await setup([]);
+  const camp = CAMP_SPECS.find((c) => c.id === 'camp_inland_village');
+  ai.spawnPatrolGroup(new Vector3(camp.x, 0, camp.z), ['leader', 'fire_carrier'], FAR);
+  assert.equal(ai.agents.length, 2);
+  for (const a of ai.agents) assert.ok(sampleIslandTerrain(a.group.position.x, a.group.position.z).height > 0, a.id);
+  const from = ai.agents.map((a) => a.group.position.clone());
+  run(5, new Vector3(camp.x, 3, camp.z + 200));
+  ai.agents.forEach((a, i) => {
+    assert.equal(a.group.visible, false);
+    assert.equal(dist(a, from[i]), 0);
+  });
+  run(5, new Vector3(camp.x, 3, camp.z + 60));
+  ai.agents.forEach((a, i) => assert.ok(a.group.visible && dist(a, from[i]) > 1, a.id));
+});
