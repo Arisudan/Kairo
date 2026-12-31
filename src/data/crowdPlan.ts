@@ -7,7 +7,7 @@ export const ZONES: ZoneSpawnProfile[] = [
   { id: 'hospital', x: -70, z: -20, radius: 30, count: 30, mix: [5, 1, 3, 1] },
   { id: 'beach', x: -20, z: 42, radius: 40, count: 30, mix: [1, 2, 1, 6] },
   { id: 'park', x: -165, z: -70, radius: 40, count: 22, mix: [2, 1, 1, 4] },
-  { id: 'station', x: 40, z: -92, radius: 30, count: 30, mix: [7, 1, 1, 1] },
+  { id: 'station', x: 65, z: -122, radius: 30, count: 30, mix: [7, 1, 1, 1] },
   { id: 'port', x: 122, z: -55, radius: 25, count: 24, mix: [2, 1, 6, 1] },
   { id: 'airport', x: 10, z: -597, radius: 40, count: 24, mix: [3, 1, 2, 4] },
   { id: 'airside', x: -20, z: -668, radius: 60, count: 20, mix: [0, 0, 1, 0] },

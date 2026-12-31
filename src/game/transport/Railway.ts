@@ -504,11 +504,11 @@ export class Railway {
       return `${Math.ceil(this.sim.eta(train, 0) / 10) * 10} SEC`;
     };
     const lines = () => ['DEPARTURES', `1  WEST LINE  ${eta('west')}`, `2  ISLAND EXPRESS  ${eta('express')}`, `3  ISLAND LOCAL  ${eta('local')}`];
-    const made = this.sign(['DEPARTURES'], 27, 2.7, -103.4, 0, 8, 2.6, '#16323a');
+    const made = this.sign(['DEPARTURES'], central.x - 3, 2.7, central.z + 0.6, 0, 8, 2.6, '#16323a');
     this.boards.push({ write: made.write, lines, shown: '' });
-    for (const x of [23.5, 30.5]) {
+    for (const x of [central.x - 6.5, central.x + 0.5]) {
       const post = new Mesh(new BoxGeometry(0.16, 1.4, 0.15), new MeshStandardMaterial({ color: 0x33373d }));
-      post.position.set(x, 0.8, -103.45);
+      post.position.set(x, 0.8, central.z + 0.55);
       this.group.add(post);
     }
   }

@@ -39,7 +39,7 @@ export type StationPlan = {
 };
 /** Listed from the mainland out. */
 export const STATIONS: readonly [StationPlan, StationPlan] = [
-  { id: 'm1-central', name: 'Central District', x: 30, z: -104, side: 1, mouth: -1 },
+  { id: 'm1-central', name: 'Central District', x: 55, z: -134, side: 1, mouth: -1 },
   { id: 'm1-island', name: 'Contributor Island', x: 420, z: 128, side: -1, mouth: 1 },
 ];
 /** Made ground for the island terminal, joined to the island's south shore. */
@@ -47,7 +47,7 @@ export const ISLAND_TERMINAL_LAND: Box = { minX: 383, maxX: 456, minZ: 110, maxZ
 
 const RADIUS = 60;
 /** Where the two curves would meet if they were corners. */
-const CORNERS = [[247, -104], [286, 128]] as const;
+const CORNERS = [[247, STATIONS[0].z], [286, 128]] as const;
 
 /** Straights and true arcs from `from`, round each corner, to `to`, a point every couple of metres. */
 function centreLine(from: readonly [number, number], corners: readonly (readonly [number, number])[], to: readonly [number, number]): Point[] {
