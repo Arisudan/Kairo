@@ -13,7 +13,7 @@ registerHooks({
 const { Group } = await import('three');
 const { buildDistricts } = await import('../src/game/world/Districts.ts');
 const { CARGO_LAND, GOODS_Z, PORT_POST, PORT_SPOTS } = await import('../src/data/portPlan.ts');
-const { BREAKWATER, GANTRY, LIGHTHOUSE, TERMINAL } = await import('../src/game/world/CargoPortConcept.ts');
+const { BASIN, BREAKWATER, GANTRY, LIGHTHOUSE, TERMINAL } = await import('../src/game/world/CargoPortConcept.ts');
 
 const solids = buildDistricts(new Group()).solids;
 const named = (name) => solids.filter((s) => s.name === name);
@@ -56,4 +56,11 @@ test('the lighthouse and the terminal stay clear of every freight spot', () => {
   const clear = (s) => spots.every((p) => p.x < s.minX - 3 || p.x > s.maxX + 3 || p.z < s.minZ - 3 || p.z > s.maxZ + 3);
   assert.ok(clear({ minX: LIGHTHOUSE.x - 1.6, maxX: LIGHTHOUSE.x + 1.6, minZ: LIGHTHOUSE.z - 1.6, maxZ: LIGHTHOUSE.z + 1.6 }), 'lighthouse');
   assert.ok(clear(TERMINAL), 'ferry terminal');
+});
+
+test('the finger piers sit off the north quay, west of the container ship, and the boats are moored between them', () => {
+  const lastPier = BASIN.piers[BASIN.piers.length - 1];
+  assert.ok(lastPier + BASIN.width < 410, 'the basin stays west of the ship at x 410');
+  assert.ok(BASIN.maxZ === CARGO_LAND.minZ, 'the piers leave the north coast of the cargo land');
+  assert.ok(BASIN.minZ < -425 && BASIN.minZ > -460, 'the piers reach out over the sea, clear of the breakwater');
 });

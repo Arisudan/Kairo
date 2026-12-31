@@ -27,6 +27,8 @@ export const BREAKWATER = {
 };
 /** The lighthouse stands on the breakwater's head. */
 export const LIGHTHOUSE = { x: 547, z: -451 };
+/** Finger piers off the north quay, west of the container ship, with a small fishing boat moored between each pair. */
+export const BASIN = { piers: [262, 292, 322, 352], width: 3, minZ: -436, maxZ: -420 };
 /** The ferry terminal in the south-east corner of the land. */
 export const TERMINAL = { minX: 478, maxX: 512, minZ: -258, maxZ: -234 };
 
@@ -52,8 +54,22 @@ function breakwater(kit: Kit) {
   ]));
 }
 
+/** Timber finger piers on piles, and a boat moored in each gap. */
+function basin(kit: Kit) {
+  const { width, minZ, maxZ } = BASIN;
+  for (const x of BASIN.piers) {
+    kit.box(TIMBER, x, x + width, GROUND, GROUND + 0.35, minZ, maxZ);
+    for (const z of [minZ + 1, maxZ - 1]) for (const px of [x + 0.5, x + width - 0.5]) kit.post(DARK, px, z, -1.5, GROUND, 0.15, 6);
+  }
+  for (const x of BASIN.piers.slice(0, -1)) {
+    kit.box(0xf5f5f0, x + width + 3, x + width + 3 + 1.6, GROUND - 0.3, GROUND + 0.7, -431, -424);
+    kit.box(RED, x + width + 3, x + width + 3 + 1.6, GROUND + 0.1, GROUND + 0.35, -431, -424);
+  }
+}
+
 export function cargoPortConcept(kit: Kit) {
   breakwater(kit);
+  basin(kit);
   // Portal gantry: four legs and a beam across the tracks.
   for (const x of GANTRY.x) {
     for (const z of GANTRY.z) {
