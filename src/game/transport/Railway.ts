@@ -9,7 +9,7 @@ import {
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   BARRIER_OFFSET, barrierStops, CAUSEWAY_FROM, CROSSINGS, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
-  OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
+  HUB_DECK, OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
 import type { Footprint } from '../vehicles/footprint';
@@ -461,6 +461,13 @@ export class Railway {
     // The shuttle's second-floor platform inside the terminal, and its sign.
     parts.box(0x9a9ca0, (RAIL_HALL.minX + RAIL_HALL.maxX) / 2, UPPER.y - 0.15, RAIL_HALL.z, RAIL_HALL.maxX - RAIL_HALL.minX, 0.3, RAIL_HALL.halfWidth * 2);
     this.sign(['AIRPORT', 'SHUTTLE'], -80, UPPER.y + 3, RAIL_HALL.z - RAIL_HALL.halfWidth + 0.3, 0, 2.3, 1.4, '#1f4e79');
+    // The hub's second-floor deck for the ring: a deck on two cross-beams, each beam on a pair of pillars outside the hall.
+    const hub = HUB_DECK;
+    parts.span(0x9a9ca0, hub.minX, hub.maxX, hub.bottom, hub.top, hub.minZ, hub.maxZ);
+    for (const x of [hub.minX + 0.6, hub.maxX - 0.6]) {
+      parts.span(0x6f7a81, x - 0.6, x + 0.6, hub.beamBottom, hub.bottom, hub.beamZ.min, hub.beamZ.max);
+      for (const z of hub.pillarZ) parts.span(0x6f7a81, x - 0.4, x + 0.4, 0, hub.beamBottom, z - 0.4, z + 0.4);
+    }
     parts.into(this.group);
 
     // Departures for the three long platforms.

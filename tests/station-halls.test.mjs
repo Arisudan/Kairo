@@ -54,3 +54,12 @@ test('the ring over the Central hub clears the M1 vault crown', () => {
   const crown = 18.1;
   assert.ok(rail.HUB_RING_HEIGHT >= crown + 2, `ring ${rail.HUB_RING_HEIGHT} m must clear the crown ${crown} m by 2 m`);
 });
+
+test('the hub deck clears the vault crown, carries the ring, and its pillars stand outside the hall', () => {
+  const crown = 18.1;
+  const d = rail.HUB_DECK;
+  assert.ok(d.beamBottom > crown + 0.4, 'the beams must clear the vault crown');
+  assert.ok(d.top < rail.HUB_RING_HEIGHT, 'the ring track must sit on the deck');
+  for (const t of [-rail.RING_GAP, rail.RING_GAP]) assert.ok(d.minZ < -94 + t && -94 + t < d.maxZ, 'the deck must carry both tracks');
+  for (const b of rail.STATION_FOOTPRINTS) for (const z of d.pillarZ) assert.ok(z < b.minZ || z > b.maxZ, 'a pillar stands in the hall');
+});

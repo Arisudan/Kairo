@@ -199,6 +199,14 @@ export const RING_GAP = 2.05;
 const HUB = { minX: 78, maxX: 150, minZ: -100, maxZ: -88, height: 20.5, fall: 40 };
 /** The ring's height over the hub: above M1's glass vault, which crowns at 18.1 m. */
 export const HUB_RING_HEIGHT = HUB.height;
+/**
+ * The second-floor deck the ring runs on over the hub. It is carried on two cross-beams, one at each
+ * end, which rest on pillars outside the hall, so nothing stands in the vault or the platforms.
+ */
+export const HUB_DECK = {
+  minX: 84, maxX: 148, minZ: -98, maxZ: -90, bottom: 19.4, top: 20.1,
+  beamBottom: 18.6, beamZ: { min: -106.6, max: -81.4 }, pillarZ: [-106, -82] as const,
+};
 /** The hub's ground footprint: M1's platform and hall, which the viaduct piers must not stand in. */
 export const STATION_FOOTPRINTS = [{ minX: 78, maxX: 142, minZ: -104, maxZ: -84 }];
 /** 1 inside the hub, falling to 0 over `fall` metres beyond it. */
