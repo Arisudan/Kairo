@@ -1,0 +1,689 @@
+{
+  "gpuMode": false,
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.354 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "checks": [
+    {
+      "area": "first-person",
+      "name": "click captures the mouse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "first-person",
+      "name": "walks",
+      "ok": true,
+      "detail": {
+        "v": 4.5,
+        "loco": "jog"
+      }
+    },
+    {
+      "area": "first-person",
+      "name": "diagonal is not faster",
+      "ok": true,
+      "detail": {
+        "v": 4.5,
+        "loco": "jog"
+      }
+    },
+    {
+      "area": "first-person",
+      "name": "sprints and uses stamina",
+      "ok": true,
+      "detail": {
+        "v": 6.97,
+        "loco": "sprint"
+      }
+    },
+    {
+      "area": "first-person",
+      "name": "jumps and lands",
+      "ok": true,
+      "detail": {
+        "height": 0.9,
+        "sawAir": true,
+        "sawLand": true
+      }
+    },
+    {
+      "area": "first-person",
+      "name": "camera stays at the eyes",
+      "ok": true,
+      "detail": 0.002
+    },
+    {
+      "area": "first-person",
+      "name": "own body is never drawn, only its shadow",
+      "ok": true,
+      "detail": {
+        "eye": 0.002,
+        "drawn": 0,
+        "casters": 19
+      }
+    },
+    {
+      "area": "first-person",
+      "name": "no key switches to third person",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "first-person",
+      "name": "found a sunlit spot for the shadow test",
+      "ok": true,
+      "detail": {
+        "clear": 11.865873615753586,
+        "x": 25,
+        "z": 1510,
+        "t": 8.5,
+        "yaw": 1.0547383664291208
+      }
+    },
+    {
+      "area": "world",
+      "name": "trunks stop the player",
+      "ok": true,
+      "detail": {
+        "id": "tree_-1_11_3",
+        "radius": 1.83,
+        "gap": 0.42,
+        "m0": 0
+      }
+    },
+    {
+      "area": "world",
+      "name": "four blows fell the tree, remove it and leave 3 logs",
+      "ok": true,
+      "detail": {
+        "felled": true,
+        "standing": false,
+        "logs": 3
+      }
+    },
+    {
+      "area": "world",
+      "name": "deep water stops the player",
+      "ok": true,
+      "detail": {
+        "feet": -1,
+        "z": 1570.7
+      }
+    },
+    {
+      "area": "survival",
+      "name": "food, water and medicine can be picked up",
+      "ok": true,
+      "detail": {
+        "cooked_meat": 1,
+        "clean_water": 1,
+        "dirty_water": 1,
+        "bandage": 1,
+        "berries": 1,
+        "medicinal_herbs": 1
+      }
+    },
+    {
+      "area": "survival",
+      "name": "hunger, thirst, energy, sanity and temperature fall on a stormy night",
+      "ok": true,
+      "detail": {
+        "hunger": 99.46,
+        "thirst": 99.22,
+        "energy": 99.58,
+        "sanity": 96.4,
+        "temperature": 33.8
+      }
+    },
+    {
+      "area": "survival",
+      "name": "cooked food restores hunger and is used up",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "survival",
+      "name": "clean water restores thirst",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "survival",
+      "name": "polluted water harms and infects",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "survival",
+      "name": "medicine cures infection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "survival",
+      "name": "bandage stops bleeding",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "the beach holds enough sticks and stones to build",
+      "ok": true,
+      "detail": {
+        "stick": 30,
+        "small_stone": 24
+      }
+    },
+    {
+      "area": "construction",
+      "name": "recipes that do not exist yet cannot be placed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "B cancels placement",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "R rotates the blueprint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "temporary_shelter: left click places it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "an overlapping blueprint is refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "campfire: left click places it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "defensive_wall: left click places it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "log_holder: left click places it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "temporary_shelter: builds step by step and uses each material exactly once",
+      "ok": true,
+      "detail": {
+        "log": 1
+      }
+    },
+    {
+      "area": "construction",
+      "name": "campfire: builds step by step and uses each material exactly once",
+      "ok": true,
+      "detail": {
+        "stick": 1,
+        "small_stone": 1
+      }
+    },
+    {
+      "area": "construction",
+      "name": "log_holder: builds step by step and uses each material exactly once",
+      "ok": true,
+      "detail": {
+        "stick": 1
+      }
+    },
+    {
+      "area": "construction",
+      "name": "the shelter protects only the player under it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "the built campfire burns and warms",
+      "ok": true,
+      "detail": {
+        "lit": true,
+        "warmth": 0.5666666666666667
+      }
+    },
+    {
+      "area": "construction",
+      "name": "the log holder stores and returns logs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "construction",
+      "name": "holding E does not repeat the action",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "save",
+      "name": "structures, including the half-built wall, return exactly",
+      "ok": true,
+      "detail": "temporary_shelter {\"log\":4}, campfire {\"stick\":4,\"small_stone\":4}, defensive_wall {\"log\":2}, log_holder {\"stick\":6}"
+    },
+    {
+      "area": "save",
+      "name": "pack returns exactly",
+      "ok": true,
+      "detail": {
+        "log": 1
+      }
+    },
+    {
+      "area": "save",
+      "name": "felled trees stay felled and loose logs stay",
+      "ok": true,
+      "detail": {
+        "felled": 1,
+        "logs": 3
+      }
+    },
+    {
+      "area": "save",
+      "name": "collected pickups do not come back",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "save",
+      "name": "position and condition return",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "ai",
+      "name": "three rigged humanoids patrol with walking animation",
+      "ok": true,
+      "detail": [
+        {
+          "type": "scout",
+          "state": "patrol",
+          "moved": 13.5,
+          "clip": "player_walk",
+          "animated": true,
+          "skinned": true
+        },
+        {
+          "type": "hunter",
+          "state": "patrol",
+          "moved": 12.4,
+          "clip": "player_walk",
+          "animated": true,
+          "skinned": true
+        },
+        {
+          "type": "warrior",
+          "state": "patrol",
+          "moved": 11,
+          "clip": "player_walk",
+          "animated": true,
+          "skinned": true
+        }
+      ]
+    },
+    {
+      "area": "ai",
+      "name": "chopping is heard only within each hearing range",
+      "ok": true,
+      "detail": [
+        "investigate",
+        "investigate",
+        "patrol"
+      ]
+    },
+    {
+      "area": "ai",
+      "name": "one sighting starts a chase and calls the group",
+      "ok": true,
+      "detail": [
+        "chase",
+        "investigate",
+        "investigate"
+      ]
+    },
+    {
+      "area": "ai",
+      "name": "live encounter: chase, attack and damage with bleeding",
+      "ok": true,
+      "detail": {
+        "states": [
+          "chase",
+          "investigate",
+          "attack",
+          "retreat"
+        ],
+        "hp": 46
+      }
+    },
+    {
+      "area": "ai",
+      "name": "the axe drives them off or kills them",
+      "ok": true,
+      "detail": [
+        "chase",
+        "investigate",
+        "attack",
+        "retreat"
+      ]
+    },
+    {
+      "area": "ai",
+      "name": "a lost player is searched for, then patrol resumes",
+      "ok": true,
+      "detail": [
+        "chase",
+        "search",
+        "patrol"
+      ]
+    },
+    {
+      "area": "ai",
+      "name": "over 60 s of patrol they stay on the ground and out of solid objects",
+      "ok": true,
+      "detail": {
+        "samples": 360,
+        "inside": 0,
+        "worstHeightError": 0
+      }
+    },
+    {
+      "area": "survival",
+      "name": "death shows a screen and Enter respawns on the beach",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "area": "performance",
+      "name": "leaving the mode frees GPU memory",
+      "ok": true,
+      "detail": {
+        "before": {
+          "geometries": 153,
+          "textures": 79
+        },
+        "after": {
+          "geometries": 3,
+          "textures": 0
+        }
+      }
+    }
+  ],
+  "performance": [
+    {
+      "resolution": "1920x1080",
+      "scene": "spawn",
+      "preset": "high",
+      "fps": 0,
+      "onePercentLowFps": 0,
+      "frameMs": {
+        "p50": 8616.3,
+        "p95": 8616.3,
+        "p99": 8616.3
+      },
+      "cpuFrameMs": 5,
+      "drawCalls": 194,
+      "triangles": 1096597,
+      "geometries": 105,
+      "textures": 78,
+      "physicsMs": 0.85,
+      "aiMs": 0.7,
+      "frames": 2,
+      "jsHeapMB": 109,
+      "colliders": 250
+    },
+    {
+      "resolution": "1920x1080",
+      "scene": "inland forest",
+      "preset": "high",
+      "fps": 0,
+      "onePercentLowFps": 0,
+      "frameMs": {
+        "p50": 11866.2,
+        "p95": 11866.2,
+        "p99": 11866.2
+      },
+      "cpuFrameMs": 2.8,
+      "drawCalls": 92,
+      "triangles": 3073912,
+      "geometries": 108,
+      "textures": 78,
+      "physicsMs": 1.85,
+      "aiMs": 0.45,
+      "frames": 2,
+      "jsHeapMB": 117,
+      "colliders": 699
+    },
+    {
+      "resolution": "1920x1080",
+      "scene": "enemy encounter",
+      "preset": "high",
+      "fps": 0,
+      "onePercentLowFps": 0,
+      "frameMs": {
+        "p50": 8099.6,
+        "p95": 8099.6,
+        "p99": 8099.6
+      },
+      "cpuFrameMs": 5.4,
+      "drawCalls": 141,
+      "triangles": 1250830,
+      "geometries": 110,
+      "textures": 78,
+      "physicsMs": 0.55,
+      "aiMs": 1.05,
+      "frames": 2,
+      "jsHeapMB": 75,
+      "colliders": 250
+    },
+    {
+      "resolution": "1920x1080",
+      "scene": "construction (12 structures)",
+      "preset": "high",
+      "fps": 0,
+      "onePercentLowFps": 0,
+      "frameMs": {
+        "p50": 3333.1,
+        "p95": 3400,
+        "p99": 3400
+      },
+      "cpuFrameMs": 3.87,
+      "drawCalls": 291,
+      "triangles": 556588,
+      "geometries": 136,
+      "textures": 78,
+      "physicsMs": 0.25,
+      "aiMs": 1.25,
+      "frames": 4,
+      "jsHeapMB": 79,
+      "colliders": 271
+    },
+    {
+      "resolution": "1920x1080",
+      "scene": "crossing a 128 m chunk border (JavaScript)",
+      "worstMs": 18.1,
+      "meanMs": 9.8
+    },
+    {
+      "resolution": "1280x720",
+      "scene": "spawn",
+      "preset": "high",
+      "fps": 0,
+      "onePercentLowFps": 0,
+      "frameMs": {
+        "p50": 4533.1,
+        "p95": 4749.9,
+        "p99": 4749.9
+      },
+      "cpuFrameMs": 4.6,
+      "drawCalls": 194,
+      "triangles": 1096597,
+      "geometries": 105,
+      "textures": 78,
+      "physicsMs": 0.167,
+      "aiMs": 0.667,
+      "frames": 3,
+      "jsHeapMB": 99,
+      "colliders": 250
+    },
+    {
+      "resolution": "1280x720",
+      "scene": "inland forest",
+      "preset": "high",
+      "fps": 0,
+      "onePercentLowFps": 0,
+      "frameMs": {
+        "p50": 6916.4,
+        "p95": 7016.4,
+        "p99": 7016.4
+      },
+      "cpuFrameMs": 6.8,
+      "drawCalls": 92,
+      "triangles": 3073912,
+      "geometries": 108,
+      "textures": 78,
+      "physicsMs": 2.767,
+      "aiMs": 0.433,
+      "frames": 3,
+      "jsHeapMB": 105,
+      "colliders": 699
+    },
+    {
+      "resolution": "1280x720",
+      "scene": "enemy encounter",
+      "preset": "high",
+      "fps": 0,
+      "onePercentLowFps": 0,
+      "frameMs": {
+        "p50": 4849.7,
+        "p95": 4866.5,
+        "p99": 4866.5
+      },
+      "cpuFrameMs": 4.6,
+      "drawCalls": 141,
+      "triangles": 1250830,
+      "geometries": 110,
+      "textures": 78,
+      "physicsMs": 0.533,
+      "aiMs": 2.367,
+      "frames": 3,
+      "jsHeapMB": 104,
+      "colliders": 250
+    },
+    {
+      "resolution": "1280x720",
+      "scene": "construction (12 structures)",
+      "preset": "high",
+      "fps": 1,
+      "onePercentLowFps": 1,
+      "frameMs": {
+        "p50": 1783.3,
+        "p95": 1816.6,
+        "p99": 1816.6
+      },
+      "cpuFrameMs": 4.52,
+      "drawCalls": 299,
+      "triangles": 556708,
+      "geometries": 137,
+      "textures": 78,
+      "physicsMs": 0.583,
+      "aiMs": 0.467,
+      "frames": 6,
+      "jsHeapMB": 128,
+      "colliders": 271
+    },
+    {
+      "resolution": "1280x720",
+      "scene": "crossing a 128 m chunk border (JavaScript)",
+      "worstMs": 11.3,
+      "meanMs": 9.3
+    }
+  ],
+  "consoleErrors": [],
+  "failedRequests": [],
+  "loading": {
+    "interactiveMs": 14671,
+    "allModelsMs": 43799,
+    "transferredMB": 19.49
+  },
+  "viewCost": [
+    {
+      "view": "20_shipwreck",
+      "calls": 201,
+      "tris": 552228
+    },
+    {
+      "view": "21_aircraft_wreck",
+      "calls": 97,
+      "tris": 2802820
+    },
+    {
+      "view": "22_inland_forest",
+      "calls": 91,
+      "tris": 3069880
+    },
+    {
+      "view": "23_camp",
+      "calls": 88,
+      "tris": 1272428
+    },
+    {
+      "view": "24_shoreline",
+      "calls": 140,
+      "tris": 543297
+    },
+    {
+      "view": "25_dusk",
+      "calls": 273,
+      "tris": 725265
+    },
+    {
+      "view": "26_night_fire",
+      "calls": 199,
+      "tris": 728218
+    },
+    {
+      "view": "27_fog",
+      "calls": 286,
+      "tris": 992807
+    },
+    {
+      "view": "28_storm",
+      "calls": 289,
+      "tris": 1099957
+    }
+  ],
+  "dispose": {
+    "before": {
+      "geometries": 153,
+      "textures": 79
+    },
+    "after": {
+      "geometries": 3,
+      "textures": 0
+    }
+  },
+  "summary": {
+    "passed": 49,
+    "failed": 0,
+    "consoleErrors": 0,
+    "failedRequests": 0
+  }
+}
