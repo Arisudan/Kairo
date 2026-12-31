@@ -95,6 +95,10 @@ import { buildCrowdGrid } from '../crowd/grid';
 import { Scenery } from '../world/Scenery';
 import { SignalClient } from '../traffic/SignalClient';
 import { PolicePriority } from '../traffic/PolicePriority';
+import { Pursuit } from '../traffic/Pursuit';
+import { arrested, BreakIn, chasersFor, offenceOf, Wanted, type Offence } from '../transport/metro/jailbreak';
+import type { Train } from '../transport/RailSim';
+import { WantedHUD } from '../ui/WantedHUD';
 import { CROSSINGS, SignalLights } from '../traffic/SignalLights';
 import { JUNCTIONS } from '../traffic/junctions';
 import { MODES, waitsAtKerb } from '../traffic/signals';
@@ -274,6 +278,62 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const camMgr = new CameraManager();
   const npcMgr = new NPCManager();
   const trafficMgr = new TrafficManager();
+  // The jailbreak: a forced M1 cab, the wanted stars, and the police that come after the train.
+  const wanted = new Wanted();
+  const breakIn = new BreakIn();
+  const wantedHud = new WantedHUD();
+  const pursuit = new Pursuit(trafficMgr, physWorld);
+  /** The M1 train whose cab has been forced: the police follow it. */
+  let jailed: Train | null = null;
+  metro.breakInto = (train) => {
+    jailed = train;
+    commitOffence('break-in');
+    bus.emit('toast', { message: 'Cab door forced. Step in to take the controls.' });
+  };
+  function commitOffence(offence: Offence) {
+    if (wanted.commit(offence)) bus.emit('toast', { message: `Wanted: ${wanted.stars} star${wanted.stars === 1 ? '' : 's'}` });
+  }
+  /** Caught: a fine, the stars cleared, and the driver put back on the platform they boarded from. */
+  function arrest(train: Train) {
+    const fine = wanted.arrest();
+    const spot = metro.respawn;
+    railway.cab?.leave();
+    railway.cab = null;
+    metro.ride.forget();
+    metro.lockCab(train);
+    pursuit.retire();
+    jailed = null;
+    charCtrl.teleport(new Vector3(spot.x, spot.y, spot.z));
+    const currency = Math.max(0, save.data.currency - fine);
+    if (save.commit({ currency })) bus.emit('economy:changed', { currency, reputation: save.data.reputation });
+    bus.emit('toast', { message: `Arrested: fined ${fine} coins. Back on the platform.` });
+  }
+  /** Holding E at a locked cab door, the faults of the driver, the police after the train, and the stars that go. */
+  function jailbreak(dt: number) {
+    const cab = railway.cab;
+    const faults = cab?.takeFaults() ?? [];
+    const driving = Boolean(cab && metro.ride.driving);
+    if (driving) for (const fault of faults) {
+      const offence = offenceOf(fault);
+      if (offence) commitOffence(offence);
+    }
+    const hold = metroHere()?.hold ?? null;
+    if (breakIn.update(dt, hold !== null && keys.has('KeyE')) === 'open') hold?.();
+    wantedHud.update(wanted.stars);
+    const train = jailed;
+    if (!train) return;
+    const at = metro.seatOf(train);
+    pursuit.sync(chasersFor(wanted.stars), at.x, at.z);
+    pursuit.steer(at.x, at.z);
+    const near = pursuit.nearest(at.x, at.z);
+    if (driving && wanted.stars > 0 && arrested(near, train.speed)) return arrest(train);
+    const shed = wanted.tick(dt, driving, near);
+    if (shed) bus.emit('toast', { message: `One star less: ${wanted.stars} left` });
+    if (wanted.stars === 0 && !driving) {
+      pursuit.retire();
+      jailed = null;
+    }
+  }
   // A creeping driver stops for townspeople and residents; the player has a stop of their own.
   trafficMgr.someoneOnFoot = (test) => crowd.some(test) || npcMgr.getAll().some((n) => test(n.position.x, n.position.z));
   const vehicleCtrl = new VehicleController(bus);
@@ -2009,6 +2069,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (save.commit({ currency })) bus.emit('economy:changed', { currency, reputation: save.data.reputation });
     }
     cabHud.update(railway.cab);
+    jailbreak(dt);
     camMgr.cab = railway.driverEye;
     driverView.update(dt, camMgr.currentMode === 'adventure' ? vehicleCtrl.activeCar : null, vehicleCtrl.forwardSpeed, input.right);
     touchPad?.classList.toggle('driving', vehicleCtrl.isDriving);
@@ -2334,7 +2395,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (shopPanel.open && !shopAt(charCtrl.position)) shopPanel.close();
       if (onMetro) {
         const show = Boolean(onMetro.label) && !railway.cab && !card?.classList.contains('on');
-        promptEl.textContent = show ? `${coarse ? 'Interact' : 'Press E'} — ${onMetro.label}` : '';
+        promptEl.textContent = show ? (onMetro.hold ? onMetro.label : `${coarse ? 'Interact' : 'Press E'} — ${onMetro.label}`) : '';
         promptEl.classList.toggle('on', show);
       } else if (airfield.life.lift.riding || airfield.life.mover.riding) {
         promptEl.classList.remove('on');

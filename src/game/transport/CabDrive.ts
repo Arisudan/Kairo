@@ -41,6 +41,8 @@ export class CabDrive {
   elapsed = 0;
   due = 0;
   private faults: string[] = [];
+  /** Faults made since the game last asked, for the wanted stars. */
+  private fresh: string[] = [];
   private over = 0;
   /** Seconds stood at a station since arriving: the starter stays red for the first few. */
   private standing = Infinity;
@@ -196,7 +198,15 @@ export class CabDrive {
 
   private fault(what: string) {
     if (!this.faults.includes(what)) this.faults.push(what);
+    this.fresh.push(what);
     this.say(what);
+  }
+
+  /** The faults made since the last call. */
+  takeFaults(): string[] {
+    const taken = this.fresh;
+    this.fresh = [];
+    return taken;
   }
 
   private arrive(off: number) {

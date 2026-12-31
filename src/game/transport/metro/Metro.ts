@@ -2,21 +2,39 @@
  * The metro as the game sees it: line M1 with its trains, passengers, stations and sounds, the
  * prompts for what the player can do there, and the shared looks the city ring uses as well.
  */
-import { Group } from 'three';
-import { M1_CARS, M1_TRAINS, PLATFORM, STATIONS, WIRE, type StationPlan } from '../../../data/metroPlan.ts';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { M1_CARS, M1_LENGTH, M1_TRAINS, PLATFORM, STATIONS, WIRE, type StationPlan } from '../../../data/metroPlan.ts';
 import type { RailSim, Train, TrainPhase } from '../RailSim.ts';
 import { BRAKE, PICK_UP } from '../RailSim.ts';
-import { CARS, CAR_LENGTH, carPose, dockedAt, seatPose } from './consist.ts';
+import { CARS, CAB_DOOR, CAR_LENGTH, carPose, dockedAt, seatPose } from './consist.ts';
 import { Looks } from './looks.ts';
-import { detail, MetroCars, poseGraph, slide, CAB, CAR_TOP, type MetroCar } from './MetroTrain.ts';
+import { detail, MetroCars, poseGraph, slide, CAB, CAR_FLOOR, CAR_TOP, type MetroCar } from './MetroTrain.ts';
 import { MetroLine } from './MetroLine.ts';
 import { MetroRide } from './MetroRide.ts';
 import type { MetroSound } from './MetroSound.ts';
 import { Passengers } from './Passengers.ts';
 import { People } from './People.ts';
-import { doorAt, entranceOf, stationHere, type Spot } from './walkways.ts';
+import { besideDoor, doorAt, entranceOf, stationHere, type Spot } from './walkways.ts';
 
-export type MetroAction = { label: string; run?: () => void };
+/** `hold`: E held for a while does this, as at a locked cab door. */
+export type MetroAction = { label: string; run?: () => void; hold?: () => void };
+/** The cab door sits mid-cab on the platform side; a person outside it stands this close. */
+const CAB_SIDE = (CAB_DOOR + M1_LENGTH / 2) / 2;
+const CAB_REACH = 2.2;
+/** The cab door's swing when open, in radians about its hinge. */
+const CAB_SWING = -1.5;
+const CAB_DOOR_WIDTH = 1;
+
+/** The leading car's cab door: a panel on the platform side, hinged at its near end. */
+function cabDoor(car: MetroCar, middle: number): Group {
+  const hinge = new Group();
+  hinge.position.set(-1.1, CAR_FLOOR, CAB_SIDE - middle - CAB_DOOR_WIDTH / 2);
+  const panel = new Mesh(new BoxGeometry(0.1, 2.1, CAB_DOOR_WIDTH), new MeshStandardMaterial({ color: 0x3a4250, roughness: 0.5 }));
+  panel.position.set(0, 1.05, CAB_DOOR_WIDTH / 2);
+  hinge.add(panel);
+  car.group.add(hinge);
+  return hinge;
+}
 export type MetroStatus = { title: string; lines: string[] };
 const kmh = (speed: number) => Math.round(speed * 3.6);
 
@@ -43,6 +61,11 @@ export class Metro {
   sound: MetroSound | null = null;
   /** Takes the controls of a train; the railway supplies it. */
   drive: (train: Train) => void = () => {};
+  /** Told when a train's cab door is forced. */
+  breakInto: (train: Train) => void = () => {};
+  /** The trains whose cab door is forced open; the rest are locked. */
+  private readonly opened = new Set<Train>();
+  private readonly doors = new Map<Train, { hinge: Group; swing: number }>();
   /** Headlights of the train being driven. */
   lights = true;
   private readonly people: People;
@@ -63,12 +86,51 @@ export class Metro {
       cars: CARS.map(({ cabAt }, i) => this.cars.build({ length: CAR_LENGTH, cabAt, pantograph: i === Math.floor(M1_CARS / 2) })),
     }));
     for (const { cars } of this.sets) for (const car of cars) this.group.add(car.group);
+    for (const { train, cars } of this.sets) this.doors.set(train, { hinge: cabDoor(cars[0]!, CARS[0]!.middle), swing: 0 });
     this.group.add(this.line.group, this.people.group);
     for (const t of this.trains) this.phases.set(t, t.phase);
   }
 
   get aboard() {
     return this.ride.aboard || this.ride.lifting;
+  }
+
+  /** Where a driver who has been put off the train is set down: the platform of the station last boarded. */
+  get respawn(): Spot {
+    return besideDoor(this.ride.from, 0);
+  }
+
+  /** Whether a train's cab door has been forced open. */
+  cabOpen(train: Train) {
+    return this.opened.has(train);
+  }
+
+  /** The cab door is locked again: the train is handed back. */
+  lockCab(train: Train) {
+    this.opened.delete(train);
+  }
+
+  private breakIn(train: Train): MetroAction {
+    return { label: 'Hold E to break in', hold: () => {
+      this.opened.add(train);
+      this.breakInto(train);
+    } };
+  }
+
+  /** The locked cab door of a train docked beside this spot on a platform, or null. */
+  private outsideCab(p: Spot): MetroAction | null {
+    for (const station of STATIONS) {
+      const train = this.ride.waiting(station);
+      if (!train) continue;
+      const spot = besideDoor(station, CAB_SIDE * station.mouth);
+      if (Math.hypot(p.x - spot.x, p.z - spot.z) > CAB_REACH || p.y < PLATFORM.top - 0.5) continue;
+      if (!this.opened.has(train)) return this.breakIn(train);
+      return { label: 'Step into the cab', run: () => {
+        this.ride.board(train, station, CAB_SIDE * station.mouth);
+        this.drive(train);
+      } };
+    }
+    return null;
   }
 
   announcement(): string | null {
@@ -106,10 +168,13 @@ export class Metro {
   action(p: Spot): MetroAction | null {
     const { ride } = this;
     if (ride.lifting) return { label: '' };
+    const cab = ride.train ? null : this.outsideCab(p);
+    if (cab) return cab;
     if (ride.train) {
       const { train } = ride;
       if (ride.seat !== null) return { label: 'Stand up', run: () => ride.stand() };
       if (ride.atCab) {
+        if (!this.opened.has(train)) return dockedAt(train) ? this.breakIn(train) : { label: '' };
         return dockedAt(train) ? { label: "Take the driver's seat", run: () => this.drive(train) }
           : { label: '' };
       }
@@ -192,6 +257,10 @@ export class Metro {
       const train = this.trains.find((t) => t.phase !== 'running' && t.plan.stops[t.stop]!.id === station.plan.id);
       station.update(dt, eye, train?.doors ?? 0, this.ride.liftHeight(i), this.departures(station.plan));
     });
+    for (const [train, door] of this.doors) {
+      door.swing += ((this.opened.has(train) ? CAB_SWING : 0) - door.swing) * Math.min(1, dt * 4);
+      door.hinge.rotation.y = door.swing;
+    }
     let nearest = { far: Infinity, train: this.trains[0]! };
     for (const { train, cars } of this.sets) {
       const to = `M1  ${this.bound(train).name}`;
