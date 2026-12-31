@@ -48,8 +48,8 @@ export class KallaraFirstPersonController {
     head.position.set(0.06, 0.2, 0);
 
     this.axeGroup.add(handle, head);
-    this.axeGroup.position.set(0.32, -0.28, -0.45);
-    this.axeGroup.rotation.set(0.2, -0.3, 0.15);
+    this.axeGroup.position.set(0.24, -0.18, -0.38);
+    this.axeGroup.rotation.set(0.12, -0.22, 0.12);
 
     const loader = new GLTFLoader();
     Promise.all([
