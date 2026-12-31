@@ -36,6 +36,9 @@ import { CannibalAIDirector } from '../enemies/CannibalAIDirector';
 import { CannibalCampSystem } from '../world/CannibalCampSystem';
 import { BuildingBookSystem } from '../building/BuildingBookSystem';
 import { PerformanceMonitor, type BenchmarkSnapshot, type QualityPreset } from '../benchmark/PerformanceMonitor';
+import { WildlifeSystem } from '../survival/WildlifeSystem';
+import { FishingSystem } from '../survival/FishingSystem';
+import { CookingSystem } from '../survival/CookingSystem';
 
 export interface KallaraHudState {
   health: number;
@@ -97,6 +100,9 @@ export class KallaraGameMode {
   private camps: CannibalCampSystem | null = null;
   private survival = new KallaraSurvivalSystem();
   readonly inventory = new KallaraInventorySystem();
+  private wildlife: WildlifeSystem | null = null;
+  private fishing: FishingSystem | null = null;
+  private cooking: CookingSystem | null = null;
   private perf = new PerformanceMonitor();
   private worldPickups: Array<{ id: string; itemId: string; mesh: Mesh; dropped: boolean }> = [];
   private readonly gathered = new Set<string>();
@@ -210,6 +216,15 @@ export class KallaraGameMode {
     this.cannibalDirector.spawnPatrolGroup(new Vector3(50, 0, 1430), ['scout', 'hunter', 'warrior'], this.player.position);
     this.cannibalDirector.spawnPatrolGroup(new Vector3(60, 0, 1330), ['leader', 'fire_carrier'], this.player.position);
 
+    // Phase C: Wildlife, Fishing, and Cooking
+    this.wildlife = new WildlifeSystem(this.scene);
+    this.fishing = new FishingSystem();
+    this.cooking = new CookingSystem();
+    // Spawn initial animals (deer and boar in various locations)
+    this.wildlife.spawnAnimal('deer', 120, 1200);
+    this.wildlife.spawnAnimal('boar', 180, 1300);
+    this.wildlife.spawnAnimal('deer', 70, 1400);
+
     this.spawnResources();
     save.environmentalChanges.droppedItems.forEach((d, i) => this.spawnWorldPickup(d.itemId, d.x, d.z, `drop_saved_${i}`, true));
 
@@ -314,6 +329,17 @@ export class KallaraGameMode {
     this.forest.materials.setWetness(isWet);
     this.trees.update(dt);
     for (const f of this.fires.values()) f.update(dt, this.elapsed, player.position, rainIntensity);
+
+    // Phase C: Update wildlife and cooking
+    this.wildlife?.update(dt, player.position);
+    const nearFire = this.nearbyFire();
+    const fireIntensity = nearFire?.intensity ?? 0;
+    const cookingCompleted = this.cooking?.update(dt, fireIntensity) ?? [];
+    for (const { from, to } of cookingCompleted) {
+      this.inventory.removeStack(from);
+      this.inventory.addItem(to);
+    }
+
     this.construction.updateGhost(player.position, player.yaw);
 
     // Running and hard landings can be heard.

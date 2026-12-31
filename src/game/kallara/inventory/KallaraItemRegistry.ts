@@ -12,6 +12,7 @@ export interface KallaraItemDef {
   foodKind?: FoodKind;
   waterKind?: WaterKind;
   medicineKind?: MedicineKind;
+  spoilageTime?: number; // seconds until spoils (-1 = never)
 }
 
 export const KALLARA_ITEM_REGISTRY: Record<string, KallaraItemDef> = {
@@ -25,16 +26,16 @@ export const KALLARA_ITEM_REGISTRY: Record<string, KallaraItemDef> = {
   bone: { id: 'bone', name: 'Animal Bone', category: 'natural', maxStack: 15, weight: 0.4, description: 'Bleached bone from island fauna.' },
   skin: { id: 'skin', name: 'Animal Skin', category: 'natural', maxStack: 8, weight: 1.1, description: 'Thick hide offering warmth.' },
   tooth: { id: 'tooth', name: 'Animal Tooth', category: 'natural', maxStack: 20, weight: 0.05, description: 'Sharp predator tooth.' },
-  mushroom: { id: 'mushroom', name: 'Forest Mushroom', category: 'natural', maxStack: 12, weight: 0.1, description: 'Earthy wild mushroom.', foodKind: 'raw' },
-  berries: { id: 'berries', name: 'Wild Berries', category: 'natural', maxStack: 15, weight: 0.1, description: 'Tart island berries.', foodKind: 'berries' },
-  medicinal_herbs: { id: 'medicinal_herbs', name: 'Medicinal Herbs', category: 'natural', maxStack: 10, weight: 0.1, description: 'Aromatic leaves that treat infection.', medicineKind: 'herbs' },
+  mushroom: { id: 'mushroom', name: 'Forest Mushroom', category: 'natural', maxStack: 12, weight: 0.1, description: 'Earthy wild mushroom.', foodKind: 'raw', spoilageTime: 480 },
+  berries: { id: 'berries', name: 'Wild Berries', category: 'natural', maxStack: 15, weight: 0.1, description: 'Tart island berries.', foodKind: 'berries', spoilageTime: 300 },
+  medicinal_herbs: { id: 'medicinal_herbs', name: 'Medicinal Herbs', category: 'natural', maxStack: 10, weight: 0.1, description: 'Aromatic leaves that treat infection.', medicineKind: 'herbs', spoilageTime: 900 },
 
   // Survival resources
   cloth: { id: 'cloth', name: 'Cloth', category: 'survival', maxStack: 15, weight: 0.15, description: 'Torn expedition fabric.' },
   rope: { id: 'rope', name: 'Rope', category: 'survival', maxStack: 8, weight: 0.6, description: 'Braided hemp rope.' },
-  raw_meat: { id: 'raw_meat', name: 'Raw Meat', category: 'survival', maxStack: 6, weight: 0.8, description: 'Uncooked meat. Risk of infection.', foodKind: 'raw' },
-  cooked_meat: { id: 'cooked_meat', name: 'Cooked Meat', category: 'survival', maxStack: 6, weight: 0.7, description: 'Charred meat. Restores hunger and morale.', foodKind: 'cooked' },
-  fish: { id: 'fish', name: 'Fresh Fish', category: 'survival', maxStack: 6, weight: 0.6, description: 'Caught from island waters.', foodKind: 'raw' },
+  raw_meat: { id: 'raw_meat', name: 'Raw Meat', category: 'survival', maxStack: 6, weight: 0.8, description: 'Uncooked meat. Risk of infection.', foodKind: 'raw', spoilageTime: 240 },
+  cooked_meat: { id: 'cooked_meat', name: 'Cooked Meat', category: 'survival', maxStack: 6, weight: 0.7, description: 'Charred meat. Restores hunger and morale.', foodKind: 'cooked', spoilageTime: 600 },
+  fish: { id: 'fish', name: 'Fresh Fish', category: 'survival', maxStack: 6, weight: 0.6, description: 'Caught from island waters.', foodKind: 'raw', spoilageTime: 180 },
   clean_water: { id: 'clean_water', name: 'Clean Water', category: 'survival', maxStack: 5, weight: 0.5, description: 'Purified drinking water.', waterKind: 'clean' },
   dirty_water: { id: 'dirty_water', name: 'Dirty Water', category: 'survival', maxStack: 5, weight: 0.5, description: 'Murky water. Unsafe without boiling.', waterKind: 'polluted' },
   alcohol: { id: 'alcohol', name: 'Alcohol Bottle', category: 'survival', maxStack: 4, weight: 0.45, description: 'Strong antiseptic spirit.' },
