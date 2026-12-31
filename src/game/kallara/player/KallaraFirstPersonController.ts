@@ -7,6 +7,7 @@ import {
   PerspectiveCamera,
   Vector3,
 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KALLARA_CONFIG } from '../core/config';
 import type { KallaraPhysics } from '../physics/KallaraPhysics';
 import { KALLARA_ISLAND_BOUNDS, sampleIslandTerrain } from '../world/KallaraIslandMap';
@@ -49,6 +50,19 @@ export class KallaraFirstPersonController {
     this.axeGroup.add(handle, head);
     this.axeGroup.position.set(0.32, -0.28, -0.45);
     this.axeGroup.rotation.set(0.2, -0.3, 0.15);
+
+    const loader = new GLTFLoader();
+    Promise.all([
+      loader.loadAsync('/Kairo/models/kallara/kallara_survival_axe.glb'),
+      loader.loadAsync('/Kairo/models/kallara/kallara_fp_hands.glb'),
+    ])
+      .then(([axeGltf, handsGltf]) => {
+        this.axeGroup.clear();
+        this.axeGroup.add(axeGltf.scene, handsGltf.scene);
+      })
+      .catch(() => {
+        // Keep primitive fallback if GLBs fail to load
+      });
   }
 
   triggerSwing(): boolean {

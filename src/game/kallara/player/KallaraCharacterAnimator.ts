@@ -1,4 +1,4 @@
-import { AnimationAction, AnimationMixer, Group, LoopOnce, LoopRepeat } from 'three';
+import { AnimationAction, AnimationMixer, Group, LoopOnce, LoopRepeat, Mesh, Material } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { LocomotionState } from './KallaraLocomotion';
 
@@ -40,6 +40,23 @@ export class KallaraCharacterAnimator {
       this.actions.set(key, action);
     }
     this.playState('idle', 0);
+  }
+
+  setShadowOnly(enabled: boolean): void {
+    this.group.traverse((obj) => {
+      if ((obj as Mesh).isMesh) {
+        const mesh = obj as Mesh;
+        mesh.castShadow = true;
+        mesh.receiveShadow = false;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          if (m) {
+            (m as Material).colorWrite = !enabled;
+            (m as Material).depthWrite = !enabled;
+          }
+        }
+      }
+    });
   }
 
   playState(state: LocomotionState, fadeSec = 0.18): void {

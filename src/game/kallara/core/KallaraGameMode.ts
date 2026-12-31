@@ -155,7 +155,10 @@ export class KallaraGameMode {
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
     this.player = new KallaraFirstPersonController(this.camera);
     this.scene.add(this.animator.group);
-    this.animator.load('/Kairo/models/characters/male.glb').catch(() => {});
+    this.animator
+      .load('/Kairo/models/characters/male.glb')
+      .then(() => this.animator.setShadowOnly(true))
+      .catch(() => {});
     this.trees = new TreeInteractionSystem(this.scene, this.physics);
     this.campfire = new CampfireSystem(this.scene, 0, 1474);
     this.shelter = new ShelterSystem(this.scene);
@@ -227,7 +230,7 @@ export class KallaraGameMode {
 
     this.physics.step(dt);
     this.player.update(dt, this.keys, this.physics);
-    this.animator.group.visible = false;
+    this.animator.group.visible = true;
     this.animator.group.position.set(this.player.position.x, this.player.position.y - 1.7, this.player.position.z);
     this.animator.group.rotation.y = this.player.yaw + Math.PI;
     this.animator.update(dt, this.player.locomotion.state, 0);
