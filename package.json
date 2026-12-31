@@ -8,7 +8,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "test:smoke": "node scripts/qa_smoke.mjs",
-    "test": "node --test tests/save-manager.test.mjs"
+    "test": "node --experimental-transform-types --test tests/*.test.mjs",
+    "test:kallara": "node scripts/qa_kallara.mjs"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.1.0",
