@@ -173,9 +173,9 @@ export class KallaraFirstPersonController {
       this.swingTimer = Math.max(0, this.swingTimer - dt);
       const t = 1 - this.swingTimer / 0.32;
       const swing = Math.sin(t * Math.PI);
-      // Drop and push the grip as the head comes over, so the end of the forearm stays below the view.
-      this.axeGroup.position.set(0.24 - swing * 0.1, -0.28 - swing * 0.11, -0.38 - swing * 0.2);
-      this.axeGroup.rotation.set(0.2 - swing * 0.7, -0.3 + swing * 0.3, 0.15 + swing * 0.25);
+      // Sweep the head across and down around the forearm's own axis, so the cut end of the arm never comes into view.
+      this.axeGroup.position.set(0.24 - swing * 0.04, -0.28 + swing * 0.05, -0.38 - swing * 0.12);
+      this.axeGroup.rotation.set(0.2 - swing * 0.25, -0.3 + swing * 0.1, 0.15 + swing * 1.25);
     } else {
       const bob = (Math.hypot(this.velocity.x, this.velocity.z) > 0.4 && this.grounded)
         ? Math.sin(performance.now() * 0.008) * 0.015

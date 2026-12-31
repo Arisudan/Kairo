@@ -23,6 +23,7 @@ export class KallaraWeatherSystem {
   private readonly cDay = new Color(0x7ca3b8);
   private readonly cDusk = new Color(0x523b38);
   private readonly cNight = new Color(0x090f17);
+  private readonly cStorm = new Color(0x1d242b);
   private readonly curSky = new Color(0x0d151c);
 
   constructor(
@@ -38,7 +39,7 @@ export class KallaraWeatherSystem {
   }
 
   private buildRain(): void {
-    const count = 600;
+    const count = 1800;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 44;
@@ -47,7 +48,7 @@ export class KallaraWeatherSystem {
     }
     const geo = new BufferGeometry();
     geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    const mat = new PointsMaterial({ color: 0xa8c4d9, size: 0.09, transparent: true, opacity: 0.45 });
+    const mat = new PointsMaterial({ color: 0xa8c4d9, size: 0.14, transparent: true, opacity: 0.6 });
     this.rainPoints = new Points(geo, mat);
     this.rainPoints.visible = false;
     this.scene.add(this.rainPoints);
@@ -92,6 +93,7 @@ export class KallaraWeatherSystem {
       this.ambient.intensity = 0.1;
     } else {
       const weatherDark = this.weather === 'storm' ? 0.45 : this.weather === 'rain' ? 0.65 : this.weather === 'fog' ? 0.8 : 1.0;
+      if (this.weather === 'rain' || this.weather === 'storm') this.curSky.lerp(this.cStorm, 1 - weatherDark);
       this.sun.intensity = (0.15 + dayFactor * 1.45) * weatherDark;
       this.hemi.intensity = (0.18 + dayFactor * 0.55) * weatherDark;
       this.ambient.intensity = 0.15 + dayFactor * 0.25;
