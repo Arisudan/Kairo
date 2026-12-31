@@ -45,13 +45,24 @@ export class KallaraPhysics {
     this.colliders.set(id, col);
   }
 
-  addStaticBox(id: string, x: number, y: number, z: number, hx: number, hy: number, hz: number): void {
+  addStaticBox(
+    id: string, x: number, y: number, z: number, hx: number, hy: number, hz: number,
+    rotation?: { x: number; y: number; z: number; w: number },
+  ): void {
     if (!this.ready) return;
     const desc = this.rapier.ColliderDesc.cuboid(hx, hy, hz)
       .setTranslation(x, y, z)
       .setFriction(0.9);
-    const col = this.world.createCollider(desc);
-    this.colliders.set(id, col);
+    if (rotation) desc.setRotation({ x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w });
+    this.colliders.set(id, this.world.createCollider(desc));
+  }
+
+  hasCollider(id: string): boolean {
+    return this.colliders.has(id);
+  }
+
+  get colliderCount(): number {
+    return this.colliders.size;
   }
 
   removeCollider(id: string): void {
@@ -64,24 +75,53 @@ export class KallaraPhysics {
   }
 
   /**
-   * Resolves horizontal circle-vs-static-collider pushout for smooth
-   * first-person movement without snagging on heightfield seams.
+   * Pushes a standing body (a vertical circle of `radius`) out of static colliders.
+   * `pos.y` is any height on the body; `footY` to `headY` is its vertical extent.
+   * Terrain height is handled analytically by the callers.
    */
-  resolveHorizontalPushout(pos: Vector3, playerRadius = 0.42): void {
+  resolveHorizontalPushout(pos: Vector3, radius = 0.42, footY = pos.y - 1.7, headY = footY + 1.8): void {
     if (!this.ready) return;
     this.colliders.forEach((col) => {
       const t = col.translation();
-      const dx = pos.x - t.x;
-      const dz = pos.z - t.z;
-      const distSq = dx * dx + dz * dz;
-      const minR = playerRadius + 0.55;
-      if (distSq < minR * minR && distSq > 0.0001 && Math.abs(pos.y - t.y) < 2.8) {
-        const dist = Math.sqrt(distSq);
-        const push = minR - dist;
-        pos.x += (dx / dist) * push;
-        pos.z += (dz / dist) * push;
+      if (Math.hypot(pos.x - t.x, pos.z - t.z) > 6) return;
+      // Probe at the collider's own height, limited to the body's vertical range.
+      const y = Math.max(footY + 0.05, Math.min(headY, t.y));
+      const hit = col.projectPoint({ x: pos.x, y, z: pos.z }, false);
+      if (!hit) return;
+      let dx = pos.x - hit.point.x;
+      let dz = pos.z - hit.point.z;
+      let dist = Math.hypot(dx, dz);
+      if (hit.isInside) {
+        // Nearest surface may be the top or bottom; in that case leave from the side instead.
+        if (dist < 1e-4) {
+          dx = pos.x - t.x;
+          dz = pos.z - t.z;
+          dist = Math.hypot(dx, dz) || 1;
+          pos.x += (dx / dist) * radius;
+          pos.z += (dz / dist) * radius;
+          return;
+        }
+        pos.x = hit.point.x - (dx / dist) * radius;
+        pos.z = hit.point.z - (dz / dist) * radius;
+        return;
+      }
+      // Outside: only push when the surface is beside the body, not above or below it.
+      if (dist < radius && dist > 1e-4 && hit.point.y > footY + 0.04 && hit.point.y < headY + 0.04) {
+        pos.x += (dx / dist) * (radius - dist);
+        pos.z += (dz / dist) * (radius - dist);
       }
     });
+  }
+
+  /** True when a static collider lies between the two points. */
+  segmentBlocked(a: Vector3, b: Vector3): boolean {
+    if (!this.ready) return false;
+    const dir = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+    const ray = new this.rapier.Ray({ x: a.x, y: a.y, z: a.z }, dir);
+    for (const col of this.colliders.values()) {
+      if (col.intersectsRay(ray, 1)) return true;
+    }
+    return false;
   }
 
   step(dt: number): void {

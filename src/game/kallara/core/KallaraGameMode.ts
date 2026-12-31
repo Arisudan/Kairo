@@ -1,12 +1,7 @@
 import {
   AmbientLight,
-  BoxGeometry,
-  CylinderGeometry,
   DirectionalLight,
-  DodecahedronGeometry,
   HemisphereLight,
-  Mesh,
-  MeshStandardMaterial,
   NeutralToneMapping,
   PCFSoftShadowMap,
   PerspectiveCamera,
@@ -17,7 +12,6 @@ import {
   WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KALLARA_CONFIG } from './config';
 import { KallaraSaveManager } from '../persistence/KallaraSaveSchema';
 import { KallaraPhysics } from '../physics/KallaraPhysics';
@@ -32,9 +26,10 @@ import { KallaraFirstPersonController } from '../player/KallaraFirstPersonContro
 import { KallaraCharacterAnimator } from '../player/KallaraCharacterAnimator';
 import { TreeInteractionSystem } from '../survival/TreeInteractionSystem';
 import { CampfireSystem } from '../survival/CampfireSystem';
-import { ShelterSystem } from '../building/ShelterSystem';
-import { HostileInhabitant } from '../enemies/HostileInhabitant';
-import { CannibalAIDirector } from '../enemies/CannibalAIDirector';
+import { ConstructionSystem, type Site } from '../building/ConstructionSystem';
+import { isBuildable, isComplete, LOG_HOLDER_CAPACITY, materialLines, nextMaterial, progress, recipeFor } from '../building/construction';
+import { GatheringSystem } from '../world/GatheringSystem';
+import { CannibalAIDirector, type CannibalArchetype } from '../enemies/CannibalAIDirector';
 import { CannibalCampSystem } from '../world/CannibalCampSystem';
 import { BuildingBookSystem } from '../building/BuildingBookSystem';
 import { PerformanceMonitor, type BenchmarkSnapshot, type QualityPreset } from '../benchmark/PerformanceMonitor';
@@ -55,6 +50,9 @@ export interface KallaraHudState {
   enemyState: string;
   warnings: string[];
   dead: boolean;
+  /** The structure within reach, with its material counts. */
+  construction: string;
+  notice: string;
   benchmark: BenchmarkSnapshot;
 }
 
@@ -84,23 +82,24 @@ export class KallaraGameMode {
   private animator = new KallaraCharacterAnimator();
   private trees: TreeInteractionSystem | null = null;
   private campfire: CampfireSystem | null = null;
-  private shelter: ShelterSystem | null = null;
+  private building: ConstructionSystem | null = null;
+  private gathering: GatheringSystem | null = null;
   private buildingBook: BuildingBookSystem | null = null;
-  private enemy: HostileInhabitant | null = null;
   private cannibalDirector: CannibalAIDirector | null = null;
   private camps: CannibalCampSystem | null = null;
   private survival = new KallaraSurvivalSystem();
   readonly inventory = new KallaraInventorySystem();
   private perf = new PerformanceMonitor();
-  private worldPickups: Array<{ id: string; itemId: string; mesh: Mesh; collected: boolean }> = [];
-  private readonly pickupGeo = new BoxGeometry(0.28, 0.22, 0.28);
-  private readonly pickupMat = new MeshStandardMaterial({ color: 0x8b6f47, roughness: 0.85 });
-
   private rafId: number | null = null;
   private lastTime = 0;
   private elapsed = 0;
   private hudTimer = 0;
   private disposed = false;
+  private notice = '';
+  private noticeTimer = 0;
+  private noiseTimer = 0;
+  private autosaveTimer = 0;
+  private demolishArmed: { site: Site; until: number } | null = null;
   private readonly keys = new Set<string>();
 
   constructor(options: KallaraLaunchOptions) {
@@ -165,22 +164,26 @@ export class KallaraGameMode {
       .load('/Kairo/models/characters/male.glb')
       .then(() => this.animator.setShadowOnly(true))
       .catch(() => {});
-    this.trees = new TreeInteractionSystem(this.scene, this.physics);
+    const gathering = new GatheringSystem(this.scene);
+    this.gathering = gathering;
+    this.trees = new TreeInteractionSystem(this.physics, (x, z) => gathering.drop('log', x, z));
     this.campfire = new CampfireSystem(this.scene, 0, 1474);
-    this.shelter = new ShelterSystem(this.scene);
-    this.buildingBook = new BuildingBookSystem(() => {
-      if (this.shelter && !this.shelter.placementMode) {
-        this.shelter.togglePlacementMode();
-      }
-    });
-    this.enemy = new HostileInhabitant(this.scene);
-    this.cannibalDirector = new CannibalAIDirector(this.scene);
-    this.cannibalDirector.spawnPatrolGroup(
-      this.player.position.clone().set(-42, 0, 1432),
-      ['scout', 'hunter', 'warrior'],
-      this.player.position,
-    );
     this.camps = new CannibalCampSystem(this.scene);
+    this.cannibalDirector = new CannibalAIDirector(this.scene, this.physics);
+    this.building = new ConstructionSystem({
+      scene: this.scene,
+      physics: this.physics,
+      height: (x, z) => sampleIslandTerrain(x, z).height,
+      obstacles: () => [
+        ...(this.forest?.harvestableTrees ?? []).filter((t) => !t.felled).map((t) => ({ x: t.x, z: t.z, radius: 0.35 * t.scale + 0.1 })),
+        ...(this.camps?.camps ?? []).map((c) => ({ x: c.position.x, z: c.position.z, radius: 3.5 })),
+        { x: this.campfire!.position.x, z: this.campfire!.position.z, radius: 0.8 },
+      ],
+      createFire: (x, z) => new CampfireSystem(this.scene!, x, z),
+    });
+    this.buildingBook = new BuildingBookSystem((recipe) => {
+      if (!this.building?.startPlacement(recipe.id)) this.say(`${recipe.name} cannot be built yet`);
+    });
 
     const save = this.saveManager.data;
     this.player.position.set(...save.player.position);
@@ -192,12 +195,26 @@ export class KallaraGameMode {
     this.weather.timeOfDay = save.world.timeOfDay;
     this.weather.weather = save.world.weather;
 
-    // Spawn initial coastal pickups near (0, 1480)
-    this.spawnWorldPickup('stick', -2.5, 1476);
-    this.spawnWorldPickup('small_stone', 2.2, 1477);
-    this.spawnWorldPickup('cooked_meat', -1.2, 1473.5);
-    this.spawnWorldPickup('clean_water', 1.4, 1473.8);
-    this.spawnWorldPickup('bandage', 0.4, 1475.5);
+    // Grow the forest first so trees felled earlier can be cleared again.
+    this.forest.update(this.player.position.x, this.player.position.z);
+    for (const tree of this.forest.harvestableTrees) {
+      if (save.environmentalChanges.felledTrees.includes(tree.id)) this.trees.restoreFelled(tree);
+    }
+    gathering.populate(save.gatheredResources, save.environmentalChanges.looseItems ?? []);
+    this.building.restore(save.environmentalChanges.builtStructures);
+
+    // Patrols around the three camps: all five archetypes.
+    const groups: Array<[number, CannibalArchetype[]]> = [
+      [0, ['scout', 'hunter', 'warrior']],
+      [1, ['hunter', 'fire_carrier']],
+      [2, ['leader', 'warrior', 'fire_carrier']],
+    ];
+    for (const [camp, archetypes] of groups) {
+      this.cannibalDirector.spawnPatrolGroup(this.camps.camps[camp].position.clone(), archetypes, this.player.position);
+    }
+    this.cannibalDirector.restoreDead(
+      Object.keys(save.story.flags).filter((k) => k.startsWith('dead:') && save.story.flags[k]).map((k) => k.slice(5)),
+    );
 
     this.bindEvents();
   }
@@ -242,7 +259,7 @@ export class KallaraGameMode {
   }
 
   private update(dt: number): void {
-    if (!this.player || !this.forest || !this.weather || !this.trees || !this.campfire || !this.shelter || !this.enemy || !this.camera) {
+    if (!this.player || !this.forest || !this.weather || !this.trees || !this.campfire || !this.building || !this.cannibalDirector || !this.camera) {
       return;
     }
 
@@ -271,21 +288,34 @@ export class KallaraGameMode {
     this.forest.materials.setWetness(isWet);
     this.trees.update(dt, this.forest.harvestableTrees);
     this.campfire.update(dt, this.elapsed, this.player.position);
-    this.shelter.updateGhost(this.player.position, this.player.yaw);
+    this.building.update(dt, this.elapsed, this.player.position);
+    this.building.updateGhost(this.player.position, this.player.yaw);
+    this.camps?.update(this.player.position);
+    this.makeFootstepNoise(dt);
 
-    this.enemy.update(
+    const fires = [this.campfire, ...this.building.fires].filter((f) => f.lit);
+    const night = this.weather.timeOfDay < 6 || this.weather.timeOfDay > 19.5;
+    this.cannibalDirector.update(
       dt,
       this.player.position,
-      this.campfire.position,
-      this.campfire.lit,
-      (dmg) => {
-        this.survival.applyDamage(dmg, true);
-      },
+      night,
+      fires.map((f) => f.position),
+      (dmg) => this.survival.applyDamage(dmg, false),
+      !this.survival.state.dead,
     );
+    this.noticeTimer = Math.max(0, this.noticeTimer - dt);
+    this.autosaveTimer += dt;
+    if (this.autosaveTimer > 20 && !this.survival.state.dead) this.saveProgress();
+    const threat = this.cannibalDirector.threat;
 
     const terrain = sampleIslandTerrain(this.player.position.x, this.player.position.z);
-    const warmthBonus = this.campfire.getWarmthBonus(this.player.position);
-    const nearShelter = this.shelter.shelters.some((s) => s.completed && s.position.distanceTo(this.player!.position) < 4.5);
+    const warmthBonus = Math.max(
+      this.campfire.getWarmthBonus(this.player.position),
+      ...this.building.fires.map((f) => (f.lit ? Math.max(0, 1 - f.position.distanceTo(this.player!.position) / 6) : 0)),
+    );
+    const nearShelter = this.building.completedShelters.some(
+      (s) => Math.hypot(s.state.position[0] - this.player!.position.x, s.state.position[2] - this.player!.position.z) < 3,
+    );
     this.survival.update({
       dt,
       timeOfDay: this.weather.timeOfDay,
@@ -294,7 +324,7 @@ export class KallaraGameMode {
       inCave,
       campfireWarmth: warmthBonus,
       nearShelter,
-      nearEnemy: this.enemy.state === 'chase' || this.enemy.state === 'attack',
+      nearEnemy: threat === 'chase' || threat === 'attack',
       sprinting: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
     });
 
@@ -326,32 +356,43 @@ export class KallaraGameMode {
         timeOfDay: this.weather.timeOfDay,
         weather: this.weather.weather,
         prompt,
-        enemyState: this.enemy.state,
+        enemyState: threat,
+        construction: this.describeSite(),
+        notice: this.noticeTimer > 0 ? this.notice : '',
         warnings,
         dead: s.dead,
-        benchmark: this.perf.getSnapshot(this.renderer, this.physics.lastStepMs, this.enemy.lastUpdateMs),
+        benchmark: this.perf.getSnapshot(this.renderer, this.physics.lastStepMs, this.cannibalDirector.lastUpdateMs),
       });
     }
   }
 
   private computePrompt(): string {
-    if (!this.player || !this.forest || !this.trees || !this.campfire || !this.shelter || !this.camera) return '';
-    if (this.shelter.placementMode) return '[LMB] Place Shelter Blueprint · [B] Cancel';
-
-    const nearbyShelter = this.shelter.getNearbyIncompleteShelter(this.player.position);
-    if (nearbyShelter) {
-      return `[E] Add Log to Shelter (${nearbyShelter.logsInserted}/${nearbyShelter.requiredLogs})`;
+    if (!this.player || !this.forest || !this.trees || !this.campfire || !this.building || !this.gathering || !this.camera) return '';
+    if (this.survival.state.dead) return 'You were overpowered · [Enter] Wake on the beach';
+    if (this.building.placing) {
+      const name = recipeFor(this.building.placing).name;
+      const state = this.building.placementValid ? `[LMB] Place ${name}` : this.building.placementReason;
+      return `${state} · [R] Rotate · [B] Cancel`;
     }
-    const nearbyLog = this.trees.getNearbyLog(this.player.position);
-    if (nearbyLog) return '[E] Collect Log';
-
-    const nearbyPickup = this.getNearbyPickup(this.player.position);
-    if (nearbyPickup) {
-      const name = KALLARA_ITEM_REGISTRY[nearbyPickup.itemId]?.name ?? nearbyPickup.itemId;
-      return `[E] Pick up ${name}`;
+    const pos = this.player.position;
+    const unfinished = this.building.nearest(pos, true);
+    if (unfinished && nextMaterial(unfinished.state, this.inventory)) {
+      const item = nextMaterial(unfinished.state, this.inventory)!;
+      return `[E] Add ${KALLARA_ITEM_REGISTRY[item].name} · [X] Remove blueprint`;
     }
-
-    if (this.player.position.distanceTo(this.campfire.position) < 2.8) {
+    const loose = this.gathering.nearest(pos);
+    if (loose) return `[E] Pick up ${KALLARA_ITEM_REGISTRY[loose.itemId]?.name ?? loose.itemId}`;
+    if (unfinished) {
+      const need = materialLines(unfinished.state).filter((l) => l.remaining > 0)
+        .map((l) => `${l.remaining} × ${KALLARA_ITEM_REGISTRY[l.item].name}`).join(', ');
+      return `You need ${need} · [X] Remove blueprint`;
+    }
+    const site = this.building.nearest(pos);
+    if (site?.state.type === 'temporary_shelter') return '[E] Rest for two hours · [X] Dismantle';
+    if (site?.state.type === 'campfire') return `[E] ${site.state.lit ? 'Extinguish' : 'Light'} Campfire · [X] Dismantle`;
+    if (site?.state.type === 'log_holder') return `[E] Store log · [F] Take log (${site.state.stored}/${LOG_HOLDER_CAPACITY}) · [X] Dismantle`;
+    if (site) return '[X] Dismantle';
+    if (pos.distanceTo(this.campfire.position) < 2.8) {
       return this.campfire.lit ? '[E] Extinguish Campfire' : '[E] Light Campfire';
     }
     const targetTree = this.trees.getTargetTree(this.camera, this.forest.harvestableTrees);
@@ -360,21 +401,63 @@ export class KallaraGameMode {
     return '';
   }
 
+  /** Required, added and remaining materials for the structure within reach. */
+  private describeSite(): string {
+    const site = this.player && this.building?.nearest(this.player.position);
+    if (!site) return '';
+    const { name } = recipeFor(site.state.type);
+    if (isComplete(site.state)) return `${name} · complete`;
+    const lines = materialLines(site.state).map(
+      (l) => `${KALLARA_ITEM_REGISTRY[l.item].name}: ${l.contributed}/${l.required} added · ${l.remaining} left · ${this.inventory.getCount(l.item)} carried`,
+    );
+    return [`${name} · ${Math.round(progress(site.state) * 100)}%`, ...lines].join('\n');
+  }
+
+  private say(text: string): void {
+    this.notice = text;
+    this.noticeTimer = 3;
+  }
+
+  private noise(radius: number): void {
+    if (this.player) this.cannibalDirector?.notifySound(this.player.position, radius);
+  }
+
+  private makeFootstepNoise(dt: number): void {
+    this.noiseTimer -= dt;
+    const state = this.player!.locomotion.state;
+    if (this.noiseTimer > 0 || state === 'idle') return;
+    this.noiseTimer = 0.5;
+    this.noise(state === 'sprint' ? 18 : state === 'landing' ? 12 : 7);
+  }
+
+  private wake(): void {
+    if (!this.player || !this.survival.state.dead) return;
+    this.survival.respawn();
+    this.player.position.set(...KALLARA_CONFIG.defaultSpawn);
+    this.player.stamina = 100;
+    this.cannibalDirector?.calm();
+    this.saveProgress();
+  }
+
   saveProgress(): boolean {
-    if (this.player && this.weather) {
-      this.saveManager.data.player.position = [
-        this.player.position.x,
-        this.player.position.y,
-        this.player.position.z,
-      ];
-      this.saveManager.data.player.rotation = [this.player.yaw, this.player.pitch];
-      this.saveManager.data.survival = {
-        ...this.survival.state,
-        stamina: this.player.stamina,
-      };
-      this.saveManager.data.inventory.items = this.inventory.toRecord();
-      this.saveManager.data.world.timeOfDay = this.weather.timeOfDay;
-      this.saveManager.data.world.weather = this.weather.weather;
+    this.autosaveTimer = 0;
+    if (this.player && this.weather && this.building && this.gathering) {
+      const data = this.saveManager.data;
+      data.player.position = [this.player.position.x, this.player.position.y, this.player.position.z];
+      data.player.rotation = [this.player.yaw, this.player.pitch];
+      data.survival = { ...this.survival.state, stamina: this.player.stamina };
+      data.inventory.items = this.inventory.toRecord();
+      data.world.timeOfDay = this.weather.timeOfDay;
+      data.world.weather = this.weather.weather;
+      data.gatheredResources = [...this.gathering.collected];
+      data.environmentalChanges.builtStructures = this.building.serialize();
+      data.environmentalChanges.looseItems = this.gathering.droppedRecords();
+      const felled = new Set(data.environmentalChanges.felledTrees);
+      for (const t of this.forest?.harvestableTrees ?? []) if (t.felled) felled.add(t.id);
+      data.environmentalChanges.felledTrees = [...felled];
+      for (const a of this.cannibalDirector?.agents ?? []) {
+        if (a.brain.state === 'dead') data.story.flags[`dead:${a.id}`] = true;
+      }
     }
     return this.saveManager.save();
   }
@@ -403,9 +486,9 @@ export class KallaraGameMode {
     this.weather?.dispose();
     this.trees?.dispose();
     this.campfire?.dispose();
-    this.shelter?.dispose();
+    this.building?.dispose();
+    this.gathering?.dispose();
     this.buildingBook?.dispose();
-    this.enemy?.dispose();
     this.cannibalDirector?.dispose();
     this.camps?.dispose();
     this.animator.dispose();
@@ -422,9 +505,18 @@ export class KallaraGameMode {
   };
 
   private readonly onKeyDown = (e: KeyboardEvent) => {
-    this.keys.add(e.code);
-    if (e.code === 'KeyB') {
+    if (e.code === 'KeyB' && !e.repeat) {
+      this.building?.cancelPlacement();
+      this.keys.clear();
       this.buildingBook?.toggle();
+      return;
+    }
+    if (this.buildingBook?.isOpen) return;
+    this.keys.add(e.code);
+    if (e.code === 'KeyR') {
+      this.building?.rotate(e.shiftKey ? -1 : 1);
+    } else if (e.repeat) {
+      return;
     } else if (e.code === 'KeyT') {
       this.weather?.cycleWeather();
     } else if (e.code === 'KeyN') {
@@ -442,53 +534,33 @@ export class KallaraGameMode {
       this.setQuality('low');
     } else if (e.code === 'KeyE') {
       this.handleInteract();
+    } else if (e.code === 'KeyF') {
+      this.handleTake();
+    } else if (e.code === 'KeyX') {
+      this.handleDemolish();
+    } else if (e.code === 'Enter') {
+      this.wake();
     }
+  };
+
+  private readonly onWheel = (e: WheelEvent) => {
+    if (e.deltaY) this.building?.rotate(Math.sign(e.deltaY));
+  };
+
+  private readonly onPageHide = () => {
+    this.saveProgress();
   };
 
   private readonly onKeyUp = (e: KeyboardEvent) => {
     this.keys.delete(e.code);
   };
 
-  spawnWorldPickup(itemId: string, x: number, z: number): void {
-    if (!this.scene) return;
-    const y = sampleIslandTerrain(x, z).height + 0.14;
-    let mesh: Mesh;
-    if (itemId === 'stick') {
-      const g = new CylinderGeometry(0.03, 0.04, 0.75, 6);
-      g.rotateZ(Math.PI / 2);
-      mesh = new Mesh(g, new MeshStandardMaterial({ color: 0x4a3321, roughness: 0.92 }));
-    } else if (itemId === 'small_stone') {
-      mesh = new Mesh(new DodecahedronGeometry(0.14, 0), new MeshStandardMaterial({ color: 0x5c6062, roughness: 0.9 }));
-    } else if (itemId === 'clean_water') {
-      mesh = new Mesh(new CylinderGeometry(0.08, 0.08, 0.28, 10), new MeshStandardMaterial({ color: 0x2c6e8a, roughness: 0.3, metalness: 0.2 }));
-    } else if (itemId === 'bandage') {
-      mesh = new Mesh(new BoxGeometry(0.22, 0.08, 0.16), new MeshStandardMaterial({ color: 0xd8dad6, roughness: 0.85 }));
-    } else {
-      mesh = new Mesh(this.pickupGeo, this.pickupMat);
-    }
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    this.scene.add(mesh);
-    this.worldPickups.push({
-      id: `pickup_${Date.now()}_${Math.random()}`,
-      itemId,
-      mesh,
-      collected: false,
-    });
-  }
-
-  private getNearbyPickup(pos: Vector3) {
-    for (const p of this.worldPickups) {
-      if (!p.collected && p.mesh.position.distanceTo(pos) < 2.6) return p;
-    }
-    return null;
-  }
-
   dropInventoryItem(id: string): boolean {
-    if (!this.player || !this.inventory.removeItem(id, 1)) return false;
+    if (!this.player || !this.gathering || !this.inventory.removeItem(id, 1)) return false;
     const dx = -Math.sin(this.player.yaw) * 1.4;
     const dz = -Math.cos(this.player.yaw) * 1.4;
-    this.spawnWorldPickup(id, this.player.position.x + dx, this.player.position.z + dz);
+    this.gathering.drop(id, this.player.position.x + dx, this.player.position.z + dz);
+    this.saveProgress();
     return true;
   }
 
@@ -502,33 +574,75 @@ export class KallaraGameMode {
   }
 
   private handleInteract(): void {
-    if (!this.player || !this.trees || !this.campfire || !this.shelter) return;
+    if (!this.player || !this.campfire || !this.building || !this.gathering || this.survival.state.dead) return;
+    const pos = this.player.position;
 
-    const nearbyShelter = this.shelter.getNearbyIncompleteShelter(this.player.position);
-    if (nearbyShelter) {
-      if (this.inventory.getCount('log') > 0 && this.shelter.insertLog(nearbyShelter)) {
-        this.inventory.removeItem('log', 1);
+    const unfinished = this.building.nearest(pos, true);
+    if (unfinished && this.building.contribute(unfinished, this.inventory)) {
+      if (isComplete(unfinished.state)) this.say(`${recipeFor(unfinished.state.type).name} finished`);
+      this.noise(14);
+      this.saveProgress();
+      return;
+    }
+
+    const loose = this.gathering.nearest(pos);
+    if (loose) {
+      if (this.inventory.addItem(loose.itemId, 1)) {
+        this.gathering.take(loose);
+        this.saveProgress();
+      } else {
+        this.say('Your pack cannot take any more of that');
       }
       return;
     }
 
-    const nearbyLog = this.trees.getNearbyLog(this.player.position);
-    if (nearbyLog && this.trees.collectLog(nearbyLog)) {
-      this.inventory.addItem('log', 1);
+    if (unfinished) {
+      this.say('You do not carry any of the materials it still needs');
       return;
     }
 
-    const nearbyPickup = this.getNearbyPickup(this.player.position);
-    if (nearbyPickup && this.inventory.addItem(nearbyPickup.itemId, 1)) {
-      nearbyPickup.collected = true;
-      nearbyPickup.mesh.visible = false;
-      this.scene?.remove(nearbyPickup.mesh);
-      return;
-    }
-
-    if (this.player.position.distanceTo(this.campfire.position) < 2.8) {
+    const site = this.building.nearest(pos);
+    if (site?.state.type === 'temporary_shelter') {
+      if (this.cannibalDirector?.threat === 'chase' || this.cannibalDirector?.threat === 'attack') {
+        this.say('You cannot rest while you are hunted');
+        return;
+      }
+      this.survival.rest(2);
+      if (this.weather) this.weather.timeOfDay = (this.weather.timeOfDay + 2) % 24;
+      this.say('You rest for two hours');
+      this.saveProgress();
+    } else if (site?.state.type === 'campfire') {
+      this.building.toggleFire(site);
+      this.saveProgress();
+    } else if (site?.state.type === 'log_holder') {
+      if (!this.building.storeLog(site, this.inventory)) this.say('No log to store, or the holder is full');
+      this.saveProgress();
+    } else if (pos.distanceTo(this.campfire.position) < 2.8) {
       this.campfire.toggle();
     }
+  }
+
+  private handleTake(): void {
+    const site = this.player && this.building?.nearest(this.player.position);
+    if (site && this.building!.takeLog(site, this.inventory)) this.saveProgress();
+  }
+
+  private handleDemolish(): void {
+    if (!this.player || !this.building || !this.gathering) return;
+    const site = this.building.nearest(this.player.position);
+    if (!site) return;
+    // Finished work is only torn down on a second press.
+    if (isComplete(site.state) && !(this.demolishArmed?.site === site && this.elapsed < this.demolishArmed.until)) {
+      this.demolishArmed = { site, until: this.elapsed + 3 };
+      this.say('Press [X] again to dismantle it');
+      return;
+    }
+    const refund = this.building.remove(site);
+    for (const [item, qty] of Object.entries(refund)) {
+      for (let i = 0; i < qty; i++) this.gathering.drop(item, site.state.position[0], site.state.position[2]);
+    }
+    this.demolishArmed = null;
+    this.saveProgress();
   }
 
   private readonly onMouseDown = (e: MouseEvent) => {
@@ -538,15 +652,27 @@ export class KallaraGameMode {
       return;
     }
 
-    if (this.shelter?.placementMode) {
-      this.shelter.placeBlueprint();
+    if (this.survival.state.dead) return;
+    if (this.building?.placing) {
+      if (this.building.place()) {
+        this.noise(10);
+        this.saveProgress();
+      } else {
+        this.say(this.building.placementReason);
+      }
       return;
     }
 
     if (this.player?.triggerSwing() && this.camera && this.forest && this.trees) {
+      const enemy = this.cannibalDirector?.agentInFront(this.player.position, this.player.yaw);
+      if (enemy) {
+        this.cannibalDirector!.damageAgent(enemy.id, 34, this.player.position);
+        return;
+      }
       const target = this.trees.getTargetTree(this.camera, this.forest.harvestableTrees);
       if (target) {
         this.trees.strikeTree(target);
+        this.noise(26);
       }
     }
   };
@@ -564,6 +690,8 @@ export class KallaraGameMode {
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('mousemove', this.onMouseMove);
     this.canvas.addEventListener('mousedown', this.onMouseDown);
+    window.addEventListener('wheel', this.onWheel, { passive: true });
+    window.addEventListener('pagehide', this.onPageHide);
   }
 
   private unbindEvents(): void {
@@ -572,5 +700,7 @@ export class KallaraGameMode {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('mousemove', this.onMouseMove);
     this.canvas.removeEventListener('mousedown', this.onMouseDown);
+    window.removeEventListener('wheel', this.onWheel);
+    window.removeEventListener('pagehide', this.onPageHide);
   }
 }

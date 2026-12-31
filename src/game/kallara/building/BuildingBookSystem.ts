@@ -67,6 +67,9 @@ export const BUILDING_RECIPES: BuildingRecipe[] = [
   },
 ];
 
+/** Recipes that have a world model; the rest are listed but cannot be placed yet. */
+const BUILDABLE = new Set(['temporary_shelter', 'campfire', 'defensive_wall', 'log_holder']);
+
 export class BuildingBookSystem {
   isOpen = false;
   selectedId = 'temporary_shelter';
@@ -126,7 +129,7 @@ export class BuildingBookSystem {
           </div>
           <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;">
             <button id="kallara-book-close" style="padding:8px 14px;background:transparent;border:1px solid #5c4328;border-radius:4px;cursor:pointer;font-family:inherit;">Close (B)</button>
-            <button id="kallara-book-place" style="padding:8px 16px;background:#4a3520;color:#f5ebd6;border:none;border-radius:4px;cursor:pointer;font-family:inherit;">Place Blueprint</button>
+            <button id="kallara-book-place" ${BUILDABLE.has(selected.id) ? '' : 'disabled'} style="padding:8px 16px;background:#4a3520;color:#f5ebd6;border:none;border-radius:4px;cursor:pointer;font-family:inherit;opacity:${BUILDABLE.has(selected.id) ? 1 : 0.45};">${BUILDABLE.has(selected.id) ? 'Place Blueprint' : 'Not yet buildable'}</button>
           </div>
         </div>
       </div>
@@ -140,8 +143,8 @@ export class BuildingBookSystem {
     });
     this.root.querySelector('#kallara-book-close')?.addEventListener('click', () => this.toggle());
     this.root.querySelector('#kallara-book-place')?.addEventListener('click', () => {
-      this.onSelectBlueprint?.(selected);
       this.toggle();
+      this.onSelectBlueprint?.(selected);
     });
   }
 

@@ -11,6 +11,7 @@ import Base from '../layouts/Base.astro';
 
     <div class="kallara-crosshair" aria-hidden="true">+</div>
     <div id="kallara-prompt" class="kallara-prompt" hidden></div>
+    <div id="kallara-build" class="kallara-build" hidden></div>
 
     <div class="kallara-hud">
       <div class="kallara-title">
@@ -54,7 +55,7 @@ import Base from '../layouts/Base.astro';
     <div id="kallara-compass" class="kallara-compass">N · 0°</div>
 
     <div class="kallara-hint">
-      Click to lock cursor · WASD Move · Shift Sprint · Space Jump · LMB Chop/Place · E Interact · B Shelter · T Weather
+      Click to lock cursor · WASD Move · Shift Sprint · Space Jump · LMB Chop/Strike/Place · E Interact · B Build · R Rotate · T Weather
     </div>
   </main>
 
@@ -71,6 +72,12 @@ import Base from '../layouts/Base.astro';
       background: rgba(10, 16, 22, 0.82); padding: 6px 14px; border-radius: 8px;
       font-size: 13px; border: 1px solid rgba(255,255,255,0.18); pointer-events: none;
     }
+    .kallara-build {
+      position: absolute; top: 60%; left: 50%; transform: translateX(-50%); white-space: pre; text-align: center;
+      background: rgba(10, 16, 22, 0.82); padding: 8px 14px; border-radius: 8px;
+      font-size: 12.5px; line-height: 1.5; border: 1px solid rgba(255,255,255,0.18); pointer-events: none;
+    }
+    .kallara-build[hidden] { display: none; }
     .kallara-hud {
       position: absolute; top: 16px; left: 16px; right: 16px;
       display: flex; justify-content: space-between; align-items: flex-start;
@@ -139,6 +146,7 @@ import Base from '../layouts/Base.astro';
     const envEl = document.getElementById('kallara-env')!;
     const promptEl = document.getElementById('kallara-prompt')!;
     const benchEl = document.getElementById('kallara-bench')!;
+    const buildEl = document.getElementById('kallara-build')!;
     const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
     enterKallaraMode({
@@ -152,8 +160,11 @@ import Base from '../layouts/Base.astro';
         const m = Math.floor((hud.timeOfDay % 1) * 60).toString().padStart(2, '0');
         const warn = hud.warnings.length > 0 ? ` · [${hud.warnings.join(', ')}]` : '';
         envEl.textContent = `${h}:${m} · ${hud.weather} · Warmth ${hud.warmth}% · Enemy: ${hud.enemyState}${warn}`;
-        if (hud.prompt) {
-          promptEl.textContent = hud.prompt;
+        buildEl.textContent = hud.construction;
+        buildEl.hidden = !hud.construction;
+        const message = hud.notice || hud.prompt;
+        if (message) {
+          promptEl.textContent = message;
           promptEl.hidden = false;
         } else {
           promptEl.hidden = true;
@@ -162,6 +173,10 @@ import Base from '../layouts/Base.astro';
         benchEl.textContent = `FPS: ${b.fps} | 1% Low: ${b.onePercentLowFps} | CPU: ${b.cpuFrameMs}ms | Phys: ${b.physicsMs}ms | AI: ${b.aiMs}ms | Calls: ${b.drawCalls} | Tris: ${b.triangles} | Quality: ${b.preset} (1/2/3)`;
       },
     }).then((mode) => {
+      // Lets automated browser checks position the player and read state.
+      if (new URLSearchParams(window.location.search).has('debug')) {
+        (window as unknown as { __kallara: unknown }).__kallara = mode;
+      }
       const invModal = document.getElementById('kallara-inv-modal')!;
       const invGrid = document.getElementById('inv-grid')!;
       const invDetails = document.getElementById('inv-details')!;

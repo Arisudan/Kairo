@@ -1,36 +1,20 @@
 import {
   Camera,
-  CylinderGeometry,
-  Mesh,
-  MeshStandardMaterial,
   Raycaster,
-  Scene,
   Vector2,
   Vector3,
 } from 'three';
 import type { KallaraPhysics } from '../physics/KallaraPhysics';
-import { sampleIslandTerrain } from '../world/KallaraIslandMap';
 import type { HarvestableTree } from '../world/KallaraSliceWorld';
-
-export interface CollectibleLog {
-  id: string;
-  mesh: Mesh;
-  collected: boolean;
-}
 
 export class TreeInteractionSystem {
   private readonly raycaster = new Raycaster();
   private readonly center = new Vector2(0, 0);
-  private readonly logs: CollectibleLog[] = [];
-  private readonly logGeo = new CylinderGeometry(0.14, 0.15, 1.35, 8);
-  private readonly logMat = new MeshStandardMaterial({ color: 0x4a3321, roughness: 0.9 });
 
   constructor(
-    private readonly scene: Scene,
     private readonly physics: KallaraPhysics,
-  ) {
-    this.logGeo.rotateZ(Math.PI / 2);
-  }
+    private readonly onLog: (x: number, z: number) => void,
+  ) {}
 
   getTargetTree(camera: Camera, trees: HarvestableTree[]): HarvestableTree | null {
     this.raycaster.setFromCamera(this.center, camera);
@@ -53,24 +37,6 @@ export class TreeInteractionSystem {
       return true;
     }
     return false;
-  }
-
-  getNearbyLog(playerPos: Vector3): CollectibleLog | null {
-    for (const log of this.logs) {
-      if (log.collected) continue;
-      if (log.mesh.position.distanceTo(playerPos) < 2.6) {
-        return log;
-      }
-    }
-    return null;
-  }
-
-  collectLog(log: CollectibleLog): boolean {
-    if (log.collected) return false;
-    log.collected = true;
-    log.mesh.visible = false;
-    this.scene.remove(log.mesh);
-    return true;
   }
 
   update(dt: number, trees: HarvestableTree[]): void {
@@ -100,20 +66,18 @@ export class TreeInteractionSystem {
   private spawnLogsForTree(tree: HarvestableTree): void {
     for (let i = 0; i < 3; i++) {
       const dist = 1.6 + i * 1.4;
-      const lx = tree.x + Math.sin(tree.fallAngle) * dist;
-      const lz = tree.z + Math.cos(tree.fallAngle) * dist;
-      const ly = sampleIslandTerrain(lx, lz).height + 0.15;
-      const mesh = new Mesh(this.logGeo, this.logMat);
-      mesh.position.set(lx, ly, lz);
-      mesh.rotation.y = tree.fallAngle + i * 0.2;
-      mesh.castShadow = true;
-      this.scene.add(mesh);
-      this.logs.push({ id: `${tree.id}_log_${i}`, mesh, collected: false });
+      this.onLog(tree.x + Math.sin(tree.fallAngle) * dist, tree.z + Math.cos(tree.fallAngle) * dist);
     }
   }
 
-  dispose(): void {
-    this.logGeo.dispose();
-    this.logMat.dispose();
+  /** Restores a tree felled in an earlier session; its logs are saved separately. */
+  restoreFelled(tree: HarvestableTree): void {
+    if (tree.felled) return;
+    tree.felled = true;
+    tree.health = 0;
+    tree.logsSpawned = true;
+    this.physics.removeCollider(tree.id);
+    tree.group.removeFromParent();
   }
+
 }

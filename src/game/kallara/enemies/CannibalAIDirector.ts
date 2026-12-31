@@ -1,333 +1,351 @@
+/** Spawns, animates and moves Kallara's cannibals; decisions live in cannibalBrain.ts. */
 import {
   AnimationAction,
+  AnimationClip,
   AnimationMixer,
-  BoxGeometry,
-  CylinderGeometry,
   Group,
   LoopOnce,
   LoopRepeat,
-  Mesh,
-  MeshStandardMaterial,
   Object3D,
+  PointLight,
   Scene,
-  SphereGeometry,
   Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { sampleIslandTerrain } from '../world/KallaraIslandMap';
+import { sampleIslandTerrain } from '../world/KallaraIslandMap.ts';
+import type { KallaraPhysics } from '../physics/KallaraPhysics.ts';
+import {
+  alertAllies,
+  CANNIBAL_ARCHETYPES,
+  createBrain,
+  damageBrain,
+  hear,
+  setState,
+  stepBrain,
+  type Brain,
+  type CannibalAIState,
+  type CannibalArchetype,
+  type Point,
+} from './cannibalBrain.ts';
+import { addGear, createAttackClip, dressRig } from './cannibalModel.ts';
 
-export type CannibalArchetype = 'scout' | 'hunter' | 'warrior' | 'leader' | 'fire_carrier';
-export type CannibalAIState = 'patrol' | 'investigate' | 'search' | 'chase' | 'attack' | 'retreat' | 'dead';
-
-export interface ArchetypeSpec {
-  speed: number;
-  maxHealth: number;
-  damage: number;
-  sightRange: number;
-  hearingRange: number;
-  scale: number;
-  color: number;
-}
-
-export const CANNIBAL_ARCHETYPES: Record<CannibalArchetype, ArchetypeSpec> = {
-  scout: { speed: 4.8, maxHealth: 60, damage: 10, sightRange: 26, hearingRange: 22, scale: 0.92, color: 0x3b312c },
-  hunter: { speed: 4.4, maxHealth: 85, damage: 15, sightRange: 22, hearingRange: 26, scale: 1.0, color: 0x2f2622 },
-  warrior: { speed: 3.9, maxHealth: 130, damage: 22, sightRange: 19, hearingRange: 18, scale: 1.12, color: 0x45241e },
-  leader: { speed: 4.2, maxHealth: 160, damage: 26, sightRange: 24, hearingRange: 24, scale: 1.18, color: 0x541f18 },
-  fire_carrier: { speed: 3.8, maxHealth: 95, damage: 18, sightRange: 20, hearingRange: 18, scale: 1.02, color: 0x4a2e1b },
-};
+export { CANNIBAL_ARCHETYPES, type CannibalAIState, type CannibalArchetype } from './cannibalBrain.ts';
 
 export interface CannibalAgent {
   id: string;
   archetype: CannibalArchetype;
   group: Group;
-  state: CannibalAIState;
-  health: number;
-  patrolPoints: Vector3[];
-  patrolIdx: number;
-  targetPos: Vector3;
-  stateTimer: number;
-  attackCooldown: number;
+  brain: Brain;
   mixer?: AnimationMixer;
   actions?: Map<string, AnimationAction>;
   currentClip?: string;
+  /** Seconds left in a one-off reaction that overrides the state clip. */
+  reaction: number;
+  blockedFor: number;
+  detour: number;
 }
+
+const STATE_CLIPS: Record<CannibalAIState, string> = {
+  patrol: 'player_walk',
+  investigate: 'player_fastwalk',
+  search: 'player_lookaround',
+  chase: 'player_run',
+  hold: 'player_listen',
+  attack: 'player_idle',
+  retreat: 'player_sprint',
+  dead: 'player_fallbackward',
+};
+
+/** Ground speed each locomotion clip looks right at, to keep feet from sliding. */
+const CLIP_SPEED: Record<string, number> = { player_walk: 1.4, player_fastwalk: 2.1, player_run: 4.2, player_sprint: 5 };
 
 export class CannibalAIDirector {
   readonly agents: CannibalAgent[] = [];
+  lastUpdateMs = 0;
   private readonly disposables: Array<{ dispose: () => void }> = [];
-  private rigTemplate: { scene: Object3D; animations: import('three').AnimationClip[] } | null = null;
+  private rigTemplate: { scene: Object3D; animations: AnimationClip[] } | null = null;
 
-  constructor(private readonly scene: Scene) {
-    const loader = new GLTFLoader();
-    loader
+  constructor(
+    private readonly scene: Scene,
+    private readonly physics: KallaraPhysics | null = null,
+    loadRig = typeof window !== 'undefined',
+  ) {
+    if (!loadRig) return;
+    new GLTFLoader()
       .loadAsync('/Kairo/models/characters/male.glb')
       .then((gltf) => {
         this.rigTemplate = { scene: gltf.scene, animations: gltf.animations };
-        for (const agent of this.agents) {
-          this.attachHumanoidRig(agent);
-        }
+        for (const agent of this.agents) this.attachHumanoidRig(agent);
       })
-      .catch(() => {
-        // Keep fallback geometry if GLB fails
-      });
+      .catch((err) => console.error('[Kallara] cannibal rig failed to load', err));
+  }
+
+  get rigsReady(): boolean {
+    return this.agents.length > 0 && this.agents.every((a) => a.mixer);
   }
 
   private attachHumanoidRig(agent: CannibalAgent): void {
     if (!this.rigTemplate || agent.mixer) return;
-    const spec = CANNIBAL_ARCHETYPES[agent.archetype];
     const rig = cloneSkeleton(this.rigTemplate.scene);
-    rig.scale.setScalar(spec.scale);
-    rig.traverse((obj) => {
-      if ((obj as Mesh).isMesh) {
-        const m = obj as Mesh;
-        m.castShadow = true;
-        m.receiveShadow = true;
-      }
-    });
-    // Replace primitive body/head children (keep any torch/weapon props)
-    const toRemove = agent.group.children.filter((c) => c.name !== 'archetype_prop');
-    for (const c of toRemove) agent.group.remove(c);
-    agent.group.add(rig);
+    rig.scale.setScalar(CANNIBAL_ARCHETYPES[agent.archetype].scale);
+    this.disposables.push(...dressRig(rig, agent.archetype));
 
     const mixer = new AnimationMixer(rig);
     const actions = new Map<string, AnimationAction>();
-    for (const clip of this.rigTemplate.animations) {
+    const idle = this.rigTemplate.animations.find((c) => c.name.toLowerCase() === 'player_idle');
+    const attack = idle ? createAttackClip(rig, idle) : null;
+    for (const clip of [...this.rigTemplate.animations, ...(attack ? [attack] : [])]) {
       const key = clip.name.toLowerCase();
       const action = mixer.clipAction(clip);
-      if (key === 'player_fallforward') {
-        action.setLoop(LoopOnce, 1);
-        action.clampWhenFinished = true;
-      } else {
-        action.setLoop(LoopRepeat, Infinity);
-      }
+      const once = key === 'cannibal_attack' || key === 'player_stumble' || key.startsWith('player_fall');
+      action.setLoop(once ? LoopOnce : LoopRepeat, once ? 1 : Infinity);
+      action.clampWhenFinished = once;
       actions.set(key, action);
+    }
+    this.disposables.push(...addGear(rig, agent.archetype));
+    agent.group.add(rig);
+    if (agent.archetype === 'fire_carrier') {
+      const glow = new PointLight(0xff7a1e, 2.4, 9, 1.6);
+      glow.position.set(-0.4, 1.7, 0.2);
+      agent.group.add(glow);
     }
     agent.mixer = mixer;
     agent.actions = actions;
     this.syncAgentAnimation(agent);
   }
 
-  private syncAgentAnimation(agent: CannibalAgent): void {
-    if (!agent.mixer || !agent.actions) return;
-    const clipMap: Record<CannibalAIState, string> = {
-      patrol: 'player_walk',
-      investigate: 'player_fastwalk',
-      search: 'player_lookaround',
-      chase: 'player_run',
-      attack: 'player_interact',
-      retreat: 'player_sprint',
-      dead: 'player_fallforward',
-    };
-    const target = clipMap[agent.state] ?? 'player_idle';
-    if (target === agent.currentClip) return;
-    const next = agent.actions.get(target) ?? agent.actions.get('player_idle');
-    const prev = agent.currentClip ? agent.actions.get(agent.currentClip) : undefined;
+  private play(agent: CannibalAgent, clip: string, fade = 0.2): void {
+    if (!agent.actions || clip === agent.currentClip) return;
+    const next = agent.actions.get(clip) ?? agent.actions.get('player_idle');
     if (!next) return;
-    next.reset().fadeIn(0.18).play();
-    if (prev && prev !== next) prev.fadeOut(0.18);
-    agent.currentClip = target;
+    const prev = agent.currentClip ? agent.actions.get(agent.currentClip) : undefined;
+    next.reset().setEffectiveWeight(1).fadeIn(fade).play();
+    if (prev && prev !== next) prev.fadeOut(fade);
+    agent.currentClip = clip;
+  }
+
+  private syncAgentAnimation(agent: CannibalAgent): void {
+    const { brain } = agent;
+    if (agent.reaction > 0 && brain.state !== 'dead') return;
+    const still = (brain.state === 'patrol' && brain.pause > 0) || (brain.state === 'search' && brain.stateTime % 3.5 <= 1.6);
+    const clip = still ? (brain.state === 'patrol' ? 'player_idle' : STATE_CLIPS.search) : STATE_CLIPS[brain.state];
+    this.play(agent, clip);
   }
 
   spawnPatrolGroup(center: Vector3, archetypes: CannibalArchetype[], playerPos: Vector3): void {
-    if (center.distanceTo(playerPos) < 35) return; // Never spawn beside player
+    // Never spawn beside the player: push the group out past them instead.
+    if (center.distanceTo(playerPos) < 35) {
+      const dx = center.x - playerPos.x || 1;
+      const dz = center.z - playerPos.z || 1;
+      const len = Math.hypot(dx, dz);
+      center = new Vector3(playerPos.x + (dx / len) * 45, center.y, playerPos.z + (dz / len) * 45);
+    }
+    const patrol: Point[] = [
+      { x: center.x - 11, z: center.z - 9 },
+      { x: center.x + 11, z: center.z - 8 },
+      { x: center.x + 9, z: center.z + 11 },
+      { x: center.x - 9, z: center.z + 9 },
+    ];
     archetypes.forEach((arch, idx) => {
-      const spec = CANNIBAL_ARCHETYPES[arch];
-      const group = new Group();
-      const bodyGeo = new CylinderGeometry(0.22 * spec.scale, 0.26 * spec.scale, 1.35 * spec.scale, 8);
-      const bodyMat = new MeshStandardMaterial({ color: spec.color, roughness: 0.88 });
-      const body = new Mesh(bodyGeo, bodyMat);
-      body.position.y = 0.85 * spec.scale;
-      body.castShadow = true;
-
-      const headGeo = new SphereGeometry(0.19 * spec.scale, 8, 8);
-      const head = new Mesh(headGeo, bodyMat);
-      head.position.y = 1.7 * spec.scale;
-      group.add(body, head);
-      this.disposables.push(bodyGeo, bodyMat, headGeo);
-
-      if (arch === 'fire_carrier') {
-        const torchGeo = new BoxGeometry(0.08, 0.45, 0.08);
-        const torchMat = new MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff4500, emissiveIntensity: 1.6 });
-        const torch = new Mesh(torchGeo, torchMat);
-        torch.name = 'archetype_prop';
-        torch.position.set(0.32, 1.2, 0.25);
-        group.add(torch);
-        this.disposables.push(torchGeo, torchMat);
-      }
-
       const angle = (idx / Math.max(1, archetypes.length)) * Math.PI * 2;
-      const sx = center.x + Math.cos(angle) * 4;
-      const sz = center.z + Math.sin(angle) * 4;
-      const sy = sampleIslandTerrain(sx, sz).height;
-      group.position.set(sx, sy, sz);
+      const at = { x: center.x + Math.cos(angle) * 4, z: center.z + Math.sin(angle) * 4 };
+      const id = `${arch}_${this.agents.length}`;
+      const route = patrol.map((_, i) => patrol[(i + idx) % patrol.length]);
+      const group = new Group();
+      group.position.set(at.x, sampleIslandTerrain(at.x, at.z).height, at.z);
       this.scene.add(group);
-
-      const patrolPoints = [
-        new Vector3(center.x - 14, 0, center.z - 12),
-        new Vector3(center.x + 14, 0, center.z - 10),
-        new Vector3(center.x + 12, 0, center.z + 14),
-        new Vector3(center.x - 12, 0, center.z + 12),
-      ];
-
       const agent: CannibalAgent = {
-        id: `${arch}_${this.agents.length}`,
-        archetype: arch,
-        group,
-        state: 'patrol',
-        health: spec.maxHealth,
-        patrolPoints,
-        patrolIdx: idx % patrolPoints.length,
-        targetPos: patrolPoints[idx % patrolPoints.length].clone(),
-        stateTimer: 0,
-        attackCooldown: 0,
+        id, archetype: arch, group,
+        brain: createBrain(id, arch, at, route, center),
+        reaction: 0, blockedFor: 0, detour: 0,
       };
       this.agents.push(agent);
       this.attachHumanoidRig(agent);
     });
   }
 
-  notifySound(sourcePos: Vector3, radius = 24): void {
-    for (const agent of this.agents) {
-      if (agent.state === 'dead' || agent.state === 'chase' || agent.state === 'attack') continue;
-      const spec = CANNIBAL_ARCHETYPES[agent.archetype];
-      if (agent.group.position.distanceTo(sourcePos) <= Math.min(radius, spec.hearingRange)) {
-        agent.state = 'investigate';
-        agent.targetPos.copy(sourcePos);
-        agent.stateTimer = 0;
-      }
-    }
+  /** A sound at `sourcePos` that carries `radius` metres. */
+  notifySound(sourcePos: Vector3, radius = 24): number {
+    let heard = 0;
+    for (const agent of this.agents) if (hear(agent.brain, sourcePos, radius)) heard++;
+    return heard;
   }
 
-  damageAgent(agentId: string, amount: number): boolean {
+  alertNearby(callerId: string, at: Point): number {
+    const caller = this.agents.find((a) => a.id === callerId);
+    return caller ? alertAllies(caller.brain, this.agents.map((a) => a.brain), at) : 0;
+  }
+
+  damageAgent(agentId: string, amount: number, from?: Point): boolean {
     const agent = this.agents.find((a) => a.id === agentId);
-    if (!agent || agent.state === 'dead') return false;
-    agent.health = Math.max(0, agent.health - amount);
-    if (agent.health === 0) {
-      agent.state = 'dead';
-      agent.group.rotation.x = Math.PI / 2;
-      return true;
+    if (!agent || agent.brain.state === 'dead') return false;
+    const killed = damageBrain(agent.brain, amount, from ?? agent.brain, this.agents.map((a) => a.brain));
+    if (killed) {
+      this.play(agent, STATE_CLIPS.dead, 0.1);
+    } else {
+      agent.currentClip = undefined;
+      agent.mixer?.stopAllAction();
+      this.play(agent, 'player_stumble', 0.05);
+      agent.reaction = 0.55;
     }
-    if (agent.health < CANNIBAL_ARCHETYPES[agent.archetype].maxHealth * 0.25) {
-      agent.state = 'retreat';
-      agent.stateTimer = 0;
-    }
-    return false;
+    return killed;
   }
 
-  update(dt: number, playerPos: Vector3, isNight: boolean, campfirePos: Vector3, campfireLit: boolean, onAttackPlayer: (dmg: number) => void): void {
-    const nightMult = isNight ? 1.25 : 1.0;
+  /** The living cannibal the player's swing reaches, if any. */
+  agentInFront(pos: Vector3, yaw: number, reach = 2.7): CannibalAgent | null {
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    let best: CannibalAgent | null = null;
+    let bestDist = reach;
+    for (const a of this.agents) {
+      if (a.brain.state === 'dead') continue;
+      const dx = a.brain.x - pos.x;
+      const dz = a.brain.z - pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < bestDist && (dx * fx + dz * fz) / (d || 1) > 0.7) {
+        best = a;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  /** Marks cannibals killed in an earlier session. */
+  restoreDead(ids: string[]): void {
     for (const agent of this.agents) {
-      agent.mixer?.update(dt);
+      if (!ids.includes(agent.id)) continue;
+      agent.brain.health = 0;
+      setState(agent.brain, 'dead');
+    }
+  }
+
+  /** Sends everyone back to their rounds, e.g. after the player wakes elsewhere. */
+  calm(): void {
+    for (const { brain } of this.agents) {
+      brain.awareness = 0;
+      setState(brain, 'patrol');
+    }
+  }
+
+  /** The most alarming state among the living, for the HUD. */
+  get threat(): CannibalAIState {
+    const order: CannibalAIState[] = ['attack', 'chase', 'hold', 'investigate', 'search', 'retreat', 'patrol'];
+    return order.find((s) => this.agents.some((a) => a.brain.state === s)) ?? 'patrol';
+  }
+
+  private lineOfSight = (from: Point, to: Point): boolean => {
+    const ay = sampleIslandTerrain(from.x, from.z).height + 1.55;
+    const by = sampleIslandTerrain(to.x, to.z).height + 1.55;
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 2);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const ground = sampleIslandTerrain(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t).height;
+      if (ground > ay + (by - ay) * t) return false;
+    }
+    return !this.physics?.segmentBlocked(new Vector3(from.x, ay, from.z), new Vector3(to.x, by, to.z));
+  };
+
+  update(
+    dt: number,
+    playerPos: Vector3,
+    isNight: boolean,
+    fires: Point[],
+    onAttackPlayer: (dmg: number) => void,
+    playerAlive = true,
+  ): void {
+    const t0 = performance.now();
+    const brains = this.agents.map((a) => a.brain);
+    const world = {
+      player: { x: playerPos.x, z: playerPos.z, alive: playerAlive },
+      fires,
+      night: isNight,
+      lineOfSight: this.lineOfSight,
+      others: brains,
+    };
+    for (const agent of this.agents) {
+      const { brain, group } = agent;
+      // Far-off cannibals are neither drawn nor thought about.
+      const range = Math.hypot(brain.x - playerPos.x, brain.z - playerPos.z);
+      group.visible = range < 90;
+      if (range > 140) continue;
+
+      const wasSwinging = brain.swing >= 0;
+      const intent = stepBrain(brain, world, dt);
+      if (intent.damage > 0) onAttackPlayer(intent.damage);
+      if (!wasSwinging && brain.swing >= 0) {
+        agent.currentClip = undefined;
+        agent.mixer?.stopAllAction();
+        this.play(agent, 'cannibal_attack', 0.05);
+        agent.reaction = 0.9;
+      }
+      this.move(agent, intent.moveTo, intent.speed, dt, playerPos);
+      if (intent.face && !intent.moveTo) this.turn(brain, intent.face.x - brain.x, intent.face.z - brain.z, dt);
+
+      group.position.set(brain.x, sampleIslandTerrain(brain.x, brain.z).height, brain.z);
+      group.rotation.y = brain.heading;
+      agent.reaction = Math.max(0, agent.reaction - dt);
       this.syncAgentAnimation(agent);
-      if (agent.state === 'dead') continue;
-      const spec = CANNIBAL_ARCHETYPES[agent.archetype];
-      agent.stateTimer += dt;
-      agent.attackCooldown = Math.max(0, agent.attackCooldown - dt);
-
-      const distToPlayer = agent.group.position.distanceTo(playerPos);
-      const distToFire = agent.group.position.distanceTo(campfirePos);
-
-      if (campfireLit && distToFire < 4.5 && agent.archetype !== 'fire_carrier' && agent.state !== 'retreat') {
-        agent.state = 'retreat';
-        agent.stateTimer = 0;
-      }
-
-      if (agent.state === 'patrol' || agent.state === 'investigate' || agent.state === 'search') {
-        if (distToPlayer <= spec.sightRange * nightMult) {
-          agent.state = 'chase';
-          agent.targetPos.copy(playerPos);
-          agent.stateTimer = 0;
-          // Group coordination: alert nearby allies
-          this.alertNearby(agent.group.position, playerPos, 28);
-        }
-      }
-
-      switch (agent.state) {
-        case 'patrol': {
-          const wp = agent.patrolPoints[agent.patrolIdx];
-          this.moveToward(agent, wp, spec.speed * 0.55, dt);
-          if (Math.hypot(agent.group.position.x - wp.x, agent.group.position.z - wp.z) < 1.5) {
-            agent.patrolIdx = (agent.patrolIdx + 1) % agent.patrolPoints.length;
-          }
-          break;
-        }
-        case 'investigate': {
-          this.moveToward(agent, agent.targetPos, spec.speed * 0.72, dt);
-          if (Math.hypot(agent.group.position.x - agent.targetPos.x, agent.group.position.z - agent.targetPos.z) < 2.0 || agent.stateTimer > 8) {
-            agent.state = 'search';
-            agent.stateTimer = 0;
-          }
-          break;
-        }
-        case 'search': {
-          agent.group.rotation.y += dt * 1.4;
-          if (agent.stateTimer > 5) {
-            agent.state = 'patrol';
-            agent.stateTimer = 0;
-          }
-          break;
-        }
-        case 'chase': {
-          agent.targetPos.copy(playerPos);
-          this.moveToward(agent, playerPos, spec.speed * nightMult, dt);
-          if (distToPlayer <= 2.1) {
-            agent.state = 'attack';
-            agent.stateTimer = 0;
-          } else if (distToPlayer > spec.sightRange * 1.6) {
-            agent.state = 'search';
-            agent.stateTimer = 0;
-          }
-          break;
-        }
-        case 'attack': {
-          if (distToPlayer > 2.6) {
-            agent.state = 'chase';
-          } else if (agent.attackCooldown <= 0) {
-            onAttackPlayer(spec.damage);
-            agent.attackCooldown = 1.4;
-          }
-          break;
-        }
-        case 'retreat': {
-          const away = agent.group.position.clone().sub(playerPos).setY(0).normalize().multiplyScalar(20).add(agent.group.position);
-          this.moveToward(agent, away, spec.speed * 1.1, dt);
-          if (agent.stateTimer > 5) {
-            agent.state = 'patrol';
-            agent.stateTimer = 0;
-          }
-          break;
-        }
+      if (group.visible && agent.mixer) {
+        const rate = agent.currentClip ? CLIP_SPEED[agent.currentClip] : undefined;
+        if (rate && intent.speed > 0) agent.actions?.get(agent.currentClip!)?.setEffectiveTimeScale(intent.speed / rate);
+        agent.mixer.update(dt);
       }
     }
+    this.lastUpdateMs = performance.now() - t0;
   }
 
-  private alertNearby(origin: Vector3, playerPos: Vector3, radius: number): void {
-    for (const other of this.agents) {
-      if (other.state === 'patrol' || other.state === 'investigate') {
-        if (other.group.position.distanceTo(origin) <= radius) {
-          other.state = 'investigate';
-          other.targetPos.copy(playerPos);
-          other.stateTimer = 0;
-        }
-      }
-    }
+  private turn(brain: Brain, dx: number, dz: number, dt: number): void {
+    let delta = Math.atan2(dx, dz) - brain.heading;
+    delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+    brain.heading += delta * Math.min(1, dt * 8);
   }
 
-  private moveToward(agent: CannibalAgent, target: Vector3, speed: number, dt: number): void {
-    const dx = target.x - agent.group.position.x;
-    const dz = target.z - agent.group.position.z;
+  private move(agent: CannibalAgent, target: Point | null, speed: number, dt: number, player: Vector3): void {
+    const { brain } = agent;
+    if (!target || speed <= 0) return;
+    let dx = target.x - brain.x;
+    let dz = target.z - brain.z;
     const len = Math.hypot(dx, dz);
-    if (len < 0.05) return;
-    agent.group.position.x += (dx / len) * speed * dt;
-    agent.group.position.z += (dz / len) * speed * dt;
-    agent.group.position.y = sampleIslandTerrain(agent.group.position.x, agent.group.position.z).height;
-    agent.group.rotation.y = Math.atan2(dx, dz);
+    if (len < 0.1) return;
+    dx /= len;
+    dz /= len;
+    // Walk around whatever has been stopping progress.
+    if (agent.detour > 0) {
+      agent.detour -= dt;
+      [dx, dz] = [-dz * 0.95 + dx * 0.3, dx * 0.95 + dz * 0.3];
+    }
+    this.turn(brain, dx, dz, dt);
+    const step = Math.min(len, speed * dt);
+    const p = new Vector3(brain.x + dx * step, 0, brain.z + dz * step);
+    const feet = sampleIslandTerrain(p.x, p.z).height;
+    this.physics?.resolveHorizontalPushout(p, 0.4, feet, feet + 1.8);
+    // Bodies do not pass through each other or the player.
+    const bodies: Point[] = [player, ...this.agents.filter((a) => a !== agent && a.brain.state !== 'dead').map((a) => a.brain)];
+    for (const o of bodies) {
+      const ox = p.x - o.x;
+      const oz = p.z - o.z;
+      const d = Math.hypot(ox, oz);
+      if (d > 0.001 && d < 0.8) {
+        p.x += (ox / d) * (0.8 - d);
+        p.z += (oz / d) * (0.8 - d);
+      }
+    }
+    const moved = Math.hypot(p.x - brain.x, p.z - brain.z);
+    agent.blockedFor = moved < step * 0.35 ? agent.blockedFor + dt : Math.max(0, agent.blockedFor - dt);
+    if (agent.blockedFor > 0.5) {
+      agent.detour = 1.1;
+      agent.blockedFor = 0;
+    }
+    brain.x = p.x;
+    brain.z = p.z;
   }
 
   dispose(): void {
-    for (const a of this.agents) this.scene.remove(a.group);
+    for (const a of this.agents) {
+      a.mixer?.stopAllAction();
+      this.scene.remove(a.group);
+    }
     this.agents.length = 0;
     for (const d of this.disposables) d.dispose();
     this.disposables.length = 0;

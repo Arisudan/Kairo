@@ -1,4 +1,4 @@
-import { KALLARA_CONFIG } from '../core/config';
+import { KALLARA_CONFIG } from '../core/config.ts';
 
 export const KALLARA_SAVE_VERSION = 1;
 const STORAGE_PREFIX = 'kairo_kallara_save_v1_slot_';
@@ -37,7 +37,18 @@ export interface KallaraSaveData {
   gatheredResources: string[];
   environmentalChanges: {
     felledTrees: string[];
-    builtStructures: Array<{ id: string; type: string; position: [number, number, number]; yaw: number }>;
+    builtStructures: Array<{
+      id: string;
+      type: string;
+      position: [number, number, number];
+      yaw: number;
+      // Added with construction; absent in older saves.
+      contributed?: Record<string, number>;
+      stored?: number;
+      lit?: boolean;
+    }>;
+    /** Items the player left on the ground, including logs not yet picked up. */
+    looseItems?: Array<{ id: string; itemId: string; x: number; z: number }>;
   };
   story: {
     discoveredClues: string[];

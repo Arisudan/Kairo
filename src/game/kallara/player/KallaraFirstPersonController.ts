@@ -104,7 +104,7 @@ export class KallaraFirstPersonController {
     this.position.x = Math.max(-KALLARA_ISLAND_BOUNDS, Math.min(KALLARA_ISLAND_BOUNDS, this.position.x));
     this.position.z = Math.max(-KALLARA_ISLAND_BOUNDS, Math.min(KALLARA_ISLAND_BOUNDS, this.position.z));
 
-    physics.resolveHorizontalPushout(this.position, 0.42);
+    physics.resolveHorizontalPushout(this.position, 0.42, this.position.y - this.eyeHeight, this.position.y + 0.1);
 
     if (keys.has('Space') && this.grounded) {
       this.verticalVel = 5.4;
