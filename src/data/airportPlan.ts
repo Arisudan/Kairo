@@ -17,6 +17,10 @@ export const TERMINAL = { minX: -120, maxX: 200, minZ: -660, maxZ: -600 };
 export const STANDS = [-40, 5, 50, -94, 95, 155];
 export const PARKED_STANDS = STANDS.slice(3);
 export const STAND_Z = -696;
+/** The rebuilt terminal bay at gate C: its width, how deep its tall hall runs, and the apron's edge. */
+export const BAY = { minX: 32, maxX: 72, depth: 20, apronZ: APRON.maxZ };
+/** The two forked columns that carry the bay's canopy, clear of the bridge and the service road. */
+export const BAY_COLUMNS = [{ x: 40, z: -662.6 }, { x: 64, z: -662.6 }];
 /**
  * The port forward door each stand's bridge meets: metres out from the centre line, along z, and
  * how high its sill is. Gates A to C take `build_airliner.py`'s aircraft, the rest one type each.
@@ -216,3 +220,8 @@ export const PARKED_CARS = [-575.6, -566.6].flatMap((z, row) =>
 export const ENTRANCE_DOORS = [
   { id: 'terminal_landside_main', kind: 'automatic' as const, x: 8, y: 0, z: TERMINAL.maxZ - 0.25, yaw: 0, width: 6, height: 3.05, sensorDepth: 4 },
 ];
+
+/** Gate C's boarding bridge, as `bridgeAt` places it, with the link that TerminalBay draws from the terminal. */
+// The cab floor meets the sill of main's airliner.glb door: 3.07 m up in the model, plus the 0.17 m the aircraft sits up.
+const bridgeC = bridgeAt(STANDS[2]!);
+export const BRIDGE_C = { ...bridgeC, door: { ...bridgeC.door, floor: 3.24 }, link: { x: STANDS[2]! + 8 } };

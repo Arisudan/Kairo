@@ -54,7 +54,7 @@ test('every passenger can walk their round', () => {
     let from = { x: p.spawn[0], z: p.spawn[1] };
     for (const step of [...p.schedule, p.schedule[0]]) {
       const to = { x: step.target[0], z: step.target[1] };
-      assert.ok(!nav.isPointBlocked(to.x, to.z), `${p.name} is sent into something at ${step.target}`);
+      assert.ok(!nav.isPointBlocked(to.x, to.z), `${p.id} is sent into something at ${step.target}`);
       if (step.action === 'walk') walk(from, to);
       from = to;
     }
