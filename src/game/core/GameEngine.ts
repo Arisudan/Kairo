@@ -561,6 +561,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   // Resize handling
   const resize = () => {
+    // Zooming or moving to another display changes devicePixelRatio without changing the canvas's CSS size.
+    renderer.setPixelRatio(pixelRatioFor(save.data.quality, devicePixelRatio, coarse));
     renderer.setSize(innerWidth, innerHeight, false);
     camMgr.resize();
   };
