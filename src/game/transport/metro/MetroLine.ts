@@ -90,12 +90,23 @@ export class MetroLine {
     this.southTrack(looks);
   }
 
-  /** The south shuttle's platform and signals. The track and platform sit on the ground, so no supports. */
+  /** The south shuttle: its track and platform at first-floor height, on their own supports, and its signals. */
   private southTrack(looks: Looks) {
     const [cx, cz] = [STATIONS[0].x, STATIONS[0].z];
     const vMid = (SOUTH_PLATFORM.v0 + SOUTH_PLATFORM.v1) / 2;
     const vWidth = SOUTH_PLATFORM.v1 - SOUTH_PLATFORM.v0;
     const top = SOUTH_PLATFORM.top;
+    const stone = new Shape();
+    for (let s = 6; s < SOUTH_OUT.total - 4; s += 14) {
+      // Up under the bed, so the support meets the track rather than stopping short of it.
+      pier(stone, frameAt(SOUTH_OUT, s), -DECK_DROP + 0.2, 0, 1.8);
+    }
+    for (let u = -PLATFORM.halfLength + 4; u < PLATFORM.halfLength; u += 14) {
+      stone.bar(0x7f7d77, [cx + u, 0, cz + vMid], [cx + u, top - 0.8, cz + vMid], 1.4, 1.4, 8);
+    }
+    const piers = new Mesh(stone.build(), looks.concrete);
+    piers.castShadow = piers.receiveShadow = true;
+    this.group.add(piers);
     const platform = new Shape();
     platform.bar(0xc8c4b8, [cx - PLATFORM.halfLength, top - 0.4, cz + vMid], [cx + PLATFORM.halfLength, top - 0.4, cz + vMid], vWidth, 0.8, 4);
     const stairU = (SOUTH_STAIR.u0 + SOUTH_STAIR.u1) / 2;

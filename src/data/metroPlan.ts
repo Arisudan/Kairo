@@ -254,7 +254,7 @@ export const M1_TRAINS: TrainPlan[] = [0, 1].map((start) => ({
  */
 export const SOUTH = { z: STATIONS[0].z + 16, x0: 10, x1: 100, platformX: STATIONS[0].x };
 /** Ground level: the shuttle's rail sits just above the ground, so its bed rests on it. */
-export const SOUTH_RAIL = 0.8;
+export const SOUTH_RAIL = RAIL_Y;
 export const SOUTH_OUT = path([[SOUTH.x0, SOUTH.z, SOUTH_RAIL], [SOUTH.x1, SOUTH.z, SOUTH_RAIL]]);
 const SOUTH_BACK = path([[SOUTH.x1, SOUTH.z, SOUTH_RAIL], [SOUTH.x0, SOUTH.z, SOUTH_RAIL]]);
 const SOUTH_LEG = SOUTH_OUT.total;
@@ -270,7 +270,7 @@ export const SOUTH_STOPS = [
  * The south platform, beside the shuttle's track on its south side, in the station's `u` and `v`.
  * Its stair comes down from `top` to the ground at `foot`, and the ground plate is at the foot.
  */
-export const SOUTH_PLATFORM = { v0: 17.6, v1: 21.6, top: 1.0 };
+export const SOUTH_PLATFORM = { v0: 17.6, v1: 21.6, top: PLATFORM.top };
 export const SOUTH_STAIR = { u0: 26, u1: 30, top: 21.6, foot: 34 };
 /** One section for each leg of the shuttle: a signal guards each, at its start. */
 export const SOUTH_SECTIONS = [
