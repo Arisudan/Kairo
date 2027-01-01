@@ -629,7 +629,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   addEventListener('resize', resize);
   // Ambient occlusion, bloom and the air pass. Fog stays with EnvironmentManager (weather), so the air pass's fog is off.
   let looks: Looks | null = null;
-  looks = createLooks(renderer, scene, camMgr.activeCamera, sun, { exposure: 1.04, bloom: 0.5, aoStrength: 3 });
+  looks = createLooks(renderer, scene, camMgr.activeCamera, sun, { exposure: 1.04, bloom: 0.5, aoStrength: 5 });
   looksOn.fog.value = 0;
   resize();
   const renderLooks = (cam: Camera, dt: number) => {
