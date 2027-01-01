@@ -112,3 +112,19 @@ test('the way out avoids a second car and blocked ground', () => {
   assert.equal(wayOut(boxes, { x: 0.9, z: 0 }, () => false), null);
   assert.equal(wayOut(boxes, { x: -1 - CAR_CLEARANCE - 0.1, z: 0 }, () => true), null);
 });
+
+test('a car parked just off the walk does not turn anyone aside', () => {
+  // Its near side is 0.5 m from the corridor, outside the room a resident keeps (0.3 m).
+  const trail = (box) => {
+    const n = resident([-1.5, 6], [10.5, 6]);
+    const at = [];
+    run([n], () => {
+      at.push([n.position.x, n.position.z]);
+      return box;
+    }, 30, { player: near });
+    assert.ok(arrived(n, [10.5, 6]), `ended at ${n.position.x}, ${n.position.z}`);
+    return at;
+  };
+  const open = trail([]);
+  for (const z of [6 + 1.5, 6 - 1.5]) assert.deepEqual(trail([car(4, z, 2.2, 1)]), open);
+});
