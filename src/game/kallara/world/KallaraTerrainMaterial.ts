@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader';
+// TODO: Re-enable KTX2Loader when available
+// import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader';
 
 /**
  * KallaraTerrainMaterial: Realistic PBR terrain with multi-layer texturing,
  * normal mapping, and weather effects (wet ground in rain).
  */
 export class KallaraTerrainMaterial {
-  private ktx2Loader: KTX2Loader;
+  private ktx2Loader: any;
   private textures: Map<string, THREE.Texture> = new Map();
   private material: THREE.ShaderMaterial | null = null;
   private wetness = 0; // 0-1, increases in rain
@@ -16,18 +17,25 @@ export class KallaraTerrainMaterial {
   private mossNormal: THREE.Texture | null = null;
 
   constructor() {
-    this.ktx2Loader = new KTX2Loader().setTranscoderPath('/Kairo/basis/');
+    // TODO: Re-enable KTX2Loader when available
+    // this.ktx2Loader = new KTX2Loader().setTranscoderPath('/Kairo/basis/');
+    this.ktx2Loader = null;
   }
 
   /**
    * Load all terrain textures and create the material.
    */
   async loadAndCreate(): Promise<THREE.ShaderMaterial> {
-    // Load textures
-    this.grassAlbedo = await this.ktx2Loader.loadAsync('/Kairo/kallara/terrain/grass_a.ktx2');
-    this.grassNormal = await this.ktx2Loader.loadAsync('/Kairo/kallara/terrain/grass_n.ktx2');
-    this.mossAlbedo = await this.ktx2Loader.loadAsync('/Kairo/kallara/terrain/moss_a.ktx2');
-    this.mossNormal = await this.ktx2Loader.loadAsync('/Kairo/kallara/terrain/moss_n.ktx2');
+    // TODO: Load KTX2 textures when KTX2Loader is available
+    // For now, skip KTX2 loading and use null placeholders
+    // this.grassAlbedo = await this.ktx2Loader.loadAsync('/Kairo/kallara/terrain/grass_a.ktx2');
+    // this.grassNormal = await this.ktx2Loader.loadAsync('/Kairo/kallara/terrain/grass_n.ktx2');
+    // this.mossAlbedo = await this.ktx2Loader.loadAsync('/Kairo/kallara/terrain/moss_a.ktx2');
+    // this.mossNormal = await this.ktx2Loader.loadAsync('/Kairo/kallara/terrain/moss_n.ktx2');
+    this.grassAlbedo = null;
+    this.grassNormal = null;
+    this.mossAlbedo = null;
+    this.mossNormal = null;
 
     // Setup texture properties
     for (const tex of [this.grassAlbedo, this.mossAlbedo]) {

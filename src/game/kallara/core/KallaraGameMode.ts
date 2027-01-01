@@ -397,7 +397,7 @@ export class KallaraGameMode {
     this.combat?.update(dt);
     this.terrainBuilder?.update(dt, isWet ? 1.0 : 0.0, this.elapsed);
     this.water?.update(dt, this.elapsed, this.weather.weather);
-    this.sky?.update(this.weather.timeOfDay, this.weather.weather);
+    this.sky?.update(dt, this.weather.timeOfDay, this.weather.weather);
     this.hud?.updateStats(
       this.survival.state.health,
       this.survival.state.hunger ?? 50,

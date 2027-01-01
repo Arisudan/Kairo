@@ -31,14 +31,14 @@ export class KallaraSkySystem {
   /**
    * Update sky to follow camera and respond to time/weather.
    */
-  update(timeOfDay: number, weather: string): void {
+  update(dt: number, timeOfDay: number, weather: string): void {
     if (!this.skyMesh) return;
 
     // Sky follows camera
     this.skyMesh.position.copy(this.camera.position);
 
     // Update colors based on time and weather
-    this.materials.updateSky(timeOfDay, weather);
+    this.materials.updateSky(dt, timeOfDay, weather);
   }
 
   /**
