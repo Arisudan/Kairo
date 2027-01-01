@@ -41,15 +41,11 @@ def material(name, rough, metal):
     return mat
 
 
-WHITE = material("Air_White", "f5f5f0", 0.35)
-BLUE = material("Air_Blue", "1f4e9c", 0.35)
-SKY = material("Air_Sky", "4a8ad8", 0.35)
-GREY = material("Air_Wing", "c9ced1", 0.4, 0.2)
-DARK = material("Air_Dark", "2b2f33", 0.6)
-GLASS = material("Air_Glass", "2b3e4f", 0.1, 0.2)
-RED = material("Air_NavRed", "e02a2a", 0.3, glow=1.0)
-GREEN = material("Air_NavGreen", "3fbf5f", 0.3, glow=1.0)
-MATS = [WHITE, BLUE, SKY, GREY, DARK, GLASS, RED, GREEN]
+PAINT, METAL, GLASS = 0, 1, 2
+MATS = [material("Air_Paint", 0.3, 0.0), material("Air_Metal", 0.28, 0.75), material("Air_Glass", 0.08, 0.5)]
+WHITE, BELLY, BLUE, NAVY = rgb("f4f6f7"), rgb("c3cad0"), rgb("1f56b0"), rgb("173a7d")
+WING, STEEL, DARK, PANE = rgb("c6ccd1"), rgb("d2d6d9"), rgb("1e2226"), rgb("1b2935")
+LINE, RED, GREEN = rgb("8b949b"), rgb("ff2a20"), rgb("22e05a")
 
 parts = {}
 
@@ -244,57 +240,62 @@ def cylinder(x, z, rows, colour, mat=PAINT, sides=24, node="Plane", caps=False):
     loft([[(x + r * math.cos(2 * math.pi * i / sides), y, z + r * math.sin(2 * math.pi * i / sides)) for i in range(sides)] for y, r in rows], colour, mat, node, caps)
 
 
-# --- fuselage: blunt nose at -Y, upswept tail at +Y ----------------------------
-AXIS, R = 3.3, 1.75
-stations = [(-16.0, 0.12, -0.45), (-15.5, 0.70, -0.32), (-14.6, 1.18, -0.18), (-13.2, 1.58, -0.04),
-            (-11.6, R, 0.0), (7.0, R, 0.0), (10.0, 1.50, 0.20), (13.0, 0.95, 0.60), (16.0, 0.22, 1.05)]
-loft([circle(y, r, AXIS + dz) for y, r, dz in stations], WHITE,
-     mat_for=lambda c: GREY if c.z < AXIS - 1.2 else WHITE)
-# Cockpit glazing and two rows of cabin windows.
 for s in (-1, 1):
-    for x0, y0 in ((0.12, -14.75), (0.72, -14.35)):
-        loft([[(s * x0, y0, AXIS + 0.62), (s * (x0 + 0.5), y0 + 0.25, AXIS + 0.55),
-               (s * (x0 + 0.5), y0 + 0.25, AXIS + 0.98), (s * x0, y0 + 0.05, AXIS + 1.06)],
-              [(s * x0, y0 + 0.35, AXIS + 0.80), (s * (x0 + 0.5), y0 + 0.6, AXIS + 0.73),
-               (s * (x0 + 0.5), y0 + 0.6, AXIS + 1.16), (s * x0, y0 + 0.4, AXIS + 1.24)]], GLASS)
-    y = -10.4
-    while y < 7.0:
-        box(*sorted((s * 1.70, s * 1.765)), y, y + 0.28, AXIS + 0.22, AXIS + 0.62, GLASS)
-        y += 0.72
-    for y in (-11.6, 7.4):  # doors
-        box(*sorted((s * 1.66, s * 1.758)), y, y + 0.95, AXIS - 0.55, AXIS + 1.0, GREY)
-    box(*sorted((s * 1.70, s * 1.77)), -10.6, 7.2, AXIS - 0.12, AXIS + 0.04, BLUE)
+    # Root, the kink behind the engine, tip, then the sharklet curving up.
+    wing(s, [(1.2, -4.0, 6.4, 2.25, 0.48), (5.6, -1.6, 4.0, 2.62, 0.34), (13.9, 2.5, 1.75, 3.45, 0.14)], WING)
+    wing(s, [(13.9, 2.5, 1.75, 3.45, 0.14), (14.5, 2.95, 1.55, 3.62, 0.11), (14.85, 3.4, 1.3, 4.05, 0.08), (15.0, 4.1, 0.75, 5.35, 0.04)], lambda c: BLUE if c.z > 3.6 else WING)
+    # Flap tracks and control-surface gaps.
+    for x, y, z in ((3.4, 1.9, 2.18), (7.6, 2.1, 2.62), (10.6, 3.0, 2.95)):
+        loft([[(s * x + dx * k, y + dy, z + dz * k) for dx, dz in ((-0.14, 0), (0, -0.22), (0.14, 0), (0, 0.16))] for dy, k in ((-1.5, 0.2), (-0.4, 1), (0.9, 0.7), (1.5, 0.1))], WING)
+    lamp = GREEN if s < 0 else RED
+    box(s * 14.0, s * 14.4, 2.62, 2.8, 3.46, 3.56, lamp)
+    # Tailplane.
+    wing(s, [(0.45, 11.9, 3.1, 4.05, 0.24), (6.1, 14.5, 1.25, 4.62, 0.09)], WING)
+    # Engine: nacelle with a polished lip, fan and spinner, core and plug, and the pylon.
+    x, z = s * 5.4, 1.52
+    cylinder(x, z, [(-4.86, 1.02), (-4.3, 1.12), (-3.2, 1.13), (-2.0, 1.02), (-1.25, 0.86)], WHITE)
+    cylinder(x, z, [(-4.72, 0.86), (-4.98, 0.9), (-5.05, 0.97), (-4.98, 1.02), (-4.84, 1.026)], STEEL, METAL)
+    faces_ring = [(-4.72, 0.86), (-4.25, 0.84)]
+    inner = [[(x + r * math.cos(2 * math.pi * i / 24), y, z + r * math.sin(2 * math.pi * i / 24)) for i in range(24)] for y, r in faces_ring]
+    made = faces([(a[i], a[(i + 1) % 24], b[(i + 1) % 24], b[i]) for a, b in [inner] for i in range(24)], DARK)
+    for f in made:
+        f.normal_update()
+        c = f.calc_center_median()
+        if f.normal.x * (c.x - x) + f.normal.z * (c.z - z) > 0:
+            f.normal_flip()
+    # Fan blades, twisted, in front of a dark disc.
+    disc = [(x + 0.85 * math.cos(2 * math.pi * i / 24), -4.24, z + 0.85 * math.sin(2 * math.pi * i / 24)) for i in range(24)]
+    made = faces([disc], DARK)
+    for f in made:
+        f.normal_update()
+        if f.normal.y > 0:
+            f.normal_flip()
+    for i in range(18):
+        a = 2 * math.pi * i / 18
+        b = a + 0.24
+        blade = [(x + r * math.cos(t), y, z + r * math.sin(t)) for r, t, y in ((0.24, a, -4.42), (0.82, a, -4.4), (0.82, b, -4.28), (0.24, b, -4.3))]
+        for f in faces([blade], rgb("777f86"), METAL):
+            f.normal_update()
+            if f.normal.y > 0:
+                f.normal_flip()
+    cylinder(x, z, [(-4.82, 0.015), (-4.68, 0.13), (-4.36, 0.25)], DARK)
+    cylinder(x, z, [(-1.4, 0.84), (-1.25, 0.62), (-0.55, 0.5)], STEEL, METAL)
+    cylinder(x, z, [(-0.7, 0.36), (0.0, 0.02)], DARK, METAL, 16)
+    loft([[(x + dx, y, zz) for dx, y, zz in ((-0.12, y0, z0), (0.12, y0, z0), (0.12, y1, z0), (-0.12, y1, z0))] for y0, y1, z0 in ((-3.9, -0.6, 2.5), (-1.9, 0.9, 2.86))], WHITE, smooth=False)
 
-
-def wing(s, root_y, root_chord, tip_y, tip_chord, root_x, tip_x, z0, z1, thick, mat):
-    def section(x, lead, chord, z, t):
-        return [(s * x, lead, z), (s * x, lead + chord * 0.3, z + t), (s * x, lead + chord, z),
-                (s * x, lead + chord * 0.3, z - t * 0.55)]
-    loft([section(root_x, root_y, root_chord, z0, thick), section(tip_x, tip_y, tip_chord, z1, thick * 0.35)], mat)
-
-
-for s, lamp in ((-1, GREEN), (1, RED)):
-    wing(s, -3.6, 5.4, 2.6, 1.6, 1.3, 14.6, 2.5, 3.7, 0.36, GREY)
-    box(*sorted((s * 14.55, s * 14.75)), 2.6, 3.9, 3.62, 3.78, lamp)
-    # Winglet and tailplane.
-    loft([[(s * 14.6, 2.6, 3.7), (s * 14.6, 4.2, 3.7), (s * 14.66, 4.2, 3.7), (s * 14.66, 2.6, 3.7)],
-          [(s * 15.2, 3.9, 5.3), (s * 15.2, 4.7, 5.3), (s * 15.26, 4.7, 5.3), (s * 15.26, 3.9, 5.3)]], BLUE)
-    wing(s, 11.4, 2.9, 14.6, 1.1, 0.5, 6.2, 4.0, 4.5, 0.18, GREY)
-    # Engine under the wing, with its pylon.
-    x, z = s * 5.4, 1.55
-    loft([circle(y, r, z, 16, x) for y, r in ((-4.6, 0.86), (-4.2, 0.98), (-2.4, 0.94), (-0.9, 0.62))], WHITE)
-    loft([circle(y, r, z, 16, x) for y, r in ((-4.66, 0.66), (-4.55, 0.66))], DARK)
-    loft([circle(y, r, z, 12, x) for y, r in ((-4.9, 0.02), (-4.64, 0.24))], GREY)
-    box(x - 0.12, x + 0.12, -3.2, -0.6, z + 0.7, 2.75, GREY)
-
-# Fin: swept, in two colours.
-def fin(y0, c0, z0, y1, c1, z1, mat):
-    loft([[(-t, y, z), (0, y - 0.1, z), (t, y, z), (0, y + c, z)] for y, c, z, t in
-          ((y0, c0, z0, 0.16), (y1, c1, z1, 0.08))], mat)
-
-
-fin(9.4, 5.6, 4.6, 12.0, 3.9, 7.4, BLUE)
-fin(12.0, 3.9, 7.4, 13.9, 2.6, 9.6, SKY)
+# --- fin, with a white device -----------------------------------------------------
+loft([[(0, y, z), (-t, y + c * 0.3, z), (0, y + c, z), (t, y + c * 0.3, z)][::-1] for y, c, z, t in
+      ((8.0, 6.7, 4.75, 0.05), (9.9, 5.0, 5.3, 0.17), (13.6, 2.35, 10.3, 0.08))], lambda c: BLUE)
+for s in (-1, 1):
+    for lead, z0, rise in ((11.55, 6.3, 0.5), (12.05, 7.15, 0.42), (12.6, 7.95, 0.34)):
+        made = faces([[(s * 0.185, lead, z0), (s * 0.13, lead + 2.2, z0 + 0.75), (s * 0.12, lead + 2.25, z0 + 0.75 + rise * 0.5), (s * 0.175, lead + 0.4, z0 + rise)]], WHITE, smooth=False)
+        for f in made:
+            f.normal_update()
+            if f.normal.x * s < 0:
+                f.normal_flip()
+cylinder(0, AXIS + section(15.95)[1], [(15.7, 0.2), (16.0, 0.16)], DARK, METAL, 12, caps=True)
+box(-0.03, 0.03, -3.2, -2.7, AXIS + R - 0.02, AXIS + R + 0.32, WHITE)
+box(-0.09, 0.09, 0.5, 0.75, AXIS + R - 0.02, AXIS + R + 0.1, RED)
 
 # --- undercarriage -------------------------------------------------------------
 for x, y, radius, twin in ((0, -11.0, 0.42, 0.26), (-2.6, -0.4, 0.6, 0.44), (2.6, -0.4, 0.6, 0.44)):
