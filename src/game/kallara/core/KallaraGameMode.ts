@@ -44,6 +44,7 @@ import { KallaraPBRMaterials } from '../world/KallaraPBRMaterials';
 import { KallaraWaterSystem } from '../world/KallaraWaterSystem';
 import { KallaraSkySystem } from '../world/KallaraSkySystem';
 import { KallaraHUD } from '../ui/KallaraHUD';
+import { KallaraPostProcessing } from '../rendering/KallaraPostProcessing';
 
 /** Ground distance within which an item counts as underfoot. */
 const AT_FEET = 1.1;
@@ -113,6 +114,7 @@ export class KallaraGameMode {
   private water: KallaraWaterSystem | null = null;
   private sky: KallaraSkySystem | null = null;
   private hud: KallaraHUD | null = null;
+  private postProcessing: KallaraPostProcessing | null = null;
   private rafId: number | null = null;
   private lastTime = 0;
   private elapsed = 0;
@@ -203,6 +205,14 @@ export class KallaraGameMode {
     this.hud = new KallaraHUD(this.canvas);
     this.hud.init();
 
+    // Post-processing for cinematic visuals (bloom, SSAO, color grading)
+    this.postProcessing = new KallaraPostProcessing(
+      this.renderer,
+      window.innerWidth,
+      window.innerHeight,
+    );
+    this.postProcessing.init(this.scene, this.camera);
+
     this.forest = new KallaraForestEcosystem(this.scene, this.physics);
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
     this.enemies = new KallaraEnemyManager(this.scene, this.physics, this.pbrMaterials);
@@ -285,8 +295,8 @@ export class KallaraGameMode {
 
       this.update(dt);
 
-      if (this.renderer && this.scene && this.camera) {
-        this.renderer.render(this.scene, this.camera);
+      if (this.renderer && this.scene && this.camera && this.postProcessing) {
+        this.postProcessing.render();
       }
 
       this.perf.recordFrame(performance.now() - frameStart);
@@ -407,6 +417,9 @@ export class KallaraGameMode {
       nearEnemy: threat === 'chase' || threat === 'attack',
       sprinting: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
     });
+
+    // Update post-processing based on environment
+    this.postProcessing?.update(dt, this.weather.weather, this.weather.timeOfDay);
 
     this.hudTimer += dt;
     if (this.hudTimer >= 0.12 && this.renderer) {
@@ -586,6 +599,7 @@ export class KallaraGameMode {
     this.terrainBuilder?.dispose();
     this.water?.dispose();
     this.sky?.dispose();
+    this.postProcessing?.dispose();
     this.pbrMaterials?.dispose();
     this.hud?.dispose();
     this.animator.dispose();
@@ -599,6 +613,7 @@ export class KallaraGameMode {
     this.camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.postProcessing?.setSize(window.innerWidth, window.innerHeight);
   };
 
   private readonly onKeyDown = (e: KeyboardEvent) => {
