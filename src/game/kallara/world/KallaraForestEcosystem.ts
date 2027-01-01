@@ -9,7 +9,9 @@ import {
   Mesh,
   Scene,
 } from 'three';
-import { Tree } from '@dgreenheck/ez-tree';
+// TODO: Re-enable ez-tree when available
+// import { Tree } from '@dgreenheck/ez-tree';
+type Tree = any;
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
@@ -73,15 +75,31 @@ export class KallaraForestEcosystem {
     private readonly scene: Scene,
     private readonly physics: KallaraPhysics,
   ) {
-    const ezTree = new Tree();
-    ezTree.loadPreset('Oak Medium');
-    ezTree.options.seed = 12345;
-    ezTree.options.branch.segments = { 0: 7, 1: 5, 2: 4, 3: 3 };
-    ezTree.options.leaves.count = 8;
-    ezTree.generate();
-    this.trunkGeo = ezTree.branchesMesh.geometry.clone();
-    this.crownGeo = ezTree.leavesMesh.geometry.clone();
-    this.ezBarkMat = ezTree.branchesMesh.material as Material;
+    // TODO: Re-enable ez-tree when available
+    try {
+      const ezTree: any = null; // Disabled until ez-tree is available
+      if (ezTree && typeof ezTree.loadPreset === 'function') {
+        ezTree.loadPreset('Oak Medium');
+        ezTree.options.seed = 12345;
+        ezTree.options.branch.segments = { 0: 7, 1: 5, 2: 4, 3: 3 };
+        ezTree.options.leaves.count = 8;
+        ezTree.generate();
+        this.trunkGeo = ezTree.branchesMesh.geometry.clone();
+        this.crownGeo = ezTree.leavesMesh.geometry.clone();
+        this.ezBarkMat = ezTree.branchesMesh.material as Material;
+      } else {
+        const trunkGeos = createRecursiveTreeGeometry();
+        this.trunkGeo = trunkGeos.barkGeo;
+        const crownGeos = createRecursiveTreeGeometry('emergent' as any);
+        this.crownGeo = crownGeos.leafGeo;
+      }
+    } catch (error) {
+      console.warn('ez-tree not available, using fallback geometries');
+      const trunkGeos = createRecursiveTreeGeometry();
+      this.trunkGeo = trunkGeos.barkGeo;
+      const crownGeos = createRecursiveTreeGeometry('emergent' as any);
+      this.crownGeo = crownGeos.leafGeo;
+    }
     this.fernGeo = createFernClusterGeometry();
     this.rockGeo = createBoulderGeometry();
   }

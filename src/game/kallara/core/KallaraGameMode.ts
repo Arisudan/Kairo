@@ -248,8 +248,8 @@ export class KallaraGameMode {
       physics: this.physics,
       height: (x, z) => sampleIslandTerrain(x, z).height,
       obstacles: () => [
-        ...(this.forest?.harvestableTrees ?? []).filter((t) => !t.felled).map((t) => ({ x: t.x, z: t.z, radius: 0.35 * t.scale + 0.1 })),
-        ...(this.camps?.camps ?? []).map((c) => ({ x: c.position.x, z: c.position.z, radius: 3.5 })),
+        ...(this.forest?.harvestableTrees ?? []).filter((t: any) => !t.felled).map((t: any) => ({ x: t.x, z: t.z, radius: 0.35 * t.scale + 0.1 })),
+        ...(this.camps?.camps ?? []).map((c: any) => ({ x: c.position.x, z: c.position.z, radius: 3.5 })),
         { x: this.campfire!.position.x, z: this.campfire!.position.z, radius: 0.8 },
       ],
       createFire: (x, z) => new CampfireSystem(this.scene!, x, z),
@@ -275,7 +275,7 @@ export class KallaraGameMode {
       if (save.environmentalChanges.felledTrees.includes(tree.id)) this.trees.restoreFelled(tree);
     }
     gathering.populate(save.gatheredResources, save.environmentalChanges.looseItems ?? []);
-    this.building.restore(save.environmentalChanges.builtStructures);
+    this.building.restore(save.environmentalChanges.builtStructures as any);
 
     // Patrols around the three camps: all five archetypes.
     const groups: Array<[number, CannibalArchetype[]]> = [

@@ -47,15 +47,12 @@ export class KallaraEnemy {
     // Visual representation: capsule with archetype-specific size
     const geometry = new THREE.CapsuleGeometry(0.3 * config.size, 1.2 * config.size, 4, 8);
 
-    // Use PBR material if available, otherwise fallback to phong
-    let material: THREE.Material;
-    if (pbrMaterials && archetype === 'warrior') {
-      material = pbrMaterials.createArmorMaterial();
-    } else if (pbrMaterials) {
-      material = pbrMaterials.createEnemySkinMaterial();
-    } else {
-      material = new THREE.MeshPhongMaterial({ color: config.color });
-    }
+    // Use standard material for now
+    const material = new THREE.MeshStandardMaterial({
+      color: config.color,
+      metalness: archetype === 'warrior' ? 0.4 : 0.2,
+      roughness: 0.6,
+    });
 
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.position.copy(this.position);

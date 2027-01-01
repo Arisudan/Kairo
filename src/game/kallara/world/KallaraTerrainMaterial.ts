@@ -39,16 +39,16 @@ export class KallaraTerrainMaterial {
 
     // Setup texture properties
     for (const tex of [this.grassAlbedo, this.mossAlbedo]) {
-      if (tex) {
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.repeat.set(8, 8);
-        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      if (tex !== null && tex !== undefined) {
+        (tex as THREE.Texture).colorSpace = THREE.SRGBColorSpace;
+        (tex as THREE.Texture).repeat.set(8, 8);
+        (tex as THREE.Texture).wrapS = (tex as THREE.Texture).wrapT = THREE.RepeatWrapping;
       }
     }
     for (const tex of [this.grassNormal, this.mossNormal]) {
-      if (tex) {
-        tex.repeat.set(8, 8);
-        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      if (tex !== null && tex !== undefined) {
+        (tex as THREE.Texture).repeat.set(8, 8);
+        (tex as THREE.Texture).wrapS = (tex as THREE.Texture).wrapT = THREE.RepeatWrapping;
       }
     }
 

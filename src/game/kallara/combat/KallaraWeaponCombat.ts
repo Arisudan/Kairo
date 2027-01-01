@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { KallaraCombatSystem } from './KallaraCombatSystem';
+// import type { KallaraCombatSystem } from './KallaraCombatSystem';
 import type { KallaraWeaponManager } from './KallaraWeaponManager';
 import type { KallaraWeaponPhysics } from './KallaraWeaponPhysics';
 import type { KallaraEnemy } from '../enemies/KallaraEnemyManager';
@@ -9,8 +9,7 @@ export class KallaraWeaponCombat {
 
   constructor(
     private weaponManager: KallaraWeaponManager,
-    private weaponPhysics: KallaraWeaponPhysics,
-    private combatSystem: KallaraCombatSystem
+    private weaponPhysics: KallaraWeaponPhysics
   ) {}
 
   /**

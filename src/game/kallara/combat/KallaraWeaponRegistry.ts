@@ -52,7 +52,7 @@ export class KallaraWeaponRegistry {
   }
 
   static isValidWeapon(type: unknown): type is WeaponType {
-    return type in WEAPON_STATS;
+    return typeof type === 'string' && type in WEAPON_STATS;
   }
 
   // Damage scaling based on player strength/skill

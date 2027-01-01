@@ -20,7 +20,8 @@ export class KallaraBlackboard {
    */
   get<T>(key: string, defaultValue?: T): T {
     const value = this.facts.get(key);
-    return (value as T) ?? defaultValue;
+    const result = (value as T) ?? defaultValue;
+    return result as T;
   }
 
   /**

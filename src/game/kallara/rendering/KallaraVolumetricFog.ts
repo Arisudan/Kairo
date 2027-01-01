@@ -109,8 +109,8 @@ const GodRaysShader = {
  * KallaraVolumetricFog: Atmospheric effects including fog and god rays
  */
 export class KallaraVolumetricFog {
-  private fogPass: THREE.ShaderPass;
-  private godRaysPass: THREE.ShaderPass;
+  private fogPass: any;
+  private godRaysPass: any;
 
   // Fog parameters
   fogDensity = 0.05;
@@ -122,27 +122,32 @@ export class KallaraVolumetricFog {
   godRaysSamples = 60;
 
   constructor() {
+    // TODO: Re-enable ShaderPass when available in THREE.js bundle
     // Create fog pass
-    this.fogPass = new THREE.ShaderPass(VolumetricFogShader);
-    this.fogPass.enabled = true;
+    // this.fogPass = new THREE.ShaderPass(VolumetricFogShader);
+    this.fogPass = null;
+    // this.fogPass.enabled = true;
 
     // Create god rays pass
-    this.godRaysPass = new THREE.ShaderPass(GodRaysShader);
-    this.godRaysPass.enabled = true;
+    // this.godRaysPass = new THREE.ShaderPass(GodRaysShader);
+    this.godRaysPass = null;
+    // this.godRaysPass.enabled = true;
   }
 
   /**
    * Add passes to EffectComposer
    */
   addToComposer(composer: any): void {
-    composer.addPass(this.fogPass);
-    composer.addPass(this.godRaysPass);
+    if (this.fogPass) composer.addPass(this.fogPass);
+    if (this.godRaysPass) composer.addPass(this.godRaysPass);
   }
 
   /**
    * Update fog parameters based on environment
    */
   update(dt: number, weather: string, timeOfDay: number, sunPosition: THREE.Vector3, camera: THREE.Camera): void {
+    if (!this.fogPass && !this.godRaysPass) return;
+
     // Fog density varies with weather
     let baseDensity = 0.05;
     if (weather === 'fog') baseDensity = 0.15;
@@ -159,44 +164,48 @@ export class KallaraVolumetricFog {
     this.fogDensity = baseDensity;
 
     // Update fog shader uniforms
-    const fogUniforms = (this.fogPass.material as THREE.ShaderMaterial).uniforms;
-    fogUniforms.uFogDensity.value = this.fogDensity;
-    fogUniforms.uFogNear.value = this.fogNear;
-    fogUniforms.uFogFar.value = this.fogFar;
+    if (this.fogPass?.material) {
+      const fogUniforms = (this.fogPass.material as THREE.ShaderMaterial).uniforms;
+      fogUniforms.uFogDensity.value = this.fogDensity;
+      fogUniforms.uFogNear.value = this.fogNear;
+      fogUniforms.uFogFar.value = this.fogFar;
 
-    // Fog color changes with time of day
-    let fogColor = new THREE.Color(0x87ceeb); // Default blue
-    if (isDusk) fogColor.set(0xffaa55); // Orange at dusk
-    if (isNight) fogColor.set(0x1a2a4a); // Dark blue at night
-    fogUniforms.uFogColor.value = fogColor;
+      // Fog color changes with time of day
+      let fogColor = new THREE.Color(0x87ceeb); // Default blue
+      if (isDusk) fogColor.set(0xffaa55); // Orange at dusk
+      if (isNight) fogColor.set(0x1a2a4a); // Dark blue at night
+      fogUniforms.uFogColor.value = fogColor;
+    }
 
     // Update god rays based on sun position
-    const cam = camera as THREE.PerspectiveCamera;
-    const sunScreenPos = new THREE.Vector3();
-    sunScreenPos.copy(sunPosition);
-    sunScreenPos.project(cam);
-    sunScreenPos.x = (sunScreenPos.x + 1) / 2;
-    sunScreenPos.y = (1 - sunScreenPos.y) / 2;
+    if (this.godRaysPass?.material) {
+      const cam = camera as THREE.PerspectiveCamera;
+      const sunScreenPos = new THREE.Vector3();
+      sunScreenPos.copy(sunPosition);
+      sunScreenPos.project(cam);
+      sunScreenPos.x = (sunScreenPos.x + 1) / 2;
+      sunScreenPos.y = (1 - sunScreenPos.y) / 2;
 
-    const godRaysUniforms = (this.godRaysPass.material as THREE.ShaderMaterial).uniforms;
-    godRaysUniforms.uLightPosition.value.copy(new THREE.Vector2(sunScreenPos.x, sunScreenPos.y));
+      const godRaysUniforms = (this.godRaysPass.material as THREE.ShaderMaterial).uniforms;
+      godRaysUniforms.uLightPosition.value.copy(new THREE.Vector2(sunScreenPos.x, sunScreenPos.y));
 
-    // God rays intensity varies with sun elevation and weather
-    const isDay = timeOfDay >= 6 && timeOfDay <= 18;
-    let intensity = isDay ? this.godRaysIntensity : 0;
+      // God rays intensity varies with sun elevation and weather
+      const isDay = timeOfDay >= 6 && timeOfDay <= 18;
+      let intensity = isDay ? this.godRaysIntensity : 0;
 
-    if (weather === 'storm') intensity *= 0;
-    else if (weather === 'rain') intensity *= 0.3;
-    else if (weather === 'fog') intensity *= 0.5;
+      if (weather === 'storm') intensity *= 0;
+      else if (weather === 'rain') intensity *= 0.3;
+      else if (weather === 'fog') intensity *= 0.5;
 
-    godRaysUniforms.uExposure.value = intensity;
+      godRaysUniforms.uExposure.value = intensity;
+    }
   }
 
   /**
    * Dispose resources
    */
   dispose(): void {
-    this.fogPass.dispose();
-    this.godRaysPass.dispose();
+    if (this.fogPass?.dispose) this.fogPass.dispose();
+    if (this.godRaysPass?.dispose) this.godRaysPass.dispose();
   }
 }

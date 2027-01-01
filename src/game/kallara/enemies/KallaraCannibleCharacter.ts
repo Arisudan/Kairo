@@ -230,11 +230,13 @@ export class KallaraCannibleCharacter extends KallaraHumanoidCharacter {
   /**
    * Update cannibal each frame
    */
-  update(dt: number, targets: THREE.Object3D[]): void {
+  update(dt: number, targets?: THREE.Object3D[]): void {
     super.update(dt);
 
     // Update perception (runs on timer internally)
-    this.perception.update(dt, this.blackboard, targets);
+    if (targets) {
+      this.perception.update(dt, this.blackboard, targets);
+    }
 
     // Update FSM
     this.fsm.update(dt, this.blackboard);

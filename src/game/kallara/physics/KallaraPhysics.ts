@@ -17,7 +17,7 @@ export class KallaraPhysics {
 
   async init(): Promise<void> {
     if (this.ready) return;
-    await RAPIER.init({});
+    await RAPIER.init();
     this.rapier = RAPIER;
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.ready = true;
