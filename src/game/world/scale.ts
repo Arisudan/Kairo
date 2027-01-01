@@ -18,6 +18,8 @@ export const worldY = (y: number): number => GROUND_Y + (y - GROUND_Y) * CITY_MO
 /** Load-time factor of each character model, keyed by path under public/models. */
 export const CHARACTER_MODEL_SCALE: Readonly<Record<string, number>> = {
   'characters/male.glb': 1.334,
+  'characters/hero_male.glb': 1.334,
+  'characters/hero_male_far.glb': 1.334,
   'characters/female.glb': 1.471,
   'npcs/npc_base.glb': 1.578,
   'npcs/npc_female_casual.glb': 1.334,
@@ -42,6 +44,8 @@ export type ScaleRange = readonly [number, number];
 /** Standing height of each character model, keyed by path under public/models. */
 export const CHARACTER_HEIGHT_M: Readonly<Record<string, number>> = {
   'characters/male.glb': 1.78,
+  'characters/hero_male.glb': 1.78,
+  'characters/hero_male_far.glb': 1.78,
   'characters/female.glb': 1.65,
 };
 

@@ -5,6 +5,8 @@ This project uses open-source Blender tools and assets during offline 3D charact
 
 The male Explorer (`male.glb`) is an MPFB2 CC0 base body with Rigify skinning; their clothes, hair and gear are original to this repository (`blender/characters/shared/explorer_outfit.py`). Their printed "KAIRO" lettering is mesh converted from the font bundled with Blender.
 
+The female Explorer (`female.glb`) and the earlier male Explorer (`male.glb`) are an MPFB2 CC0 base body with Rigify skinning; their clothes, hair and gear are original to this repository (`blender/characters/shared/explorer_outfit.py`). Their printed "KAIRO" lettering is mesh converted from the font bundled with Blender.
+
 ## 1. MPFB2 (MakeHuman Plugin For Blender 2)
 
 - **Repository**: https://github.com/makehumancommunity/mpfb2
@@ -83,3 +85,32 @@ The metro's trains, stations, bridge, track and signs are original KAIRO work bu
 The female player body (`female.glb`) is an owner-supplied Blender file (`TF_char_main.blend`) whose author and licence are still to be confirmed before release. It is skinned onto the game's Rigify rig.
 
 The Survivor male NPC (`npcs/npc_male_survival.glb`) comes from an owner-supplied Blender file (`Survival_Character.blend`), whose author and licence are still to be confirmed before release. It is skinned onto the male NPC rig; its textures were not supplied, so the model uses plain colours.
+
+## ICT-FaceKit (male Explorer's face)
+The male Explorer (`public/models/characters/hero_male.glb`, `hero_male_far.glb`) has a face built on the ICT-FaceKit light model
+(https://github.com/ICT-VGL/ICT-FaceKit, commit `da5f95a607f5e6b37755b38d3385d7f2853732e5`). Its hands are the CC0 MPFB2 hands of
+`male.glb` (section 1); everything else on it was made for this project.
+
+```
+MIT License
+
+Copyright (c) 2020 USC Institute for Creative Technologies
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
