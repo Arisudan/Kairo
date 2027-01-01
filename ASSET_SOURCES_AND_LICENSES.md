@@ -38,3 +38,11 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 |---|---|---|---|---|
 | **Three.js (`^0.187.0`)** | https://github.com/mrdoob/three.js | Three.js Authors | **MIT** | WebGL rendering, `GLTFLoader`, `AnimationMixer`, `SkeletonUtils` |
 | **@dimforge/rapier3d-compat** | https://github.com/dimforge/rapier.js | Dimforge | **Apache-2.0** | Real-time WASM 3D rigid-body physics, character collision capsules, articulated ragdoll bodies & joint constraints |
+
+## The Kallara island (`/kallara/island/`)
+
+Game code, geography, shaders and assets from **Island** by Prasenjit, https://github.com/StarKnightt/island
+(commit 2c182ac), MIT License, used with the author's permission. Copyright (c) 2026 Prasenjit.
+Licence text: `src/game/kallara/island/LICENSE`. Its third-party assets (Poly Haven CC0, Microsoft Rocketbox MIT,
+Quaternius CC0, sound recordings, Marcellus font SIL OFL 1.1) are listed one by one, with authors and sources, in
+`src/game/kallara/island/CREDITS.md`. Files: `public/kallara/island/`.

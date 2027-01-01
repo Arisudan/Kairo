@@ -31,3 +31,11 @@ This project uses open-source Blender tools and assets during offline 3D charact
 
 - **@dimforge/rapier3d-compat** (https://github.com/dimforge/rapier.js) — **Apache-2.0 License**. Used for real-time WASM rigid-body physics, character collision capsules, ground/slope raycasting, and articulated 11-body ragdoll simulation.
 - **Three.js** (https://github.com/mrdoob/three.js) — **MIT License**. Used for WebGL rendering, `GLTFLoader`, `AnimationMixer`, and `SkeletonUtils`.
+
+## The Kallara island (`/kallara/island/`)
+
+Game code, geography, shaders and assets from **Island** by Prasenjit, https://github.com/StarKnightt/island
+(commit 2c182ac), MIT License, used with the author's permission. Copyright (c) 2026 Prasenjit.
+Licence text: `src/game/kallara/island/LICENSE`. Its third-party assets (Poly Haven CC0, Microsoft Rocketbox MIT,
+Quaternius CC0, sound recordings, Marcellus font SIL OFL 1.1) are listed one by one, with authors and sources, in
+`src/game/kallara/island/CREDITS.md`. Files: `public/kallara/island/`.
