@@ -247,6 +247,28 @@ export const M1_TRAINS: TrainPlan[] = [0, 1].map((start) => ({
   ],
 }));
 
+/**
+ * The south shuttle: a third train on its own track, south of the hall beside the two M1 tracks.
+ * It runs between two buffers along one track, out and back on the same rails. Kept out of
+ * M1_TRAINS until its track, platform and cars are drawn.
+ */
+const SOUTH = { z: STATIONS[0].z + 16, x0: 10, x1: 100, platformX: STATIONS[0].x };
+const SOUTH_OUT = path([[SOUTH.x0, SOUTH.z, RAIL_Y], [SOUTH.x1, SOUTH.z, RAIL_Y]]);
+const SOUTH_BACK = path([[SOUTH.x1, SOUTH.z, RAIL_Y], [SOUTH.x0, SOUTH.z, RAIL_Y]]);
+const SOUTH_LEG = SOUTH_OUT.total;
+export const SOUTH_LOOP = turnback([
+  { line: SOUTH_OUT, from: 0, to: SOUTH_LEG },
+  { line: SOUTH_BACK, from: 0, to: SOUTH_LEG },
+]);
+export const SOUTH_STOPS = [
+  { id: 'south-out', name: 'Central District, south platform', s: SOUTH.platformX - SOUTH.x0, dwell: DWELL },
+  { id: 'south-back', name: 'Central District, south platform', s: SOUTH_LEG + (SOUTH.x1 - SOUTH.platformX), dwell: DWELL },
+];
+export const SOUTH_TRAIN: TrainPlan = {
+  id: 'm1-south', name: 'Metro M1 south shuttle', line: SOUTH_LOOP, length: M1_LENGTH, speed: 16, start: 0,
+  stops: SOUTH_STOPS, electric: true, termini: true,
+};
+
 /** The bridge: from shore to shore, and its two pylons, as metres along the middle of the line. */
 /** Measured back from the island's end, so that moving Central along the line leaves the bridge where it was. */
 export const BRIDGE_SPAN = { from: LINE_LENGTH - 432.5, to: LINE_LENGTH - 72 };
