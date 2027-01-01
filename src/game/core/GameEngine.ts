@@ -87,6 +87,9 @@ import { MetroHUD } from '../ui/MetroHUD';
 import { Crowd } from '../crowd/Crowd';
 import { addWaves, meadow, skyDome } from '../world/Nature';
 import { CabHUD } from '../ui/CabHUD';
+import { CockpitHUD } from '../ui/CockpitHUD';
+import { TrainCab } from '../vehicles/interior/TrainCab';
+import { CENTRE } from '../../data/metroPlan';
 import { stamina } from '../characters/locomotion';
 import { Minimap } from '../ui/Minimap';
 import { TouchHUD } from '../ui/TouchHUD';
@@ -256,6 +259,19 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const freight = new FreightDuty(save, bus, railway.sim);
   const portDressing = new PortDressing();
   const cabHud = new CabHUD(matchMedia('(pointer: coarse)').matches);
+  const cockpit = coarse ? new CockpitHUD({
+    press: (code) => workDesk(code),
+    handle: (notch) => railway.cab?.handle(notch),
+    command: (name) => {
+      if (name === 'menu') touchHud?.open(true);
+      else if (name === 'inventory') { touchHud?.open(true); hud.togglePanel(true); }
+      else if (name === 'map') worldMap.open();
+      else {
+        const { cab } = railway;
+        if (cab) bus.emit('toast', { message: `Control: ${cab.target.name} in ${Math.round(cab.distance)} m, signal ${cab.aspect === 'red' ? 'at red' : 'clear'}.` });
+      }
+    },
+  }) : null;
   const crowd = new Crowd();
   const airside = new AirsideWatch();
   let wasInHall = false;
@@ -558,6 +574,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
   // Resize handling
   const resize = () => {
+    // Zooming or moving to another display changes devicePixelRatio without changing the canvas's CSS size.
+    renderer.setPixelRatio(pixelRatioFor(save.data.quality, devicePixelRatio, coarse));
     renderer.setSize(innerWidth, innerHeight, false);
     camMgr.resize();
   };
@@ -756,6 +774,30 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   }
 
   /** Gets into the car at hand, or out of the one being driven. False when there is neither. */
+  let trainCab: TrainCab | null = null;
+  function updateTrainCab(dt: number) {
+    const drive = railway.cab;
+    const eye = camMgr.cab;
+    if (!drive || !eye || camMgr.cabOutside) {
+      if (trainCab) trainCab.group.visible = false;
+      if (!drive) {
+        trainCab?.dispose();
+        trainCab = null;
+      }
+      return;
+    }
+    const metroCab = metro.ride.driving;
+    if (trainCab && trainCab.metro !== metroCab) {
+      trainCab.dispose();
+      trainCab = null;
+    }
+    if (!trainCab) scene.add((trainCab = new TrainCab(metroCab)).group);
+    trainCab.group.visible = true;
+    trainCab.group.position.set(eye.x, eye.y, eye.z);
+    trainCab.group.rotation.y = eye.yaw;
+    trainCab.update(dt, drive, envMgr.weather === 'rain');
+  }
+
   function toggleVehicle(): boolean {
     if (camMgr.currentMode !== 'adventure' || aboard() || quickRide.due) return false;
     if (vehicleCtrl.isDriving) {
@@ -786,6 +828,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     touchLeft = touchRight = touchHandbrake = touchClimb = touchDescend = touchCrouch = false;
     document.querySelectorAll('#w-touch .held, #w-touch button[data-action="crouch"].on').forEach((el) => el.classList.remove('held', 'on'));
     if (touchHud?.prefs.sprintHold) holdSprint(false);
+    cockpit?.release();
     resetJoy();
   };
   addEventListener('blur', releaseInput);
@@ -923,7 +966,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     places: () => markerEls.map((m) => m.anchor.position),
     player: () => ({ x: charCtrl.position.x, z: charCtrl.position.z, yaw: charCtrl.yaw }),
     target: () => heading(),
+    route: () => (railway.cab?.train.plan.electric ? CENTRE.points : null),
   }, () => worldMap.open());
+  driverView.mapCanvas = minimap.canvas;
   touchHud = worldEl ? new TouchHUD(
     worldEl,
     () => releaseInput(),
@@ -2032,9 +2077,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const currency = save.data.currency + Math.round(leg.score / 4);
       if (save.commit({ currency })) bus.emit('economy:changed', { currency, reputation: save.data.reputation });
     }
-    cabHud.update(railway.cab);
+    cabHud.update(railway.cab, !camMgr.cabOutside);
+    cockpit?.update(railway.cab, camMgr.cabOutside);
+    if (!coarse) updateTrainCab(dt);
     camMgr.cab = railway.driverEye;
-    driverView.update(dt, camMgr.currentMode === 'adventure' ? vehicleCtrl.activeCar : null, vehicleCtrl.forwardSpeed, input.right);
+    driverView.update(dt, camMgr.currentMode === 'adventure' ? vehicleCtrl.activeCar : null, vehicleCtrl.forwardSpeed, input.right, minimap.takeChanged());
     touchPad?.classList.toggle('driving', vehicleCtrl.isDriving);
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];

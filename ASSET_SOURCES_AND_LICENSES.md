@@ -90,3 +90,5 @@ The airport's travellers (`public/models/npcs/travellers.glb`) are light copies 
 
 ## Metro line M1
 Trains, stations, sea bridge, track, overhead line, signs and sounds: original KAIRO work, built in code in `src/game/transport/metro/`. No model, texture or audio files were added. The look follows a concept image supplied by the owner, which is not included in the repository.
+
+**Explorer portraits** (`public/images/explorers/male.webp`, `female.webp`): cropped from `docs/images/explorers/turnaround.jpg`, this project's own renders of its Explorer models; same terms as the models.

@@ -46,7 +46,9 @@ export class CabDrive {
   private standing = Infinity;
   private warned = false;
   /** Set out and not yet arrived. */
-  private underWay = false;
+  underWay = false;
+  /** The main switch: with it off the motors have nothing, whatever the handle says. */
+  main = true;
   private fouled?: RailInput['fouled'];
   /** Headlights: on, unless the driver puts them out. */
   lights = true;
@@ -83,7 +85,7 @@ export class CabDrive {
 
   /** Whether the motors have power from the wire. */
   get powered() {
-    return this.sim.traction(this.train);
+    return this.main && this.sim.traction(this.train);
   }
 
   get limit() {
@@ -109,11 +111,19 @@ export class CabDrive {
   }
 
   power(step: 1 | -1) {
+    this.handle(this.notch + step);
+  }
+
+  /** Puts the power and brake handle at a position. */
+  handle(notch: number) {
     if (this.emergency) return;
-    this.notch = Math.min(NOTCHES, Math.max(-NOTCHES, this.notch + step));
+    this.notch = Math.min(NOTCHES, Math.max(-NOTCHES, Math.round(notch)));
     if (this.notch > 0 && this.doorsOpen) {
       this.notch = 0;
       this.say(`Shut the doors first${this.key(this.train.plan.electric ? 'F' : 'T')}.`);
+    } else if (this.notch > 0 && !this.main) {
+      this.notch = 0;
+      this.say('The power is switched off.');
     } else if (this.notch > 0 && !this.powered) {
       this.notch = 0;
       this.say(this.sim.live ? `No traction power: raise the pantograph${this.key('R')}.` : 'No traction power: the overhead line is dead.');
@@ -127,6 +137,12 @@ export class CabDrive {
     if (train.speed > 0) return this.say('Not while moving.');
     train.raise = !train.raise;
     this.say(train.raise ? 'Raising the pantograph.' : 'Pantograph down: no traction power.');
+  }
+
+  /** The main switch. Off, the handle drops back to coasting. */
+  switchPower() {
+    this.main = !this.main;
+    if (!this.main && this.notch > 0) this.notch = 0;
   }
 
   brakeHard() {
