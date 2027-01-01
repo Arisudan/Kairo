@@ -10,6 +10,7 @@ import type { Looks } from './looks.ts';
 import { DECK_DROP, frameAt, MetroWay, off, pier } from './MetroWay.ts';
 import { MetroStation } from './MetroStation.ts';
 import { Shape, type P3 } from './shape.ts';
+import { stubPlatforms } from './StubPlatforms.ts';
 
 /** From the middle of the line to the outer face of its deck. */
 export const deckHalf = (s: number) => spread(s) + 2.9;
@@ -86,6 +87,7 @@ export class MetroLine {
     for (const station of this.stations) this.group.add(station.group);
     this.bridge(looks);
     this.signals(looks);
+    this.group.add(stubPlatforms(looks)); // stage 1: not connected, not in service
   }
 
   private bridge(looks: Looks) {
