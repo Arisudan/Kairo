@@ -2,6 +2,7 @@ import { CITY_MODEL_SCALE, worldY } from '../world/scale.ts';
 import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings } from '../entry/settings';
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import { drawByKinds } from '../world/firstPicture';
+import { createLooks, on as looksOn, type Looks } from '../render/looks.js';
 import { PictureQueue } from './PictureQueue';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import { clearTownStreets, parkedCars, RoadLights } from '../world/Roads.ts';
@@ -15,6 +16,7 @@ import { Color,
   DirectionalLight,
   Group,
   HemisphereLight,
+  Camera,
   PerspectiveCamera,
   Mesh,
   MeshBasicMaterial,
@@ -621,10 +623,21 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   // Resize handling
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
+    looks?.setSize(innerWidth, innerHeight);
     camMgr.resize();
   };
   addEventListener('resize', resize);
+  // Ambient occlusion, bloom and the air pass. Fog stays with EnvironmentManager (weather), so the air pass's fog is off.
+  let looks: Looks | null = null;
+  looks = createLooks(renderer, scene, camMgr.activeCamera, sun, { exposure: 1.04, bloom: 0.5, aoStrength: 3 });
+  looksOn.fog.value = 0;
   resize();
+  const renderLooks = (cam: Camera, dt: number) => {
+    const [base, air] = looks!.composer.passes;
+    if (base) base.camera = cam;
+    if (air) air.camera = cam;
+    looks!.render(dt);
+  };
 
   sun.castShadow = save.data.quality !== 'low';
   document.addEventListener('kairo:settings', (event) => {
@@ -2598,7 +2611,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           sun.position.set(...to).add(new Vector3(36, 52, 28));
           sky.visible = true;
           sky.position.copy(eye.position);
-          renderer.render(scene, eye);
+          renderLooks(eye, 0);
           renderer.getContext().getError();
           return { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures };
         },
@@ -2811,7 +2824,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         scene.updateMatrixWorld();
         addKind = drawByKinds(scene, charCtrl.position, prepare);
       }
-      renderer.render(scene, camMgr.activeCamera);
+      renderLooks(camMgr.activeCamera, dt);
       if (!firstRenderSent) {
         firstRenderSent = true;
         try { performance.mark('kairo:first-scene-render'); } catch {}
