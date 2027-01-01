@@ -40,6 +40,8 @@ export const KALLARA_ITEM_REGISTRY: Record<string, KallaraItemDef> = {
   alcohol: { id: 'alcohol', name: 'Alcohol Bottle', category: 'survival', maxStack: 4, weight: 0.45, description: 'Strong antiseptic spirit.' },
   medicine: { id: 'medicine', name: 'Medicine', category: 'survival', maxStack: 6, weight: 0.15, description: 'Expedition antibiotics.', medicineKind: 'herbs' },
   bandage: { id: 'bandage', name: 'Bandage', category: 'survival', maxStack: 10, weight: 0.1, description: 'Stops bleeding and dresses wounds.', medicineKind: 'bandage' },
+  spear: { id: 'spear', name: 'Wooden Spear', category: 'survival', maxStack: 2, weight: 1.4, description: 'Sharpened stick bound with cloth for hunting and defence.' },
+  torch: { id: 'torch', name: 'Cloth Torch', category: 'survival', maxStack: 3, weight: 0.45, description: 'Stick wrapped in cloth. Provides light and warmth.' },
 
   // Expedition remnants
   circuit_board: { id: 'circuit_board', name: 'Circuit Board', category: 'expedition', maxStack: 10, weight: 0.2, description: 'Salvaged electronics PCB.' },
