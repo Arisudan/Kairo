@@ -218,7 +218,8 @@ export class KallaraGameMode {
     this.postProcessing.init(this.scene, this.camera);
 
     // Volumetric fog and god rays for atmospheric depth
-    this.volumetricFog = new KallaraVolumetricFog();
+    // TODO: Enable after fixing ShaderPass integration with EffectComposer
+    // this.volumetricFog = new KallaraVolumetricFog();
 
     this.forest = new KallaraForestEcosystem(this.scene, this.physics);
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
@@ -432,7 +433,8 @@ export class KallaraGameMode {
     this.postProcessing?.update(dt, this.weather.weather, this.weather.timeOfDay);
 
     // Update volumetric fog and god rays
-    this.volumetricFog?.update(dt, this.weather.weather, this.weather.timeOfDay, this.sun!.position, this.camera!);
+    // TODO: Re-enable after fixing ShaderPass integration
+    // this.volumetricFog?.update(dt, this.weather.weather, this.weather.timeOfDay, this.sun!.position, this.camera!);
 
     this.hudTimer += dt;
     if (this.hudTimer >= 0.12 && this.renderer) {

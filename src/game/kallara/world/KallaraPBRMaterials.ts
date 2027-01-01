@@ -160,8 +160,6 @@ export class KallaraPBRMaterials {
       normalMap: bark.normalMap,
       roughness: 0.92,
       metalness: 0.02,
-      clearcoat: 0.05,
-      clearcoatRoughness: 0.4,
     });
 
     this.foliageMat = new MeshStandardMaterial({
@@ -170,8 +168,6 @@ export class KallaraPBRMaterials {
       roughness: 0.85,
       metalness: 0.02,
       side: DoubleSide,
-      clearcoat: 0.1,
-      clearcoatRoughness: 0.3,
     });
     this.applyWindShader(this.foliageMat, 0.08);
 
@@ -180,8 +176,6 @@ export class KallaraPBRMaterials {
       normalMap: foliage.normalMap,
       color: 0x3b6334,
       roughness: 0.82,
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.35,
     });
     this.applyWindShader(this.fernMat, 0.14);
 
@@ -190,8 +184,6 @@ export class KallaraPBRMaterials {
       normalMap: rock.normalMap,
       roughness: 0.9,
       metalness: 0.05,
-      clearcoat: 0.03,
-      clearcoatRoughness: 0.5,
     });
   }
 
@@ -230,8 +222,6 @@ export class KallaraPBRMaterials {
       color: 0x1a4d7a,
       roughness: 0.15,
       metalness: 0.2,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.05,
     });
   }
 
