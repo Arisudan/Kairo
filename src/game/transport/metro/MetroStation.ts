@@ -5,7 +5,7 @@
  */
 import { BoxGeometry, CanvasTexture, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Material } from 'three';
 import {
-  COLUMN_US, FLOOR, GATES_U, GATE_POSTS, HALL, LANES, LIFT, PLATFORM, RAIL_Y, RISE, type StationPlan,
+  COLUMN_US, FLOOR, GATES_U, GATE_POSTS, HALL, LANES, LIFT, NORTH_BAY, PLATFORM, RAIL_Y, RISE, type StationPlan,
 } from '../../../data/metroPlan.ts';
 import { board } from '../AirportDressing.ts';
 import type { Looks } from './looks.ts';
@@ -93,6 +93,7 @@ export class MetroStation {
     this.platform();
     this.hall();
     this.wayUp();
+    this.northBay();
     this.signs(other);
 
     // Steps of the two escalators.
@@ -330,6 +331,64 @@ export class MetroStation {
     this.add(wall, looks.metal);
     this.add(glass, looks.glass);
     this.add(lamp, looks.lamp);
+  }
+
+  /**
+   * The northern extension: its floor and glass walls, a barrel vault running north to south, and the switchback stair
+   * from the hall floor to the hub deck, with a mid-height landing. The lift shaft stands beside the top landing.
+   */
+  private northBay() {
+    const { looks } = this;
+    const B = NORTH_BAY;
+    const floor = new Shape(), stair = new Shape(), glass = new Shape(), rib = new Shape();
+    const MID = FLOOR + B.rise, TOP_Y = FLOOR + 2 * B.rise;
+    floor.span(0xd6d3ca, B.u0, B.u1, 0.178, 0.186, B.v0, B.v1);
+    // Glass walls to the vault's foot, on the west, east and north sides.
+    glass.span(0xffffff, B.u0, B.u0 + 0.2, FLOOR, VAULT.foot, B.v0, B.v1);
+    glass.span(0xffffff, B.u1 - 0.2, B.u1, FLOOR, VAULT.foot, B.v0, B.v1);
+    glass.span(0xffffff, B.u0, B.u1, FLOOR, VAULT.foot, B.v0, B.v0 + 0.2);
+    // The switchback: each flight in treads, with a yellow nosing at the front of each step.
+    const N = 30;
+    const flight = (f: { u0: number; u1: number; from: number; to: number }, yAt: (v: number) => number) => {
+      for (let i = 0; i < N; i++) {
+        const [a, b] = [f.from + ((f.to - f.from) * i) / N, f.from + ((f.to - f.from) * (i + 1)) / N];
+        const [lo, hi] = [Math.min(a, b), Math.max(a, b)], y = yAt((a + b) / 2);
+        stair.span(STONE, f.u0, f.u1, y - 0.3, y, lo, hi);
+        stair.span(YELLOW, f.u0, f.u1, y, y + 0.004, lo, lo + 0.08);
+      }
+    };
+    const rise = (from: number, to: number, base: number, at: number) => base + (B.rise * (at - from)) / (to - from);
+    flight(B.flightA, (v) => rise(B.flightA.from, B.flightA.to, FLOOR, v));
+    flight(B.flightB, (v) => rise(B.flightB.from, B.flightB.to, MID, v));
+    stair.span(STONE, B.landing.u0, B.landing.u1, MID - 0.3, MID, B.landing.v0, B.landing.v1);
+    stair.span(STONE, B.top.u0, B.top.u1, TOP_Y - 0.3, TOP_Y, B.top.v0, B.top.v1);
+    // The lift shaft, glazed, beside the top landing.
+    const L = B.lift;
+    glass.span(0xbfe3ea, L.u0, L.u1, FLOOR, TOP_Y, L.v0, L.v1);
+    rib.span(FRAME, L.u0 - 0.1, L.u1 + 0.1, TOP_Y, TOP_Y + 0.2, L.v0 - 0.1, L.v1 + 0.1);
+    // The barrel vault over the extension: its section runs across u, and it runs north from the hall.
+    const M = 14, uc = (B.u0 + B.u1) / 2, half = (B.u1 - B.u0) / 2;
+    const pull = (n: number, power: number) => Math.sign(n) * Math.abs(n) ** power;
+    const arc = (v: number): P3[] => Array.from({ length: M + 1 }, (_, i) => {
+      const a = ((i / M) * 2 - 1) * (Math.PI / 2);
+      return [uc + pull(Math.sin(a), 0.82) * half, VAULT.foot + pull(Math.cos(a), 0.82) * VAULT.rise, v];
+    });
+    const vs = [B.v1, -17, -25, -33, -41, B.v0];
+    const arcs = vs.map(arc);
+    arcs.forEach((pts, k) => {
+      for (let i = 0; i < M; i++) rib.bar(RIB, pts[i]!, pts[i + 1]!, 0.32, 0.55);
+      if (k > 0) for (let i = 0; i <= M; i++) rib.bar(FRAME, arcs[k - 1]![i]!, pts[i]!, 0.1, 0.12);
+    });
+    for (let k = 0; k < arcs.length - 1; k++) {
+      for (let i = 0; i < M; i++) {
+        const [a, b, c, d] = [arcs[k]![i]!, arcs[k]![i + 1]!, arcs[k + 1]![i + 1]!, arcs[k + 1]![i]!];
+        glass.quad(0xffffff, a, b, c, d);
+      }
+    }
+    this.add(floor, looks.concrete);
+    this.add(stair, looks.concrete, this.group, true);
+    this.add(rib, looks.metal, this.group, true);
+    this.add(glass, looks.glass);
   }
 
   /** Stairs, escalators and the lift shaft. */

@@ -249,7 +249,7 @@ function market(kit: Kit) {
   sign(kit, cinema, 'n', 21.5, 11, 'ORION CINEMAS', 20, 3, '#ffd27a');
   sign(kit, cinema, 'w', 18, 9, 'ARCADE  ·  BOWLING', 16, 1.6, '#8fe3ff');
   roofworks(kit, inset(cinema, 6), GROUND + SHOP + 11, 23);
-  const parking = area(100, 142, -206, -168);
+  const parking = area(100, 142, -206, -180);
   carPark(kit, parking, 5, 'w');
   sign(kit, parking, 'w', 24, 13.5, 'P  PARKING', 9, 2.2, '#ffffff', 0.2);
   garden(kit, area(67, 146, -162, -149));

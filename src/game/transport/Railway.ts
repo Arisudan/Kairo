@@ -12,7 +12,7 @@ import {
   HUB_DECK, OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
-import { ESCALATORS, FLOOR, HUB_WAY, PLATFORM, STATIONS } from '../../data/metroPlan.ts';
+import { ESCALATORS, FLOOR, NORTH_BAY, PLATFORM, STATIONS } from '../../data/metroPlan.ts';
 import { besideDoor, hubCab } from './metro/walkways.ts';
 import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
@@ -428,14 +428,6 @@ export class Railway {
       const [sx, sz] = m.at;
       const { x, z } = m.entrance;
       parts.box(0x9a9ca0, (sx + x) / 2, METRO_HEIGHT - 0.55, (sz + z) / 2, 3, 0.25, Math.hypot(sx - x, sz - z), Math.atan2(sx - x, sz - z));
-      const bx = x + Math.sign(x - sx) * 1.8;
-      const bz = z + Math.sign(z - sz) * 1.8;
-      parts.span(0x2c6e7a, bx - 1.2, bx + 1.2, 0, METRO_HEIGHT + 3, bz - 1.2, bz + 1.2);
-      parts.span(0xe6b832, bx - 1.5, bx + 1.5, METRO_HEIGHT + 3, METRO_HEIGHT + 3.3, bz - 1.5, bz + 1.5);
-      this.solids.push({ minX: bx - 1.2, maxX: bx + 1.2, minZ: bz - 1.2, maxZ: bz + 1.2 });
-      for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-        this.sign(['METRO', m.name.toUpperCase()], bx + Math.sin(turn) * 1.23, 3.4, bz + Math.cos(turn) * 1.23, turn, 2.3, 1.4, '#1f4e79');
-      }
     }
     // Each metro stop's station house, its name over the front, and solid for people and cars.
     for (const h of STATION_HALLS) {
@@ -479,18 +471,9 @@ export class Railway {
     const end = hub.endBeam;
     parts.span(0x6f7a81, end.x[0], end.x[1], hub.beamBottom, hub.bottom, end.z - 0.6, end.z + 0.6);
     for (const x of end.x) parts.span(0x6f7a81, x - 0.4, x + 0.4, 0, hub.beamBottom, end.z - 0.4, end.z + 0.4);
-    // The way up to the deck: a stair north of the hall on pillars, and a glass lift tower on the south side.
-    const central = STATIONS.find((s) => s.id === 'm1-central')!;
-    const [cx, cz, way] = [central.x, central.z, HUB_WAY];
-    const rise = way.deckTop - FLOOR, run = way.topV - way.footV;
-    const height = (v: number) => FLOOR + (rise * (v - way.footV)) / run;
-    const mid = (way.footV + way.topV) / 2;
-    parts.box(0x9a9ca0, cx, height(mid) - 0.2, cz + mid, 2 * way.stairU, 0.4, Math.hypot(run, rise), 0, Math.atan2(rise, run));
-    for (let v = way.footV + 0.5; v < way.topV; v += 0.5) parts.span(0xe2ddd0, cx - way.stairU, cx + way.stairU, height(v) - 0.05, height(v) + 0.02, cz + v - 0.2, cz + v + 0.2);
-    for (const v of [-40, -32, -24, -16]) parts.span(0x6f7a81, cx - 0.3, cx + 0.3, 0, height(v) - 0.4, cz + v - 0.3, cz + v + 0.3);
-    const L = way.lift;
-    parts.span(0xbfe3ea, cx + L.u0, cx + L.u1, FLOOR, way.deckTop, cz + L.v0, cz + L.v1);
-    parts.span(0x33373d, cx + L.u0, cx + L.u1, way.deckTop, way.deckTop + 0.2, cz + L.v0, cz + L.v1);
+    const central = STATIONS.find((st) => st.id === 'm1-central')!;
+    const [cx, cz] = [central.x, central.z];
+    const L = NORTH_BAY.lift;
     // Central's escalator pair: each a flight of steps in its lane, with a handrail either side.
     for (const e of ESCALATORS) {
       const height = (u: number) => FLOOR + ((PLATFORM.top - FLOOR) * (u - e.foot)) / (e.top - e.foot);
@@ -501,7 +484,7 @@ export class Railway {
         for (const v of [e.v0 - 0.15, e.v1 + 0.15]) parts.span(0x33373d, from, to, top + 0.95, top + 1.05, cz + v - 0.04, cz + v + 0.04);
       }
     }
-    // The lift car, which moves up and down inside the glass.
+    // The lift car in the northern bay's shaft, which moves up and down inside the glass.
     this.hubCar = new Mesh(new BoxGeometry(L.u1 - L.u0 - 0.2, 2.4, L.v1 - L.v0 - 0.2), new MeshStandardMaterial({ color: 0xd8dde2 }));
     this.hubCar.position.set(cx + (L.u0 + L.u1) / 2, FLOOR + 1.2, cz + (L.v0 + L.v1) / 2);
     this.group.add(this.hubCar);

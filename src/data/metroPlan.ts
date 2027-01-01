@@ -285,6 +285,22 @@ export const HUB_WAY = {
   lift: { u0: 4, u1: 7.4, v0: 9, v1: 12.4 },
 };
 
+/**
+ * The northern extension of Central's hall, in Central's `u` and `v`. It is roofed by a second glass vault whose
+ * axis runs north to south. Inside it, a switchback stair climbs to the hub deck: flight A climbs north from the hall
+ * floor, a landing turns it at mid-height, and flight B climbs back south to the top landing, which is the deck's
+ * height beside the deck's north edge. The lift shaft stands beside the top landing.
+ */
+export const NORTH_BAY = {
+  u0: 36, u1: 80, v0: -44, v1: -9,
+  flightA: { u0: 44, u1: 48, from: -12, to: -30 },
+  landing: { u0: 44, u1: 54, v0: -34, v1: -30 },
+  flightB: { u0: 50, u1: 54, from: -34, to: -12 },
+  top: { u0: 44, u1: 56, v0: -12, v1: -4 },
+  lift: { u0: 57, u1: 61, v0: -12, v1: -8 },
+  rise: 10,
+};
+
 /** The hall under the platform. */
 export const HALL = { u0: -44, u1: 88, half: 9 };
 export const GATES_U = -17;
@@ -315,6 +331,11 @@ export const METRO_SOLIDS: (Box & { name: string; height: number })[] = STATIONS
     ...[-1, 1].map((side) => at('PROP_Rail', GATES_U - 0.1, GATES_U + 0.1, Math.min(side * 7.3, side * half), Math.max(side * 7.3, side * half), 1.1)),
     at('PROP_MetroStairs', RISE.foot, RISE.top + 2, -RISE.halfWidth - 0.1, RISE.halfWidth + 0.1, 4),
     at('PROP_MetroLift', LIFT.u0, LIFT.u1, -LIFT.half, LIFT.half, 6),
+    // The northern extension: its glass walls, and the lift shaft beside the top landing.
+    at('PROP_MetroWall', NORTH_BAY.u0 - 0.15, NORTH_BAY.u0 + 0.15, NORTH_BAY.v0, NORTH_BAY.v1, 7.7),
+    at('PROP_MetroWall', NORTH_BAY.u1 - 0.15, NORTH_BAY.u1 + 0.15, NORTH_BAY.v0, NORTH_BAY.v1, 7.7),
+    at('PROP_MetroWall', NORTH_BAY.u0, NORTH_BAY.u1, NORTH_BAY.v0 - 0.15, NORTH_BAY.v0 + 0.15, 7.7),
+    at('PROP_MetroLift', NORTH_BAY.lift.u0, NORTH_BAY.lift.u1, NORTH_BAY.lift.v0, NORTH_BAY.lift.v1, 20.2),
     ...COLUMN_US.flatMap((u) => [-6.6, 6.6].map((v) => at('PROP_MetroColumn', u - 0.6, u + 0.6, v - 0.6, v + 0.6, 6))),
   ];
 });
