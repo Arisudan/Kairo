@@ -3,6 +3,7 @@ import { parseSettings, pixelRatioFor, SETTINGS_STORAGE_KEY, type EntrySettings 
 import { buildNorthQuarter } from '../world/NorthQuarter.ts';
 import { drawByKinds } from '../world/firstPicture';
 import { createLooks, on as looksOn, type Looks } from '../render/looks.js';
+import { SkyLight } from '../render/SkyLight.ts';
 import { PictureQueue } from './PictureQueue';
 import { buildDistricts, LANDMARKS } from '../world/Districts.ts';
 import { clearTownStreets, parkedCars, RoadLights } from '../world/Roads.ts';
@@ -408,6 +409,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   scene.add(hemi, ambient, fill, sun, sun.target);
   const driverView = new DriverView(scene, camMgr);
   const envMgr = new EnvironmentManager(scene, sun, hemi, ambient);
+  // The sky as light: sky-coloured fill on upward faces, and softer sun shadows at the edges.
+  const skyLight = new SkyLight(renderer, scene);
+  scene.environmentIntensity = 0.12;
+  sun.shadow.radius = 3;
   envMgr.setWeather(save.data.weather);
   const hud = new GameHUD(bus, gameState, clock, envMgr, economy, missions, audio, township, deliveries);
   const deliveryTracker = new DeliveryTracker(document.getElementById('world'), () => deliveries.cancel(), coarse);
@@ -2311,6 +2316,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     charCtrl.setBodyHidden(airfield.flying || (railway.riding && !metro.aboard) || metro.ride.driving || driverView.active || (fleet.seated && (camMgr.craft.inside || fleet.craft!.spec.category === 'commercial')) || camMgr.isAtEyes(needsThirdPerson));
     envMgr.eyeHeight = camMgr.craft.active ? camMgr.activeCamera.position.y : 0;
     envMgr.update(dt, t, clock, lookPt);
+    skyLight.update(scene.background as Color, hemi.groundColor, dt);
     // The dome goes with the eye; from above, in Town View, there is no sky to see.
     sky.visible = camMgr.currentMode === 'adventure';
     sky.position.copy(charCtrl.position);
