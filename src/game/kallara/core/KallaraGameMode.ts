@@ -31,6 +31,9 @@ import { isBuildable, isComplete, LOG_HOLDER_CAPACITY, materialLines, nextMateri
 import { GatheringSystem } from '../world/GatheringSystem';
 import { CannibalAIDirector, type CannibalArchetype } from '../enemies/CannibalAIDirector';
 import { CannibalCampSystem } from '../world/CannibalCampSystem';
+import { loadCampProps } from '../world/campProps';
+import { KallaraAudio } from '../audio/KallaraAudio';
+import { surfaceAt } from '../audio/soundscape';
 import { BuildingBookSystem } from '../building/BuildingBookSystem';
 import { PerformanceMonitor, type BenchmarkSnapshot, type QualityPreset } from '../benchmark/PerformanceMonitor';
 
@@ -91,6 +94,7 @@ export class KallaraGameMode {
   private cannibalDirector: CannibalAIDirector | null = null;
   private camps: CannibalCampSystem | null = null;
   private survival = new KallaraSurvivalSystem();
+  private audio: KallaraAudio | null = null;
   readonly inventory = new KallaraInventorySystem();
   private perf = new PerformanceMonitor();
   private rafId: number | null = null;
@@ -173,7 +177,10 @@ export class KallaraGameMode {
     this.gathering = gathering;
     this.trees = new TreeInteractionSystem(this.physics, (x, z) => gathering.drop('log', x, z));
     this.campfire = new CampfireSystem(this.scene, 0, 1474);
-    this.camps = new CannibalCampSystem(this.scene);
+    const camps = new CannibalCampSystem(this.scene);
+    this.camps = camps;
+    void loadCampProps(this.renderer).then((props) => { if (!this.disposed) camps.furnish(props); });
+    this.audio = new KallaraAudio();
     this.cannibalDirector = new CannibalAIDirector(this.scene, this.physics);
     this.building = new ConstructionSystem({
       scene: this.scene,
@@ -270,6 +277,8 @@ export class KallaraGameMode {
     }
 
     this.physics.step(dt);
+    const fromX = this.player.position.x;
+    const fromZ = this.player.position.z;
     this.player.update(dt, this.keys, this.physics);
     this.cannibalDirector.pushOut(this.player.position);
     this.animator.group.visible = true;
@@ -283,6 +292,15 @@ export class KallaraGameMode {
       (c) => Math.hypot(this.player!.position.x - c.position[0], this.player!.position.z - c.position[1]) < 4.5,
     );
     this.weather.update(dt, this.player.position.x, this.player.position.z, inCave);
+    const under = sampleIslandTerrain(this.player.position.x, this.player.position.z);
+    const onGround = this.player.position.y - 1.7 - under.height < 0.05;
+    this.audio?.update(dt, {
+      timeOfDay: this.weather.timeOfDay,
+      weather: this.weather.weather,
+      inCave,
+      walked: onGround ? Math.hypot(this.player.position.x - fromX, this.player.position.z - fromZ) : 0,
+      surface: surfaceAt(under.biome, under.height, under.waterLevel),
+    });
     // The shadow box is small, so it travels with the player.
     this.sun!.position.add(this.player.position);
     this.sun!.target.position.copy(this.player.position);
@@ -481,6 +499,7 @@ export class KallaraGameMode {
   }
 
   dispose(): void {
+    this.audio?.dispose();
     if (this.disposed) return;
     this.disposed = true;
 

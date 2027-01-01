@@ -8,6 +8,7 @@ import {
   Vector3,
 } from 'three';
 import { sampleIslandTerrain } from '../world/KallaraIslandMap';
+import { CAMP_PROPS } from './campProps';
 
 export interface CannibalCamp {
   id: string;
@@ -38,8 +39,7 @@ export class CannibalCampSystem {
     const hutGeo = new CylinderGeometry(0.1, 1.4, 2.2, 6);
     const fireRingGeo = new CylinderGeometry(0.7, 0.8, 0.25, 8);
     const effigyGeo = new BoxGeometry(0.18, 2.4, 0.18);
-    const crateGeo = new BoxGeometry(0.7, 0.55, 0.55);
-    this.disposables.push(woodMat, stoneMat, effigyMat, hutGeo, fireRingGeo, effigyGeo, crateGeo);
+    this.disposables.push(woodMat, stoneMat, effigyMat, hutGeo, fireRingGeo, effigyGeo);
 
     for (const spec of campSpecs) {
       const y = sampleIslandTerrain(spec.x, spec.z).height;
@@ -57,11 +57,7 @@ export class CannibalCampSystem {
       effigy.position.set(2.6, 1.2, 1.4);
       effigy.castShadow = true;
 
-      const crate = new Mesh(crateGeo, woodMat);
-      crate.position.set(-1.5, 0.28, 2.0);
-      crate.castShadow = true;
-
-      group.add(hut, fireRing, effigy, crate);
+      group.add(hut, fireRing, effigy);
       this.scene.add(group);
 
       this.camps.push({
@@ -71,6 +67,21 @@ export class CannibalCampSystem {
         discovered: false,
         group,
       });
+    }
+  }
+
+  /** Stands the props in every camp once their models have arrived. */
+  furnish(props: Map<string, Group>): void {
+    for (const camp of this.camps) {
+      for (const [name, x, z, yaw] of CAMP_PROPS) {
+        const model = props.get(name);
+        if (!model) continue;
+        const prop = model.clone();
+        const ground = sampleIslandTerrain(camp.position.x + x, camp.position.z + z).height;
+        prop.position.set(x, ground - camp.position.y, z);
+        prop.rotation.y = yaw;
+        camp.group.add(prop);
+      }
     }
   }
 
