@@ -423,6 +423,9 @@ function signTexture(): CanvasTexture | null {
 }
 
 /** The lamp heads, their pools of light, and the signs. */
+/** How far past white a lit lamp head is pushed, so it blooms. */
+const LAMP_GLOW = 4;
+
 export class RoadLights {
   readonly group = new Group();
   private readonly heads: InstancedMesh;
@@ -464,7 +467,10 @@ export class RoadLights {
   update(night: boolean) {
     if (night === this.lit) return;
     this.lit = night;
-    (this.heads.material as MeshBasicMaterial).color.set(night ? 0xfff0c2 : 0xc9ccd0);
+    const head = (this.heads.material as MeshBasicMaterial).color;
+    head.set(night ? 0xfff0c2 : 0xc9ccd0);
+    // Past 1 so the bloom threshold (1.5 in looks.js) catches the lit heads; by day they stay plain.
+    if (night) head.multiplyScalar(LAMP_GLOW);
     this.pools.visible = night;
   }
 }
