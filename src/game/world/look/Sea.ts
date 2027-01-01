@@ -26,6 +26,24 @@ const waves = WAVES.map(([length, turn, height]) => {
   const a = (turn * Math.PI) / 180;
   return { x: Math.cos(a), z: Math.sin(a), k, speed: Math.sqrt(9.81 * k), height };
 });
+/** Height of the four long waves over still water, as the vertex shader below moves them; for what floats. */
+export function swellAt(x: number, z: number, time: number): number {
+  let [fromX, fromZ, height] = [x, z, 0];
+  // A crest is drawn a little away from where it was worked out: look there instead.
+  for (let i = 0; i < 2; i++) {
+    let [mx, mz] = [0, 0];
+    height = 0;
+    for (const w of waves.slice(0, LONG)) {
+      const ph = w.k * (w.x * fromX + w.z * fromZ) - time * w.speed;
+      mx += w.x * w.height * 0.8 * Math.cos(ph);
+      mz += w.z * w.height * 0.8 * Math.cos(ph);
+      height += w.height * Math.sin(ph);
+    }
+    [fromX, fromZ] = [x - mx, z - mz];
+  }
+  return height;
+}
+
 const n = (value: number) => value.toFixed(5);
 
 /** Written out one by one: the graphics card then need not look anything up in a loop. */
@@ -245,6 +263,7 @@ function rings(spokes = 80, count = 50) {
 export class Sea {
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
   private frames = 0;
+  private shore: ReturnType<typeof shoreMap> | null = null;
 
   constructor() {
     const everywhere = new DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1, RGBAFormat);
@@ -278,8 +297,21 @@ export class Sea {
     if (++this.frames === 20) this.findShore();
   }
 
+  /** Height of the water, in metres, where something floats: lower waves in the shallows, as they are drawn. */
+  heightAt(x: number, z: number, time: number): number {
+    const swell = swellAt(x, z, time);
+    if (!this.shore) return SEA_LEVEL + swell;
+    const { data, size, area } = this.shore;
+    const [i, j] = [((x - area.x) / area.w) * size - 0.5, ((z - area.z) / area.d) * size - 0.5];
+    const red = (p: number, q: number) => data[(Math.max(0, Math.min(size - 1, q)) * size + Math.max(0, Math.min(size - 1, p))) * 4]! / 255;
+    const [p, q] = [Math.floor(i), Math.floor(j)];
+    const off = (red(p, q) * (1 - i + p) + red(p + 1, q) * (i - p)) * (1 - j + q) + (red(p, q + 1) * (1 - i + p) + red(p + 1, q + 1) * (i - p)) * (j - q);
+    const t = Math.min(1, off / 0.7);
+    return SEA_LEVEL + swell * t * t * (3 - 2 * t);
+  }
+
   private findShore() {
-    const { data, size, area } = shoreMap();
+    const { data, size, area } = this.shore = shoreMap();
     const texture = new DataTexture(data, size, size, RGBAFormat);
     texture.magFilter = texture.minFilter = LinearFilter;
     texture.needsUpdate = true;
