@@ -442,6 +442,12 @@ export class KallaraGameMode {
         dead: s.dead,
         benchmark: this.perf.getSnapshot(this.renderer, this.physics.lastStepMs, this.cannibalDirector.lastUpdateMs),
       });
+      this.hud?.updateStats(
+        Math.round(s.hunger),
+        Math.round(s.thirst),
+        Math.round(s.health),
+        Math.round(this.player.stamina),
+      );
     }
   }
 
