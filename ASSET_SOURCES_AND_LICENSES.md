@@ -13,7 +13,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 ## 0b. Title Menu Backgrounds
 
-- `public/entry/menu-{continue,newgame,settings,about}.webp` and their `-mobile` versions: path-traced stills of KAIRO's own world, rendered with Blender's Cycles (`blender/environment/render_title_art.py`) from the game's scene and the models listed below, with a gradient sky, rippled sea and lit windows added in the script. Project-owned; no third-party art and no generated images. Blender (GPL) is used only offline.
+- `public/entry/bay-*.webp`, `ledge-*.webp`, `explorer-{male,female}.webp`, `explorer-{male,female}-idle.avif` and `drone.webp`: the layers of the start screen, path-traced with Blender's Cycles (`blender/environment/start_screen/`). The city, marina and airport are the game's own scene, and the figure is the game's own Explorer model in its own idle clip. The ledge, plants, tree, drone, boats under way, far hills, sea and sky are built or computed by those scripts. Project-owned; no third-party art and no generated images beyond the models listed below. Blender (GPL) is used only offline.
 
 ## 1. Human Models, Textures & Morph Targets
 
@@ -23,6 +23,9 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 | **MPFB2 Bundled Facial & Skin Textures** (`mpfb_face.jpg`, `mpfb_eyelids.jpg`, `mpfb_lips.jpg`, `mpfb_ears.jpg`, `sss.png`) | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** | Permitted without restriction | `sss.png` drives resident skin roughness (packed into the resident `.blend` / `.glb`); the playable Explorers use only textures painted by `explorer_outfit.py` |
 | **Custom Stylized Hair, Clothing & Accessory Meshes** | Authored in-repo (`blender/characters/shared/rig_common.py`) | Project Author | Project License (MIT / Original) | Full rights | Fitted jackets, shirts, trousers, shoes, glasses/ID badges, backpacks, sculpted hair |
 | **KAIRO Explorer outfit, hair, gear and chest/pack print** (`public/models/characters/male.glb`, `female.glb`) | Authored in-repo (`blender/characters/shared/explorer_outfit.py`) | Project Author | Project License (MIT / Original) | Full rights | Original meshes for the two playable characters: jacket, shirt, cargo trousers, belt, trail shoes, daypack, watch and hair, plus face and hair textures painted by the same script. The "KAIRO" lettering is converted to mesh from Blender's bundled default font. Look follows an owner-supplied concept sheet; no image from it is used in the models |
+| **Male Explorer** (`public/models/characters/hero_male.glb`, `hero_male_far.glb`) | Outfit, pack, hair, gear and textures made for this project from the owner's model; `hero_male_far.glb` carries the near model's clips (`scripts/pack_hero_far.mjs`) | Project Author | Project License (MIT / Original), except the two rows below | Full rights | The male playable character. The face was shaped and coloured from an AI-generated portrait supplied by the owner; the picture is not in the repository |
+| **ICT-FaceKit light face model** (in the male Explorer's head) | https://github.com/ICT-VGL/ICT-FaceKit (commit `da5f95a607f5e6b37755b38d3385d7f2853732e5`) | USC Institute for Creative Technologies | **MIT** | Permitted; keep the notice | Base of the face mesh, fitted and sculpted for this character |
+| **MPFB2 hand** (male Explorer) | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** | Permitted without restriction | Hands taken from the previous male Explorer |
 
 ---
 

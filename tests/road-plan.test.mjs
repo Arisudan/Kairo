@@ -282,7 +282,11 @@ function cityModel(name) {
 
 test('the real city models keep no parked car in a traffic lane, and each has a Rapier body', async () => {
   const roots = ['engineering', 'robotics'].map(cityModel);
+  const modelRoads = () => roots.flatMap((root) => root.getObjectsByProperty('isMesh', true).filter((o) => /Road.*Asphalt/.test(o.name)));
+  assert.ok(modelRoads().length >= 3);
   clearTownStreets(roots);
+  // So the only asphalt on screen is the drawn one, which the lane test below reads.
+  assert.deepEqual(modelRoads().map((o) => o.name), []);
   const carMeshes = [];
   for (const root of roots) root.traverse((o) => { if (o.isMesh && /^ASSET_(Car|Van)/.test(o.name)) carMeshes.push(o); });
   assert.ok(carMeshes.length > 0, 'the models have no parked cars to check');
@@ -329,11 +333,17 @@ test('the drawn asphalt, not only the plan, lies under every lane', () => {
   // Not these: the North Quarter lays its own asphalt, and the bridge is imported.
   const elsewhere = (x, z) => [...NORTH_QUARTER_STREETS, ...BRIDGE, ...BRIDGE_CORNERS].some((r) => over(r, x, z, 0.01)) || x > MAIN_ROAD.maxX;
   for (const lane of [...CITY_ROAD_LANES, TOWN_ROUTE, BRIDGE_ROUTE, ...CITY_RINGS]) {
+    // The old town's traffic is also checked out to both sides of its widest vehicle.
+    const sides = CITY_ROAD_LANES.includes(lane) ? [-widest, 0, widest] : [0];
     let checked = 0;
-    for (const { at } of along(lane)) {
+    for (const { at, yaw } of along(lane)) {
       if (elsewhere(at.x, at.z)) continue;
       checked++;
-      assert.ok(paints(at.x, at.z), `${lane.id} has no asphalt at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
+      for (const side of sides) {
+        const x = at.x + Math.cos(yaw) * side;
+        const z = at.z - Math.sin(yaw) * side;
+        assert.ok(paints(x, z), `${lane.id} has no asphalt at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      }
     }
     assert.ok(checked > 50, `${lane.id} was hardly checked`);
   }

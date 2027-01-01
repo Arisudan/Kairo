@@ -84,6 +84,8 @@ export type SaveData = {
   delivery?: string | null;
   /** The airport's cargo desk: loads that have come in, and whether the latest is still there. */
   freight?: { arrivals: number; waiting: boolean };
+  /** Where each door stood, by door id. */
+  doors?: Record<string, { locked: boolean; open: number }>;
   /** What has been bought at the airport's shops, and how many of each. */
   shopping?: Record<string, number>;
   /** Ramp jobs already paid on the turnaround at each gate. */

@@ -18,6 +18,8 @@ const { footprintOf, TrafficManager } = await import('../src/game/vehicles/Traff
 const { JUNCTIONS } = await import('../src/game/traffic/junctions.ts');
 const { IntersectionSystem, MODES } = await import('../src/game/traffic/signals.ts');
 const { Vector3 } = await import('three');
+const { planKey, planRightOfWay, rightOfWay } = await import('../src/game/vehicles/rightOfWay.ts');
+const { default: storedPlan } = await import('../src/data/rightOfWay.ts');
 
 const phys = { syncKinematicVehicle() {} };
 
@@ -82,4 +84,15 @@ test('cars the player leaves in the road do not lock the traffic up', () => {
     assert.deepEqual(touching, [], `every ${leaveEvery} s`);
     assert.ok(longest < 120, `every ${leaveEvery} s a vehicle stood for ${longest.toFixed(0)} s`);
   }
+});
+
+test('the stored right of way is the one these roads and cars need', () => {
+  const traffic = new TrafficManager();
+  traffic.init(phys);
+  const lanes = traffic.laneSizes();
+  const renew = 'renew it: node --experimental-transform-types scripts/store_right_of_way.mjs';
+  assert.equal(storedPlan.key, planKey(lanes), renew);
+  assert.deepEqual(storedPlan.plan, [...planRightOfWay(lanes).values()], renew);
+  // One made for other roads is not used.
+  assert.deepEqual([...rightOfWay(lanes, { key: 'other', plan: [] }).values()], storedPlan.plan);
 });

@@ -270,6 +270,16 @@ export class Railway {
     this.draw();
   }
 
+  /** Builds the metro's viaducts within `reach` metres; until then they are missing. */
+  layNear(x: number, z: number, reach: number) {
+    for (const way of [this.metro.line.way, this.ringWay]) way?.layNear(x, z, reach);
+  }
+
+  /** Builds one more piece of them, as `MetroWay.layNext`. */
+  layNext(x: number, z: number, prepare: (meshes: Object3D[]) => Promise<unknown>): boolean {
+    return this.metro.line.way.layNext(x, z, prepare) || Boolean(this.ringWay?.layNext(x, z, prepare));
+  }
+
   /** The plain track on the ground, until the modelled one replaces it. */
   private readonly plainTrack = new Group();
 
