@@ -1,4 +1,5 @@
 import { Bone, Group, MathUtils } from 'three';
+import { boneName } from './boneName';
 import { ProceduralOffsets } from './ProceduralOffsets';
 
 /**
@@ -19,8 +20,8 @@ export class SecondaryMotionManager {
     this.chestBone = null;
     root.traverse((o) => {
       if (!(o instanceof Bone)) return;
-      if (o.name === 'DEF-HairTail') this.hairBone = o;
-      if (o.name === 'DEF-spine.003') this.chestBone = o;
+      if (boneName(root, o) === 'DEF-HairTail') this.hairBone = o;
+      if (boneName(root, o) === 'DEF-spine.003') this.chestBone = o;
     });
   }
 
