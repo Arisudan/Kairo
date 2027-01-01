@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { KallaraPhysics } from '../physics/KallaraPhysics';
+import type { KallaraPBRMaterials } from '../world/KallaraPBRMaterials';
 
 export type EnemyArchetype = 'scout' | 'warrior' | 'leader';
 
@@ -37,14 +38,25 @@ export class KallaraEnemy {
     z: number,
     readonly archetype: EnemyArchetype,
     private physics: KallaraPhysics,
+    private pbrMaterials?: KallaraPBRMaterials,
   ) {
     const config = ARCHETYPE_CONFIG[archetype];
     this.position = new THREE.Vector3(x, 0, z);
     this.health = config.health;
 
-    // Visual representation: capsule with archetype-specific size/color
+    // Visual representation: capsule with archetype-specific size
     const geometry = new THREE.CapsuleGeometry(0.3 * config.size, 1.2 * config.size, 4, 8);
-    const material = new THREE.MeshPhongMaterial({ color: config.color });
+
+    // Use PBR material if available, otherwise fallback to phong
+    let material: THREE.Material;
+    if (pbrMaterials && archetype === 'warrior') {
+      material = pbrMaterials.createArmorMaterial();
+    } else if (pbrMaterials) {
+      material = pbrMaterials.createEnemySkinMaterial();
+    } else {
+      material = new THREE.MeshPhongMaterial({ color: config.color });
+    }
+
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.position.copy(this.position);
     this.mesh.castShadow = true;
@@ -135,14 +147,17 @@ export class KallaraEnemy {
 export class KallaraEnemyManager {
   private enemies: KallaraEnemy[] = [];
   private group: THREE.Group;
+  private pbrMaterials: KallaraPBRMaterials | null = null;
 
   constructor(
     private scene: THREE.Scene,
     private physics: KallaraPhysics,
+    pbrMaterials?: KallaraPBRMaterials,
   ) {
     this.group = new THREE.Group();
     this.group.name = 'enemies';
     this.scene.add(this.group);
+    this.pbrMaterials = pbrMaterials ?? null;
   }
 
   /**
@@ -181,7 +196,7 @@ export class KallaraEnemyManager {
    * Spawn a single enemy.
    */
   spawnEnemy(x: number, z: number, archetype: EnemyArchetype): KallaraEnemy {
-    const enemy = new KallaraEnemy(x, z, archetype, this.physics);
+    const enemy = new KallaraEnemy(x, z, archetype, this.physics, this.pbrMaterials ?? undefined);
     this.enemies.push(enemy);
     this.group.add(enemy.mesh);
     return enemy;
