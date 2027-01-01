@@ -66,6 +66,7 @@ export class PhysicsWorld {
   private staticColliders: RAPIER.Collider[] = [];
   private terrainHandles = new Set<number>();
   private vehicleBodies: Map<string, { body: RAPIER.RigidBody; halfExtents: [number, number, number] }> = new Map();
+  private boxBodies: Map<string, { body: RAPIER.RigidBody }> = new Map();
 
   async init() {
     if (this.ready) return;
@@ -185,6 +186,21 @@ export class PhysicsWorld {
     }
     const halfYaw = yaw * 0.5;
     entry.body.setNextKinematicTranslation({ x, y, z });
+    entry.body.setNextKinematicRotation({ x: 0, y: Math.sin(halfYaw), z: 0, w: Math.cos(halfYaw) });
+  }
+
+  /** A moving kinematic box, such as a door leaf: made on first use, then moved to `box` each step. */
+  syncKinematicBox(id: string, box: { x: number; y: number; z: number; yaw: number; halfExtents: [number, number, number] }) {
+    if (!this.ready) return;
+    let entry = this.boxBodies.get(id);
+    if (!entry) {
+      const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(box.x, box.y, box.z));
+      this.world.createCollider(this.rapier.ColliderDesc.cuboid(...box.halfExtents).setFriction(0.4), body);
+      entry = { body };
+      this.boxBodies.set(id, entry);
+    }
+    const halfYaw = box.yaw * 0.5;
+    entry.body.setNextKinematicTranslation({ x: box.x, y: box.y, z: box.z });
     entry.body.setNextKinematicRotation({ x: 0, y: Math.sin(halfYaw), z: 0, w: Math.cos(halfYaw) });
   }
 

@@ -212,3 +212,13 @@ export const FREIGHT_TERMINAL = {
 /** Cars standing on the car park's ground floor: a row of bays on each side of the aisle. */
 export const PARKED_CARS = [-575.6, -566.6].flatMap((z, row) =>
   Array.from({ length: 30 }, (_, i) => ({ x: CAR_PARK.minX + 3 + i * 3.1, z })).filter((_, i) => (i * 7 + row * 3) % 5 > 1 && (i < 14 || i > 18)));
+
+/**
+ * The terminal's landside doors: automatic sliding doors that open for anyone who comes up to them. They hang
+ * in the departures entrance, the 6 m gap in the south wall (`ENTRANCES` in `airport/terminal.ts`, and left
+ * open in `Districts.ts`), halfway through its thickness. The sensor sees far enough to open ahead of someone
+ * running. `y` is the ground at the threshold.
+ */
+export const ENTRANCE_DOORS = [
+  { id: 'terminal_landside_main', kind: 'automatic' as const, x: 8, y: 0, z: TERMINAL.maxZ - 0.25, yaw: 0, width: 6, height: 3.05, sensorDepth: 4 },
+];
