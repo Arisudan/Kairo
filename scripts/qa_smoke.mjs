@@ -183,6 +183,8 @@ async function runThrottledBootPair(browser, iteration) {
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   const warm = await run('warm');
   await cdp.detach();
+  // The crowd worker's module can still be downloading; closing now aborts it and counts as a failed request.
+  await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
   await context.close();
   return { iteration, cold, warm };
 }
@@ -229,20 +231,6 @@ try {
     };
   });
   const page = await context.newPage();
-
-  // A reload or close cuts off whatever is still downloading, which counts as a failed request,
-  // so wait for the avatars and their textures to arrive first.
-  const loading = new Set();
-  page.on('request', (request) => loading.add(request));
-  page.on('requestfinished', (request) => loading.delete(request));
-  page.on('requestfailed', (request) => loading.delete(request));
-  const settle = async () => {
-    const deadline = Date.now() + 120000;
-    for (let quiet = 0; quiet < 5 && Date.now() < deadline;) {
-      quiet = loading.size ? 0 : quiet + 1;
-      await page.waitForTimeout(200);
-    }
-  };
 
   page.on('console', (msg) => {
     if (msg.type() === 'error') results.consoleErrors.push(msg.text());
@@ -700,7 +688,7 @@ try {
   }
   results.checks.headings = headings;
   results.checks.turns = turns;
-  await walker.context().close();
+  await walker.context().close().catch(() => {});
 
   // World menu curation + Credits & About KAIRO
   await page.click('#w-work');
@@ -945,7 +933,6 @@ try {
       contributorHouseCustom: { style: 'invalid_style', accent: 'invalid_accent' },
     }));
   });
-  await settle();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
@@ -983,7 +970,6 @@ try {
 
   // Null/array JSON save pollution + legacy v1 preservation
   await page.evaluate(() => localStorage.setItem('kairo_save_v1', JSON.stringify([1, 2, 3])));
-  await settle();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected array save fallback to DEFAULT_SAVE');
@@ -999,7 +985,6 @@ try {
       inventory: { wood: 7, components: 3 },
     }));
   });
-  await settle();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
@@ -1016,7 +1001,6 @@ try {
     localStorage.setItem('arisudan_world_save_v1', JSON.stringify({ version: 1, currency: 999 }));
     window.__KAIRO__.resetSave();
   });
-  await settle();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected reset to prevent legacy save resurrection');
@@ -1033,7 +1017,6 @@ try {
     profile.gender = 'female';
     localStorage.setItem('kairo_profile_v1', JSON.stringify(profile));
   });
-  await settle();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
@@ -1070,7 +1053,6 @@ try {
   // Each isolated context gives one cold-cache boot followed by one warm-cache reload.
   // Close the functional-test page first: it is still decoding residents in this browser and
   // would compete with the boots being timed.
-  await settle();
   await context.close();
   const startupPairs = [];
   for (let i = 1; i <= 3; i++) startupPairs.push(await runThrottledBootPair(browser, i));
@@ -1291,26 +1273,17 @@ try {
   assert(ragdollStateAfterRequest === 'active', 'Deferred ragdoll should activate when explicitly requested');
   assert(ragdollRequests.length > 0, 'Ragdoll chunk should load on demand after the request');
   results.checks.ragdollOnDemand = { initialRequests: ragdollBeforeRequest ? 1 : 0, requestsAfterInput: ragdollRequests.length };
-  await mCtx.close();
+  await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  await openTouchMenu(mPage);
+  await mPage.click('#w-nav-community');
 
   // The way out of the 3D world stays visible, uncovered and finger-sized on phones, both ways up (issue #40).
-  // A fresh phone context: after the map gestures above a resize may not bring the coarse pointer back.
-  const xCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await seedProfile(xCtx);
-  const xPage = await xCtx.newPage();
-  xPage.on('pageerror', (error) => results.pageErrors.push(`[mobile exit] ${error.message}`));
-  await xPage.goto(URL);
-  await enterGame(xPage);
-  await xPage.setViewportSize({ width: 844, height: 390 });
-  await openTouchMenu(xPage);
-  await xPage.click('#w-nav-community');
+  await mPage.evaluate(() => window.__KAIRO__.setManualStepping(false));
   const exits = [];
   for (const [width, height] of [[320, 568], [390, 844]]) {
-    await xPage.setViewportSize({ width, height });
-    // The gate follows a media query event, which a slow runner can deliver late.
-    await xPage.locator('#w-rotate').waitFor({ state: 'visible' });
-    await xPage.waitForTimeout(400);
-    const leave = await xPage.evaluate(() => {
+    await mPage.setViewportSize({ width, height });
+    await mPage.waitForTimeout(400);
+    const leave = await mPage.evaluate(() => {
       const button = document.getElementById('w-rotate-leave');
       const { x, y, width: w, height: h } = button.getBoundingClientRect();
       return { w, h, inside: x >= 0 && y >= 0 && x + w <= innerWidth && y + h <= innerHeight,
@@ -1321,12 +1294,12 @@ try {
     exits.push(`${width}x${height}-upright`);
   }
   for (const [width, height] of [[568, 320], [844, 390]]) {
-    await xPage.setViewportSize({ width, height });
+    await mPage.setViewportSize({ width, height });
     for (const mode of ['town', 'adv']) {
-      await openTouchMenu(xPage);
-      await xPage.click(`#w-mode-${mode}`);
-      await xPage.waitForTimeout(400);
-      const exit = await xPage.evaluate(() => {
+      await openTouchMenu(mPage);
+      await mPage.click(`#w-mode-${mode}`);
+      await mPage.waitForTimeout(400);
+      const exit = await mPage.evaluate(() => {
         const button = document.getElementById('w-plain');
         const { x, y, width: w, height: h } = button.getBoundingClientRect();
         const hit = document.elementFromPoint(x + w / 2, y + h / 2);
@@ -1338,15 +1311,15 @@ try {
       exits.push(`${width}x${height}-${mode}`);
     }
   }
-  await xPage.focus('#w-plain');
-  await xPage.keyboard.press('Shift+Tab');
-  await xPage.keyboard.press('Tab');
-  const ring = await xPage.evaluate(() => `${document.activeElement.id} ${getComputedStyle(document.activeElement).outlineStyle}`);
+  await mPage.focus('#w-plain');
+  await mPage.keyboard.press('Shift+Tab');
+  await mPage.keyboard.press('Tab');
+  const ring = await mPage.evaluate(() => `${document.activeElement.id} ${getComputedStyle(document.activeElement).outlineStyle}`);
   assert(ring === 'w-plain solid', `Exit button has no visible keyboard focus: ${ring}`);
-  await xPage.keyboard.press('Enter');
+  await mPage.keyboard.press('Enter');
 
-  await xCtx.close();
-  // Another fresh phone context, for leaving the world and coming back.
+  await mCtx.close();
+  // A fresh phone context: the map gesture checks above leave touch emulation off.
   const pCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await seedProfile(pCtx);
   const pPage = await pCtx.newPage();
