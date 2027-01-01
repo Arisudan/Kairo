@@ -3,7 +3,7 @@
  * escalators. Ground walking is left to the physics; once someone is on one of these, this alone
  * says where they may step and how high they are. Pure, so the tests can walk every way up.
  */
-import { ESCALATORS, FLOOR, HUB_WAY, LANES, LIFT, M1_CARS, M1_LENGTH, PLATFORM, RISE, STATIONS, type StationPlan } from '../../../data/metroPlan.ts';
+import { ESCALATORS, FLOOR, HUB_WAY, LANES, LIFT, M1_CARS, M1_LENGTH, PLATFORM, RISE, SOUTH_PLATFORM, SOUTH_STAIR, STATIONS, type StationPlan } from '../../../data/metroPlan.ts';
 import { HUB_DECK, spanDistance } from '../../../data/railPlan.ts';
 import { DOOR_HALF, doorsOf } from './MetroTrain.ts';
 import { HubLift } from './hubLift.ts';
@@ -68,7 +68,14 @@ const HUB: Surface[] = [
   { holds: (u, v) => spanDistance(CENTRAL.x + u, CENTRAL.z + v) <= HUB_DECK.half, height: () => H.deckTop, carry: 0 },
   { holds: (u, v) => inside(u, H.lift.u0, H.lift.u1) && inside(v, H.lift.v0, H.lift.v1), height: () => hubCab.y, carry: 0 },
 ];
-const surfacesOf = (station: StationPlan): Surface[] => (station.id === 'm1-central' ? [...CENTRAL_SURFACES, ...HUB] : SURFACES);
+/** The south platform beside the shuttle's track, and its stair down to the ground on the far side. */
+const SOUTH_STAIR_HEIGHT = (v: number) => PLATFORM.top + ((FLOOR - PLATFORM.top) * (v - SOUTH_STAIR.top)) / (SOUTH_STAIR.foot - SOUTH_STAIR.top);
+const SOUTH: Surface[] = [
+  { holds: (u, v) => Math.abs(u) <= PLATFORM.halfLength - 0.5 && inside(v, SOUTH_PLATFORM.v0, SOUTH_PLATFORM.v1), height: () => PLATFORM.top, carry: 0 },
+  { holds: (u, v) => inside(u, SOUTH_STAIR.u0, SOUTH_STAIR.u1) && inside(v, SOUTH_STAIR.top, SOUTH_STAIR.foot), height: (_, v) => SOUTH_STAIR_HEIGHT(v), carry: 0 },
+  { holds: (u, v) => inside(u, SOUTH_STAIR.u0, SOUTH_STAIR.u1) && inside(v, SOUTH_STAIR.foot, SOUTH_STAIR.foot + FOOT), height: () => FLOOR, carry: 0 },
+];
+const surfacesOf = (station: StationPlan): Surface[] => (station.id === 'm1-central' ? [...CENTRAL_SURFACES, ...HUB, ...SOUTH] : SURFACES);
 
 /** The station whose ground this is, with the place in its own `u` and `v`. */
 export function stationHere(p: { x: number; z: number }, pad = 0): { station: StationPlan; u: number; v: number } | null {

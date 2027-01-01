@@ -264,6 +264,12 @@ export const SOUTH_STOPS = [
   { id: 'south-out', name: 'Central District, south platform', s: SOUTH.platformX - SOUTH.x0, dwell: DWELL },
   { id: 'south-back', name: 'Central District, south platform', s: SOUTH_LEG + (SOUTH.x1 - SOUTH.platformX), dwell: DWELL },
 ];
+/**
+ * The south platform, beside the shuttle's track on its south side, in the station's `u` and `v`.
+ * Its stair comes down from `top` to the ground at `foot`, and the ground plate is at the foot.
+ */
+export const SOUTH_PLATFORM = { v0: 17.6, v1: 21.6 };
+export const SOUTH_STAIR = { u0: 26, u1: 30, top: 21.6, foot: 34 };
 /** One section for each leg of the shuttle: a signal guards each, at its start. */
 export const SOUTH_SECTIONS = [
   { id: 'South-out', from: 0, to: SOUTH_LEG },
@@ -314,7 +320,7 @@ export const HUB_WAY = {
   landing: { u0: -12.5, u1: -6.5, v0: -28, v1: -25 },
   down: { u0: -9.5, u1: -6.5, from: -25, to: -4.5 },
   lift: { u0: -4.5, u1: -0.5, v0: -8.5, v1: -4.5 },
-  reach: { u0: -36, u1: 45, v1: 27 },
+  reach: { u0: -36, u1: 45, v1: 36 },
 };
 
 /** The hall under the platform. */

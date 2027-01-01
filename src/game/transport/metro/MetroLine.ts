@@ -2,7 +2,7 @@
 import { CARGO_LINK } from '../../../data/roadPlan.ts';
 import { Group, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import {
-  BRIDGE_SPAN, CABLES, CENTRE, CROSSOVERS, HOME_FROM, LINE_LENGTH, M1_RING, PYLONS, SECTIONS, SOUTH_LOOP, SOUTH_OUT, SOUTH_SECTIONS, STATIONS, STATION_S, TRACK_A, TRACK_B, spread,
+  BRIDGE_SPAN, CABLES, CENTRE, CROSSOVERS, FLOOR, HOME_FROM, LINE_LENGTH, M1_RING, PLATFORM, PYLONS, SECTIONS, SOUTH_LOOP, SOUTH_OUT, SOUTH_PLATFORM, SOUTH_SECTIONS, SOUTH_STAIR, STATIONS, STATION_S, TRACK_A, TRACK_B, spread,
 } from '../../../data/metroPlan.ts';
 import type { RailSim } from '../RailSim.ts';
 import type { Block } from '../../vehicles/flight/airspace.ts';
@@ -98,9 +98,23 @@ export class MetroLine {
       // Up under the bed, so the support meets the track rather than stopping short of it.
       pier(stone, f, -DECK_DROP + 0.2, 0, 1.8);
     }
+    // The south platform: a slab on its own columns, and a stair sloping down to the ground at its far end.
+    const [cx, cz] = [STATIONS[0].x, STATIONS[0].z];
+    const vMid = (SOUTH_PLATFORM.v0 + SOUTH_PLATFORM.v1) / 2;
+    const vWidth = SOUTH_PLATFORM.v1 - SOUTH_PLATFORM.v0;
     const piers = new Mesh(stone.build(), looks.concrete);
     piers.castShadow = piers.receiveShadow = true;
     this.group.add(piers);
+    const platform = new Shape();
+    platform.bar(0xc8c4b8, [cx - PLATFORM.halfLength, PLATFORM.top - 0.4, cz + vMid], [cx + PLATFORM.halfLength, PLATFORM.top - 0.4, cz + vMid], vWidth, 0.8, 4);
+    for (let u = -PLATFORM.halfLength + 4; u < PLATFORM.halfLength; u += 14) {
+      platform.bar(0x7f7d77, [cx + u, 0, cz + vMid], [cx + u, PLATFORM.top - 0.8, cz + vMid], 1.4, 1.4, 8);
+    }
+    const stairU = (SOUTH_STAIR.u0 + SOUTH_STAIR.u1) / 2;
+    platform.bar(0xb9b4a6, [cx + stairU, PLATFORM.top - 0.2, cz + SOUTH_STAIR.top], [cx + stairU, FLOOR, cz + SOUTH_STAIR.foot], SOUTH_STAIR.u1 - SOUTH_STAIR.u0, 0.3, 4);
+    const deck = new Mesh(platform.build(), looks.concrete);
+    deck.castShadow = deck.receiveShadow = true;
+    this.group.add(deck);
     const post = new Shape();
     const bulb = new SphereGeometry(0.17, 10, 8);
     for (const section of SOUTH_SECTIONS) {
