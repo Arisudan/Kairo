@@ -37,7 +37,9 @@ import { surfaceAt } from '../audio/soundscape';
 import { BuildingBookSystem } from '../building/BuildingBookSystem';
 import { PerformanceMonitor, type BenchmarkSnapshot, type QualityPreset } from '../benchmark/PerformanceMonitor';
 import { KallaraTerrainTextures } from '../world/KallaraForestSystem';
+import { KallaraTerrainBuilder } from '../world/KallaraTerrainBuilder';
 import { KallaraEnemyManager } from '../enemies/KallaraEnemyManager';
+import { KallaraCombatSystem } from '../enemies/KallaraCombatSystem';
 
 /** Ground distance within which an item counts as underfoot. */
 const AT_FEET = 1.1;
@@ -100,7 +102,9 @@ export class KallaraGameMode {
   readonly inventory = new KallaraInventorySystem();
   private perf = new PerformanceMonitor();
   private terrainTextures: KallaraTerrainTextures | null = null;
+  private terrainBuilder: KallaraTerrainBuilder | null = null;
   private enemies: KallaraEnemyManager | null = null;
+  private combat: KallaraCombatSystem | null = null;
   private rafId: number | null = null;
   private lastTime = 0;
   private elapsed = 0;
@@ -171,10 +175,15 @@ export class KallaraGameMode {
     this.chunks = new KallaraChunkManager(this.scene);
     this.terrainTextures = new KallaraTerrainTextures();
     void this.terrainTextures.loadGrassTextures().catch(() => {});
+    this.terrainBuilder = new KallaraTerrainBuilder();
+    void this.terrainBuilder.build().then((terrainMesh) => {
+      if (!this.disposed) this.scene!.add(terrainMesh);
+    }).catch(() => {});
     this.forest = new KallaraForestEcosystem(this.scene, this.physics);
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
     this.enemies = new KallaraEnemyManager(this.scene, this.physics);
     void this.enemies.spawnInitialPatrols(this.player.position).catch(() => {});
+    this.combat = new KallaraCombatSystem(this.scene);
     this.player = new KallaraFirstPersonController(this.camera);
     this.scene.add(this.animator.group);
     this.animator
@@ -340,6 +349,8 @@ export class KallaraGameMode {
       !this.survival.state.dead,
     );
     this.enemies?.update(dt, this.player.position);
+    this.combat?.update(dt);
+    this.terrainBuilder?.update(dt, isWet ? 1.0 : 0.0, this.elapsed);
     this.noticeTimer = Math.max(0, this.noticeTimer - dt);
     this.autosaveTimer += dt;
     if (this.autosaveTimer > 20 && !this.survival.state.dead) this.saveProgress();
@@ -532,7 +543,9 @@ export class KallaraGameMode {
     this.cannibalDirector?.dispose();
     this.camps?.dispose();
     this.enemies?.dispose();
+    this.combat?.dispose();
     this.terrainTextures?.dispose();
+    this.terrainBuilder?.dispose();
     this.animator.dispose();
     this.physics.dispose();
     this.renderer?.dispose();
