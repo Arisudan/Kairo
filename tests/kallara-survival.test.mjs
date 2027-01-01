@@ -126,3 +126,29 @@ test('FoodPrepSystem cooks raw food at campfire, splits coconut with axe, and re
   assert.equal(poisonRes.ok, false);
   assert.equal(poisonRes.reason, 'poisoned_mushroom_rejected');
 });
+
+test('KallaraSurvivalSystem Task 3B penalties, eat/drink, and old-save defaults', () => {
+  const sys = new KallaraSurvivalSystem({ hunger: 15, thirst: 15, health: 100 });
+  sys.update({
+    dt: 0.1,
+    sprinting: false,
+    weather: 'clear',
+    biome: 'forest',
+    inCave: false,
+    campfireWarmth: 0,
+    isNight: false,
+  });
+  assert.equal(sys.movementSpeedPenalty, 0.9);
+  assert.equal(sys.staminaRegenPenalty, 0.75);
+  assert.equal(sys.cameraBlur, 0.05);
+  assert.equal(sys.viewSway, 0.1);
+
+  assert.equal(sys.eat('cooked_fish'), true);
+  assert.ok(sys.state.hunger > 39 && sys.state.hunger <= 40);
+  assert.equal(sys.drink('water_flask'), true);
+  assert.ok(sys.state.thirst > 44 && sys.state.thirst <= 45);
+
+  const oldSaveSys = new KallaraSurvivalSystem({});
+  assert.equal(oldSaveSys.state.hunger, 50);
+  assert.equal(oldSaveSys.state.thirst, 50);
+});

@@ -49,11 +49,52 @@ export function createDefaultSurvivalState(): SurvivalState {
   };
 }
 
+export const FOOD_STATS: Record<string, { hunger: number; stamina?: number }> = {
+  cooked_berries: { hunger: 15, stamina: 5 },
+  cooked_fish: { hunger: 25, stamina: 15 },
+  coconut: { hunger: 10 },
+  cooked_mushroom: { hunger: 12, stamina: 4 },
+};
+
+export const DRINK_STATS: Record<string, { thirst: number; stamina?: number }> = {
+  water_flask: { thirst: 30 },
+  rainwater: { thirst: 20 },
+  juice: { thirst: 25, stamina: 5 },
+  coconut_milk: { thirst: 20, stamina: 10 },
+  halved_coconut: { thirst: 10 },
+};
+
 export class KallaraSurvivalSystem {
   state: SurvivalState;
+  movementSpeedPenalty = 1.0;
+  staminaRegenPenalty = 1.0;
+  cameraBlur = 0;
+  viewSway = 0;
+  staminaCostMultiplier = 1.0;
 
   constructor(initial?: Partial<SurvivalState>) {
-    this.state = { ...createDefaultSurvivalState(), ...initial };
+    this.state = {
+      ...createDefaultSurvivalState(),
+      hunger: initial?.hunger ?? 50,
+      thirst: initial?.thirst ?? 50,
+      ...initial,
+    };
+  }
+
+  eat(itemId: string): boolean {
+    const food = FOOD_STATS[itemId];
+    if (!food) return false;
+    this.state.hunger = Math.min(100, this.state.hunger + food.hunger);
+    if (food.stamina) this.state.stamina = Math.min(100, this.state.stamina + food.stamina);
+    return true;
+  }
+
+  drink(itemId: string): boolean {
+    const drink = DRINK_STATS[itemId];
+    if (!drink) return false;
+    this.state.thirst = Math.min(100, this.state.thirst + drink.thirst);
+    if (drink.stamina) this.state.stamina = Math.min(100, this.state.stamina + drink.stamina);
+    return true;
   }
 
   update(env: SurvivalEnvironmentInput): void {
@@ -62,6 +103,11 @@ export class KallaraSurvivalSystem {
     if (dt <= 0) return;
 
     // 1. Hunger, Thirst, Energy, Sleep Deprivation (per-second rates)
+    this.movementSpeedPenalty = this.state.hunger < 20 ? 0.9 : 1.0;
+    this.staminaRegenPenalty = this.state.hunger < 20 ? 0.75 : 1.0;
+    this.cameraBlur = this.state.thirst < 20 ? 0.05 : 0;
+    this.viewSway = this.state.thirst < 20 ? 0.1 : 0;
+    this.staminaCostMultiplier = this.state.thirst <= 0 ? 1.5 : 1.0;
     const activityMult = env.sprinting ? 1.6 : 1.0;
     this.state.hunger = clamp(this.state.hunger - 0.0045 * activityMult * dt, 0, 100);
     this.state.thirst = clamp(this.state.thirst - 0.0065 * activityMult * dt, 0, 100);
