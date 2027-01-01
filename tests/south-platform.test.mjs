@@ -27,9 +27,9 @@ test('a walker on the ground at the stair foot is taken up to the south platform
   };
   const platformMid = (SOUTH_PLATFORM.v0 + SOUTH_PLATFORM.v1) / 2;
   for (let i = 0; i < 2000 && p.z > central.z + platformMid; i++) p = step(0, -0.1);
-  assert.ok(Math.abs(p.y - PLATFORM.top) < 0.05, `the platform is at ${p.y}, not ${PLATFORM.top}`);
+  assert.ok(Math.abs(p.y - SOUTH_PLATFORM.top) < 0.05, `the platform is at ${p.y}, not ${SOUTH_PLATFORM.top}`);
   // Along the platform, away from the stair, at the platform's height.
   for (let i = 0; i < 300 && p.x > central.x - 20; i++) p = step(-0.1, 0);
-  assert.ok(Math.abs(p.y - PLATFORM.top) < 0.05, `the platform is not level: ${p.y}`);
+  assert.ok(Math.abs(p.y - SOUTH_PLATFORM.top) < 0.05, `the platform is not level: ${p.y}`);
   assert.ok(onWalkway(p));
 });

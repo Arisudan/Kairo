@@ -17,31 +17,28 @@ const plan = await import('../src/data/metroPlan.ts');
 // Every material the line asks for, as a plain material: the test checks geometry, not looks.
 const looks = new Proxy({}, { get: () => new MeshBasicMaterial() });
 
-test('the south track is drawn: a bed, and supports from the ground up to its rail', () => {
+test('the south track is drawn on the ground: its bed rests on it, with no supports above', () => {
   const line = new MetroLine(looks);
   line.way.layNear(plan.SOUTH_OUT.points[0][0] + 40, plan.SOUTH_OUT.points[0][1], 200);
   const meshes = [];
   line.group.traverse((o) => { if (o instanceof Mesh) meshes.push(o); });
-  const boxes = meshes.map((m) => new Box3().setFromObject(m));
   const z = plan.SOUTH.z;
-  const atSouth = boxes.filter((b) => b.min.z > z - 3 && b.max.z < z + 3 && b.min.x > 5 && b.max.x < 105);
-  // A bed and rails along the track.
-  assert.ok(atSouth.some((b) => b.max.x - b.min.x > 40), 'no track bed along the south route');
-  // A support from the ground up past the rail.
-  // The supports are merged into one mesh: it must stand on the ground, reach the bed, and run most of the track.
-  const tall = atSouth.filter((b) => b.min.y < 1 && b.max.y > plan.RAIL_Y - 1 && b.max.x - b.min.x > 60);
-  assert.ok(tall.length >= 1, 'expected supports from the ground up to the track bed');
+  const along = meshes.map((m) => new Box3().setFromObject(m)).filter((b) => b.min.z > z - 3 && b.max.z < z + 3 && b.min.x > 5 && b.max.x < 105);
+  const bed = along.find((b) => b.max.x - b.min.x > 40);
+  assert.ok(bed, 'no track bed along the south route');
+  assert.ok(bed.min.y > -0.05 && bed.min.y < 0.5, `the bed must rest on the ground, found its underside at ${bed.min.y.toFixed(2)}`);
+  assert.ok(bed.max.y < 1.5, `the bed is raised to ${bed.max.y.toFixed(2)}`);
 });
 
-test('the south supports stand clear of the hall', () => {
+test('the south platform is drawn on the ground, not on the deck height', () => {
   const line = new MetroLine(looks);
-  line.way.layNear(55, plan.SOUTH.z, 200);
-  const hallSouthWall = -125;
+  line.way.layNear(plan.STATIONS[0].x, plan.SOUTH.z, 200);
+  let top = -Infinity;
   line.group.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     const b = new Box3().setFromObject(o);
-    if (b.min.y < 1 && b.max.y > plan.RAIL_Y - 1 && b.min.x > 5 && b.max.x < 105) {
-      assert.ok(b.min.z > hallSouthWall, `a support reaches into the hall at z ${b.min.z.toFixed(1)}`);
-    }
+    if (b.min.z > plan.STATIONS[0].z + 17 && b.max.z < plan.STATIONS[0].z + 36) top = Math.max(top, b.max.y);
   });
+  assert.ok(top > 0 && top < 1.5, `the south platform stands at ${top.toFixed(2)} m`);
+  assert.ok(Math.abs(top - plan.SOUTH_PLATFORM.top) < 0.05, `the platform top ${top.toFixed(2)} is not ${plan.SOUTH_PLATFORM.top}`);
 });

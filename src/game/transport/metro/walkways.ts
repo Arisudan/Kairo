@@ -69,9 +69,9 @@ const HUB: Surface[] = [
   { holds: (u, v) => inside(u, H.lift.u0, H.lift.u1) && inside(v, H.lift.v0, H.lift.v1), height: () => hubCab.y, carry: 0 },
 ];
 /** The south platform beside the shuttle's track, and its stair down to the ground on the far side. */
-const SOUTH_STAIR_HEIGHT = (v: number) => PLATFORM.top + ((FLOOR - PLATFORM.top) * (v - SOUTH_STAIR.top)) / (SOUTH_STAIR.foot - SOUTH_STAIR.top);
+const SOUTH_STAIR_HEIGHT = (v: number) => SOUTH_PLATFORM.top + ((FLOOR - SOUTH_PLATFORM.top) * (v - SOUTH_STAIR.top)) / (SOUTH_STAIR.foot - SOUTH_STAIR.top);
 const SOUTH: Surface[] = [
-  { holds: (u, v) => Math.abs(u) <= PLATFORM.halfLength - 0.5 && inside(v, SOUTH_PLATFORM.v0, SOUTH_PLATFORM.v1), height: () => PLATFORM.top, carry: 0 },
+  { holds: (u, v) => Math.abs(u) <= PLATFORM.halfLength - 0.5 && inside(v, SOUTH_PLATFORM.v0, SOUTH_PLATFORM.v1), height: () => SOUTH_PLATFORM.top, carry: 0 },
   { holds: (u, v) => inside(u, SOUTH_STAIR.u0, SOUTH_STAIR.u1) && inside(v, SOUTH_STAIR.top, SOUTH_STAIR.foot), height: (_, v) => SOUTH_STAIR_HEIGHT(v), carry: 0 },
   { holds: (u, v) => inside(u, SOUTH_STAIR.u0, SOUTH_STAIR.u1) && inside(v, SOUTH_STAIR.foot, SOUTH_STAIR.foot + FOOT), height: () => FLOOR, carry: 0 },
 ];
