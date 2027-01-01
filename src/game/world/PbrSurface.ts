@@ -71,7 +71,8 @@ export function pbrSurface(
     material.map = map(set, 'color', true);
     material.normalMap = map(set, 'normal', false);
     material.roughnessMap = map(set, 'rough', false);
-    material.aoMap = map(set, 'ao', false);
+    // paving_004 ships no ambient-occlusion map; the other sets do.
+    if (set !== 'paving_004') material.aoMap = map(set, 'ao', false);
     if (options.transparent) material.alphaMap = map(set, 'opacity', false);
     material.needsUpdate = true;
   }
