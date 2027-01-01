@@ -40,6 +40,9 @@ import { KallaraTerrainTextures } from '../world/KallaraForestSystem';
 import { KallaraTerrainBuilder } from '../world/KallaraTerrainBuilder';
 import { KallaraEnemyManager } from '../enemies/KallaraEnemyManager';
 import { KallaraCombatSystem } from '../enemies/KallaraCombatSystem';
+import { KallaraPBRMaterials } from '../world/KallaraPBRMaterials';
+import { KallaraWaterSystem } from '../world/KallaraWaterSystem';
+import { KallaraSkySystem } from '../world/KallaraSkySystem';
 
 /** Ground distance within which an item counts as underfoot. */
 const AT_FEET = 1.1;
@@ -105,6 +108,9 @@ export class KallaraGameMode {
   private terrainBuilder: KallaraTerrainBuilder | null = null;
   private enemies: KallaraEnemyManager | null = null;
   private combat: KallaraCombatSystem | null = null;
+  private pbrMaterials: KallaraPBRMaterials | null = null;
+  private water: KallaraWaterSystem | null = null;
+  private sky: KallaraSkySystem | null = null;
   private rafId: number | null = null;
   private lastTime = 0;
   private elapsed = 0;
@@ -173,15 +179,26 @@ export class KallaraGameMode {
 
     this.weather = new KallaraWeatherSystem(this.scene, this.sun, hemi, ambient);
     this.chunks = new KallaraChunkManager(this.scene);
+
+    // PBR materials for realistic rendering
+    this.pbrMaterials = new KallaraPBRMaterials();
+
     this.terrainTextures = new KallaraTerrainTextures();
     void this.terrainTextures.loadGrassTextures().catch(() => {});
     this.terrainBuilder = new KallaraTerrainBuilder();
     void this.terrainBuilder.build().then((terrainMesh) => {
       if (!this.disposed) this.scene!.add(terrainMesh);
     }).catch(() => {});
+
+    // Water and sky systems
+    this.water = new KallaraWaterSystem(this.scene, this.pbrMaterials);
+    this.water.createWaterBodies();
+    this.sky = new KallaraSkySystem(this.scene, this.pbrMaterials, this.camera!);
+    this.sky.createSkyDome();
+
     this.forest = new KallaraForestEcosystem(this.scene, this.physics);
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
-    this.enemies = new KallaraEnemyManager(this.scene, this.physics);
+    this.enemies = new KallaraEnemyManager(this.scene, this.physics, this.pbrMaterials);
     void this.enemies.spawnInitialPatrols(this.player.position).catch(() => {});
     this.combat = new KallaraCombatSystem(this.scene);
     this.player = new KallaraFirstPersonController(this.camera);
@@ -351,6 +368,8 @@ export class KallaraGameMode {
     this.enemies?.update(dt, this.player.position);
     this.combat?.update(dt);
     this.terrainBuilder?.update(dt, isWet ? 1.0 : 0.0, this.elapsed);
+    this.water?.update(dt, this.elapsed, this.weather.weather);
+    this.sky?.update(this.weather.timeOfDay, this.weather.weather);
     this.noticeTimer = Math.max(0, this.noticeTimer - dt);
     this.autosaveTimer += dt;
     if (this.autosaveTimer > 20 && !this.survival.state.dead) this.saveProgress();
@@ -546,6 +565,9 @@ export class KallaraGameMode {
     this.combat?.dispose();
     this.terrainTextures?.dispose();
     this.terrainBuilder?.dispose();
+    this.water?.dispose();
+    this.sky?.dispose();
+    this.pbrMaterials?.dispose();
     this.animator.dispose();
     this.physics.dispose();
     this.renderer?.dispose();
