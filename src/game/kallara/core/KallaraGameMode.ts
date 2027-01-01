@@ -45,6 +45,7 @@ import { KallaraWaterSystem } from '../world/KallaraWaterSystem';
 import { KallaraSkySystem } from '../world/KallaraSkySystem';
 import { KallaraHUD } from '../ui/KallaraHUD';
 import { KallaraPostProcessing } from '../rendering/KallaraPostProcessing';
+import { KallaraVolumetricFog } from '../rendering/KallaraVolumetricFog';
 
 /** Ground distance within which an item counts as underfoot. */
 const AT_FEET = 1.1;
@@ -117,6 +118,7 @@ export class KallaraGameMode {
   private sky: KallaraSkySystem | null = null;
   private hud: KallaraHUD | null = null;
   private postProcessing: KallaraPostProcessing | null = null;
+  private volumetricFog: KallaraVolumetricFog | null = null;
   private rafId: number | null = null;
   private lastTime = 0;
   private elapsed = 0;
@@ -214,6 +216,9 @@ export class KallaraGameMode {
       window.innerHeight,
     );
     this.postProcessing.init(this.scene, this.camera);
+
+    // Volumetric fog and god rays for atmospheric depth
+    this.volumetricFog = new KallaraVolumetricFog();
 
     this.forest = new KallaraForestEcosystem(this.scene, this.physics);
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
@@ -425,6 +430,9 @@ export class KallaraGameMode {
 
     // Update post-processing based on environment
     this.postProcessing?.update(dt, this.weather.weather, this.weather.timeOfDay);
+
+    // Update volumetric fog and god rays
+    this.volumetricFog?.update(dt, this.weather.weather, this.weather.timeOfDay, this.sun!.position, this.camera!);
 
     this.hudTimer += dt;
     if (this.hudTimer >= 0.12 && this.renderer) {
@@ -680,6 +688,7 @@ export class KallaraGameMode {
     this.water?.dispose();
     this.sky?.dispose();
     this.postProcessing?.dispose();
+    this.volumetricFog?.dispose();
     this.pbrMaterials?.dispose();
     this.hud?.dispose();
     this.animator.dispose();
