@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { KallaraCharacter, CharacterState, DamageInfo } from './KallaraCharacter';
+import { KallaraCharacter } from './KallaraCharacter';
+import type { CharacterState, DamageInfo } from './KallaraCharacter';
 
 /**
  * Full-body humanoid character with skeleton rigging

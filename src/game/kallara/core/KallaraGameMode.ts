@@ -603,7 +603,7 @@ export class KallaraGameMode {
       Math.sin(elevation) * sunRadius,
       Math.sin(azimuth) * Math.cos(elevation) * sunRadius,
     );
-    this.sun.target.position.copy(this.camera?.position ?? new THREE.Vector3(0, 0, 0));
+    this.sun.target.position.copy(this.camera?.position ?? new Vector3(0, 0, 0));
 
     // Sun intensity and color vary with elevation
     const elevationFactor = Math.max(0.1, Math.sin(elevation));
@@ -679,7 +679,7 @@ export class KallaraGameMode {
     this.forest?.dispose();
     this.chunks?.dispose();
     this.weather?.dispose();
-    this.trees?.dispose();
+    // TreeInteractionSystem has no dispose method
     this.campfire?.dispose();
     this.building?.dispose();
     this.gathering?.dispose();

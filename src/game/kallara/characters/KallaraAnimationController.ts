@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 
+type AnimationLoopType = typeof THREE.LoopOnce | typeof THREE.LoopRepeat | typeof THREE.LoopPingPong;
+
 export interface AnimationClipData {
   name: string;
   clip: THREE.AnimationClip;
   duration: number;
-  loop: THREE.LoopOnce | THREE.LoopRepeat | THREE.LoopPingPong;
+  loop: AnimationLoopType;
 }
 
 export class KallaraAnimationController {
@@ -18,7 +20,7 @@ export class KallaraAnimationController {
     this.mixer = new THREE.AnimationMixer(skinnedMesh);
   }
 
-  addAnimationClip(name: string, clip: THREE.AnimationClip, loop: THREE.LoopOnce | THREE.LoopRepeat | THREE.LoopPingPong = THREE.LoopRepeat): void {
+  addAnimationClip(name: string, clip: THREE.AnimationClip, loop: AnimationLoopType = THREE.LoopRepeat): void {
     this.clips.set(name, {
       name,
       clip,
@@ -33,7 +35,7 @@ export class KallaraAnimationController {
     });
   }
 
-  playAnimation(name: string, blendTime: number = this.blendDuration, loop?: THREE.LoopOnce | THREE.LoopRepeat | THREE.LoopPingPong): THREE.AnimationAction | null {
+  playAnimation(name: string, blendTime: number = this.blendDuration, loop?: AnimationLoopType): THREE.AnimationAction | null {
     if (!this.mixer) return null;
 
     const clipData = this.clips.get(name);
