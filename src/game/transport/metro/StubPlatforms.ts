@@ -1,5 +1,5 @@
 import { Group, Mesh } from 'three';
-import { PLATFORM, PLATFORM_TRACK, RAIL_Y, STATIONS } from '../../../data/metroPlan.ts';
+import { HALL, PLATFORM, PLATFORM_TRACK, RAIL_Y, STATIONS } from '../../../data/metroPlan.ts';
 import type { Looks } from './looks.ts';
 import { Shape } from './shape.ts';
 
@@ -9,9 +9,9 @@ import { Shape } from './shape.ts';
  * stops or passengers use them.
  */
 export const STUB = {
-  /** Platform 3's middle, in z; platform 4's middle is 20 m further along -z. */
-  platform3Z: STATIONS[0].z - 18,
-  platform4Z: STATIONS[0].z - 38,
+  /** Both platforms sit on the far side of the M1 tracks, each with its track on its lower-z side, inside the hall. */
+  platform3Z: STATIONS[0].z - 12.6,
+  platform4Z: STATIONS[0].z - 25.6,
   /** Spacing of the posts that carry each track and platform down to the ground. */
   post: 12,
 };
@@ -45,11 +45,11 @@ function stub(shape: Shape, x0: number, x1: number, trackZ: number, platformZ: n
 export function stubPlatforms(looks: Looks): Group {
   const group = new Group();
   group.name = 'StubPlatforms';
-  const x0 = STATIONS[0].x - PLATFORM.halfLength;
-  const x1 = STATIONS[0].x + PLATFORM.halfLength;
-  // Each track lies PLATFORM_TRACK from its platform's middle: track 3 on the lower-z side of platform 3, track 4 on the higher-z side of platform 4.
+  const x0 = STATIONS[0].x + HALL.u0;
+  const x1 = STATIONS[0].x + HALL.u1;
+  // Each track lies PLATFORM_TRACK on the lower-z side of its platform.
   const track3 = STUB.platform3Z - PLATFORM_TRACK;
-  const track4 = STUB.platform4Z + PLATFORM_TRACK;
+  const track4 = STUB.platform4Z - PLATFORM_TRACK;
   const shape = new Shape();
   stub(shape, x0, x1, track3, STUB.platform3Z);
   stub(shape, x0, x1, track4, STUB.platform4Z);

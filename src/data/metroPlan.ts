@@ -221,7 +221,8 @@ export const LANES = [
 ] as const;
 export const LIFT = { u0: 15, u1: 17.4, half: 1.25 };
 /** The hall under the platform. */
-export const HALL = { u0: -30, u1: 21, half: 9 };
+/** The hall: u along the line, v across it. vMin is the side away from the mainland (more negative v). */
+export const HALL = { u0: -30, u1: 21, vMin: -34, vMax: 9 };
 export const GATES_U = -17;
 /** Fare gates: cabinets with walkways between them. */
 export const GATE_POSTS = [-7.2, -5.6, -4, -2.4, -0.8, 0.8, 2.4, 4, 5.6, 7.2];
@@ -236,18 +237,19 @@ export const placeIn = (s: StationPlan, u: number, v: number) => ({ x: s.x + u, 
 export const METRO_SOLIDS: (Box & { name: string; height: number })[] = STATIONS.flatMap((s) => {
   const at = (name: string, u0: number, u1: number, v0: number, v1: number, height: number) =>
     ({ name, minX: s.x + u0, maxX: s.x + u1, minZ: s.z + v0, maxZ: s.z + v1, height });
-  const { u0, u1, half } = HALL;
+  const { u0, u1, vMin, vMax } = HALL;
   return [
     // Glass walls, open at the west end and half way down each side.
     ...[-1, 1].flatMap((side) => {
-      const [a, b] = side < 0 ? [-half - 0.15, -half + 0.15] : [half - 0.15, half + 0.15];
+      const e = side < 0 ? vMin : vMax;
+      const [a, b] = [e - 0.15, e + 0.15];
       return [at('PROP_MetroWall', u0, -26, a, b, 6), at('PROP_MetroWall', -20, u1, a, b, 6)];
     }),
-    at('PROP_MetroWall', u1 - 0.15, u1 + 0.15, -half, half, 6),
-    at('PROP_MetroWall', u0 - 0.15, u0 + 0.15, -half, -3.5, 6), at('PROP_MetroWall', u0 - 0.15, u0 + 0.15, 3.5, half, 6),
+    at('PROP_MetroWall', u1 - 0.15, u1 + 0.15, vMin, vMax, 6),
+    at('PROP_MetroWall', u0 - 0.15, u0 + 0.15, vMin, -3.5, 6), at('PROP_MetroWall', u0 - 0.15, u0 + 0.15, 3.5, vMax, 6),
     // The fare line, closed at its sides, with walkways between the cabinets.
     ...GATE_POSTS.map((v) => at('PROP_Gate', GATES_U - 0.9, GATES_U + 0.9, v - 0.16, v + 0.16, 1.1)),
-    ...[-1, 1].map((side) => at('PROP_Rail', GATES_U - 0.1, GATES_U + 0.1, Math.min(side * 7.3, side * half), Math.max(side * 7.3, side * half), 1.1)),
+    ...[-1, 1].map((side) => { const e = side < 0 ? vMin : vMax; return at('PROP_Rail', GATES_U - 0.1, GATES_U + 0.1, Math.min(side * 7.3, e), Math.max(side * 7.3, e), 1.1); }),
     at('PROP_MetroStairs', RISE.foot, RISE.top + 2, -RISE.halfWidth - 0.1, RISE.halfWidth + 0.1, 4),
     at('PROP_MetroLift', LIFT.u0, LIFT.u1, -LIFT.half, LIFT.half, 6),
     ...COLUMN_US.flatMap((u) => [-6.6, 6.6].map((v) => at('PROP_MetroColumn', u - 0.6, u + 0.6, v - 0.6, v + 0.6, 6))),
