@@ -12,7 +12,7 @@ import {
   HUB_DECK, OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
-import { ESCALATORS, FLOOR, NORTH_BAY, PLATFORM, STATIONS } from '../../data/metroPlan.ts';
+import { ESCALATORS, FLOOR, HUB_WAY, PLATFORM, STATIONS } from '../../data/metroPlan.ts';
 import { besideDoor, hubCab } from './metro/walkways.ts';
 import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
@@ -473,7 +473,7 @@ export class Railway {
     for (const x of end.x) parts.span(0x6f7a81, x - 0.4, x + 0.4, 0, hub.beamBottom, end.z - 0.4, end.z + 0.4);
     const central = STATIONS.find((st) => st.id === 'm1-central')!;
     const [cx, cz] = [central.x, central.z];
-    const L = NORTH_BAY.lift;
+    const L = HUB_WAY.lift;
     // Central's escalator pair: each a flight of steps in its lane, with a handrail either side.
     for (const e of ESCALATORS) {
       const height = (u: number) => FLOOR + ((PLATFORM.top - FLOOR) * (u - e.foot)) / (e.top - e.foot);

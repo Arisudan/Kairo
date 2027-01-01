@@ -54,25 +54,19 @@ const ESCALATOR_SURFACES: Surface[] = ESCALATORS.flatMap((e): Surface[] => {
 });
 const CENTRAL_SURFACES: Surface[] = [platform(ESCALATOR_WELLS), ...LANE_SURFACES, ...ESCALATOR_SURFACES];
 
-/** Central's way up to the ring deck: a stair from its foot, then the deck and the lift's landing. */
+/** Central's way up to the ring deck: the switchback in the northern bay, then the deck and the lift car. */
+const H = HUB_WAY;
+const MID = FLOOR + (H.deckTop - FLOOR) / 2;
+/** Height along a flight, linear in `v` from `f.from` (at `h0`) to `f.to` (at `h1`). */
+const ramp = (f: { from: number; to: number }, h0: number, h1: number) => (v: number) => h0 + ((h1 - h0) * (v - f.from)) / (f.to - f.from);
 const HUB: Surface[] = [
-  { holds: (u, v) => Math.abs(u) <= HUB_WAY.stairU && v >= HUB_WAY.footV - FOOT && v < HUB_WAY.footV, height: () => FLOOR, carry: 0 },
-  {
-    holds: (u, v) => Math.abs(u) <= HUB_WAY.stairU && v >= HUB_WAY.footV && v < HUB_WAY.topV,
-    height: (_, v) => FLOOR + ((HUB_WAY.deckTop - FLOOR) * (v - HUB_WAY.footV)) / (HUB_WAY.topV - HUB_WAY.footV), carry: 0,
-  },
-  {
-    holds: (u, v) => spanDistance(CENTRAL.x + u, CENTRAL.z + v) <= HUB_DECK.half,
-    height: () => HUB_WAY.deckTop, carry: 0,
-  },
-  {
-    holds: (u, v) => inside(u, HUB_WAY.landing.u0, HUB_WAY.landing.u1) && inside(v, HUB_WAY.landing.v0, HUB_WAY.landing.v1),
-    height: () => HUB_WAY.deckTop, carry: 0,
-  },
-  {
-    holds: (u, v) => inside(u, HUB_WAY.lift.u0, HUB_WAY.lift.u1) && inside(v, HUB_WAY.lift.v0, HUB_WAY.lift.v1),
-    height: () => hubCab.y, carry: 0,
-  },
+  // The foot plate is on the hall side of the flight, which starts flat at the hall floor.
+  { holds: (u, v) => inside(u, H.up.u0, H.up.u1) && inside(v, H.footV, H.footV + FOOT), height: () => FLOOR, carry: 0 },
+  { holds: (u, v) => inside(u, H.up.u0, H.up.u1) && inside(v, H.up.to, H.up.from), height: (_, v) => ramp(H.up, FLOOR, MID)(v), carry: 0 },
+  { holds: (u, v) => inside(u, H.landing.u0, H.landing.u1) && inside(v, H.landing.v0, H.landing.v1), height: () => MID, carry: 0 },
+  { holds: (u, v) => inside(u, H.down.u0, H.down.u1) && inside(v, H.down.from, H.down.to), height: (_, v) => ramp(H.down, MID, H.deckTop)(v), carry: 0 },
+  { holds: (u, v) => spanDistance(CENTRAL.x + u, CENTRAL.z + v) <= HUB_DECK.half, height: () => H.deckTop, carry: 0 },
+  { holds: (u, v) => inside(u, H.lift.u0, H.lift.u1) && inside(v, H.lift.v0, H.lift.v1), height: () => hubCab.y, carry: 0 },
 ];
 const surfacesOf = (station: StationPlan): Surface[] => (station.id === 'm1-central' ? [...CENTRAL_SURFACES, ...HUB] : SURFACES);
 
@@ -82,7 +76,7 @@ export function stationHere(p: { x: number; z: number }, pad = 0): { station: St
     const [u, v] = [p.x - station.x, p.z - station.z];
     // Central's reach takes in the ring deck and its stair; the other stations stop at the platform's ends.
     const reach = station.id === 'm1-central'
-      ? { u0: HUB_WAY.reach.u0, u1: HUB_WAY.reach.u1, v0: HUB_WAY.footV - FOOT, v1: HUB_WAY.reach.v1 }
+      ? { u0: HUB_WAY.reach.u0, u1: HUB_WAY.reach.u1, v0: HUB_WAY.bay.v0, v1: HUB_WAY.reach.v1 }
       : { u0: -PLATFORM.halfLength, u1: PLATFORM.halfLength, v0: -10, v1: 10 };
     if (u >= reach.u0 - pad && u <= reach.u1 + pad && v >= reach.v0 - pad && v <= reach.v1 + pad) return { station, u, v };
   }

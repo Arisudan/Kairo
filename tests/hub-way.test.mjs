@@ -43,15 +43,27 @@ test('the deck covers both ring tracks along the hub', () => {
   }
 });
 
-test('a walker climbs the stair from its foot onto the deck', () => {
-  let p = { x: central.x, y: FLOOR, z: central.z + HUB_WAY.footV - 0.4 };
+test('the switchback meets the deck: its top flight ends on the deck edge', () => {
+  const D = HUB_WAY.down;
+  const x = central.x + (D.u0 + D.u1) / 2, z = central.z + D.to;
+  assert.ok(spanDistance(x, z) <= HUB_DECK.half, `the top of the stair at ${x},${z} is off the deck`);
+});
+
+test('a walker climbs the switchback from its foot, over the landing, onto the deck', () => {
+  const up = HUB_WAY.up, down = HUB_WAY.down;
+  const step = (p, dx, dz) => {
+    const next = walkwayStep(p, dx, dz, 0.1);
+    assert.ok(next, `the walker was stopped at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} (y ${p.y.toFixed(2)})`);
+    return next;
+  };
+  let p = { x: central.x + (up.u0 + up.u1) / 2, y: FLOOR, z: central.z + HUB_WAY.footV + 0.4 };
   assert.ok(onWalkway(p), 'the ground foot must take the walker on');
-  for (let i = 0; i < 3000 && p.z < central.z + HUB_WAY.topV; i++) {
-    const next = walkwayStep(p, 0, 0.1, 0.1);
-    if (!next) break;
-    p = next;
-  }
-  assert.ok(p.z >= central.z + HUB_WAY.topV, `stopped at z ${p.z} before the deck`);
+  const landingMid = (HUB_WAY.landing.v0 + HUB_WAY.landing.v1) / 2;
+  for (let i = 0; i < 2000 && p.z > central.z + landingMid; i++) p = step(p, 0, -0.1);
+  assert.ok(Math.abs(p.y - (FLOOR + (HUB_WAY.deckTop - FLOOR) / 2)) < 0.05, `the landing is at ${p.y}, not mid-height`);
+  for (let i = 0; i < 400 && p.x < central.x + (down.u0 + down.u1) / 2 - 0.05; i++) p = step(p, 0.1, 0);
+  for (let i = 0; i < 3000 && p.z < central.z + down.to - 0.05; i++) p = step(p, 0, 0.1);
+  assert.ok(p.z >= central.z + down.to - 0.05, `stopped at z ${p.z} before the deck`);
   assert.ok(Math.abs(p.y - HUB_WAY.deckTop) < 0.01, `on the deck at ${p.y}, not ${HUB_WAY.deckTop}`);
 });
 
@@ -73,6 +85,6 @@ test('a walker rides the lift car up to the deck and steps off onto the landing'
     p = next;
   }
   assert.ok(Math.abs(p.y - HUB_WAY.deckTop) < 0.01, `the walker rose to ${p.y}, not the deck`);
-  const off = walkwayStep(p, 0, -2.5, 0.1);
-  assert.ok(off && Math.abs(off.y - HUB_WAY.deckTop) < 0.01 && off.z < p.z, 'stepping off the car must land on the deck');
+  const off = walkwayStep(p, 0, 2.5, 0.1);
+  assert.ok(off && Math.abs(off.y - HUB_WAY.deckTop) < 0.01 && off.z > p.z, 'stepping off the car must land on the deck');
 });

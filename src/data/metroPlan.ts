@@ -274,31 +274,20 @@ export const ESCALATORS = [
 ] as const;
 
 /**
- * The way up from the ground to the ring deck over Central, in the Central station's `u` and `v`: a stair north
- * of the hall from its foot at `footV` to the deck's north edge at `topV`, then the deck, which follows the ring's path
- * through the hub (see `railPlan.ts`). The lift is a tower on the deck's south side, its landing beside it.
+ * The way up from the hall floor to the ring deck over Central, in Central's `u` and `v`, inside the northern bay.
+ * A switchback: `up` climbs north from the foot at the hall's north wall (`footV`) to a landing at mid-height, and
+ * `down` climbs back south until it meets the deck's north edge (`topV`), where the walk is on the deck at `deckTop`.
+ * The hall's north wall has a gap for the bay's doorway. The lift car rises inside the hall beside the deck's edge.
  */
 export const HUB_WAY = {
-  stairU: 1.5, footV: -44, topV: -4, deckTop: 20.1,
+  footV: -9, topV: -4.5, deckTop: 20.1,
+  bay: { u0: -13, u1: -6.5, v0: -30, v1: -9 },
+  doorway: { u0: -13, u1: -6.5 },
+  up: { u0: -12.5, u1: -9.5, from: -9, to: -25 },
+  landing: { u0: -12.5, u1: -6.5, v0: -28, v1: -25 },
+  down: { u0: -9.5, u1: -6.5, from: -25, to: -4.5 },
+  lift: { u0: -4.5, u1: -0.5, v0: -8.5, v1: -4.5 },
   reach: { u0: -36, u1: 45, v1: 27 },
-  landing: { u0: 2, u1: 10, v0: 4, v1: 9 },
-  lift: { u0: 4, u1: 7.4, v0: 9, v1: 12.4 },
-};
-
-/**
- * The northern extension of Central's hall, in Central's `u` and `v`. It is roofed by a second glass vault whose
- * axis runs north to south. Inside it, a switchback stair climbs to the hub deck: flight A climbs north from the hall
- * floor, a landing turns it at mid-height, and flight B climbs back south to the top landing, which is the deck's
- * height beside the deck's north edge. The lift shaft stands beside the top landing.
- */
-export const NORTH_BAY = {
-  u0: 36, u1: 80, v0: -44, v1: -9,
-  flightA: { u0: 44, u1: 48, from: -12, to: -30 },
-  landing: { u0: 44, u1: 54, v0: -34, v1: -30 },
-  flightB: { u0: 50, u1: 54, from: -34, to: -12 },
-  top: { u0: 44, u1: 56, v0: -12, v1: -4 },
-  lift: { u0: 57, u1: 61, v0: -12, v1: -8 },
-  rise: 10,
 };
 
 /** The hall under the platform. */
@@ -322,7 +311,8 @@ export const METRO_SOLIDS: (Box & { name: string; height: number })[] = STATIONS
     // Glass walls, open at the west end and half way down each side.
     ...[-1, 1].flatMap((side) => {
       const [a, b] = side < 0 ? [-half - 0.15, -half + 0.15] : [half - 0.15, half + 0.15];
-      return [at('PROP_MetroWall', u0, -26, a, b, 6), at('PROP_MetroWall', -20, u1, a, b, 6)];
+      const [g0, g1] = side < 0 ? [HUB_WAY.doorway.u0, HUB_WAY.doorway.u1] : [-26, -20]; // the north wall opens onto the bay's doorway
+      return [at('PROP_MetroWall', u0, g0, a, b, 6), at('PROP_MetroWall', g1, u1, a, b, 6)];
     }),
     at('PROP_MetroWall', u1 - 0.15, u1 + 0.15, -half, half, 6),
     at('PROP_MetroWall', u0 - 0.15, u0 + 0.15, -half, -3.5, 6), at('PROP_MetroWall', u0 - 0.15, u0 + 0.15, 3.5, half, 6),
@@ -332,10 +322,9 @@ export const METRO_SOLIDS: (Box & { name: string; height: number })[] = STATIONS
     at('PROP_MetroStairs', RISE.foot, RISE.top + 2, -RISE.halfWidth - 0.1, RISE.halfWidth + 0.1, 4),
     at('PROP_MetroLift', LIFT.u0, LIFT.u1, -LIFT.half, LIFT.half, 6),
     // The northern extension: its glass walls, and the lift shaft beside the top landing.
-    at('PROP_MetroWall', NORTH_BAY.u0 - 0.15, NORTH_BAY.u0 + 0.15, NORTH_BAY.v0, NORTH_BAY.v1, 7.7),
-    at('PROP_MetroWall', NORTH_BAY.u1 - 0.15, NORTH_BAY.u1 + 0.15, NORTH_BAY.v0, NORTH_BAY.v1, 7.7),
-    at('PROP_MetroWall', NORTH_BAY.u0, NORTH_BAY.u1, NORTH_BAY.v0 - 0.15, NORTH_BAY.v0 + 0.15, 7.7),
-    at('PROP_MetroLift', NORTH_BAY.lift.u0, NORTH_BAY.lift.u1, NORTH_BAY.lift.v0, NORTH_BAY.lift.v1, 20.2),
+    at('PROP_MetroWall', HUB_WAY.bay.u0 - 0.15, HUB_WAY.bay.u0 + 0.15, HUB_WAY.bay.v0, HUB_WAY.bay.v1, 22.5),
+    at('PROP_MetroWall', HUB_WAY.bay.u1 - 0.15, HUB_WAY.bay.u1 + 0.15, HUB_WAY.bay.v0, HUB_WAY.bay.v1, 22.5),
+    at('PROP_MetroWall', HUB_WAY.bay.u0, HUB_WAY.bay.u1, HUB_WAY.bay.v0 - 0.15, HUB_WAY.bay.v0 + 0.15, 22.5),
     ...COLUMN_US.flatMap((u) => [-6.6, 6.6].map((v) => at('PROP_MetroColumn', u - 0.6, u + 0.6, v - 0.6, v + 0.6, 6))),
   ];
 });
