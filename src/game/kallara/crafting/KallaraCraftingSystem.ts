@@ -1,4 +1,5 @@
 import type { KallaraInventorySystem } from '../inventory/KallaraInventorySystem';
+import type { EquippedItemId, KallaraEquipmentSystem } from '../survival/KallaraEquipmentSystem';
 
 export interface CraftingRecipe {
   id: string;
@@ -55,7 +56,12 @@ export class KallaraCraftingSystem {
     return Object.entries(recipe.ingredients).every(([id, qty]) => inventory.getCount(id) >= qty);
   }
 
-  craft(recipeId: string, inventory: KallaraInventorySystem): boolean {
+  craft(
+    recipeId: string,
+    inventory: KallaraInventorySystem,
+    equip = false,
+    equipment?: KallaraEquipmentSystem,
+  ): boolean {
     const recipe = KALLARA_CRAFTING_RECIPES.find((r) => r.id === recipeId);
     if (!recipe || !this.canCraft(recipeId, inventory)) return false;
 
@@ -68,6 +74,9 @@ export class KallaraCraftingSystem {
         inventory.addItem(id, qty);
       }
       return false;
+    }
+    if (equip && equipment && (recipe.outputId === 'spear' || recipe.outputId === 'torch' || recipe.outputId === 'bandage')) {
+      equipment.equip(recipe.outputId as EquippedItemId, inventory);
     }
     return true;
   }
