@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { SAOPass } from 'three/examples/jsm/postprocessing/SAOPass.js';
+// TODO: Re-enable SAOPass when available in Three.js examples
+// import { SAOPass } from 'three/examples/jsm/postprocessing/SAOPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import type { KallaraWeather } from '../persistence/KallaraSaveSchema';
 
@@ -82,7 +83,7 @@ export class KallaraPostProcessing {
   private composer: EffectComposer;
   private renderPass: RenderPass;
   private bloomPass: UnrealBloomPass;
-  private saoPass: SAOPass | null;
+  private saoPass: any | null;
   private colorGradePass: ShaderPass;
 
   // Bloom settings
