@@ -2,7 +2,7 @@
 import { CARGO_LINK } from '../../../data/roadPlan.ts';
 import { Group, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import {
-  BRIDGE_SPAN, CABLES, CENTRE, CROSSOVERS, HOME_FROM, LINE_LENGTH, M1_RING, PYLONS, SECTIONS, STATIONS, STATION_S, TRACK_A, TRACK_B, spread,
+  BRIDGE_SPAN, CABLES, CENTRE, CROSSOVERS, HOME_FROM, LINE_LENGTH, M1_RING, PYLONS, SECTIONS, SOUTH_LOOP, SOUTH_OUT, SOUTH_SECTIONS, STATIONS, STATION_S, TRACK_A, TRACK_B, spread,
 } from '../../../data/metroPlan.ts';
 import type { RailSim } from '../RailSim.ts';
 import type { Block } from '../../vehicles/flight/airspace.ts';
@@ -74,11 +74,12 @@ export class MetroLine {
   readonly way: MetroWay;
   readonly stations: MetroStation[];
   private readonly lamps: { material: MeshBasicMaterial; section: number }[] = [];
+  private readonly southLamps: { material: MeshBasicMaterial; section: number }[] = [];
 
   constructor(looks: Looks) {
     this.group.name = 'MetroM1';
     this.way = new MetroWay(looks, {
-      centre: CENTRE, from: 0.5, to: LINE_LENGTH - 0.5, half: deckHalf, tracks: [TRACK_A, TRACK_B], links: CROSSOVERS,
+      centre: CENTRE, from: 0.5, to: LINE_LENGTH - 0.5, half: deckHalf, tracks: [TRACK_A, TRACK_B, SOUTH_OUT], links: CROSSOVERS,
       gaps: STATION_S.map((s) => ({ from: Math.max(0, s - 40), to: Math.min(LINE_LENGTH, s + 40) })), slim: SLIM,
     });
     this.group.add(this.way.group);
@@ -86,6 +87,34 @@ export class MetroLine {
     for (const station of this.stations) this.group.add(station.group);
     this.bridge(looks);
     this.signals(looks);
+    this.southTrack(looks);
+  }
+
+  /** The south shuttle's supports and signals: it stands on its own piers south of the hall. */
+  private southTrack(looks: Looks) {
+    const stone = new Shape();
+    for (let s = 6; s < SOUTH_OUT.total - 4; s += 14) {
+      const f = frameAt(SOUTH_OUT, s);
+      // Up under the bed, so the support meets the track rather than stopping short of it.
+      pier(stone, f, -DECK_DROP + 0.2, 0, 1.8);
+    }
+    const piers = new Mesh(stone.build(), looks.concrete);
+    piers.castShadow = piers.receiveShadow = true;
+    this.group.add(piers);
+    const post = new Shape();
+    const bulb = new SphereGeometry(0.17, 10, 8);
+    for (const section of SOUTH_SECTIONS) {
+      const f = frameAt(SOUTH_OUT, Math.min(SOUTH_OUT.total, section.from));
+      const v = -2.6;
+      post.bar(0x3e444c, off(f, v, -DECK_DROP), off(f, v, 2.6), 0.14, 0.14, 8);
+      const material = new MeshBasicMaterial({ color: 0x2ee05a, toneMapped: false });
+      const lamp = new Mesh(bulb, material);
+      const [x, y, z] = off(f, v, 3.15);
+      lamp.position.set(x, y, z);
+      this.group.add(lamp);
+      this.southLamps.push({ material, section: SOUTH_SECTIONS.indexOf(section) });
+    }
+    this.group.add(new Mesh(post.build(), looks.metal));
   }
 
   private bridge(looks: Looks) {
@@ -177,6 +206,10 @@ export class MetroLine {
     for (const { material, section } of this.lamps) {
       const next = busy[(section + 1) % busy.length];
       material.color.setHex(busy[section] || !sim.live ? 0xff2d20 : next ? 0xffb21f : 0x2ee05a);
+    }
+    for (const { material, section } of this.southLamps) {
+      const busy = sim.occupant(SOUTH_SECTIONS[section]!, SOUTH_LOOP) !== null;
+      material.color.setHex(busy || !sim.live ? 0xff2d20 : 0x2ee05a);
     }
   }
 }
