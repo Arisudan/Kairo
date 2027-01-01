@@ -7,6 +7,8 @@ export type MinimapSources = {
   player: () => Point & { yaw: number };
   /** Where the explorer is heading. */
   target?: () => Point | null;
+  /** The line being driven, as points on the ground. */
+  route?: () => readonly (readonly (number | undefined)[])[] | null;
 };
 
 /** Metres from the explorer to the rim. */
@@ -15,8 +17,11 @@ const SIZE = 192;
 
 export class Minimap {
   readonly element = document.createElement('button');
-  private readonly canvas = document.createElement('canvas');
+  /** Shared with a car's dashboard screen. */
+  readonly canvas = document.createElement('canvas');
   private drawn = '';
+  /** Set when the picture is redrawn; `takeChanged` reads and clears it. */
+  private changed = false;
 
   constructor(private readonly sources: MinimapSources, open: () => void) {
     this.element.id = 'w-minimap';
@@ -27,15 +32,23 @@ export class Minimap {
     this.element.addEventListener('click', open);
   }
 
+  /** True once since the last call when the picture was redrawn. */
+  takeChanged(): boolean {
+    const c = this.changed;
+    this.changed = false;
+    return c;
+  }
+
   /** Redrawn only once the explorer has moved or turned enough to show. */
-  draw() {
+  draw(): boolean {
     const at = this.sources.player();
     const target = this.sources.target?.() ?? null;
     const state = `${Math.round(at.x)},${Math.round(at.z)},${Math.round(at.yaw * 10)},${target?.x},${target?.z}`;
-    if (state === this.drawn) return;
+    if (state === this.drawn) return false;
     const ctx = this.canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) return false;
     this.drawn = state;
+    this.changed = true;
     const scale = SIZE / 2 / REACH;
     const px = (x: number) => SIZE / 2 + (x - at.x) * scale;
     const pz = (z: number) => SIZE / 2 + (z - at.z) * scale;
@@ -44,6 +57,14 @@ export class Minimap {
     for (const b of this.sources.obstacles()) {
       if (b.maxX < at.x - REACH || b.minX > at.x + REACH || b.maxZ < at.z - REACH || b.minZ > at.z + REACH) continue;
       ctx.fillRect(px(b.minX), pz(b.minZ), (b.maxX - b.minX) * scale, (b.maxZ - b.minZ) * scale);
+    }
+    const route = this.sources.route?.() ?? null;
+    if (route) {
+      ctx.strokeStyle = '#ffb52e';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      route.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo'](px(x!), pz(z!)));
+      ctx.stroke();
     }
     ctx.fillStyle = '#ff8a3d';
     for (const place of this.sources.places()) {
@@ -75,5 +96,6 @@ export class Minimap {
     ctx.lineTo(-8, -8);
     ctx.fill();
     ctx.restore();
+    return true;
   }
 }

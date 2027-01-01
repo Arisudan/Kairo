@@ -1,0 +1,11 @@
+$ npm run build && npm run preview -- --port 4415
+$ node scripts/qa_airport_bay.mjs http://127.0.0.1:4415/Kairo/
+# code at 95c34da, Node v22.24.0, Playwright 1.63.0, headless Chromium (SwiftShader), Linux
+ok   open service road: stopped at 48.09, -668.00, 0.09 m short of the target
+ok   glazed wall, from the apron: stopped at 45.04, -660.29, 8.29 m short of the target
+ok   glazed wall, from the lounge: stopped at 44.96, -659.21, 5.79 m short of the target
+ok   bay column: stopped at 63.01, -662.62, 3.99 m short of the target
+ok   gate portal post: stopped at 58.22, -660.29, 4.29 m short of the target
+ok   jet bridge rotunda: stopped at 59.14, -672.47, 6.14 m short of the target
+ok   jet bridge drive column: stopped at 55.99, -681.00, 6.99 m short of the target
+exit 0

@@ -21,7 +21,8 @@ export class CabHUD {
   /** `touch`: `TouchHUD` has buttons for the desk, so the panel lists no keys. */
   constructor(private readonly touch = false) {}
 
-  update(drive: CabDrive | null) {
+  /** `inside`: looking out from the seat, so the panel sits over the sky and leaves the desk in view. */
+  update(drive: CabDrive | null, inside = false) {
     if (!drive) {
       this.root?.remove();
       this.root = null;
@@ -35,6 +36,8 @@ export class CabHUD {
         + 'border-radius:14px;padding:10px 16px;font:600 13px/1.5 system-ui,sans-serif;text-align:center;pointer-events:none;width:min(92vw,620px)';
       document.body.append(this.root);
     }
+    this.root.style.top = inside ? '68px' : '';
+    this.root.style.bottom = inside ? '' : '64px';
     const speed = kmh(drive.train.speed);
     const limit = kmh(drive.limit);
     const signal = drive.signal;
