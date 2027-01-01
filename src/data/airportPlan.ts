@@ -220,3 +220,6 @@ export const PARKED_CARS = [-575.6, -566.6].flatMap((z, row) =>
 export const ENTRANCE_DOORS = [
   { id: 'terminal_landside_main', kind: 'automatic' as const, x: 8, y: 0, z: TERMINAL.maxZ - 0.25, yaw: 0, width: 6, height: 3.05, sensorDepth: 4 },
 ];
+
+/** Gate C's boarding bridge, as `bridgeAt` places it, with the link that TerminalBay draws from the terminal. */
+export const BRIDGE_C = { ...bridgeAt(STANDS[2]!), link: { x: STANDS[2]! + 8 } };
