@@ -36,6 +36,8 @@ import { KallaraAudio } from '../audio/KallaraAudio';
 import { surfaceAt } from '../audio/soundscape';
 import { BuildingBookSystem } from '../building/BuildingBookSystem';
 import { PerformanceMonitor, type BenchmarkSnapshot, type QualityPreset } from '../benchmark/PerformanceMonitor';
+import { KallaraTerrainTextures } from '../world/KallaraForestSystem';
+import { KallaraEnemyManager } from '../enemies/KallaraEnemyManager';
 
 /** Ground distance within which an item counts as underfoot. */
 const AT_FEET = 1.1;
@@ -97,6 +99,8 @@ export class KallaraGameMode {
   private audio: KallaraAudio | null = null;
   readonly inventory = new KallaraInventorySystem();
   private perf = new PerformanceMonitor();
+  private terrainTextures: KallaraTerrainTextures | null = null;
+  private enemies: KallaraEnemyManager | null = null;
   private rafId: number | null = null;
   private lastTime = 0;
   private elapsed = 0;
@@ -165,8 +169,12 @@ export class KallaraGameMode {
 
     this.weather = new KallaraWeatherSystem(this.scene, this.sun, hemi, ambient);
     this.chunks = new KallaraChunkManager(this.scene);
+    this.terrainTextures = new KallaraTerrainTextures();
+    void this.terrainTextures.loadGrassTextures().catch(() => {});
     this.forest = new KallaraForestEcosystem(this.scene, this.physics);
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
+    this.enemies = new KallaraEnemyManager(this.scene, this.physics);
+    void this.enemies.spawnInitialPatrols(this.player.position).catch(() => {});
     this.player = new KallaraFirstPersonController(this.camera);
     this.scene.add(this.animator.group);
     this.animator
@@ -331,6 +339,7 @@ export class KallaraGameMode {
       (dmg) => this.survival.applyDamage(dmg, false),
       !this.survival.state.dead,
     );
+    this.enemies?.update(dt, this.player.position);
     this.noticeTimer = Math.max(0, this.noticeTimer - dt);
     this.autosaveTimer += dt;
     if (this.autosaveTimer > 20 && !this.survival.state.dead) this.saveProgress();
@@ -522,6 +531,8 @@ export class KallaraGameMode {
     this.buildingBook?.dispose();
     this.cannibalDirector?.dispose();
     this.camps?.dispose();
+    this.enemies?.dispose();
+    this.terrainTextures?.dispose();
     this.animator.dispose();
     this.physics.dispose();
     this.renderer?.dispose();
