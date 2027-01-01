@@ -82,7 +82,7 @@ export class KallaraPostProcessing {
   private composer: EffectComposer;
   private renderPass: RenderPass;
   private bloomPass: UnrealBloomPass;
-  private saoPass: SAOPass;
+  private saoPass: SAOPass | null;
   private colorGradePass: ShaderPass;
 
   // Bloom settings
@@ -123,21 +123,8 @@ export class KallaraPostProcessing {
     this.composer.addPass(this.bloomPass);
 
     // SSAO pass (ambient occlusion in crevices)
-    this.saoPass = new SAOPass(null as any, null as any, {
-      saoRenderMode: SAOPass.OUTPUT.Beauty,
-      maxDistance: this.ssaoRadius,
-      saoBias: 0.5,
-      saoIntensity: this.ssaoIntensity,
-      saoScale: 200,
-      saoKernelRadius: 16,
-      saoMinResolution: 0,
-      saoBlur: true,
-      saoBlurRadius: 8,
-      saoBlurStdDev: 4,
-      saoUseNormals: false,
-    });
-    this.saoPass.enabled = true;
-    this.composer.addPass(this.saoPass);
+    // TODO: Fix SAOPass initialization issue with null camera check
+    this.saoPass = null;
 
     // Color grade pass
     this.colorGradePass = new ShaderPass(ColorGradeShader);
@@ -151,8 +138,10 @@ export class KallaraPostProcessing {
   init(scene: THREE.Scene, camera: THREE.Camera): void {
     this.renderPass.scene = scene;
     this.renderPass.camera = camera as THREE.PerspectiveCamera;
-    this.saoPass.scene = scene;
-    this.saoPass.camera = camera as THREE.PerspectiveCamera;
+    if (this.saoPass) {
+      this.saoPass.scene = scene;
+      this.saoPass.camera = camera as THREE.PerspectiveCamera;
+    }
   }
 
   /**
@@ -183,23 +172,23 @@ export class KallaraPostProcessing {
       this.saturation = 0.7; // Desaturated in storm
       this.contrast = 0.9;
       this.brightness = -0.1;
-      this.saoPass.params.saoIntensity = 0.8; // More shadowing
+      if (this.saoPass) this.saoPass.params.saoIntensity = 0.8; // More shadowing
     } else if (weather === 'rain') {
       this.saturation = 0.85;
       this.contrast = 0.95;
       this.brightness = -0.05;
-      this.saoPass.params.saoIntensity = 0.6;
+      if (this.saoPass) this.saoPass.params.saoIntensity = 0.6;
     } else if (weather === 'fog') {
       this.saturation = 0.8;
       this.contrast = 0.85;
       this.brightness = 0.1;
-      this.saoPass.params.saoIntensity = 0.4; // Less contrast in fog
+      if (this.saoPass) this.saoPass.params.saoIntensity = 0.4; // Less contrast in fog
     } else {
       // Clear weather
       this.saturation = 1.0;
       this.contrast = 1.05;
       this.brightness = 0.0;
-      this.saoPass.params.saoIntensity = this.ssaoIntensity;
+      if (this.saoPass) this.saoPass.params.saoIntensity = this.ssaoIntensity;
     }
 
     // Apply color grade uniforms
@@ -233,7 +222,7 @@ export class KallaraPostProcessing {
   dispose(): void {
     this.composer.dispose();
     this.bloomPass.dispose();
-    this.saoPass.dispose();
+    if (this.saoPass) this.saoPass.dispose();
     this.colorGradePass.dispose();
   }
 }

@@ -19,6 +19,7 @@ export class KallaraFirstPersonController {
   pitch = 0;
   stamina = 100;
   health = 100;
+  flightMode = false;
 
   private velocity = new Vector3();
   private verticalVel = 0;
@@ -72,12 +73,46 @@ export class KallaraFirstPersonController {
   }
 
   update(dt: number, keys: Set<string>, physics: KallaraPhysics): void {
+    // Toggle flight mode with 'F' key
+    if (keys.has('KeyF')) {
+      this.flightMode = !this.flightMode;
+      keys.delete('KeyF');
+    }
+
     let moveF = 0;
     let moveR = 0;
     if (keys.has('KeyW') || keys.has('ArrowUp')) moveF += 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) moveF -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) moveR += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) moveR -= 1;
+
+    // Flight mode: free movement in all directions
+    if (this.flightMode) {
+      const flightSpeed = 25;
+      this.forward.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).normalize();
+      this.right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).normalize();
+      const up = new Vector3(0, 1, 0);
+
+      let moveUp = 0;
+      if (keys.has('Space')) moveUp += 1;
+      if (keys.has('ControlLeft') || keys.has('ControlRight')) moveUp -= 1;
+
+      this.velocity.x = (this.forward.x * moveF + this.right.x * moveR) * flightSpeed;
+      this.velocity.z = (this.forward.z * moveF + this.right.z * moveR) * flightSpeed;
+      this.verticalVel = moveUp * flightSpeed;
+
+      this.position.x += this.velocity.x * dt;
+      this.position.z += this.velocity.z * dt;
+      this.position.y += this.verticalVel * dt;
+
+      this.camera.position.copy(this.position);
+      this.camera.rotation.set(this.pitch, this.yaw, 0);
+      this.axeGroup.visible = false;
+      return;
+    }
+
+    // Normal movement mode with gravity
+    this.axeGroup.visible = true;
 
     const wantsSprint = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && moveF > 0 && this.stamina > 5;
     if (wantsSprint) {
