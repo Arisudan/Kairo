@@ -1,3 +1,4 @@
+import { CROSS_STREET, FRONT_STREET, LANE, PARKING_BAY } from '../src/data/roadPlan.ts';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -54,7 +55,6 @@ const KNOWN_MISSES = new Set([
   'entrance riser height',
   'streetlight height',
   'mature tree height',
-  'lane width',
 ]);
 
 // Standing height as rendered: skinned vertices follow their joints, not their node bounds.
@@ -137,17 +137,15 @@ for (const path of ['npc_base', 'npc_female_casual', 'npc_female_res', 'npc_male
 for (const [path, length] of Object.entries(VEHICLE_LENGTH_M)) check(`${path} length`, length, () => measure(path).z * VEHICLE_MODEL_SCALE[path.slice(9, -4)]);
 
 const city = (part) => measure('engineering.glb', part).multiplyScalar(CITY_MODEL_SCALE);
-const roadWidth = () => {
-  const size = city(/^ENG_Road_Front_Asphalt/);
-  return Math.min(size.x, size.z);
-};
 check('door height', BUILDING_M.doorHeight, () => city(/^CS_Door/).y);
 check('kerb height', STREET_M.kerbHeight, () => city(/^ENG_Curb/).y);
 check('entrance riser height', STREET_M.stairRiserHeight, () => city(/^HQ_Step/).y);
 check('railing height', STREET_M.railingHeight, () => city(/^Bal_/).y);
 check('streetlight height', STREET_M.streetlightHeight, () => city(/^SL_/).y);
 check('mature tree height', STREET_M.matureTreeHeight, () => city(/^ASSET_Tree_Oak_/).y);
-check('lane width', STREET_M.laneWidth, () => roadWidth() / 2);
+check('front street lane width', STREET_M.laneWidth, () => (FRONT_STREET.maxZ - FRONT_STREET.minZ - PARKING_BAY) / 2);
+check('cross street lane width', STREET_M.laneWidth, () => (CROSS_STREET.maxX - CROSS_STREET.minX) / 2);
+check('arterial lane width', STREET_M.laneWidth, () => LANE);
 
 // Targets with no separate part in any model to measure yet.
 test(`storey height is ${BUILDING_M.storeyHeight.join('-')} m, or ${BUILDING_M.tallStoreyHeight} m`, { todo: 'no storey part to measure' });
@@ -175,6 +173,9 @@ test('no drone or helipad remnant in the sources or models, apart from the save 
       text = text.replaceAll('bld_uav_hangar', '');
       // The smoke test names the removed pin to check that it stays gone.
       if (path === 'scripts/qa_smoke.mjs') text = text.replaceAll('data-id="drone15"', '');
+      // The owner asked for one in the start screen's picture (30 December 2026), and nowhere else.
+      if (path === 'src/pages/index.astro') text = text.replaceAll(`entry-drone" src={art + 'drone.webp'}`, '');
+      if (path === 'src/styles/world.css') text = text.replaceAll('.entry-drone', '');
       const found = text.match(/drone|uav|quadrotor|helipad/i);
       if (found) hits.push(`${path}: ${found[0]}`);
     }

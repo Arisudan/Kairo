@@ -121,6 +121,11 @@ export class Crowd {
   /** How many are drawn with a rigged model now. */
   rigged = 0;
 
+  /** Where everyone is, in a fixed order, null while indoors: for browser checks. */
+  positions(): ([number, number] | null)[] {
+    return Array.from({ length: COUNT }, (_, i) => (this.now[i * STRIDE + 5] ? [this.now[i * STRIDE]!, this.now[i * STRIDE + 1]!] : null));
+  }
+
   /** Lets the closest people use the residents' models once those have loaded. */
   useRigs(bundles: ReadonlyMap<NPCArchetypeId, RigBundle>) {
     this.rigs = new CrowdRigs(bundles);
@@ -170,6 +175,14 @@ export class Crowd {
       }
     }
     return null;
+  }
+
+  /** True when `test` holds for anyone out of doors, as last heard from the simulation. */
+  some(test: (x: number, z: number) => boolean): boolean {
+    for (let at = 0; at < this.now.length; at += STRIDE) {
+      if (this.now[at + 5] && test(this.now[at]!, this.now[at + 1]!)) return true;
+    }
+    return false;
   }
 
   greet(x: number, z: number) {

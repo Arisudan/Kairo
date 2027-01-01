@@ -1,183 +1,273 @@
-/* Touch screens: the world first, with only what the current activity needs on top of it. */
-#w-touch-menu, #w-objective, #w-speed, #w-touch-drawer, #w-rotate, #w-minimap, #w-drive-train, #w-logo, #w-top, #w-distance, #w-stamina, #w-joy-arrows { display: none; }
+/*
+ * Touch screens, after the approved picture: the world first,
+ * with only the controls of what is being done now on top of it.
+ */
+#w-touch-menu, #w-objective, #w-speed, #w-touch-drawer, #w-rotate, #w-minimap, #w-desk, #w-drive-train, #w-logo, #w-top, #w-distance, #w-stamina, #w-joy-arrows, .heli-only { display: none; }
 
-/* --u is one pixel of the reference picture's phone screen, 525 pixels high. */
-html.touch-hud #world { --u: calc(100vh / 525); --glass: rgba(18, 23, 32, .78); --orange: #f7941d; }
+html.touch-hud {
+  /* One pixel of the picture's phone screen, 525 pixels high. Narrow screens shrink with their width. */
+  --u: min(100vh / 525, 100vw / 1050);
+  --u: min(100dvh / 525, 100vw / 1050);
+  --orange: #f7941d;
+  --left: max(env(safe-area-inset-left), 0px);
+  --right: max(env(safe-area-inset-right), 0px);
+  --top: max(env(safe-area-inset-top), calc(16 * var(--u)));
+  /* Smoked glass, lit from above. */
+  --glass: radial-gradient(120% 90% at 50% 0%, rgba(112, 122, 140, .62), rgba(38, 44, 56, .74) 46%, rgba(13, 16, 23, .84));
+  --rim: inset 0 calc(1.5 * var(--u)) calc(1.5 * var(--u)) rgba(255, 255, 255, .34), inset 0 calc(-7 * var(--u)) calc(11 * var(--u)) rgba(0, 0, 0, .42);
+  --lift: 0 calc(5 * var(--u)) calc(14 * var(--u)) rgba(0, 0, 0, .42);
+}
+/* The player's own setting is kept on #world. */
+html.touch-hud #world { --bottom: calc(env(safe-area-inset-bottom) + var(--touch-lift, 0px)); }
+
+/* ---------- the thumbs' controls ---------- */
 html.touch-hud #w-touch { position: absolute; inset: 0; display: block; padding: 0; pointer-events: none; z-index: 5; }
-html.touch-hud #w-touch .joy, html.touch-hud #w-touch .btns button { pointer-events: auto; position: absolute; opacity: var(--touch-opacity, 1); touch-action: none; }
 html.touch-hud #w-touch .btns { display: contents; }
-/* Every control is a dark glass circle; --d is its size, never under a fingertip. */
+html.touch-hud #w-touch .joy, html.touch-hud #w-touch .btns button {
+  position: absolute; pointer-events: auto; touch-action: none; opacity: var(--touch-opacity, 1);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+/* --d is a control's size in the picture; it is never smaller than a fingertip. */
 html.touch-hud #w-touch .btns button {
-  --d: 80; width: max(48px, calc(var(--d) * var(--u) * var(--touch-size, 1))); height: max(48px, calc(var(--d) * var(--u) * var(--touch-size, 1)));
-  display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .28); background: var(--glass); color: #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .3);
-  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  --size: max(48px, calc(var(--d, 80) * var(--u) * var(--touch-size, 1)));
+  width: var(--size); height: var(--size); min-width: 0; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: max(1.5px, calc(2.5 * var(--u))) solid rgba(255, 255, 255, .3); border-radius: 50%;
+  background: var(--glass); color: #fff; box-shadow: var(--rim), var(--lift);
+  transition: transform .09s ease-out, box-shadow .12s, border-color .12s;
 }
-#w-touch button svg { width: 56%; height: 56%; pointer-events: none; }
-html.touch-hud #w-touch .btns button:active, html.touch-hud #w-touch .btns button.on { background: rgba(247, 148, 29, .85); transform: scale(.95); }
-html.touch-hud #w-touch .btns button.on { border-color: #ffd23d; }
+#w-touch button svg { width: 62%; height: 62%; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .55)); }
+/* Pressed in: it sinks, the light goes off its top edge and it glows. */
+html.touch-hud #w-touch .btns button:active, html.touch-hud #w-touch .btns button.held {
+  transform: scale(.93); border-color: #ffb04d;
+  background: radial-gradient(circle at 50% 60%, rgba(247, 148, 29, .92), rgba(150, 78, 8, .88));
+  box-shadow: inset 0 calc(5 * var(--u)) calc(12 * var(--u)) rgba(0, 0, 0, .5), 0 0 calc(22 * var(--u)) rgba(247, 148, 29, .55);
+}
+/* Switched on and staying on. */
+html.touch-hud #w-touch .btns button.on { color: #ffc46b; border-color: var(--orange); box-shadow: var(--rim), 0 0 calc(20 * var(--u)) rgba(247, 148, 29, .7); }
+
 html.touch-hud #w-touch .joy {
-  left: max(env(safe-area-inset-left), calc(76 * var(--u))); bottom: calc(max(env(safe-area-inset-bottom), 12 * var(--u)) + var(--touch-lift, 0px));
-  width: calc(195 * var(--u) * var(--touch-size, 1)); height: calc(195 * var(--u) * var(--touch-size, 1)); border: 2px solid rgba(255, 255, 255, .32); border-radius: 50%; background: rgba(18, 23, 32, .46);
+  --size: calc(195 * var(--u) * var(--touch-size, 1));
+  left: calc(var(--left) + 76 * var(--u)); bottom: calc(var(--bottom) + 12 * var(--u)); width: var(--size); height: var(--size);
+  border: max(1.5px, calc(2.5 * var(--u))) solid rgba(255, 255, 255, .34); border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 57%, rgba(255, 255, 255, .1) 58%, transparent 60%),
+    radial-gradient(circle at 50% 42%, rgba(120, 128, 142, .34), rgba(34, 39, 50, .52) 62%, rgba(14, 17, 24, .62));
+  box-shadow: inset 0 calc(6 * var(--u)) calc(16 * var(--u)) rgba(0, 0, 0, .4), 0 calc(3 * var(--u)) calc(14 * var(--u)) rgba(0, 0, 0, .3);
 }
-html.touch-hud #w-touch .joy i { background: linear-gradient(#b9c0cb, #6d7685); border: 2px solid rgba(255, 255, 255, .5); }
-html.touch-hud #w-joy-arrows { display: block; position: absolute; inset: 7%; pointer-events: none; }
+/* The stick: a domed cap with a dished grip in the middle. */
+html.touch-hud #w-touch .joy i {
+  width: 40%; height: 40%; border: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 58%, rgba(255, 255, 255, .2), transparent 34%),
+    radial-gradient(circle, #6a7280 0 44%, #8f98a6 46%, #aab2be 52%, transparent 53%),
+    radial-gradient(circle at 50% 18%, #e8ebf0, #98a1af 52%, #5a6372);
+  box-shadow: inset 0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(255, 255, 255, .75), inset 0 calc(-5 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, .35), 0 calc(6 * var(--u)) calc(12 * var(--u)) rgba(0, 0, 0, .5);
+}
+html.touch-hud #w-touch .joy.held { border-color: rgba(247, 148, 29, .85); }
+html.touch-hud #w-touch .joy.held i { box-shadow: inset 0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(255, 255, 255, .75), inset 0 calc(-5 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, .35), 0 0 calc(18 * var(--u)) rgba(247, 148, 29, .75); }
+html.touch-hud #w-joy-arrows { display: block; position: absolute; inset: 7%; pointer-events: none; opacity: .85; }
 #w-joy-arrows s { position: absolute; border: calc(8 * var(--u)) solid transparent; }
 #w-joy-arrows .up { top: 0; left: calc(50% - 8 * var(--u)); border-bottom-color: #fff; border-top-width: 0; }
 #w-joy-arrows .down { bottom: 0; left: calc(50% - 8 * var(--u)); border-top-color: #fff; border-bottom-width: 0; }
 #w-joy-arrows .left { left: 0; top: calc(50% - 8 * var(--u)); border-right-color: #fff; border-left-width: 0; }
 #w-joy-arrows .right { right: 0; top: calc(50% - 8 * var(--u)); border-left-color: #fff; border-right-width: 0; }
 
-#w-touch .drive-only { display: none !important; }
-#w-touch.driving .drive-only { display: flex !important; }
-#w-touch.driving .walk-only, #w-touch.aboard .walk-only { display: none !important; }
+/* Only what the moment needs. A pilot keeps the stick; a driver steers with the arrows. */
+#w-touch .drive-only, #w-touch .heli-only { display: none !important; }
+#w-touch.driving .drive-only, #w-touch.heli .heli-only { display: flex !important; }
+#w-touch.plane .drive-only:is([data-action='gas'], [data-action='brake'], [data-action='handbrake']) { display: flex !important; }
+#w-touch:is(.driving, .aboard, .heli, .plane) .walk-only { display: none !important; }
 html.touch-hud #w-touch.driving .joy { display: none; }
 
-/* On foot. */
-#w-touch button[data-action='run'] { --d: 75 !important; left: max(env(safe-area-inset-left), calc(288 * var(--u))); bottom: calc(39 * var(--u) + var(--touch-lift, 0px)); }
-html.touch-hud #w-touch button[data-action='run'] { border-color: var(--orange); }
-#w-touch button[data-action='jump'] { --d: 85 !important; right: max(env(safe-area-inset-right), calc(37 * var(--u))); bottom: calc(139 * var(--u) + var(--touch-lift, 0px)); }
-#w-touch button[data-action='crouch'] { --d: 80 !important; right: max(env(safe-area-inset-right), calc(255 * var(--u))); bottom: calc(32 * var(--u) + var(--touch-lift, 0px)); }
-#w-touch button[data-action='interact'] { --d: 105 !important; right: max(env(safe-area-inset-right), calc(128 * var(--u))); bottom: calc(52 * var(--u) + var(--touch-lift, 0px)); }
-html.touch-hud #w-touch button[data-action='interact'].ready { border: 3px solid var(--orange); box-shadow: 0 0 16px rgba(247, 148, 29, .6); }
+/* On foot. Orange rings mark the two that are used all the time. */
+html.touch-hud #w-touch button[data-action='run'] { --d: 78; left: calc(var(--left) + 287 * var(--u)); bottom: calc(var(--bottom) + 38 * var(--u)); border: max(2px, calc(4 * var(--u))) solid var(--orange); }
+html.touch-hud #w-touch button[data-action='jump'], html.touch-hud #w-touch button[data-action='climb'] { --d: 88; right: calc(var(--right) + 37 * var(--u)); bottom: calc(var(--bottom) + 139 * var(--u)); }
+html.touch-hud #w-touch button[data-action='crouch'], html.touch-hud #w-touch button[data-action='descend'] { --d: 82; right: calc(var(--right) + 254 * var(--u)); bottom: calc(var(--bottom) + 31 * var(--u)); }
+html.touch-hud #w-touch button[data-action='interact'] {
+  --d: 108; right: calc(var(--right) + 126 * var(--u)); bottom: calc(var(--bottom) + 50 * var(--u));
+  border: max(2.5px, calc(5 * var(--u))) solid var(--orange); box-shadow: var(--rim), var(--lift), 0 0 calc(12 * var(--u)) rgba(247, 148, 29, .35);
+}
+html.touch-hud #w-touch button[data-action='interact'].ready { animation: w-ready 1.4s ease-in-out infinite; }
+@keyframes w-ready { 50% { box-shadow: var(--rim), var(--lift), 0 0 calc(30 * var(--u)) rgba(255, 170, 60, .95); } }
+@media (prefers-reduced-motion: reduce) { html.touch-hud #w-touch button[data-action='interact'].ready { animation: none; } }
 
-/* At the wheel: arrows under the left thumb, pedals under the right. */
-#w-touch button[data-action='left'] { --d: 105 !important; left: max(env(safe-area-inset-left), calc(40 * var(--u))); bottom: calc(30 * var(--u) + var(--touch-lift, 0px)); }
-#w-touch button[data-action='right'] { --d: 105 !important; left: calc(max(env(safe-area-inset-left), 40 * var(--u)) + max(48px, 105 * var(--u) * var(--touch-size, 1)) + 18 * var(--u)); bottom: calc(30 * var(--u) + var(--touch-lift, 0px)); }
-html.touch-hud #w-touch button[data-action='gas'] { right: max(env(safe-area-inset-right), calc(22 * var(--u))); bottom: calc(28 * var(--u) + var(--touch-lift, 0px)); height: max(96px, calc(175 * var(--u) * var(--touch-size, 1))); border-radius: 22px; --d: 105; }
-html.touch-hud #w-touch button[data-action='brake'] { right: calc(max(env(safe-area-inset-right), 22 * var(--u)) + max(48px, 105 * var(--u) * var(--touch-size, 1)) + 20 * var(--u)); bottom: calc(28 * var(--u) + var(--touch-lift, 0px)); border-radius: 18px; --d: 100; }
-#w-touch button[data-action='horn'] { --d: 72 !important; right: max(env(safe-area-inset-right), calc(30 * var(--u))); bottom: calc(225 * var(--u) + var(--touch-lift, 0px)); }
-#w-touch button[data-action='handbrake'] { --d: 68 !important; right: max(env(safe-area-inset-right), calc(150 * var(--u))); bottom: calc(160 * var(--u) + var(--touch-lift, 0px)); }
-html.touch-hud #w-touch.driving button[data-action='interact'] { --d: 72 !important; right: max(env(safe-area-inset-right), calc(30 * var(--u))); bottom: calc(320 * var(--u)); }
+/* At the wheel: steering under the left thumb, pedals under the right. */
+html.touch-hud #w-touch button:is([data-action='left'], [data-action='right']) { --d: 112; bottom: calc(var(--bottom) + 26 * var(--u)); }
+html.touch-hud #w-touch button[data-action='left'] { left: calc(var(--left) + 34 * var(--u)); }
+html.touch-hud #w-touch button[data-action='right'] { left: calc(var(--left) + 34 * var(--u) + var(--size) + 20 * var(--u)); }
+/* Ribbed metal pads on a dark plate. */
+html.touch-hud #w-touch button:is([data-action='gas'], [data-action='brake']) { --d: 98; bottom: calc(var(--bottom) + 24 * var(--u)); border-radius: calc(20 * var(--u)); }
+html.touch-hud #w-touch button[data-action='gas'] { right: calc(var(--right) + 26 * var(--u)); height: max(92px, calc(168 * var(--u) * var(--touch-size, 1))); }
+html.touch-hud #w-touch button[data-action='brake'] { right: calc(var(--right) + 26 * var(--u) + var(--size) + 18 * var(--u)); }
+#w-touch button[data-action='gas'] svg { width: 60%; height: 76%; }
+#w-touch button[data-action='brake'] svg { width: 68%; height: 62%; }
+#w-touch button:is([data-action='gas'], [data-action='brake']) svg { color: #dfe4ec; filter: drop-shadow(0 calc(2 * var(--u)) 0 rgba(0, 0, 0, .55)); }
+html.touch-hud #w-touch button[data-action='horn'] { --d: 70; right: calc(var(--right) + 40 * var(--u)); bottom: calc(var(--bottom) + 208 * var(--u)); }
+html.touch-hud #w-touch button[data-action='handbrake'] { --d: 66; right: calc(var(--right) + 159 * var(--u)); bottom: calc(var(--bottom) + 140 * var(--u)); }
+html.touch-hud #w-touch.driving button[data-action='interact'] { --d: 70; border-width: max(2px, calc(3 * var(--u))); right: calc(var(--right) + 40 * var(--u)); bottom: calc(var(--bottom) + 292 * var(--u)); }
+/* In a plane the pedals work the throttle, and the way out stands above them. */
+html.touch-hud #w-touch.plane button[data-action='interact'] { --d: 78; right: calc(var(--right) + 36 * var(--u)); bottom: calc(var(--bottom) + 212 * var(--u)); }
 
-/* The top of the screen. */
+/* The dial. */
+html.touch-hud.touch-driving #w-speed {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; position: absolute; z-index: 4;
+  left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 14 * var(--u)); width: calc(172 * var(--u)); height: calc(96 * var(--u));
+  color: #fff; pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+}
+#w-speed::before { content: ''; position: absolute; inset: 0; border-radius: calc(90 * var(--u)) calc(90 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u)); background: radial-gradient(circle at 50% 100%, rgba(10, 13, 19, .82), rgba(18, 23, 32, .5) 70%, transparent 100%); }
+#w-speed svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: rgba(255, 255, 255, .32); stroke-width: 6; stroke-dasharray: 2.2 1.1; }
+#w-speed .fill { stroke: #55e043; stroke-width: 7; stroke-dasharray: var(--fill, 0) 100; filter: drop-shadow(0 0 2px rgba(85, 224, 67, .8)); }
+#w-speed output { position: relative; font: 800 calc(44 * var(--u)) / 1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#w-speed span { position: relative; font: 600 max(9px, calc(15 * var(--u))) / 1.3 system-ui, sans-serif; opacity: .85; }
+
+/* ---------- the top of the screen ---------- */
+html.touch-hud #w-touch-menu, html.touch-hud #w-top button, html.touch-hud #w-map-open {
+  --size: max(44px, calc(55 * var(--u)));
+  display: flex; align-items: center; justify-content: center; position: absolute; z-index: 6; top: var(--top); width: var(--size); height: var(--size); min-width: 0; min-height: 0; padding: 0;
+  border: max(1px, calc(1.5 * var(--u))) solid rgba(255, 255, 255, .24); border-radius: 50%; background: var(--glass); color: #fff; box-shadow: var(--rim), var(--lift);
+}
+html.touch-hud :is(#w-touch-menu, #w-top button, #w-map-open):active { transform: scale(.93); border-color: var(--orange); color: #ffc46b; }
+:is(#w-touch-menu, #w-top button, #w-map-open) svg { width: 54%; height: 54%; }
+html.touch-hud #w-touch-menu { z-index: 9; left: calc(var(--left) + 28 * var(--u)); }
 html.touch-hud #w-top { display: contents; }
-html.touch-hud #w-top button {
-  position: absolute; z-index: 6; width: max(44px, calc(55 * var(--u))); height: max(44px, calc(55 * var(--u))); padding: 0; display: flex; align-items: center; justify-content: center;
-  top: max(env(safe-area-inset-top), calc(16 * var(--u))); border-radius: 50%; border: 1px solid rgba(255, 255, 255, .2); background: var(--glass); color: #fff; box-shadow: none;
-}
-#w-top svg, #w-touch-menu svg { width: 55%; height: 55%; }
-html.touch-hud #w-top-gear { right: max(env(safe-area-inset-right), calc(17 * var(--u))); }
-html.touch-hud #w-top-camera { right: calc(max(env(safe-area-inset-right), 17 * var(--u)) + max(44px, 55 * var(--u)) + 14 * var(--u)); }
-html.touch-hud #w-map-open {
-  position: absolute; z-index: 6; width: max(44px, calc(55 * var(--u))); height: max(44px, calc(55 * var(--u))); min-width: 0; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center;
-  top: max(env(safe-area-inset-top), calc(16 * var(--u))); border-radius: 50%; border: 1px solid rgba(255, 255, 255, .2); background: var(--glass); color: #fff; box-shadow: none;
-}
-#w-map-open svg { width: 55%; height: 55%; }
-html.touch-hud.cockpit-on #w-map-open { display: none !important; }
-html.touch-hud #w-map-open { right: calc(max(env(safe-area-inset-right), 17 * var(--u)) + 2 * (max(44px, 55 * var(--u)) + 14 * var(--u))); }
-html.touch-hud #w-top-bag { right: calc(max(env(safe-area-inset-right), 17 * var(--u)) + 3 * (max(44px, 55 * var(--u)) + 14 * var(--u))); }
-html.touch-hud #w-top-bag.news::after { content: ''; position: absolute; top: 0; right: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--orange); }
-html.touch-hud #w-top button#w-top-eye { top: calc(186 * var(--u)); right: max(env(safe-area-inset-right), calc(17 * var(--u))); }
-html.touch-hud.touch-driving #w-top button#w-top-eye { right: max(env(safe-area-inset-right), calc(120 * var(--u))); }
-
-html.touch-hud.touch-foot #w-stamina {
-  display: flex; align-items: center; gap: 6px; position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: max(env(safe-area-inset-bottom), calc(16 * var(--u))); width: calc(330 * var(--u)); color: #fff; pointer-events: none;
-}
-#w-stamina svg { width: max(20px, calc(28 * var(--u))); height: max(20px, calc(28 * var(--u))); padding: 2px; border-radius: 50%; background: var(--glass); }
-#w-stamina i { flex: 1; height: max(6px, calc(10 * var(--u))); border-radius: 99px; background: var(--glass); overflow: hidden; }
-#w-stamina b { display: block; height: 100%; width: calc(var(--level, 1) * 100%); background: repeating-linear-gradient(90deg, #52e23f 0 13.6%, transparent 13.6% 14.3%); }
-#w-stamina.spent b { background: #ff6b5e; }
-
+html.touch-hud #w-top-gear { right: calc(var(--right) + 17 * var(--u)); }
+html.touch-hud #w-top-camera { right: calc(var(--right) + 31 * var(--u) + var(--size)); }
+html.touch-hud #w-map-open { right: calc(var(--right) + 45 * var(--u) + 2 * var(--size)); }
+html.touch-hud #w-top-bag { right: calc(var(--right) + 59 * var(--u) + 3 * var(--size)); }
+html.touch-hud #w-top-bag.news::after { content: ''; position: absolute; top: -1px; right: -1px; width: max(10px, calc(15 * var(--u))); height: max(10px, calc(15 * var(--u))); border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 2px rgba(13, 16, 23, .8); }
+html.touch-hud #w-top button#w-top-eye { top: calc(186 * var(--u)); right: calc(var(--right) + 17 * var(--u)); }
+html.touch-hud.touch-driving #w-top button#w-top-eye { top: calc(max(44px, 55 * var(--u)) + var(--top) + 10 * var(--u)); }
+/* The way out to the written guide stays on screen on a phone (issue #40), quietly. */
 html.touch-hud .r-corner.l { display: contents; }
 html.touch-hud .r-name { display: none; }
-/* The way out of the 3D world stays on screen on a phone (issue #40). */
-html.touch-hud #w-plain { position: absolute; z-index: 5; min-width: 56px; top: calc(max(env(safe-area-inset-top), 16 * var(--u)) + max(44px, 55 * var(--u)) + 8px); right: calc(max(env(safe-area-inset-right), 17 * var(--u)) + max(44px, 55 * var(--u)) + 14 * var(--u)); }
+html.touch-hud #w-plain {
+  position: absolute; z-index: 5; min-width: 56px; top: calc(var(--top) + max(44px, 55 * var(--u)) + 8px); right: calc(var(--right) + 31 * var(--u) + max(44px, 55 * var(--u)));
+  border: 1px solid rgba(255, 255, 255, .2); border-radius: 99px; background: rgba(18, 23, 32, .7); color: #fff; box-shadow: none;
+}
 html.touch-hud.adventure-on .r-corner.r { display: none; }
 html.touch-hud:not(.adventure-on) .r-corner.r { right: max(10px, env(safe-area-inset-right)); }
-html.touch-hud #w-touch-menu {
-  display: flex; align-items: center; justify-content: center; position: absolute; z-index: 9; width: max(44px, calc(55 * var(--u))); height: max(44px, calc(55 * var(--u))); padding: 0;
-  top: max(env(safe-area-inset-top), calc(16 * var(--u))); left: max(env(safe-area-inset-left), calc(28 * var(--u))); border-radius: 50%; border: 1px solid rgba(255, 255, 255, .2); background: var(--glass); color: #fff; box-shadow: none;
-}
-html.touch-hud #w-logo { display: block; position: absolute; z-index: 4; width: calc(130 * var(--u)); top: max(env(safe-area-inset-top), calc(13 * var(--u))); left: calc(max(env(safe-area-inset-left), 28 * var(--u)) + max(44px, 55 * var(--u)) + 10px); pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+
+html.touch-hud #w-logo { display: block; position: absolute; z-index: 4; width: calc(130 * var(--u)); top: calc(var(--top) - 3 * var(--u)); left: calc(var(--left) + 28 * var(--u) + max(44px, 55 * var(--u)) + 14 * var(--u)); pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
 #w-logo svg { display: block; width: 100%; height: auto; }
+
 html.touch-hud #w-objective:not([hidden]) {
-  display: flex; align-items: center; gap: 10px; position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); top: max(env(safe-area-inset-top), calc(16 * var(--u)));
-  width: max(230px, calc(350 * var(--u))); max-width: calc(100% - 420px); min-width: 200px; min-height: max(44px, calc(55 * var(--u))); padding: 4px 10px; text-align: left; border-radius: 12px; border-left: 4px solid var(--orange); background: var(--glass); color: #fff; box-shadow: none; font-size: max(11px, calc(17 * var(--u))); line-height: 1.25;
+  display: flex; align-items: center; gap: calc(14 * var(--u)); position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); top: var(--top);
+  width: max(220px, calc(350 * var(--u))); max-width: calc(100% - 420px); min-width: 190px; min-height: max(44px, calc(56 * var(--u))); padding: 4px calc(14 * var(--u)); text-align: left;
+  border: 1px solid rgba(255, 255, 255, .14); border-left: max(3px, calc(5 * var(--u))) solid var(--orange); border-radius: calc(12 * var(--u)); background: linear-gradient(rgba(44, 50, 63, .86), rgba(16, 20, 28, .9)); color: #fff; box-shadow: var(--lift);
+  font: 700 max(11.5px, calc(19 * var(--u))) / 1.25 system-ui, sans-serif;
 }
-#w-objective svg { flex: none; width: 1.7em; height: 1.7em; color: #f7941d; }
-#w-objective > svg:last-child { width: 1em; height: 1em; }
+#w-objective svg { flex: none; width: 1.9em; height: 1.9em; color: #f7941d; }
+#w-objective > svg:last-child { width: 1.1em; height: 1.1em; color: #ffc46b; }
 #w-objective span { flex: 1; min-width: 0; }
 #w-objective b, #w-objective em { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#w-objective em { font-style: normal; font-weight: 400; color: #c8ced8; }
-html.touch-hud #w-objective.collapsed { width: max(44px, calc(55 * var(--u))) !important; min-width: 0; padding: 0; justify-content: center; }
+#w-objective em { font-style: normal; font-weight: 500; font-size: .86em; color: #cdd3dd; }
+html.touch-hud #w-objective.collapsed { width: max(44px, calc(56 * var(--u))) !important; min-width: 0; padding: 0; justify-content: center; }
 #w-objective.collapsed span, #w-objective.collapsed > svg:last-child { display: none; }
-/* The first card, an open card and driving each have the screen to themselves. */
-html.touch-hud #w-title:not(.gone) ~ #w-objective, html.touch-hud #w-card.on ~ #w-objective { display: none !important; }
-html.touch-hud #w-distance:not([hidden]) { display: block; position: absolute; z-index: 4; left: max(env(safe-area-inset-left), calc(30 * var(--u))); top: calc(250 * var(--u)); padding: 3px 12px; border-radius: 99px; background: var(--glass); color: #fff; font: 700 max(11px, calc(18 * var(--u))) system-ui, sans-serif; }
-#w-distance::before { content: '\25C9  '; color: #f7941d; }
+/* The first card and an open card each have the screen to themselves. */
+html.touch-hud :is(#w-title:not(.gone), #w-card.on) ~ :is(#w-objective, #w-distance, #w-minimap) { display: none !important; }
 
-html.touch-hud.touch-driving #w-speed {
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: max(env(safe-area-inset-bottom), calc(10 * var(--u)));
-  width: calc(150 * var(--u)); height: calc(100 * var(--u)); border-radius: 99px 99px 18px 18px; background: radial-gradient(circle at 50% 75%, var(--glass) 58%, transparent 60%), conic-gradient(from -90deg at 50% 75%, #52e23f calc(var(--fill, 0) * 1.8deg), rgba(255, 255, 255, .25) 0 180deg, transparent 0);
-  color: #fff; font: 800 calc(38 * var(--u)) / 1 system-ui, sans-serif; pointer-events: none;
+html.touch-hud.touch-mapped #w-minimap {
+  display: block; position: absolute; z-index: 4; width: calc(166 * var(--u)); height: calc(166 * var(--u)); padding: 0;
+  top: calc(var(--top) + max(44px, 55 * var(--u)) + 5 * var(--u)); left: calc(var(--left) + 32 * var(--u));
+  border: max(2px, calc(3.5 * var(--u))) solid #d5dae2; border-radius: 50%; background: rgba(20, 26, 36, .72); box-shadow: 0 0 0 max(1px, calc(2 * var(--u))) rgba(13, 16, 23, .75), var(--lift);
 }
-#w-speed::after { content: 'km/h'; font-size: .4em; font-weight: 600; padding-bottom: 6px; }
+#w-minimap::after { content: 'N'; position: absolute; top: calc(-9 * var(--u)); left: calc(50% - max(8px, 11 * var(--u))); width: max(16px, calc(22 * var(--u))); height: max(16px, calc(22 * var(--u))); border-radius: 50%; background: #121720; color: #fff; font: 700 max(10px, calc(14 * var(--u))) / max(16px, calc(22 * var(--u))) system-ui, sans-serif; text-align: center; }
+#w-minimap canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
 
+html.touch-hud #w-distance:not([hidden]) {
+  display: flex; align-items: center; gap: .4em; position: absolute; z-index: 4; left: calc(var(--left) + 32 * var(--u)); top: calc(var(--top) + max(44px, 55 * var(--u)) + 180 * var(--u)); padding: calc(4 * var(--u)) calc(13 * var(--u));
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 99px; background: rgba(16, 20, 28, .84); color: #fff; font: 700 max(11px, calc(19 * var(--u))) / 1.3 system-ui, sans-serif;
+}
+#w-distance::before { content: ''; width: .62em; height: .62em; border: .18em solid var(--orange); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+
+html.touch-hud.touch-foot #w-stamina {
+  display: flex; align-items: center; position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 14 * var(--u)); width: calc(330 * var(--u)); color: #fff; pointer-events: none;
+}
+#w-stamina svg { flex: none; width: max(20px, calc(29 * var(--u))); height: max(20px, calc(29 * var(--u))); padding: calc(4 * var(--u)); border-radius: 50%; background: #1b212c; box-shadow: 0 0 0 1px rgba(255, 255, 255, .25); }
+#w-stamina i { flex: 1; height: max(7px, calc(13 * var(--u))); margin-left: calc(-3 * var(--u)); padding: calc(2 * var(--u)); box-sizing: border-box; border-radius: 0 99px 99px 0; background: rgba(13, 16, 23, .8); overflow: hidden; }
+#w-stamina b { display: block; height: 100%; width: calc(var(--level, 1) * 100%); border-radius: 0 99px 99px 0; background: linear-gradient(rgba(255, 255, 255, .5), transparent 55%), linear-gradient(90deg, #45c93a, #7ff05f); }
+#w-stamina i { -webkit-mask: repeating-linear-gradient(90deg, #000 0 16.1%, transparent 16.1% 16.8%); mask: repeating-linear-gradient(90deg, #000 0 16.1%, transparent 16.1% 16.8%); }
+#w-stamina.spent b { background: #ff6b5e; }
+
+/* ---------- the drawer ---------- */
 html.touch-hud #w-touch-drawer:not([hidden]) {
-  display: flex; flex-direction: column; gap: 10px; position: absolute; z-index: 9;
-  top: max(62px, calc(env(safe-area-inset-top) + 52px)); left: max(10px, env(safe-area-inset-left));
-  width: min(320px, calc(100% - 20px)); max-height: calc(100% - 72px); overflow-y: auto; touch-action: pan-y; padding: 12px;
+  display: flex; flex-direction: column; gap: 10px; position: absolute; z-index: 9; top: calc(var(--top) + max(44px, 55 * var(--u)) + 8px); left: calc(var(--left) + 12px);
+  width: min(340px, calc(100% - 24px)); max-height: calc(100% - var(--top) - max(44px, 55 * var(--u)) - 18px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 12px;
+  border: 1px solid rgba(255, 255, 255, .14); border-top: 2px solid var(--orange); border-radius: 16px; background: linear-gradient(rgba(34, 40, 52, .97), rgba(15, 18, 26, .97)); color: #fff; box-shadow: 0 14px 40px rgba(0, 0, 0, .5);
 }
 #w-touch-drawer header { display: flex; justify-content: space-between; align-items: center; }
-#w-touch-drawer header b { letter-spacing: .14em; }
+#w-touch-drawer header b { letter-spacing: .14em; color: #ffc46b; }
 #w-touch-close { width: 40px; height: 40px; font-size: 20px; }
 #w-touch-slot { display: flex; flex-direction: column; gap: 10px; }
 html.touch-hud #w-touch-slot > * {
   position: static !important; transform: none !important; max-width: none !important; width: auto !important;
-  display: flex; flex-wrap: wrap; gap: 6px; box-shadow: none; background: #f1eadd;
+  display: flex; flex-wrap: wrap; gap: 6px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05) !important; color: #fff !important; box-shadow: none;
 }
-html.touch-hud #w-touch-slot button { min-height: 40px; }
-#w-touch-settings summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; }
-#w-touch-settings label { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; }
+html.touch-hud #w-touch-drawer button {
+  min-height: 42px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 11px; background: linear-gradient(rgba(86, 95, 112, .55), rgba(34, 40, 52, .8)) !important; color: #fff !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+html.touch-hud #w-touch-drawer button:is(.on, [aria-pressed='true'], [aria-checked='true']) { border-color: var(--orange); background: linear-gradient(#f7a53d, #c96d0a) !important; color: #1b1206 !important; }
+#w-touch-settings summary { min-height: 42px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+#w-touch-settings label { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 42px; font-size: 13px; }
+#w-touch-settings input { accent-color: #f7941d; }
 #w-touch-settings input[type='range'] { width: 160px; }
 #w-touch-settings input[type='checkbox'] { width: 22px; height: 22px; }
-#w-touch-reset { min-height: 40px; padding: 0 14px; border-radius: 12px; background: #2a2521 !important; color: #fff6e3 !important; }
-
+#w-touch-reset { padding: 0 14px; }
 html.touch-hud #w-card.on ~ #w-touch-drawer { display: none; }
 html.touch-hud #w-work-menu { z-index: 10; top: 10px; max-height: calc(100% - 20px); touch-action: pan-y; }
 html.touch-hud #w-ops-panel { top: 62px; bottom: auto !important; max-height: calc(100% - 72px) !important; touch-action: pan-y; }
 
-@media (orientation: landscape) and (max-height: 500px) {
-  html.touch-hud #w-prompt { bottom: calc(160 * var(--u)) !important; max-width: calc(100% - 360px); }
-  html.touch-hud.touch-driving #w-prompt { display: none; }
+html.touch-hud #w-prompt {
+  bottom: calc(58 * var(--u)) !important; max-width: min(320px, calc(430 * var(--u))); padding: calc(9 * var(--u)) calc(18 * var(--u)); border: 1px solid rgba(247, 148, 29, .65); border-radius: 99px;
+  background: rgba(16, 20, 28, .84); color: #fff; box-shadow: var(--lift); font-size: max(11.5px, calc(18 * var(--u)));
 }
+html.touch-hud.touch-driving #w-prompt { display: none; }
 
-html.touch-hud.touch-mapped #w-minimap {
-  display: block; position: absolute; z-index: 4; width: calc(165 * var(--u)); height: calc(165 * var(--u)); padding: 0; overflow: hidden;
-  top: calc(max(env(safe-area-inset-top), 16 * var(--u)) + max(44px, 55 * var(--u)) + 4px); left: max(env(safe-area-inset-left), calc(33 * var(--u)));
-  border: 2px solid rgba(255, 246, 227, .7); border-radius: 50%; background: rgba(20, 26, 36, .72);
-}
-#w-minimap::after { content: 'N'; position: absolute; top: 2px; left: calc(50% - 8px); width: 16px; height: 16px; border-radius: 50%; background: #121720; color: #fff; font: 700 11px/16px system-ui, sans-serif; }
-/* In the cab the map sits in the top right corner, as in the reference picture. */
-html.touch-hud.cockpit-on #w-minimap { display: block !important; padding: 0; overflow: hidden; border-radius: 50%; border: 2px solid rgba(255, 246, 227, .7); background: rgba(20, 26, 36, .72); position: absolute; z-index: 7; left: auto; right: max(env(safe-area-inset-right), calc(20px * 100vh / 941px)); right: calc(env(safe-area-inset-right) + min(100vw / 1672, 100vh / 941) * 22); top: calc(min(100vw / 1672, 100vh / 941) * 16); width: calc(min(100vw / 1672, 100vh / 941) * 195); height: calc(min(100vw / 1672, 100vh / 941) * 195); }
-#w-minimap canvas { display: block; width: 100%; height: 100%; }
-html.touch-hud #w-title:not(.gone) ~ #w-minimap, html.touch-hud #w-card.on ~ #w-minimap { display: none; }
-
+/* ---------- trains ---------- */
 html.touch-hud #w-drive-train:not([hidden]) {
-  display: block; position: absolute; z-index: 5; height: 48px; padding: 0 18px; border: 2px solid var(--orange); border-radius: 99px; background: var(--glass); color: #fff;
-  left: 50%; transform: translateX(-50%); bottom: calc(60 * var(--u));
+  display: block; position: absolute; z-index: 5; height: 48px; padding: 0 20px; left: 50%; transform: translateX(-50%); bottom: calc(110 * var(--u));
+  border: 2px solid var(--orange); border-radius: 99px; background: var(--glass); color: #fff; box-shadow: var(--rim), var(--lift);
 }
-/* At the desk the train's controls replace the walking ones. */
-html.touch-hud.cockpit-on #w-touch, html.touch-hud.cockpit-on #w-touch-menu, html.touch-hud.cockpit-on #w-logo, html.touch-hud.cockpit-on #w-objective, html.touch-hud.cockpit-on #w-top,
-html.touch-hud.cockpit-on #w-distance, html.touch-hud.cockpit-on #w-stamina, html.touch-hud.cockpit-on #w-plain, html.touch-hud.cockpit-on #w-drive-train { display: none !important; }
+/* At the desk the train's controls replace the walking ones. The read-out moves clear of them. */
+html.touch-hud.touch-cab :is(#w-touch, #w-stamina, #w-distance) { display: none; }
+html.touch-hud.touch-cab #w-top button#w-top-eye { display: none; }
+html.touch-hud.touch-cab #w-prompt, html.touch-hud.touch-cab #w-minimap, html.touch-hud.touch-cab #w-objective { display: none !important; }
+html.touch-hud #w-cab { top: calc(var(--top) + max(44px, 55 * var(--u)) + 8px) !important; bottom: auto !important; width: min(560px, calc(100% - 24px)) !important; }
+html.touch-hud #w-cab > :last-child { display: none !important; }
+html.touch-hud.touch-cab #w-desk {
+  display: flex; justify-content: center; gap: calc(12 * var(--u)); position: absolute; z-index: 7; left: calc(var(--left) + 10px); right: calc(var(--right) + 10px); bottom: calc(var(--bottom) + 14 * var(--u));
+}
+#w-desk button {
+  flex: 1; max-width: 110px; min-height: max(58px, calc(84 * var(--u))); padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px; background: linear-gradient(#4a5262, #1d222d) !important; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 10px rgba(0, 0, 0, .4); font: 600 12px/1.1 system-ui, sans-serif; touch-action: manipulation;
+}
+#w-desk svg { width: 24px; height: 24px; }
+#w-desk button:active { transform: translateY(2px); filter: brightness(1.35); }
+#w-desk button[data-desk='KeyW'] { background: linear-gradient(#2f8f3c, #14501f) !important; }
+#w-desk button[data-desk='Space'] { background: linear-gradient(#d8392c, #86160e) !important; }
+html.touch-hud.touch-cab #w-toast { top: 172px !important; }
 
-/* An upright phone: nothing to play until it is turned, and always a way out. */
+#w-desk button[hidden] { display: none; }
+@media (max-width: 700px) { #w-desk button { font-size: 11px; } }
+/* The metro's strip stands beside the minimap, and messages below it. */
+html.touch-hud #w-metro { left: calc(var(--left) + 206 * var(--u) + 8px); top: max(62px, calc(env(safe-area-inset-top) + 52px)); max-width: min(56vw, 420px); }
+html.touch-hud:not(.touch-mapped) #w-metro { left: max(10px, env(safe-area-inset-left)); }
+html.touch-hud body:has(#w-metro) #w-toast { top: 132px !important; }
+
+/* ---------- aircraft: instruments and radio at the top, clear of the stick and buttons ---------- */
+html.touch-hud.in-craft :is(#w-objective, #w-distance, #w-stamina, #w-top-eye) { display: none !important; }
+html.touch-hud.in-craft #w-flight { top: var(--top); bottom: auto; width: min(calc(100% - 480px), 480px); min-width: 290px; padding: 6px 12px; }
+html.touch-hud.in-craft #w-flight .v-keys { display: none; }
+html.touch-hud.in-craft #w-atc { top: calc(var(--top) + 72px); bottom: auto; max-width: min(calc(100% - 480px), 480px); }
+
+/* ---------- an upright phone: nothing to play until it is turned, and always a way out ---------- */
 html.touch-hud.touch-gate #w-rotate {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  position: absolute; inset: 0; z-index: 40; padding: 24px; text-align: center; background: #141a24; color: #fff6e3;
+  position: absolute; inset: 0; z-index: 40; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 35%, #2a3342, #10141c); color: #fff;
 }
 #w-rotate b { font-size: 1.3rem; }
 #w-rotate p { margin: 0; }
-#w-rotate button { min-height: 48px; padding: 0 22px; }
-html.touch-gate #w-cab { display: none; }
-html.touch-hud.touch-gate #w-minimap { display: none !important; }
-#w-rotate button { color: #2a2521; }
-
-/* The way out to the written guide stays (issue #40), quietly. */
-html.touch-hud #w-plain { background: var(--glass, rgba(18, 23, 32, .78)); color: #fff; box-shadow: none; }
-/* The arrivals strip: clear of the map and the controls, and out of the way at the wheel. */
-html.touch-hud #w-metro { top: calc(max(env(safe-area-inset-top), 16px * 1) + 56px) !important; bottom: auto !important; left: 50% !important; right: auto !important; transform: translateX(-50%); max-width: min(360px, calc(100% - 400px)); font-size: 11px; }
-html.touch-hud.touch-driving #w-metro { display: none !important; }
-
-/* From the driver's seat the dashboard shows the speed. */
-html.driver-view #w-speed { display: none !important; }
+#w-rotate button { min-height: 48px; padding: 0 22px; color: #2a2521; }
+#w-rotate-full { background: linear-gradient(#f7a53d, #d9780f); }
+html.touch-gate :is(#w-cab, #w-desk), html.touch-hud.touch-gate #w-minimap { display: none !important; }

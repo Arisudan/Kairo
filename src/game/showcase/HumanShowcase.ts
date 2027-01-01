@@ -37,7 +37,7 @@ type CharSlot = {
 };
 
 const CHAR_SPECS = [
-  { id: 'male', label: 'Male Player', url: '/models/characters/male.glb', x: -3.0 },
+  { id: 'male', label: 'Male Player', url: '/models/characters/hero_male.glb', x: -3.0 },
   { id: 'female', label: 'Female Player', url: '/models/characters/female.glb', x: -1.8 },
   { id: 'npc_male_eng', label: 'Male Engineer', url: '/models/npcs/npc_male_eng.glb', x: -0.6 },
   { id: 'npc_female_res', label: 'Female Researcher', url: '/models/npcs/npc_female_res.glb', x: 0.6 },

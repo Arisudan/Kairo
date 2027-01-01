@@ -18,8 +18,8 @@ const { CARS, CAR_LENGTH, carPose, dockedAt, fits, SEATS, seatPose } = await imp
 const { DOOR_US, onWalkway, walkwayStep } = await import('../src/game/transport/metro/walkways.ts');
 const { MetroRide } = await import('../src/game/transport/metro/MetroRide.ts');
 const { Passengers } = await import('../src/game/transport/metro/Passengers.ts');
-const { deckHalf, PIERS, SLIM, TOWER } = await import('../src/game/transport/metro/MetroLine.ts');
-const { frameAt } = await import('../src/game/transport/metro/MetroWay.ts');
+const { deckHalf, flightHazards, PIERS, SLIM, TOWER } = await import('../src/game/transport/metro/MetroLine.ts');
+const { frameAt, MetroWay } = await import('../src/game/transport/metro/MetroWay.ts');
 const land = await import('../src/game/world/land.ts');
 const { DISTRICT_ROADS } = await import('../src/game/world/Districts.ts');
 const { FERRY_PATH } = await import('../src/game/transport/TransportManager.ts');
@@ -304,19 +304,69 @@ test('the metro crosses clear above the road bridge and the island railway', () 
   }
 });
 
-test('the island flights land from the east, leave to the east and cross high above the bridge', async () => {
+test('no flight carrying passengers comes near the bridge or the stations, and a pilot who flies into them hits them', async () => {
   const { AirportOps, TO_ISLAND, TO_MAINLAND } = await import('../src/game/transport/AirportOps.ts');
-  const highest = Math.max(...plan.PYLONS.map((s) => frameAt(plan.CENTRE, s).y)) + TOWER;
-  for (const legs of [TO_ISLAND, TO_MAINLAND]) {
+  const routes = await import('../src/game/vehicles/flight/routes.ts');
+  const { Airspace } = await import('../src/game/vehicles/flight/airspace.ts');
+  const { FLEET } = await import('../src/data/airportFleet.ts');
+  const space = new Airspace();
+  space.add(flightHazards());
+  const far = { heading: 0, pitch: 0, roll: 0 };
+  const widest = FLEET.filter((c) => c.category === 'commercial').sort((a, b) => b.length - a.length)[0];
+  const { x, z } = widest.home;
+  for (const [name, legs] of Object.entries({ TO_ISLAND, TO_MAINLAND, island: routes.islandLegs(x, z), mainland: routes.mainlandLegs(x, z), tour: routes.tourLegs(x, z) })) {
     const ops = new AirportOps(legs, false);
-    let crossed = 0;
-    for (let f = ops.update(0.05), t = 0; !f.done && t < 400; f = ops.update(0.05), t += 0.05) {
-      // Wing tip to wing tip and the width of the deck, with room to spare.
-      if (Math.min(...plan.CENTRE.points.map(([x, z]) => Math.hypot(x - f.x, z - f.z))) > 40) continue;
-      crossed++;
-      assert.ok(f.y > highest + 10, `${f.phase} at ${f.x.toFixed(0)},${f.z.toFixed(0)} is ${f.y.toFixed(0)} m up; the pylons reach ${highest}`);
+    let f = ops.update(0.05);
+    for (let t = 0; !f.done && t < 600; f = ops.update(0.05), t += 0.05) {
+      // The biggest airliner, with 5 m to spare below it.
+      assert.ok(!space.hits(widest, { ...far, ...f, y: f.y - 5 }), `${name}: ${f.phase} at ${f.x.toFixed(0)},${f.y.toFixed(0)},${f.z.toFixed(0)}`);
     }
-    assert.ok(legs !== TO_ISLAND || crossed > 0, 'the flight out no longer crosses the line');
+    assert.ok(f.done, `${name} never arrived`);
+  }
+  for (const heli of FLEET.filter((c) => c.category === 'helicopter')) {
+    for (const { way, towed } of [routes.toIslandPad(heli.home.x, heli.home.z), routes.toHeliport(heli.home.x)]) {
+      const route = new routes.HeliRoute(way, 0, heli.handling, towed);
+      for (let t = 0; !route.done && t < 900; t += 0.05) {
+        route.update(0.05);
+        assert.ok(!space.hits(heli, route.pose), `${heli.id} at ${Object.values(route.pose).slice(0, 3).map(Math.round)}`);
+      }
+      assert.ok(route.done);
+    }
+  }
+  const jet = FLEET.find((c) => c.category === 'fighter');
+  const at = (s, up, across = 0) => { const f = frameAt(plan.CENTRE, s); return { ...far, x: f.x + f.right[0] * across, y: f.y + up, z: f.z + f.right[1] * across, yaw: f.yaw + Math.PI / 2 }; };
+  const [first, second] = plan.PYLONS;
+  assert.ok(space.hits(jet, at((first + second) / 2, 2)), 'flew through the wires');
+  assert.ok(space.hits(jet, at(first + 12, 12)), 'flew through the stays');
+  assert.ok(space.hits(jet, at(second, 20)), 'flew through a pylon');
+  assert.ok(!space.hits(jet, at((first + second) / 2, 14)), 'cannot pass above the wires between the pylons');
+  assert.ok(!space.hits(jet, at(first, TOWER + 6)), 'cannot pass over the pylons');
+});
+
+test('a helicopter that bumps into the bridge is stopped, and can climb or back away again', async () => {
+  const { HelicopterController } = await import('../src/game/vehicles/flight/HelicopterController.ts');
+  const { HANDS_OFF } = await import('../src/game/vehicles/flight/pilot.ts');
+  const { Airspace } = await import('../src/game/vehicles/flight/airspace.ts');
+  const { FLEET } = await import('../src/data/airportFleet.ts');
+  const space = new Airspace();
+  space.add(flightHazards());
+  for (const spec of FLEET.filter((c) => c.category === 'helicopter')) {
+    for (const [way, hands] of [['up', { climb: 1 }], ['back', { power: -1 }], ['up while turning', { climb: 1, turn: 1 }]]) {
+      const heli = new HelicopterController(spec.handling);
+      heli.place({ x: 300, y: 13, z: 6, yaw: -Math.PI / 2 });
+      Object.assign(heli, { onGround: false, running: true, spin: 1, ready: true });
+      const world = { ground: () => ({ y: -1.2, water: true, rough: true }), hits: (p) => space.hits(spec, p) };
+      let bumped = false;
+      for (let t = 0; t < 40; t += 0.05) {
+        const heard = heli.update(0.05, { ...HANDS_OFF, power: heli.speed < 4 ? 0.4 : 0 }, world);
+        assert.ok(!heard.includes('accident') && !space.hits(spec, heli.pose));
+        bumped ||= heard.includes('bumped');
+      }
+      const { x, y } = heli.pose;
+      assert.ok(bumped && x > 268, `${spec.id} was not stopped: ${x}`);
+      for (let t = 0; t < 12; t += 0.05) heli.update(0.05, { ...HANDS_OFF, ...hands }, world);
+      assert.ok(way === 'back' ? heli.pose.x > x + 10 : heli.pose.y > y + 15, `${spec.id} is stuck going ${way}: ${JSON.stringify(heli.pose)}`);
+    }
   }
 });
 
@@ -359,4 +409,20 @@ test('the view behind a player on the platform stays off the tracks', () => {
     assert.ok(back === 1.4 || Math.abs(v + Math.cos(yaw) * back) <= plan.PLATFORM.halfWidth + 0.11);
   }
   assert.equal(ride.boom({ x: 0, y: 0.16, z: 0 }, 1), null);
+});
+
+test('a viaduct laid piece by piece ends up the same as one laid at once', async () => {
+  const looks = new Proxy({}, { get: () => undefined });
+  const plans = { centre: plan.CENTRE, from: 0.5, to: plan.LINE_LENGTH - 0.5, half: deckHalf, tracks: [plan.TRACK_A, plan.TRACK_B], links: plan.CROSSOVERS, slim: SLIM };
+  const parts = (way) => way.group.children.map((m) => `${m.count ?? ''}:${m.geometry.attributes.position.count}:${m.geometry.attributes.position.array.slice(0, 3)}`).sort();
+  const whole = new MetroWay(looks, plans);
+  whole.layNear(0, 0, Infinity);
+  const pieces = new MetroWay(looks, plans);
+  const { x, z } = frameAt(plan.CENTRE, 100);
+  pieces.layNear(x, z, 150);
+  const first = pieces.group.children.length;
+  while (pieces.layNext(x, z, () => Promise.reject(new Error('no shader')))); // shown all the same
+  await new Promise((done) => setTimeout(done));
+  assert.ok(first > 0 && first < whole.group.children.length, 'only the near ones at once');
+  assert.deepEqual(parts(pieces), parts(whole));
 });

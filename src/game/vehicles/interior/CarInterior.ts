@@ -1,6 +1,6 @@
 /**
  * The cabin of a road vehicle as the driver sees it: built from solid shapes when first sat in,
- * shown in place of the outside of the car, with the wheel and the two screens kept live.
+ * shown in place of the outside of the car, with the wheel and the instruments kept live.
  */
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Euler, Group, Matrix4, Mesh, MeshBasicMaterial,
@@ -77,14 +77,17 @@ function seat(s: Shapes, x: number, floor: number, z: number, width = 0.46) {
 export class CarInterior {
   readonly group = new Group();
   readonly spec: CabinSpec;
+  readonly kind: VehicleKind;
   private readonly wheel = new Group();
   private readonly dials = document.createElement('canvas');
   private readonly dialTexture: CanvasTexture;
-  private readonly mapTexture: CanvasTexture;
+  private readonly mapTexture: CanvasTexture | null = null;
   private shown = '';
   private turn = 0;
 
-  constructor(readonly kind: VehicleKind, map: HTMLCanvasElement) {
+  /** `map`: the minimap canvas, shown in the middle of the dashboard when given. */
+  constructor(kind: VehicleKind, map?: HTMLCanvasElement) {
+    this.kind = kind;
     const spec = (this.spec = CABINS[kind]);
     const paints = materials(spec);
     const s = new Shapes();
@@ -243,12 +246,11 @@ export class CarInterior {
     column.add(this.wheel);
     this.group.add(column);
 
-    // Instruments behind the wheel, and the map in the middle of the dashboard.
+    // Instruments behind the wheel.
     this.dials.width = 512;
     this.dials.height = 192;
     this.dialTexture = new CanvasTexture(this.dials);
-    this.mapTexture = new CanvasTexture(map);
-    for (const texture of [this.dialTexture, this.mapTexture]) texture.colorSpace = SRGBColorSpace;
+    this.dialTexture.colorSpace = SRGBColorSpace;
     const screenAt = (texture: CanvasTexture, width: number, height: number, at: At, lean: number) => {
       const mesh = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map: texture, toneMapped: false }));
       mesh.position.set(...at);
@@ -261,7 +263,11 @@ export class CarInterior {
       this.group.add(bezel);
     };
     screenAt(this.dialTexture, 0.32, 0.12, [eye.x, dash + 0.045, front - 0.54], -0.1);
-    screenAt(this.mapTexture, 0.25, 0.19, [0.03, dash + 0.02, front - 0.56], -0.1);
+    if (map) {
+      this.mapTexture = new CanvasTexture(map);
+      this.mapTexture.colorSpace = SRGBColorSpace;
+      screenAt(this.mapTexture, 0.25, 0.19, [0.03, dash + 0.02, front - 0.56], -0.1);
+    }
 
     // Glass: barely there, a shade darker than the air.
     const glass = new MeshPhysicalMaterial({ color: 0xbfd8e4, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.07, depthWrite: false });
@@ -274,10 +280,10 @@ export class CarInterior {
   }
 
   /** `steer` is the stick or keys, right positive; `mapChanged` says the map canvas was redrawn. */
-  update(dt: number, speed: number, steer: number, mapChanged: boolean) {
+  update(dt: number, speed: number, steer: number, mapChanged = false) {
     this.turn += (Math.max(-1, Math.min(1, steer)) * 2.1 - this.turn) * (1 - Math.exp(-9 * dt));
     this.wheel.rotation.z = this.turn;
-    if (mapChanged) this.mapTexture.needsUpdate = true;
+    if (mapChanged && this.mapTexture) this.mapTexture.needsUpdate = true;
     this.draw(speed);
   }
 

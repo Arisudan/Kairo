@@ -179,7 +179,8 @@ async function runThrottledBootPair(browser, iteration) {
   };
 
   const cold = await run('cold');
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  // The world is still drawing on a throttled software renderer, so a busy runner can take over 30 s to reload.
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   const warm = await run('warm');
   await cdp.detach();
   await context.close();
@@ -287,6 +288,9 @@ try {
   // A first render is only "first playable" if player input already moves the explorer.
   // The lightweight stand-in is intentionally controllable while the authored rig streams.
   const firstPlayableStart = await page.evaluate(() => window.__KAIRO__.playerPos);
+  // Nobody has touched a key: the explorer still stands where a new game puts them.
+  const slid = Math.hypot(firstPlayableStart[0] + 3.6, firstPlayableStart[2] - 6.6);
+  assert(slid < 0.5, `The explorer moved ${slid.toFixed(1)} m before any input`);
   await page.click('#w-mode-adv');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.05));
   await page.keyboard.down('KeyW');
@@ -505,9 +509,9 @@ try {
     await profilePage.goto(URL, { waitUntil: 'domcontentloaded' });
     assert(await profilePage.locator('#entry-new').isVisible() && !(await profilePage.locator('#entry-play').isVisible()),
       'New visitor should see New Game and nothing to continue');
-    // The menu works from the keyboard, and each item brings its own 3D view.
+    // The menu works from the keyboard, and each item leans the view its own way.
     await profilePage.keyboard.press('ArrowDown');
-    assert(await profilePage.locator('[data-scene-view="settings"].is-active').count() === 1, 'Arrow keys did not move the title menu');
+    assert(await profilePage.locator('.entry-stage[data-view="settings"]').count() === 1, 'Arrow keys did not move the title menu');
     await profilePage.keyboard.press('Enter');
     await profilePage.click('#entry-quality');
     assert((await profilePage.locator('#entry-quality').textContent()) === 'Graphics: Medium', 'Graphics setting did not change');
@@ -1096,7 +1100,7 @@ try {
     }
     return Number(best.toFixed(3));
   };
-  const avatarUrl = '**/models/characters/male.glb';
+  const avatarUrl = '**/models/characters/hero_male_far.glb';
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await seedProfile(ctx);
@@ -1120,6 +1124,11 @@ try {
     assert(after.authored && !after.standIn && !after.failed, `Authored state is wrong: ${JSON.stringify(after)}`);
     assert(await p.evaluate(() => performance.getEntriesByName('kairo:authored-avatar-ready').length === 1),
       'Authored avatar readiness was not recorded');
+    // The detailed male Explorer replaces the light one once the world is up.
+    await p.waitForFunction(() => {
+      window.__KAIRO__.stepSimulation(1, 0.05);
+      return window.__KAIRO__.detailedExplorerReady;
+    }, null, { timeout: 120000, polling: 250 });
     results.checks.avatarReadiness = { before, standInMoved, after };
     await ctx.close();
   }
@@ -1191,10 +1200,13 @@ try {
   let resumed = false;
   for (const key of ['w', 's', 'a', 'd']) {
     await mPage.keyboard.down(key);
-    await mPage.waitForTimeout(1000);
+    // Hold until the explorer moves: a slow runner may draw very few frames in one second.
+    resumed = await mPage.waitForFunction(([x, z]) => {
+      const now = window.__KAIRO__.playerPos;
+      return Math.hypot(now[0] - x, now[2] - z) > 0.05;
+    }, [resumedFrom[0], resumedFrom[2]], { timeout: 5000 }).then(() => true, () => false);
     await mPage.keyboard.up(key);
-    const now = await mPage.evaluate(() => window.__KAIRO__.playerPos);
-    if ((resumed = Math.hypot(now[0] - resumedFrom[0], now[2] - resumedFrom[2]) > 0.05)) break;
+    if (resumed) break;
   }
   assert(resumed, 'The game did not carry on after the phone was turned back');
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
@@ -1312,6 +1324,17 @@ try {
   pPage.on('pageerror', (error) => results.pageErrors.push(error.message));
   await pPage.goto(URL);
   await enterGame(pPage);
+  // Nothing is drawn behind the menu: those pictures piled up, and coming back froze the page.
+  await pPage.setViewportSize({ width: 844, height: 390 });
+  await pPage.tap('#w-plain');
+  await pPage.waitForTimeout(300);
+  const drawn = () => pPage.evaluate(() => window.__KAIRO__.framesDrawn);
+  const whenHidden = await drawn();
+  await pPage.waitForTimeout(1500);
+  assert(await drawn() === whenHidden, 'The world is still being drawn behind the page');
+  await pPage.click('#mode-toggle');
+  await pPage.click('#entry-play');
+  await pPage.waitForFunction((before) => window.__KAIRO__.framesDrawn > before, whenHidden);
   // Leaving on a phone must show the plain page itself, readable and uncovered, and offer the way back.
   for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
     await pPage.setViewportSize({ width, height });

@@ -2,7 +2,7 @@
  * Everything a metro line runs on: the concrete viaduct and its piers, slab track with sleepers
  * and fastenings, and the overhead wire on its masts from end to end.
  */
-import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
+import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
 import { along, type Path } from '../RailSim.ts';
 import type { Looks } from './looks.ts';
 import { Shape, type P3 } from './shape.ts';
@@ -35,17 +35,17 @@ export const off = (f: Frame, v: number, up = 0): P3 => [f.x + f.right[0] * v, f
 
 /** Runs an outline of [v, up] corners, clockwise seen from behind, along the frames. */
 export function sweep(to: Shape, hex: number, frames: readonly Frame[], outline: (f: Frame) => readonly (readonly [number, number])[], capped = false) {
-  for (let i = 1; i < frames.length; i++) {
-    const [a, b] = [frames[i - 1]!, frames[i]!];
-    const [from, on] = [outline(a), outline(b)];
+  const rings = frames.map((f) => outline(f).map((p) => off(f, p[0], p[1])));
+  for (let i = 1; i < rings.length; i++) {
+    const from = rings[i - 1]!;
+    const on = rings[i]!;
     for (let k = 0; k < from.length; k++) {
       const j = (k + 1) % from.length;
-      to.quad(hex, off(a, ...from[j]!), off(b, ...on[j]!), off(b, ...on[k]!), off(a, ...from[k]!));
+      to.quad(hex, from[j]!, on[j]!, on[k]!, from[k]!);
     }
   }
   if (!capped) return;
-  for (const [f, way] of [[frames[0]!, 1], [frames.at(-1)!, -1]] as const) {
-    const ring = outline(f).map((p) => off(f, ...p));
+  for (const [ring, way] of [[rings[0]!, 1], [rings.at(-1)!, -1]] as const) {
     for (let k = 1; k < ring.length - 1; k++) {
       if (way > 0) to.tri(hex, ring[0]!, ring[k + 1]!, ring[k]!);
       else to.tri(hex, ring[0]!, ring[k]!, ring[k + 1]!);
@@ -73,17 +73,61 @@ export type WayPlan = {
 /** The top of the deck, below the top of the rail. */
 export const DECK_DROP = 0.62;
 
+/** A piece of the way that is still to be built, and where it is. */
+type Piece = { x: number; z: number; build: () => void };
+
+/**
+ * It is made of pieces: call `layNear` for those that must be there at once and `layNext` for one more
+ * of the others, so that nobody waits for the far side of the ring before they can play.
+ */
 export class MetroWay {
   readonly group = new Group();
+  private readonly waiting: Piece[] = [];
+  /** Where new meshes go: the group, or a list while they wait for their shaders. */
+  private made: Object3D[] = [];
   private readonly near: { mesh: Mesh; x: number; z: number }[] = [];
   /** Where the masts stand along the middle line, for tests. */
   readonly masts: number[] = [];
 
   constructor(private readonly looks: Looks, plan: WayPlan) {
     this.group.name = 'MetroWay';
-    for (let s = plan.from; s < plan.to - 1; s += STRETCH) this.stretch(plan, s, Math.min(plan.to, s + STRETCH));
+    for (let s = plan.from; s < plan.to - 1; s += STRETCH) {
+      const to = Math.min(plan.to, s + STRETCH);
+      this.later(plan.centre, (s + to) / 2, () => this.stretch(plan, s, to));
+    }
     for (const track of [...plan.tracks, ...(plan.links ?? [])]) this.track(track);
-    this.wires(plan);
+    this.later(plan.centre, (plan.from + plan.to) / 2, () => this.wires(plan));
+  }
+
+  private later(line: Path, s: number, build: () => void) {
+    const { x, z } = along(line, s);
+    this.waiting.push({ x, z, build });
+  }
+
+  /** Builds every piece whose middle is within `reach` metres of a place. */
+  layNear(x: number, z: number, reach: number) {
+    for (let i = 0; i < this.waiting.length;) {
+      const piece = this.waiting[i]!;
+      if (Math.hypot(piece.x - x, piece.z - z) > reach) i++;
+      else {
+        this.waiting.splice(i, 1);
+        piece.build();
+      }
+    }
+    if (this.made.length) this.group.add(...this.made.splice(0));
+  }
+
+  /** Builds the nearest piece still missing, seen once `prepare` has its shaders; false when there is none. */
+  layNext(x: number, z: number, prepare: (meshes: Object3D[]) => Promise<unknown>): boolean {
+    if (!this.waiting.length) return false;
+    const far = (p: Piece) => Math.hypot(p.x - x, p.z - z);
+    const next = this.waiting.reduce((a, b) => (far(b) < far(a) ? b : a));
+    this.waiting.splice(this.waiting.indexOf(next), 1);
+    next.build();
+    const meshes = this.made.splice(0);
+    const show = () => { if (meshes.length) this.group.add(...meshes); };
+    void prepare(meshes).then(show, show);
+    return true;
   }
 
   private add(shape: Shape, material: Material, shadow = false): Mesh | null {
@@ -91,7 +135,7 @@ export class MetroWay {
     const mesh = new Mesh(shape.build(), material);
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
-    this.group.add(mesh);
+    this.made.push(mesh);
     return mesh;
   }
 
@@ -145,48 +189,50 @@ export class MetroWay {
 
   /** Two running rails on plinths, with sleepers and clips. */
   private track(line: Path) {
-    const spacing = 0.75;
     for (let from = 0; from < line.total - 0.5; from += STRETCH) {
-      const to = Math.min(line.total, from + STRETCH);
-      const frames = framesOf(line, from, to, 2.5);
-      const bed = new Shape();
-      const steel = new Shape();
-      for (const side of [-1, 1]) {
-        const g = side * HALF_GAUGE;
-        sweep(bed, 0xa3a29c, frames, () => block(g - 0.36, g + 0.36, -DECK_DROP, -0.29));
-        // The rail: foot, web and polished head.
-        sweep(steel, RAIL, frames, () => block(g - 0.075, g + 0.075, -0.17, -0.145));
-        sweep(steel, RAIL, frames, () => block(g - 0.014, g + 0.014, -0.145, -0.04));
-        sweep(steel, HEAD, frames, () => block(g - 0.036, g + 0.036, -0.04, 0));
-        // A joint plate now and then.
-        for (let s = from + 9; s < to; s += 18) {
-          const f = frameAt(line, s);
-          const g1 = { ...f, ...pointOn(f, 0.35) }, g0 = { ...f, ...pointOn(f, -0.35) };
-          steel.bar(0x4d5258, off(g0, g + 0.03, -0.09), off(g1, g + 0.03, -0.09), 0.02, 0.09);
-        }
-      }
-      this.add(bed, this.looks.concrete);
-      this.add(steel, this.looks.metal);
-      // Sleepers and clips: small, so drawn only close to.
-      const n = Math.floor((to - from) / spacing);
-      const sleepers = new InstancedMesh(sleeper(), this.looks.concrete, n);
-      const up = new Vector3(0, 1, 0);
-      const one = new Vector3(1, 1, 1);
-      for (let i = 0; i < n; i++) {
-        const f = frameAt(line, from + (i + 0.5) * spacing);
-        sleepers.setMatrixAt(i, new Matrix4().compose(new Vector3(f.x, f.y, f.z), new Quaternion().setFromAxisAngle(up, f.yaw), one));
-      }
-      sleepers.receiveShadow = true;
-      this.group.add(sleepers);
-      const middle = frames[Math.floor(frames.length / 2)]!;
-      this.near.push({ mesh: sleepers, x: middle.x, z: middle.z });
+      this.later(line, Math.min(line.total, from + STRETCH / 2), () => this.trackPiece(line, from, Math.min(line.total, from + STRETCH)));
     }
+  }
+
+  private trackPiece(line: Path, from: number, to: number) {
+    const spacing = 0.75;
+    const frames = framesOf(line, from, to, 2.5);
+    const bed = new Shape();
+    const steel = new Shape();
+    for (const side of [-1, 1]) {
+      const g = side * HALF_GAUGE;
+      sweep(bed, 0xa3a29c, frames, () => block(g - 0.36, g + 0.36, -DECK_DROP, -0.29));
+      // The rail: foot, web and polished head.
+      sweep(steel, RAIL, frames, () => block(g - 0.075, g + 0.075, -0.17, -0.145));
+      sweep(steel, RAIL, frames, () => block(g - 0.014, g + 0.014, -0.145, -0.04));
+      sweep(steel, HEAD, frames, () => block(g - 0.036, g + 0.036, -0.04, 0));
+      // A joint plate now and then.
+      for (let s = from + 9; s < to; s += 18) {
+        const f = frameAt(line, s);
+        const g1 = { ...f, ...pointOn(f, 0.35) }, g0 = { ...f, ...pointOn(f, -0.35) };
+        steel.bar(0x4d5258, off(g0, g + 0.03, -0.09), off(g1, g + 0.03, -0.09), 0.02, 0.09);
+      }
+    }
+    this.add(bed, this.looks.concrete);
+    this.add(steel, this.looks.metal);
+    // Sleepers and clips: small, so drawn only close to.
+    const n = Math.floor((to - from) / spacing);
+    const sleepers = new InstancedMesh(sleeper(), this.looks.concrete, n);
+    const up = new Vector3(0, 1, 0);
+    const one = new Vector3(1, 1, 1);
+    for (let i = 0; i < n; i++) {
+      const f = frameAt(line, from + (i + 0.5) * spacing);
+      sleepers.setMatrixAt(i, new Matrix4().compose(new Vector3(f.x, f.y, f.z), new Quaternion().setFromAxisAngle(up, f.yaw), one));
+    }
+    sleepers.receiveShadow = true;
+    this.made.push(sleepers);
+    const middle = frames[Math.floor(frames.length / 2)]!;
+    this.near.push({ mesh: sleepers, x: middle.x, z: middle.z });
   }
 
   /** The overhead line: masts, arms, insulators, a sagging carrier wire, droppers and the contact wire. */
   private wires({ centre, tracks, links = [], half, gaps = [], from, to }: WayPlan) {
     const steel = new Shape();
-    const wire = new Shape();
     const spans = Math.round((to - from) / MAST_EVERY);
     const every = (to - from) / spans;
     // Each track's own metre for a metre of the middle line, by nearest place.
@@ -239,10 +285,14 @@ export class MetroWay {
         steel.bar(MAST, reach(CONTACT + 0.42, 0.52), reach(CONTACT + 0.02, 1.02), 0.04, 0.04, 6);
       });
     }
-    tracks.forEach((line, n) => this.string(wire, line, held[n]!));
-    for (const link of links) this.string(wire, link, [0, link.total]);
     this.add(steel, this.looks.metal);
-    this.add(wire, this.looks.metal);
+    const string = (line: Path, places: readonly number[]) => this.later(line, line.total / 2, () => {
+      const wire = new Shape();
+      this.string(wire, line, places);
+      this.add(wire, this.looks.metal);
+    });
+    tracks.forEach((line, n) => string(line, held[n]!));
+    for (const link of links) string(link, [0, link.total]);
   }
 
   /** Hangs the wires of one track between the places that hold them. */

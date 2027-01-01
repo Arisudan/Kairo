@@ -12,6 +12,7 @@ registerHooks({
     }
   },
 });
+const { CITY_STREETS } = await import('../src/data/roadPlan.ts');
 const { buildDistricts, LANDMARKS, DISTRICT_ROADS } = await import('../src/game/world/Districts.ts');
 const land = await import('../src/game/world/land.ts');
 const { NavigationManager } = await import('../src/game/navigation/NavigationManager.ts');
@@ -59,6 +60,8 @@ test('both ferry terminals and the island spawn stand on open ground', () => {
 test('buildings are solid and roads are clear end to end', () => {
   for (const s of built.solids) {
     assert.ok(nav.isPointBlocked((s.minX + s.maxX) / 2, (s.minZ + s.maxZ) / 2), `${s.name} can be walked through`);
+    if (s.name === 'PROP_Median') continue; // between the lanes; see road-plan.test.mjs
+    if (s.name === 'PROP_Car' && CITY_STREETS.some((r) => s.minX > r.minX && s.maxX < r.maxX && s.minZ > r.minZ && s.maxZ < r.maxZ)) continue; // in a bay; see city.test.mjs
     for (const r of DISTRICT_ROADS) {
       assert.ok(!(s.minX < r.maxX && s.maxX > r.minX && s.minZ < r.maxZ && s.maxZ > r.minZ), `${s.name} at ${s.minX},${s.minZ} stands in a road`);
     }

@@ -1,9 +1,11 @@
 /** Line M1 in the world: its viaduct, sea bridge, track, wires, signals and two stations. */
+import { CARGO_LINK } from '../../../data/roadPlan.ts';
 import { Group, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import {
   BRIDGE_SPAN, CABLES, CENTRE, CROSSOVERS, LINE_LENGTH, M1_RING, PYLONS, SECTIONS, STATIONS, STATION_S, TRACK_A, TRACK_B, spread,
 } from '../../../data/metroPlan.ts';
 import type { RailSim } from '../RailSim.ts';
+import type { Block } from '../../vehicles/flight/airspace.ts';
 import type { Looks } from './looks.ts';
 import { DECK_DROP, frameAt, MetroWay, off, pier } from './MetroWay.ts';
 import { MetroStation } from './MetroStation.ts';
@@ -14,6 +16,10 @@ export const deckHalf = (s: number) => spread(s) + 2.9;
 /** The stretch the cables carry. */
 export const SLIM = { from: PYLONS[0]! - 35, to: PYLONS[1]! + 35 };
 const SEABED = -4;
+/** From the rail to the top of the masts that carry the wires. */
+const MAST = 7;
+/** Top of a station's roof above the ground. */
+const ROOF = 19;
 /** From the rail to the top of a pylon. */
 export const TOWER = 26;
 
@@ -26,8 +32,42 @@ export const PIERS: readonly number[] = (() => {
   };
   fill(STATION_S[0] + 47, SLIM.from, 25);
   fill(SLIM.to, STATION_S[1] - 47, 25);
-  return found;
+  // A pier that would stand in the cargo road moves along the line to the nearest clear place.
+  const inRoad = (s: number) => {
+    const { x, z } = frameAt(CENTRE, s);
+    return Math.hypot(Math.max(CARGO_LINK.minX - x, 0, x - CARGO_LINK.maxX), Math.max(CARGO_LINK.minZ - z, 0, z - CARGO_LINK.maxZ)) < 3.2;
+  };
+  return found.map((s) => {
+    for (let off = 0; ; off += 0.5) {
+      if (!inRoad(s - off)) return s - off;
+      if (!inRoad(s + off)) return s + off;
+    }
+  });
 })();
+
+/** What an aircraft can fly into: the deck and its wires, the stays and pylons over it, and the stations' roofs. */
+export function flightHazards(): Block[] {
+  const blocks: Block[] = [];
+  const EVERY = 4;
+  for (let s = STATION_S[0]; s < STATION_S[1]; s += EVERY) {
+    const f = frameAt(CENTRE, s);
+    const half = deckHalf(s);
+    // The deck runs askew, so its box is that of a slice of it.
+    const [rx, rz] = [Math.abs(Math.cos(f.yaw)) * half + Math.abs(Math.sin(f.yaw)) * (EVERY / 2), Math.abs(Math.sin(f.yaw)) * half + Math.abs(Math.cos(f.yaw)) * (EVERY / 2)];
+    // The stays come down in a straight line from the crown of the nearer pylon.
+    const off = Math.min(...PYLONS.map((p) => Math.abs(p - s)));
+    const last = CABLES.at(-1)!;
+    const up = Math.max(MAST, off < last ? TOWER * (1 - off / last) : 0);
+    blocks.push({ minX: f.x - rx, maxX: f.x + rx, minZ: f.z - rz, maxZ: f.z + rz, y0: f.y - 4, y1: f.y + up });
+  }
+  for (const s of PYLONS) {
+    const f = frameAt(CENTRE, s);
+    const out = deckHalf(s) + 2.5;
+    blocks.push({ minX: f.x - out, maxX: f.x + out, minZ: f.z - 2.5, maxZ: f.z + 2.5, y0: 0, y1: f.y + TOWER + 1 });
+  }
+  for (const { x, z } of STATIONS) blocks.push({ minX: x - 40, maxX: x + 40, minZ: z - 11, maxZ: z + 11, y0: 5, y1: ROOF });
+  return blocks;
+}
 
 export class MetroLine {
   readonly group = new Group();

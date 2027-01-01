@@ -347,7 +347,7 @@ When Claude, ChatGPT or another contributor needs to update KAIRO's product dire
 |---|---|
 | **Living project-context truth** | `README.md` |
 | **Active specialist policy & provenance** (preserve unless maintainer requests) | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `ASSET_SOURCES_AND_LICENSES.md`, `THIRD_PARTY_NOTICES.md` |
-| **Frozen historical / legacy context** (do not edit for routine updates) | `ART_DIRECTION.md`, `AUTONOMOUS_DEVELOPMENT_LOG.md`, `CURRENT_PROJECT_AUDIT.md`, `KAIRO_WORLD_DESIGN.md`, `KNOWN_ISSUES.md`, `MASTER_ARCHITECTURE.md`, `MASTER_ROADMAP.md`, `NEXT_ACTIONS.md` |
+| **Frozen historical / legacy context** (do not edit for routine updates) | `ART_DIRECTION.md`, `AUTONOMOUS_DEVELOPMENT_LOG.md`, `KAIRO_WORLD_DESIGN.md`, `MASTER_ARCHITECTURE.md`, `MASTER_ROADMAP.md` |
 
 ### Swarm responsibilities
 
