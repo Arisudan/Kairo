@@ -3,6 +3,7 @@
  * colleges, government and the marina to the west. The streets are planned in `data/roadPlan.ts`.
  */
 import { BoxGeometry, CylinderGeometry, IcosahedronGeometry, TorusGeometry } from 'three';
+import { MARINA_BOATS } from '../../../data/moorings.ts';
 import { AIRPORT_ROAD, CITY_CORNERS, CITY_STREETS, STREET, type RoadRect } from '../../../data/roadPlan.ts';
 import type { Kit } from '../Districts.ts';
 import { DOWNTOWN_LAND, MARINA_PIERS, UPTOWN_LAND, type Land } from '../land.ts';
@@ -368,11 +369,8 @@ function waterfront(kit: Kit) {
     kit.box(0x8a8378, p.minX, p.maxX, -0.5, 0.1, p.minZ, p.maxZ);
     kit.box(DECK, p.minX, p.maxX, 0.1, GROUND, p.minZ, p.maxZ);
   }
-  MARINA_PIERS.slice(0, 3).forEach((p, i) => {
-    for (let x = p.minX + 4; x < p.maxX - 9; x += 7) {
-      kit.boat(x, p.maxZ + 5.6, [0xf4f4f0, 0x2f4a66, 0xf4f4f0, 0x8b1f24][(i + Math.floor(x)) & 3]!, 8, (Math.floor(x) + i) % 3 !== 0);
-      if (i === 0) kit.boat(x + 2, p.minZ - 6.8, 0xf4f4f0, 8, true);
-    }
+  for (const b of MARINA_BOATS) kit.boat(b.x, b.z, b.hull, b.length, b.sail);
+  MARINA_PIERS.slice(0, 3).forEach((p) => {
     for (let x = p.minX + 3; x < p.maxX; x += 11) {
       kit.post(0xf4f4f0, x, p.minZ + 0.35, GROUND, 1.1, 0.1, 6);
       kit.add(0xfff0cf, new CylinderGeometry(0.13, 0.13, 0.12, 6).translate(x, 1.15, p.minZ + 0.35));
