@@ -4,8 +4,10 @@ import { COASTLINE, type ShorePlan, type ShoreSide } from '../../data/worldPlan.
  * Where there is ground, in metres. Walking, driving, physics and the map all read this;
  * everything outside these rectangles and the shore around them is sea.
  */
+import { ISLAND_PAD } from '../../data/airportFleet.ts';
 import { ISLAND_APRON, ISLAND_STRIP } from '../../data/airportPlan.ts';
 import { CARGO_LAND, CARGO_ROAD } from '../../data/portPlan.ts';
+import { ISLAND_TERMINAL_LAND } from '../../data/metroPlan.ts';
 import { HALTS } from '../../data/railPlan.ts';
 import { HALL_LAND } from '../../data/undergroundPlan.ts';
 
@@ -26,6 +28,14 @@ export const AIRPORT_LAND: Land = { minX: -860, maxX: 660, minZ: -940, maxZ: -56
 export const AIRPORT_LINK: Land = { minX: -54, maxX: -20, minZ: -560, maxZ: -135 };
 /** The west park, beyond the hospital. */
 export const WEST_PARK_LAND: Land = { minX: -227, maxX: -115, minZ: -126, maxZ: -14 };
+/** Downtown, either side of the airport road: business and shops to the east, homes, colleges and the marina to the west. */
+export const DOWNTOWN_LAND: Land = { minX: -20, maxX: 150, minZ: -560, maxZ: -135 };
+export const UPTOWN_LAND: Land = { minX: -215, maxX: -54, minZ: -560, maxZ: -186 };
+/** The marina's pontoons, out to the west of the promenade. */
+export const MARINA_PIERS: Land[] = [
+  { minX: -262, maxX: -215, minZ: -322, maxZ: -318 }, { minX: -262, maxX: -215, minZ: -352, maxZ: -348 }, { minX: -262, maxX: -215, minZ: -382, maxZ: -378 },
+  { minX: -222, maxX: -218, minZ: -378, maxZ: -322 },
+];
 export const PORT_LAND: Land = { minX: 78, maxX: 170, minZ: -70, maxZ: -12 };
 
 /** Timber and stone piers reaching south from the port; the first is the ferry's. */
@@ -52,9 +62,11 @@ export const ISLAND_JETTY: Land = {
 export const HALT_LAND: Land[] = HALTS.map((h) => h.platform);
 
 export const MAINLAND: Land[] = [
-  CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, AIRPORT_LINK, CARGO_LAND, ...CARGO_ROAD, HALL_LAND, PORT_LAND, WEST_PARK_LAND, ...HARBOUR_PIERS,
+  CITY_LAND, QUARTER_LAND, HOSPITAL_LAND, BEACH_LAND, RAILWAY_LAND, AIRPORT_LAND, AIRPORT_LINK, DOWNTOWN_LAND, UPTOWN_LAND, ...MARINA_PIERS, CARGO_LAND, ...CARGO_ROAD, HALL_LAND, PORT_LAND, WEST_PARK_LAND, ...HARBOUR_PIERS,
 ];
-export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY, ISLAND_STRIP, ISLAND_APRON];
+/** Made ground for the helicopter pad, beside the strip. */
+export const ISLAND_PAD_LAND: Land = { minX: ISLAND_APRON.maxX, maxX: ISLAND_PAD.x + 14, minZ: ISLAND_STRIP.maxZ, maxZ: ISLAND_PAD.z + 15 };
+export const ISLAND: Land[] = [ISLAND_LAND, ISLAND_JETTY, ISLAND_STRIP, ISLAND_APRON, ISLAND_PAD_LAND, ISLAND_TERMINAL_LAND];
 /**
  * The road bridge from the port to Contributor Island: out east, south, then in to the west
  * shore. It is walked and driven on like land but takes no part in the coastline.

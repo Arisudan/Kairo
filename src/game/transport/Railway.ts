@@ -8,12 +8,18 @@ import {
 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
-  CAUSEWAY_FROM, CROSSING, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
-  PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS,
+  BARRIER_OFFSET, barrierStops, CAUSEWAY_FROM, CROSSINGS, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
+  PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS, RING_GAP,
 } from '../../data/railPlan.ts';
+import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
 import { DISTRICT_ROADS, ROAD_PADS } from '../world/Districts';
 import { board } from './AirportDressing.ts';
+import { carPose } from './metro/consist.ts';
+import { dressCar, Metro } from './metro/Metro.ts';
+import { detail, slide as slideDoors, type MetroCar } from './metro/MetroTrain.ts';
+import { frameAt, MetroWay, pier } from './metro/MetroWay.ts';
+import { Shape } from './metro/shape.ts';
 import { along, RailSim, type Path, type Train } from './RailSim.ts';
 import type { LineSignal } from './RailSim.ts';
 
@@ -104,14 +110,14 @@ function lay(parts: Parts, flat: Parts, line: Path, from = 0, to = line.total) {
     for (let t = 0.2; t < 1; t += far ? 0.17 : 0.35) {
       const px = a.x + (b.x - a.x) * t;
       const pz = a.z + (b.z - a.z) * t;
-      if (!raised && px > CROSSING.minX && px < CROSSING.maxX && pz > CROSSING.minZ && pz < CROSSING.maxZ) continue;
+      if (!raised && overCrossing(px, pz)) continue;
       out.box(0x5a4330, px, a.y + (b.y - a.y) * t + 0.15, pz, 2.9, 0.08, 0.4, yaw);
     }
   }
 }
 
 const overCrossing = (x: number, z: number, pad = 0) =>
-  x > CROSSING.minX - pad && x < CROSSING.maxX + pad && z > CROSSING.minZ && z < CROSSING.maxZ;
+  CROSSINGS.some(({ box }) => x > box.minX - pad && x < box.maxX + pad && z > box.minZ && z < box.maxZ);
 /** The length of one piece of the modelled track. */
 const TRACK_PIECE = 9.49;
 /** How many pieces share one draw. */
@@ -165,15 +171,17 @@ function pillars(parts: Parts, solids: AABB[], line: Path, width: number) {
 }
 
 const LIVERY: Record<string, [engine: number, coach: number]> = {
-  west: [0xc4452f, 0x2c6e7a], express: [0x1f4e79, 0xe9e4da], local: [0x2f6b3a, 0xd9a066], metro: [0xe6b832, 0xe9e4da], goods: [0x8a5a2a, 0x55606a],
+  west: [0xc4452f, 0x2c6e7a], express: [0x1f4e79, 0xe9e4da], local: [0x2f6b3a, 0xd9a066], goods: [0x8a5a2a, 0x55606a],
 };
 
-type Car = { group: Group; doors: Mesh[]; offset: number; body?: Object3D; cargo?: Mesh };
+type Car = { group: Group; doors: Mesh[]; offset: number; body?: Object3D; cargo?: Mesh; metro?: MetroCar };
+/** From the middle of the ring's viaduct to the outer face of its deck. */
+const RING_HALF = RING_GAP + 2.6;
 
 /** Kenney's Train Kit: the leading and middle carriage for each service. */
 const MODELS: Record<string, [end: string, middle: string]> = {
   west: ['electric-double-a', 'electric-double-b'], express: ['electric-bullet-a', 'electric-bullet-b'],
-  local: ['electric-city-a', 'electric-city-c'], metro: ['electric-subway-a', 'electric-subway-b'],
+  local: ['electric-city-a', 'electric-city-c'],
   goods: ['diesel-a', 'carriage-flatbed'],
 };
 const service = (id: string) => (id.startsWith('metro') ? 'metro' : id.startsWith('goods') ? 'goods' : id);
@@ -223,33 +231,53 @@ function wagonsAtQuay() {
 
 type Ride = { train: Train; off: boolean; left: boolean };
 
-import { CabDrive } from './CabDrive.ts';
+import { CabDrive, NOTCHES } from './CabDrive.ts';
 import { PortOps } from './PortOps.ts';
 
 export class Railway {
   readonly group = new Group();
   readonly sim = new RailSim(RAIL_PLANS);
+  /** Line M1, whose trains are boarded and walked about in. The ring's trains share its looks. */
+  readonly metro = new Metro(this.sim);
+  private ringWay: MetroWay | null = null;
   /** Pillars and stair towers, for people and cars to stay out of. */
   private readonly solids: AABB[] = [];
   private ride: Ride | null = null;
   private readonly trains: { train: Train; cars: Car[] }[] = [];
-  private readonly arms: { pivot: Group; up: number }[] = [];
-  private readonly crossingLamps: MeshBasicMaterial[] = [];
+  private readonly arms: { pivot: Group; up: number; id: string }[] = [];
+  private readonly crossingLamps: { material: MeshBasicMaterial; id: string }[] = [];
   private readonly signalLamps: { material: MeshBasicMaterial; train: string; signal: LineSignal }[] = [];
   private readonly boards: { write: (lines: string[]) => void; lines: () => string[]; shown: string }[] = [];
   private readonly calls: string[] = [];
   private readonly phases: string[];
   private readonly at = { x: 0, y: 0, z: 0, yaw: 0 };
   private time = 0;
+  private sky = { dark: 0, wet: 0 };
 
-  constructor() {
+  /** `touch`: trains are driven from buttons on the screen. */
+  constructor(private readonly touch = false) {
     this.group.name = 'Railway';
+    this.group.add(this.metro.group);
+    this.metro.drive = (train) => {
+      this.cab = new CabDrive(this.sim, train, this.touch);
+      this.metro.ride.driving = true;
+    };
     this.buildTracks();
     this.buildStations();
-    this.buildCrossing();
+    for (const crossing of CROSSINGS) this.buildCrossing(crossing);
     this.buildTrains();
     this.phases = this.sim.trains.map((t) => t.phase);
     this.draw();
+  }
+
+  /** Builds the metro's viaducts within `reach` metres; until then they are missing. */
+  layNear(x: number, z: number, reach: number) {
+    for (const way of [this.metro.line.way, this.ringWay]) way?.layNear(x, z, reach);
+  }
+
+  /** Builds one more piece of them, as `MetroWay.layNext`. */
+  layNext(x: number, z: number, prepare: (meshes: Object3D[]) => Promise<unknown>): boolean {
+    return this.metro.line.way.layNext(x, z, prepare) || Boolean(this.ringWay?.layNext(x, z, prepare));
   }
 
   /** The plain track on the ground, until the modelled one replaces it. */
@@ -259,9 +287,17 @@ export class Railway {
     const parts = new Parts();
     const flat = new Parts();
     for (const plan of [...LONG_TRAINS, ...GOODS_TRAINS]) lay(parts, flat, plan.line);
-    for (const line of METRO_LINES) lay(parts, flat, line);
-    // One row of piers carries both metro tracks.
-    pillars(parts, this.solids, METRO_SPINE, 7);
+    // One row of piers carries both of the ring's tracks.
+    this.ringWay = new MetroWay(this.metro.looks, { centre: METRO_SPINE, from: 0, to: METRO_SPINE.total, half: () => RING_HALF, tracks: METRO_LINES });
+    this.group.add(this.ringWay.group);
+    const stone = new Shape();
+    for (const at of piers(METRO_SPINE)) {
+      pier(stone, { ...frameAt(METRO_SPINE, 0), x: at.x, y: at.y, z: at.z, yaw: at.yaw, right: [-Math.cos(at.yaw), Math.sin(at.yaw)] }, -2.62, 0, RING_HALF * 0.72, 1.3, 0.62);
+      this.solids.push({ minX: at.x - 0.8, maxX: at.x + 0.8, minZ: at.z - 0.8, maxZ: at.z + 0.8 });
+    }
+    const columns = new Mesh(stone.build(), this.metro.looks.concrete);
+    columns.castShadow = columns.receiveShadow = true;
+    this.group.add(columns);
     pillars(parts, this.solids, LONG_TRAINS[1]!.line, 3);
     parts.into(this.group, false);
     this.group.add(flat.into(this.plainTrack, false));
@@ -409,26 +445,28 @@ export class Railway {
     }
   }
 
-  private buildCrossing() {
+  private buildCrossing({ id, box }: (typeof CROSSINGS)[number]) {
     const parts = new Parts();
     const lamp = (x: number, z: number) => {
       const material = new MeshBasicMaterial({ color: 0x3a1512, toneMapped: false });
       const mesh = new Mesh(new SphereGeometry(0.22, 8, 6), material);
       mesh.position.set(x, 1.75, z);
       this.group.add(mesh);
-      this.crossingLamps.push(material);
+      this.crossingLamps.push({ material, id });
     };
-    for (const [x, reach] of [[-43.1, 1], [-31.2, -1]] as const) {
-      for (const z of [CROSSING.maxZ + 1.5, CROSSING.minZ - 1.5]) {
+    // Each arm reaches the middle of the road.
+    const pieces = Math.round(((box.maxX - box.minX) / 2 + 0.85) / 1.15);
+    for (const [x, reach] of [[box.minX - 0.85, 1], [box.maxX + 0.85, -1]] as const) {
+      for (const z of [box.maxZ + BARRIER_OFFSET, box.minZ - BARRIER_OFFSET]) {
         parts.span(0x33373d, x - 0.14, x + 0.14, GROUND, 1.4, z - 0.14, z + 0.14);
         const arm = new Parts();
-        for (let part = 0; part < 5; part++) {
+        for (let part = 0; part < pieces; part++) {
           arm.box(part % 2 ? 0xf0e9d6 : 0xc4452f, reach * (part + 0.5) * 1.15, 0, 0, 1.15, 0.16, 0.12);
         }
         const pivot = arm.into(new Group(), false);
         pivot.position.set(x, 1.25, z);
         this.group.add(pivot);
-        this.arms.push({ pivot, up: reach * Math.PI / 2 });
+        this.arms.push({ pivot, up: reach * Math.PI / 2, id });
         lamp(x, z - 0.2);
         lamp(x, z + 0.2);
       }
@@ -443,16 +481,22 @@ export class Railway {
     this.group.add(this.port.group);
     this.solids.push(...this.port.solids);
     for (const train of this.sim.trains) {
+      if (this.metro.trains.includes(train)) continue; // it draws its own
       const metro = train.plan.id.startsWith('metro');
-      const [engine, coach] = LIVERY[service(train.plan.id)]!;
+      const [engine, coach] = LIVERY[service(train.plan.id)] ?? [0, 0];
       const goods = train.plan.id.startsWith('goods');
       const count = metro ? 2 : 4;
       const each = (train.plan.length - (count - 1)) / count;
       const cars = Array.from({ length: count }, (_, i) =>
 {
         const offset = train.plan.length / 2 - each / 2 - i * (each + 1);
+        if (metro) {
+          const car = this.metro.cars.build({ length: each, cabAt: i ? -1 : 1, pantograph: i === 0 });
+          car.display?.write(train.plan.name);
+          return { group: car.group, doors: [], offset, metro: car };
+        }
         return goods && i > 0 ? wagon(each, offset, [0xc4452f, 0x2c6e7a, 0x6b8f4e][i - 1]!)
-          : carriage(i === 0 || (metro && i === count - 1) ? engine : coach, each, offset);
+          : carriage(i === 0 ? engine : coach, each, offset);
       });
       for (const car of cars) this.group.add(car.group);
       if (goods) {
@@ -480,7 +524,7 @@ export class Railway {
       return files.get(name)!;
     };
     for (const { train, cars } of this.trains) {
-      const metro = train.plan.id.startsWith('metro');
+      if (cars[0]!.metro) continue;
       const goods = train.plan.id.startsWith('goods');
       const [end, middle] = MODELS[service(train.plan.id)]!;
       const length = (train.plan.length - (cars.length - 1)) / cars.length;
@@ -507,7 +551,7 @@ export class Railway {
   }
 
   get riding() {
-    return this.ride !== null || this.cab !== null;
+    return this.ride !== null || this.cab !== null || this.metro.aboard;
   }
 
   /** The long train the player could take the controls of at this station. */
@@ -520,15 +564,22 @@ export class Railway {
   takeControls(station: string | null): boolean {
     const train = this.drivable(station);
     if (!train) return false;
-    this.cab = new CabDrive(this.sim, train);
+    this.cab = new CabDrive(this.sim, train, this.touch);
     this.cabAt = station!;
     return true;
   }
 
   /** Steps down from the cab; returns where to put the driver, or null if not at a station. */
-  leaveControls(): Spot | null {
+  leaveControls(): Spot | 'aboard' | null {
     const { cab } = this;
     if (!cab?.canLeave) return null;
+    if (this.metro.ride.driving) {
+      // Out of the seat, but still in the train.
+      cab.leave();
+      this.cab = null;
+      this.metro.ride.driving = false;
+      return 'aboard';
+    }
     const stop = cab.train.plan.stops[cab.train.stop]!;
     cab.leave();
     this.cab = null;
@@ -539,6 +590,7 @@ export class Railway {
   get driverEye() {
     if (!this.cab) return null;
     const { train } = this.cab;
+    if (this.metro.ride.driving) return this.metro.eye(train);
     const at = along(train.plan.line, train.s + (train.plan.length / 2 + 0.3) * train.dir, this.at);
     return { x: at.x, y: at.y + 2.7, z: at.z, yaw: train.dir === 1 ? at.yaw : at.yaw + Math.PI };
   }
@@ -606,11 +658,12 @@ export class Railway {
     this.cab?.leave();
     this.cab = null;
     this.ride = null;
+    this.metro.ride.forget();
   }
 
   /** The next announcement not yet heard, or null. */
   announcement(): string | null {
-    return this.calls.shift() ?? null;
+    return this.calls.shift() ?? this.metro.announcement();
   }
 
   private exit(stop: string): Spot {
@@ -622,7 +675,8 @@ export class Railway {
   }
 
   /** Where a rider would be put down if the game closed now. */
-  get safeSpot() {
+  get safeSpot(): (Spot & { y?: number }) | null {
+    if (this.metro.aboard) return this.metro.safeSpot;
     if (this.cab) return this.exit(this.cabAt);
     if (!this.ride) return null;
     const { stops } = this.ride.train.plan;
@@ -646,15 +700,21 @@ export class Railway {
     return boxes;
   }
 
+  /** True when a lowered crossing arm stops a vehicle moving from `now` to `pose`. */
+  stops(pose: Footprint, now: Footprint): boolean {
+    return barrierStops(pose, now, (id) => this.sim.crossings.get(id)!.barrier);
+  }
+
   /**
    * `person` is the player on the ground; `vehicles` are the cars. Returns where to put the
    * rider on the step in which a ride ends.
    */
-  update(dt: number, person: Spot | null, vehicles: readonly TrafficCar[]): { spot: Spot; name: string } | null {
+  update(dt: number, person: Spot | null, vehicles: readonly TrafficCar[], sky = { dark: 0, wet: 0 }): { spot: Spot; name: string } | null {
     this.time += dt;
+    this.sky = sky;
     this.sim.step(dt, {
       person: this.riding ? null : person,
-      fouled: () => vehicles.some((v) => fouls(v.position.x, v.position.z, VEHICLES[v.kind].halfExtents[2])),
+      fouled: (id) => vehicles.some((v) => fouls(v.position.x, v.position.z, VEHICLES[v.kind].halfExtents[2], id)),
     });
     this.port.update(dt, this.sim);
     let done: { spot: Spot; name: string } | null = null;
@@ -674,7 +734,7 @@ export class Railway {
           done = { spot: this.exit(stop.id), name: stop.name };
           this.ride = null;
         }
-      } else if (person && !this.ride && train.phase === 'closing' && !train.plan.id.startsWith('goods')) {
+      } else if (person && !this.ride && train.phase === 'closing' && !train.plan.id.startsWith('goods') && !this.metro.trains.includes(train)) {
         // Passengers hear the doors; goods trains have none.
         const exit = this.exit(stop.id);
         if ( Math.hypot(person.x - exit.x, person.z - exit.z) < 20) this.calls.push('Doors closing.');
@@ -684,12 +744,30 @@ export class Railway {
     return done;
   }
 
+  /** Everything about the metro that is seen or heard, from where the player's eyes are. */
+  show(dt: number, eye: { x: number; y: number; z: number }) {
+    const driven = this.metro.ride.driving && this.cab ? this.cab : null;
+    if (driven) this.metro.lights = driven.lights;
+    this.metro.update(dt, eye, this.sky.dark, this.sky.wet, driven ? driven.notch / NOTCHES : null);
+    this.ringWay?.update(eye.x, eye.z);
+    for (const { cars } of this.trains) for (const car of cars) if (car.metro) {
+      detail(car.metro, Math.hypot(car.group.position.x - eye.x, car.group.position.z - eye.z));
+    }
+  }
+
   private draw() {
     const at = this.at;
     for (const { train, cars } of this.trains) {
-      const metro = train.plan.id.startsWith('metro');
       for (const car of cars) {
-        along(train.plan.line, train.s + car.offset * (metro ? 1 : train.dir), at);
+        if (car.metro) {
+          const on = carPose(train.plan.line, train.s, car.offset, car.metro.length);
+          car.group.position.set(on.x, on.y, on.z);
+          car.group.rotation.y = on.yaw;
+          slideDoors(car.metro, train.doors, train.doors);
+          dressCar(car.metro, train, true, this.time);
+          continue;
+        }
+        along(train.plan.line, train.s + car.offset * train.dir, at);
         car.group.position.set(at.x, at.y, at.z);
         car.group.rotation.y = at.yaw;
         // The end carriages face outwards, whichever way the train is going.
@@ -698,8 +776,7 @@ export class Railway {
         for (const door of car.doors) door.position.z = door.userData.shut + Math.sign(door.userData.shut) * slide;
       }
     }
-    const crossing = this.sim.crossings.get('road')!;
-    for (const arm of this.arms) arm.pivot.rotation.z = arm.up * (1 - crossing.barrier);
+    for (const arm of this.arms) arm.pivot.rotation.z = arm.up * (1 - this.sim.crossings.get(arm.id)!.barrier);
     for (const { material, train: id, signal } of this.signalLamps) {
       const train = this.sim.trains.find((t) => t.plan.id === id)!;
       const beyond = (signal.s - train.s) * signal.dir;
@@ -707,7 +784,7 @@ export class Railway {
       material.color.setHex(train.dir === signal.dir && beyond > 0 && train.cleared?.has(signal) ? 0x2ee05a : 0xff2d20);
     }
     const flash = Math.floor(this.time * 2) % 2;
-    this.crossingLamps.forEach((m, i) => m.color.setHex(crossing.closed && i % 2 === flash ? 0xff2d20 : 0x3a1512));
+    this.crossingLamps.forEach(({ material, id }, i) => material.color.setHex(this.sim.crossings.get(id)!.closed && i % 2 === flash ? 0xff2d20 : 0x3a1512));
     for (const made of this.boards) {
       const lines = made.lines();
       const text = lines.join('|');

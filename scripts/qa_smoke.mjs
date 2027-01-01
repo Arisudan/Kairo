@@ -40,6 +40,11 @@ async function enterGame(page) {
     `Exactly one of stand-in or authored avatar should represent the player: ${JSON.stringify(player)}`);
 }
 
+// On a touch screen the modes and the World, Build and Community buttons are in the menu drawer.
+async function openTouchMenu(page) {
+  if (await page.locator('#w-touch-drawer').isHidden()) await page.click('#w-touch-menu');
+}
+
 // Tab stays inside the dialog, and closing gives focus back to whatever opened it.
 async function checkMapFocus(page, label) {
   await page.locator('#w-map-open').press('Enter');
@@ -174,7 +179,8 @@ async function runThrottledBootPair(browser, iteration) {
   };
 
   const cold = await run('cold');
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  // The world is still drawing on a throttled software renderer, so a busy runner can take over 30 s to reload.
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   const warm = await run('warm');
   await cdp.detach();
   await context.close();
@@ -282,6 +288,9 @@ try {
   // A first render is only "first playable" if player input already moves the explorer.
   // The lightweight stand-in is intentionally controllable while the authored rig streams.
   const firstPlayableStart = await page.evaluate(() => window.__KAIRO__.playerPos);
+  // Nobody has touched a key: the explorer still stands where a new game puts them.
+  const slid = Math.hypot(firstPlayableStart[0] + 3.6, firstPlayableStart[2] - 6.6);
+  assert(slid < 0.5, `The explorer moved ${slid.toFixed(1)} m before any input`);
   await page.click('#w-mode-adv');
   await page.evaluate(() => window.__KAIRO__.stepSimulation(1, 0.05));
   await page.keyboard.down('KeyW');
@@ -500,9 +509,9 @@ try {
     await profilePage.goto(URL, { waitUntil: 'domcontentloaded' });
     assert(await profilePage.locator('#entry-new').isVisible() && !(await profilePage.locator('#entry-play').isVisible()),
       'New visitor should see New Game and nothing to continue');
-    // The menu works from the keyboard, and each item brings its own 3D view.
+    // The menu works from the keyboard, and each item leans the view its own way.
     await profilePage.keyboard.press('ArrowDown');
-    assert(await profilePage.locator('[data-scene-view="settings"].is-active').count() === 1, 'Arrow keys did not move the title menu');
+    assert(await profilePage.locator('.entry-stage[data-view="settings"]').count() === 1, 'Arrow keys did not move the title menu');
     await profilePage.keyboard.press('Enter');
     await profilePage.click('#entry-quality');
     assert((await profilePage.locator('#entry-quality').textContent()) === 'Graphics: Medium', 'Graphics setting did not change');
@@ -1091,7 +1100,7 @@ try {
     }
     return Number(best.toFixed(3));
   };
-  const avatarUrl = '**/models/characters/male.glb';
+  const avatarUrl = '**/models/characters/hero_male_far.glb';
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await seedProfile(ctx);
@@ -1115,6 +1124,11 @@ try {
     assert(after.authored && !after.standIn && !after.failed, `Authored state is wrong: ${JSON.stringify(after)}`);
     assert(await p.evaluate(() => performance.getEntriesByName('kairo:authored-avatar-ready').length === 1),
       'Authored avatar readiness was not recorded');
+    // The detailed male Explorer replaces the light one once the world is up.
+    await p.waitForFunction(() => {
+      window.__KAIRO__.stepSimulation(1, 0.05);
+      return window.__KAIRO__.detailedExplorerReady;
+    }, null, { timeout: 120000, polling: 250 });
     results.checks.avatarReadiness = { before, standInMoved, after };
     await ctx.close();
   }
@@ -1159,16 +1173,46 @@ try {
   const mobilePanel = await mPage.locator('.entry-panel').boundingBox();
   assert(mobilePanel && mobilePanel.x >= 0 && mobilePanel.x + mobilePanel.width <= 390,
     'Entry profile panel overflowed the 390px mobile viewport');
-  await mPage.screenshot({ path: path.join(OUT, 'entry-mobile.png'), fullPage: true });
+  // Viewport only: a full-page capture can drop the emulated touch screen on CI runners.
+  await mPage.screenshot({ path: path.join(OUT, 'entry-mobile.png') });
   await enterGame(mPage);
   // In-world mobile evidence: a settled scene, on screen, movable by touch joystick.
   await mPage.waitForFunction(() => window.__KAIRO__.authoredAvatarReady, null, { timeout: 120000 });
   await mPage.locator('#entry-screen').waitFor({ state: 'hidden' });
+  // Held upright, a phone shows only the way to turn it or leave, and the world holds still.
+  assert(await mPage.locator('#w-rotate').isVisible(), 'An upright phone should be asked to turn');
+  const held = await mPage.evaluate(() => window.__KAIRO__.playerPos);
+  await mPage.keyboard.down('w');
+  await mPage.waitForTimeout(600);
+  await mPage.keyboard.up('w');
+  assert((await mPage.evaluate(() => window.__KAIRO__.playerPos)).every((v, i) => v === held[i]),
+    'The explorer moved while the phone was upright');
+  await mPage.setViewportSize({ width: 844, height: 390 });
+  await mPage.locator('#w-rotate').waitFor({ state: 'hidden' });
+  await openTouchMenu(mPage);
   await mPage.click('#w-mode-adv');
+  // Turned upright and back again in play, the running game holds still and then carries on.
+  await mPage.setViewportSize({ width: 390, height: 844 });
+  await mPage.locator('#w-rotate').waitFor({ state: 'visible' });
+  await mPage.setViewportSize({ width: 844, height: 390 });
+  await mPage.locator('#w-rotate').waitFor({ state: 'hidden' });
+  const resumedFrom = await mPage.evaluate(() => window.__KAIRO__.playerPos);
+  let resumed = false;
+  for (const key of ['w', 's', 'a', 'd']) {
+    await mPage.keyboard.down(key);
+    // Hold until the explorer moves: a slow runner may draw very few frames in one second.
+    resumed = await mPage.waitForFunction(([x, z]) => {
+      const now = window.__KAIRO__.playerPos;
+      return Math.hypot(now[0] - x, now[2] - z) > 0.05;
+    }, [resumedFrom[0], resumedFrom[2]], { timeout: 5000 }).then(() => true, () => false);
+    await mPage.keyboard.up(key);
+    if (resumed) break;
+  }
+  assert(resumed, 'The game did not carry on after the phone was turned back');
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const canvas = await mPage.locator('#world-canvas').boundingBox();
   assert(await mPage.locator('#world-canvas').isVisible() && canvas && canvas.width > 0 && canvas.height > 0 &&
-    canvas.x >= 0 && canvas.y >= 0 && canvas.x + canvas.width <= 390.5 && canvas.y + canvas.height <= 844.5,
+    canvas.x >= 0 && canvas.y >= 0 && canvas.x + canvas.width <= 844.5 && canvas.y + canvas.height <= 390.5,
     `Mobile canvas is not inside the viewport: ${JSON.stringify(canvas)}`);
   const joy = await mPage.locator('#w-touch .joy').boundingBox();
   assert(joy, 'Touch joystick is not visible on mobile');
@@ -1209,7 +1253,7 @@ try {
   await mPage.evaluate(() => window.__KAIRO__.stepSimulation(120, 0.05));
   await mPage.screenshot({ path: path.join(OUT, 'walk-blocked-mobile.png') });
   const notice = await mPage.locator('.wblocked').boundingBox();
-  assert(notice && notice.x >= 0 && notice.x + notice.width <= 390, `Blocked notice off screen: ${JSON.stringify(notice)}`);
+  assert(notice && notice.x >= 0 && notice.x + notice.width <= 844, `Blocked notice off screen: ${JSON.stringify(notice)}`);
   await mPage.evaluate(() => window.__KAIRO__.stepSimulation(160, 0.05));
   const said = await mPage.evaluate(() => window.__blockedSaid);
   assert(said.length === 1 && said[0].startsWith('Path blocked'), `Expected one blocked notice, got ${JSON.stringify(said)}`);
@@ -1228,14 +1272,29 @@ try {
   assert(ragdollRequests.length > 0, 'Ragdoll chunk should load on demand after the request');
   results.checks.ragdollOnDemand = { initialRequests: ragdollBeforeRequest ? 1 : 0, requestsAfterInput: ragdollRequests.length };
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
+  await openTouchMenu(mPage);
   await mPage.click('#w-nav-community');
 
   // The way out of the 3D world stays visible, uncovered and finger-sized on phones, both ways up (issue #40).
   await mPage.evaluate(() => window.__KAIRO__.setManualStepping(false));
   const exits = [];
-  for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
+  for (const [width, height] of [[320, 568], [390, 844]]) {
+    await mPage.setViewportSize({ width, height });
+    await mPage.waitForTimeout(400);
+    const leave = await mPage.evaluate(() => {
+      const button = document.getElementById('w-rotate-leave');
+      const { x, y, width: w, height: h } = button.getBoundingClientRect();
+      return { w, h, inside: x >= 0 && y >= 0 && x + w <= innerWidth && y + h <= innerHeight,
+        uncovered: document.elementFromPoint(x + w / 2, y + h / 2) === button };
+    });
+    assert(leave.inside && leave.uncovered && leave.w >= 44 && leave.h >= 44,
+      `Upright phone has no usable way out at ${width}x${height}: ${JSON.stringify(leave)}`);
+    exits.push(`${width}x${height}-upright`);
+  }
+  for (const [width, height] of [[568, 320], [844, 390]]) {
     await mPage.setViewportSize({ width, height });
     for (const mode of ['town', 'adv']) {
+      await openTouchMenu(mPage);
       await mPage.click(`#w-mode-${mode}`);
       await mPage.waitForTimeout(400);
       const exit = await mPage.evaluate(() => {
@@ -1265,16 +1324,30 @@ try {
   pPage.on('pageerror', (error) => results.pageErrors.push(error.message));
   await pPage.goto(URL);
   await enterGame(pPage);
+  // Nothing is drawn behind the menu: those pictures piled up, and coming back froze the page.
+  await pPage.setViewportSize({ width: 844, height: 390 });
+  await pPage.tap('#w-plain');
+  await pPage.waitForTimeout(300);
+  const drawn = () => pPage.evaluate(() => window.__KAIRO__.framesDrawn);
+  const whenHidden = await drawn();
+  await pPage.waitForTimeout(1500);
+  assert(await drawn() === whenHidden, 'The world is still being drawn behind the page');
+  await pPage.click('#mode-toggle');
+  await pPage.click('#entry-play');
+  await pPage.waitForFunction((before) => window.__KAIRO__.framesDrawn > before, whenHidden);
   // Leaving on a phone must show the plain page itself, readable and uncovered, and offer the way back.
   for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
     await pPage.setViewportSize({ width, height });
-    for (const mode of ['town', 'adv']) {
+    for (const mode of width < height ? ['upright'] : ['town', 'adv']) {
       if (!(await pPage.evaluate(() => document.documentElement.classList.contains('world-on')))) {
         await pPage.click('#mode-toggle');
         await pPage.click('#entry-play');
       }
-      await pPage.click(`#w-mode-${mode}`);
-      await pPage.tap('#w-plain');
+      if (mode !== 'upright') {
+        await openTouchMenu(pPage);
+        await pPage.click(`#w-mode-${mode}`);
+      }
+      await pPage.tap(mode === 'upright' ? '#w-rotate-leave' : '#w-plain');
       await pPage.waitForTimeout(300);
       const plain = await pPage.evaluate(() => {
         const heading = document.querySelector('#main h1, #main h2');
@@ -1305,7 +1378,7 @@ try {
   assert(await pPage.evaluate(() => document.documentElement.classList.contains('world-on')), 'Resume did not return to the 3D world');
 
   // Phone: the same for a card and for the welcome screen, and the ring survives forced colours.
-  await pPage.setViewportSize({ width: 390, height: 844 });
+  await pPage.setViewportSize({ width: 844, height: 390 });
   const escaped = async () => {
     const seen = [];
     for (let i = 0; i < 25; i++) {
@@ -1319,6 +1392,7 @@ try {
     }
     return seen.filter(Boolean);
   };
+  await openTouchMenu(pPage);
   await pPage.click('#w-work');
   await pPage.click('#w-about');
   await pPage.waitForFunction(() => document.activeElement?.matches('#w-card .c-close'));
@@ -1334,6 +1408,7 @@ try {
   assert(leaked.length === 0, `Phone: Tab reached the page behind the welcome screen: ${leaked}`);
   await pPage.click('#entry-play');
   await pPage.emulateMedia({ forcedColors: 'active' });
+  await openTouchMenu(pPage);
   await pPage.focus('#w-work');
   await pPage.keyboard.press('Shift+Tab');
   await pPage.keyboard.press('Tab');

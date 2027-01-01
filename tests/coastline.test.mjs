@@ -15,6 +15,7 @@ registerHooks({
 const { isOnLand, SHORES, shorePoint, WORLD_BOUNDS } = await import('../src/game/world/land.ts');
 const { buildDistricts } = await import('../src/game/world/Districts.ts');
 const { NavigationManager } = await import('../src/game/navigation/NavigationManager.ts');
+const { ISLAND_TERMINAL_LAND } = await import('../src/data/metroPlan.ts');
 const { FERRY_PATH } = await import('../src/game/transport/TransportManager.ts');
 const { Group, Vector3 } = await import('three');
 
@@ -35,8 +36,10 @@ test('each cape is land with sea beyond it', () => {
     for (const [along, reach] of s.points.slice(1, -1)) {
       if (reach < 2) continue;
       assert.ok(isOnLand(...shorePoint(s, along, reach - 0.5)), `${s.side} at ${along} is not land`);
-      assert.ok(!isOnLand(...shorePoint(s, along, reach + 0.5)), `${s.side} at ${along} has no sea`);
       const [x, z] = shorePoint(s, along, reach);
+      // The metro terminal is built out from the island's south shore, over these capes.
+      const built = x > ISLAND_TERMINAL_LAND.minX && x < ISLAND_TERMINAL_LAND.maxX && z > ISLAND_TERMINAL_LAND.minZ && z < ISLAND_TERMINAL_LAND.maxZ;
+      if (!built) assert.ok(!isOnLand(...shorePoint(s, along, reach + 0.5)), `${s.side} at ${along} has no sea`);
       assert.ok(x >= WORLD_BOUNDS.minX && x <= WORLD_BOUNDS.maxX && z >= WORLD_BOUNDS.minZ && z <= WORLD_BOUNDS.maxZ);
     }
   }

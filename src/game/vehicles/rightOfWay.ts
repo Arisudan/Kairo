@@ -6,6 +6,7 @@
 import type { Footprint } from './footprint';
 import type { RoadLane } from './RoadNetwork';
 import { laneLengths } from '../traffic/signals';
+import stored from '../../data/rightOfWay';
 
 export type LaneSize = { halfWidth: number; halfLength: number };
 /** A stretch of one lane, in metres from its first waypoint; `from > to` when it runs over the end. */
@@ -19,6 +20,8 @@ const CELL = 10;
 const MARGIN = 1;
 const PAD = 0.03;
 const CRAWL = 1.5;
+/** Metres in which a driver's heading settles, whole steps of `SPACING`. */
+const RUN_IN = 40;
 
 /** `radius` is to a corner: no two further apart than both of theirs can meet. */
 type Pose = Footprint & { s: number; lane: number; sin: number; cos: number; radius: number };
@@ -49,9 +52,16 @@ function drive(lane: RoadLane, index: number, size: LaneSize, speed: number): Po
   let { x, z } = points[0];
   let yaw = Math.atan2(points[1].x - x, points[1].z - z);
   let next = 1;
-  // One lap to settle the heading, one to record.
-  for (let travelled = 0; travelled < total * 2; travelled += speed * dt) {
-    let go = speed * dt;
+  // A run-in to settle the heading, then one lap to record.
+  const lead = Math.min(total, RUN_IN);
+  const ease = 1 - Math.exp(-TURN_RATE * dt);
+  let step = speed * dt;
+  for (let travelled = 0; travelled < lead + total; travelled += step) {
+    // Straight ahead with the wheel centred, nothing changes between one pose and the next.
+    const ahead = points[next];
+    const straight = Math.abs(Math.sin(Math.atan2(ahead.x - x, ahead.z - z) - yaw)) < 1e-4 && Math.hypot(ahead.x - x, ahead.z - z) > SPACING;
+    step = straight ? SPACING : speed * dt;
+    let go = step;
     let heading = yaw;
     while (go > 0) {
       const to = points[next];
@@ -67,8 +77,8 @@ function drive(lane: RoadLane, index: number, size: LaneSize, speed: number): Po
         next = (next + 1) % points.length;
       }
     }
-    yaw += Math.atan2(Math.sin(heading - yaw), Math.cos(heading - yaw)) * (1 - Math.exp(-TURN_RATE * dt));
-    if (travelled < total || travelled < total + poses.length * SPACING) continue;
+    yaw += Math.atan2(Math.sin(heading - yaw), Math.cos(heading - yaw)) * ease;
+    if (travelled < lead || travelled < lead + poses.length * SPACING) continue;
     const to = points[next];
     const s = (lengths[next || points.length] - Math.hypot(to.x - x, to.z - z) + total) % total;
     const halfWidth = size.halfWidth + PAD;
@@ -79,6 +89,23 @@ function drive(lane: RoadLane, index: number, size: LaneSize, speed: number): Po
     });
   }
   return poses;
+}
+
+/** Tells whether a stored plan was made for these lanes and vehicles. */
+export function planKey(lanes: ReadonlyMap<RoadLane, LaneSize>): string {
+  let hash = 0;
+  const text = JSON.stringify([...lanes].map(([lane, size]) => [lane.waypoints.map(({ x, z }) => [x, z]), lane.speed, size.halfWidth, size.halfLength]));
+  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+  return `${text.length}:${hash}`;
+}
+
+/**
+ * The plan for these lanes. Working it out holds up the start of the game, so the one for the city's
+ * own traffic is stored; `scripts/store_right_of_way.mjs` renews it after a change to roads or cars.
+ */
+export function rightOfWay(lanes: ReadonlyMap<RoadLane, LaneSize>, saved: { key: string; plan: Stretch[][] } = stored): Plan {
+  if (saved.key !== planKey(lanes)) return planRightOfWay(lanes);
+  return new Map([...lanes.keys()].map((lane, i) => [lane, saved.plan[i]]));
 }
 
 export function planRightOfWay(lanes: ReadonlyMap<RoadLane, LaneSize>): Plan {

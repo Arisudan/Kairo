@@ -49,7 +49,8 @@ test('the flight goes round: gate, pushback, taxi, take-off, away, landing and b
 });
 
 test('on the ground it stays on paving, clear of buildings and parked aircraft, without jumping', () => {
-  const paved = [plan.RUNWAY, plan.TAXIWAY, plan.APRON, ...plan.CONNECTORS];
+  // The runway has 5 m of asphalt along each side, where an arriving airliner's outer wheels run.
+  const paved = [{ ...plan.RUNWAY, minZ: plan.RUNWAY.minZ - 5, maxZ: plan.RUNWAY.maxZ + 5 }, plan.TAXIWAY, plan.APRON, ...plan.CONNECTORS];
   const { solids } = buildDistricts(new Group());
   let last;
   round((s) => {

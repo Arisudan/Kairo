@@ -1,7 +1,7 @@
 import type { IslandConfig } from '../core/types';
 
 // Both islands are parts of one world, so either spawn needs the whole city loaded.
-const WORLD_MODELS = ['engineering.glb', 'robotics.glb'];
+export const WORLD_MODELS = ['engineering.glb', 'robotics.glb'];
 
 export const ISLAND_REGISTRY: IslandConfig[] = [
   {
