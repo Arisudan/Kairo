@@ -1307,6 +1307,8 @@ try {
   const exits = [];
   for (const [width, height] of [[320, 568], [390, 844]]) {
     await xPage.setViewportSize({ width, height });
+    // The gate follows a media query event, which a slow runner can deliver late.
+    await xPage.locator('#w-rotate').waitFor({ state: 'visible' });
     await xPage.waitForTimeout(400);
     const leave = await xPage.evaluate(() => {
       const button = document.getElementById('w-rotate-leave');
