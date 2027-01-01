@@ -52,18 +52,11 @@ export class Minimap {
     const scale = SIZE / 2 / REACH;
     const px = (x: number) => SIZE / 2 + (x - at.x) * scale;
     const pz = (z: number) => SIZE / 2 + (z - at.z) * scale;
-    ctx.fillStyle = '#1d2736';
-    ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.clearRect(0, 0, SIZE, SIZE);
     ctx.fillStyle = '#8b98a8';
     for (const b of this.sources.obstacles()) {
       if (b.maxX < at.x - REACH || b.minX > at.x + REACH || b.maxZ < at.z - REACH || b.minZ > at.z + REACH) continue;
       ctx.fillRect(px(b.minX), pz(b.minZ), (b.maxX - b.minX) * scale, (b.maxZ - b.minZ) * scale);
-    }
-    ctx.fillStyle = '#ff8a3d';
-    for (const place of this.sources.places()) {
-      ctx.beginPath();
-      ctx.arc(px(place.x), pz(place.z), 5, 0, Math.PI * 2);
-      ctx.fill();
     }
     const route = this.sources.route?.() ?? null;
     if (route) {
@@ -72,6 +65,12 @@ export class Minimap {
       ctx.beginPath();
       route.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo'](px(x!), pz(z!)));
       ctx.stroke();
+    }
+    ctx.fillStyle = '#ff8a3d';
+    for (const place of this.sources.places()) {
+      ctx.beginPath();
+      ctx.arc(px(place.x), pz(place.z), 5, 0, Math.PI * 2);
+      ctx.fill();
     }
     if (target) {
       // Held on the rim when it is farther off than the map reaches.

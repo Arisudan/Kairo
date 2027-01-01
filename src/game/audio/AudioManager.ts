@@ -24,11 +24,6 @@ export class AudioManager {
     return this.muted;
   }
 
-  /** What sounds are made on, or null while muted or before the page may play any. */
-  get context(): AudioContext | null {
-    return this.muted || this.ctx?.state !== 'running' ? null : this.ctx;
-  }
-
   /** A car's two-note horn. */
   horn() {
     if (this.muted) return;
@@ -48,6 +43,11 @@ export class AudioManager {
       osc.start();
       osc.stop(ctx.currentTime + 0.4);
     }
+  }
+
+  /** What sounds are made on, or null while muted or before the page may play any. */
+  get context(): AudioContext | null {
+    return this.muted || this.ctx?.state !== 'running' ? null : this.ctx;
   }
 
   playChime(freq = 520, duration = 0.14) {

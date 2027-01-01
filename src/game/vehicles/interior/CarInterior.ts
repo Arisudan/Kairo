@@ -279,7 +279,7 @@ export class CarInterior {
     this.draw(0);
   }
 
-  /** `steer` is the stick or keys, right positive; `mapChanged` says the map canvas was redrawn. */
+  /** `steer` is the stick or keys, right positive. */
   update(dt: number, speed: number, steer: number, mapChanged = false) {
     this.turn += (Math.max(-1, Math.min(1, steer)) * 2.1 - this.turn) * (1 - Math.exp(-9 * dt));
     this.wheel.rotation.z = this.turn;

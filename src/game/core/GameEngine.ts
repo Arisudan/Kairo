@@ -87,9 +87,9 @@ import { MetroHUD } from '../ui/MetroHUD';
 import { Crowd } from '../crowd/Crowd';
 import { addWaves, meadow, skyDome } from '../world/Nature';
 import { CabHUD } from '../ui/CabHUD';
-import { CENTRE } from '../../data/metroPlan';
 import { CockpitHUD } from '../ui/CockpitHUD';
 import { TrainCab } from '../vehicles/interior/TrainCab';
+import { CENTRE } from '../../data/metroPlan';
 import { stamina } from '../characters/locomotion';
 import { Minimap } from '../ui/Minimap';
 import { TouchHUD } from '../ui/TouchHUD';
@@ -133,7 +133,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** The keys that work a train's controls. */
-const DESK_KEYS = new Set(['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'Space', 'KeyT', 'KeyQ', 'KeyC', 'KeyG', 'KeyP']);
+const DESK_KEYS = new Set(['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'Space', 'KeyT', 'KeyQ', 'KeyC', 'KeyG']);
 /** And those that work only a metro train's. */
 const METRO_KEYS = new Set(['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight', 'KeyE', 'KeyF', 'KeyR', 'KeyH', 'KeyN']);
 
@@ -690,7 +690,6 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     else if (code === 'Space') cab.brakeHard();
     else if (code === 'KeyT' || code === 'KeyF') cab.doors();
     else if (code === 'KeyR') cab.graph();
-    else if (code === 'KeyP') cab.switchPower();
     else if (code === 'KeyH') cab.lights = !cab.lights;
     else if (code === 'KeyN') metro.sound?.horn();
     else if (code === 'KeyA' || code === 'KeyD' || code === 'ArrowLeft' || code === 'ArrowRight') {
@@ -2078,10 +2077,9 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const currency = save.data.currency + Math.round(leg.score / 4);
       if (save.commit({ currency })) bus.emit('economy:changed', { currency, reputation: save.data.reputation });
     }
-    cabHud?.update(railway.cab, !camMgr.cabOutside);
+    cabHud.update(railway.cab, !camMgr.cabOutside);
     cockpit?.update(railway.cab, camMgr.cabOutside);
     if (!coarse) updateTrainCab(dt);
-    cockpit?.update(railway.cab, camMgr.cabOutside);
     camMgr.cab = railway.driverEye;
     driverView.update(dt, camMgr.currentMode === 'adventure' ? vehicleCtrl.activeCar : null, vehicleCtrl.forwardSpeed, input.right, minimap.takeChanged());
     touchPad?.classList.toggle('driving', vehicleCtrl.isDriving);
@@ -2410,7 +2408,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       if (shopPanel.open && !shopAt(charCtrl.position)) shopPanel.close();
       if (onMetro) {
         const show = Boolean(onMetro.label) && !railway.cab && !card?.classList.contains('on');
-        promptEl.textContent = show ? `${USE} — ${onMetro.label}` : '';
+        promptEl.textContent = show ? `${coarse ? 'Interact' : 'Press E'} — ${onMetro.label}` : '';
         promptEl.classList.toggle('on', show);
       } else if (airfield.life.lift.riding || airfield.life.mover.riding) {
         promptEl.classList.remove('on');
@@ -2579,7 +2577,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         /** For checks: a place on a metro platform, or any height. */
         teleportTo: (x: number, y: number, z: number) => charCtrl.teleport(new Vector3(x, y, z)),
         /** For checks: stands one of the cars at a place. */
-        standCar: (x: number, z: number, kind?: string) => { const car = trafficMgr.cars.find((c) => c.kind === kind) ?? trafficMgr.cars[0]!; car.position.set(x, 0, z); car.parked = true; car.speed = 0; return car.kind; },
+        standCar: (x: number, z: number) => { trafficMgr.cars[0]!.position.set(x, trafficMgr.cars[0]!.position.y, z); },
         setClock: (hour: number) => { clock.timeOfDay = hour; },
         setWeather: (kind: 'sunny' | 'cloudy' | 'rain' | 'fog') => envMgr.setWeather(kind),
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, cargoBarrier: railway.sim.crossings.get('cargo')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },
@@ -2885,7 +2883,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
 
     for (const { el, anchor } of markerEls) {
       const p = projectToScreen(anchor.position);
-      if (metro.ride.aboard || driverView.active) p.visible = false; // pins would show through the carriage
+      if (metro.ride.aboard) p.visible = false; // pins would show through the carriage
       el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
       el.style.opacity = p.visible ? '1' : '0';
       el.style.pointerEvents = p.visible ? 'auto' : 'none';
