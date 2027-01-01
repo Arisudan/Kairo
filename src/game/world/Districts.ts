@@ -9,6 +9,7 @@ import {
   MeshStandardMaterial,
   BufferAttribute,
   BufferGeometry,
+  type Material,
   type Object3D,
 } from 'three';
 import { stamp } from './stamp.ts';
@@ -66,6 +67,8 @@ export const LANDMARKS = [
   { id: 'marina', x: -204, z: -350 },
 ];
 
+import { drawnShore } from './look/Coast.ts';
+import { GROUND_ORDER, groundMaterial, markSurface, surfaceOf } from './look/Ground.ts';
 import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from './terrain.ts';
 
 /** Roads, as the areas they cover. Their shape is planned in `data/roadPlan.ts` and drawn in `Roads.ts`. */
@@ -621,12 +624,14 @@ function airport(kit: Kit) {
 
 /** The surface of one mound: a flat sheet lifted to the height walking uses. */
 function mound(kit: Kit, m: Mound, color: number) {
-  kit.add(color, moundSurface(m, GROUND));
+  const sheet = moundSurface(m, GROUND).toNonIndexed();
+  sheet.userData.ground = true;
+  kit.add(color, sheet);
 }
 
 function beach(kit: Kit) {
   ground(kit, BEACH_LAND, 0xead9a8);
-  for (const dune of BEACH_DUNES) mound(kit, dune, 0xe2cf98);
+  for (const dune of BEACH_DUNES) mound(kit, dune, 0xead9a8);
   // Sand under the town's south edge, where the city models stop short of the beach.
   kit.box(0xead9a8, -18, 55.8, -0.8, 0.12, 14, BEACH_LAND.minZ);
   // Boardwalk along the town edge; the coastline carries the sand down to the water.
@@ -741,42 +746,33 @@ function harbour(kit: Kit) {
   kit.boat(123, 9, 0x6b8f4e, 5, true);
 }
 
-/** Width of the pale shallows off the coast. */
-const SHALLOWS = 6;
-const SEA_BED = -0.8;
+/** How a beach goes down into the sea: metres out from its edge, height and the sand there, damp and then wet. */
+const BEACH_SLOPE = [[0, 0.155, 0xead9a8], [1.4, -0.05, 0xd9c48f], [2.4, -0.22, 0xb59f72], [7, -0.8, 0x9a865f]] as const;
 
-type Corner = [number, number, number];
-
-/** A four-cornered face, wound so that it is seen from the side `facing` points to. */
-function face(a: Corner, b: Corner, c: Corner, d: Corner, facing: Corner): BufferGeometry {
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-  const dot = (uy * vz - uz * vy) * facing[0] + (uz * vx - ux * vz) * facing[1] + (ux * vy - uy * vx) * facing[2];
-  const [q, s] = dot >= 0 ? [b, d] : [d, b];
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute([a, q, c, a, c, s].flat(), 3));
-  geometry.computeVertexNormals();
-  geometry.setAttribute('uv', new Float32BufferAttribute(new Array(12).fill(0), 2));
-  return geometry;
-}
-
-/** The irregular coast around both islands: sand, the bank down to the sea bed and shallows. */
+/** The irregular coast around both islands: sand, going down into the sea. One geometry to a shore, as it has many corners. */
 function coastline(kit: Kit) {
+  const across = [[null, BEACH_SLOPE[0][1], BEACH_SLOPE[0][2]] as const, ...BEACH_SLOPE].map(([out, y, color]) => ({ out, y, shade: new Color(color).toArray() }));
   for (const shore of SHORES) {
-    const [ox, oz] = shorePoint(shore, 0, 1);
-    const [bx, bz] = shorePoint(shore, 0, 0);
-    const seaward: Corner = [ox - bx, 0, oz - bz];
-    const at = (along: number, out: number, y: number): Corner => {
-      const [x, z] = shorePoint(shore, along, out);
-      return [x, y, z];
-    };
-    for (let i = 1; i < shore.points.length; i++) {
-      const [a, ra] = shore.points[i - 1];
-      const [b, rb] = shore.points[i];
-      kit.add(0xead9a8, face(at(a, 0, GROUND), at(b, 0, GROUND), at(b, rb, GROUND), at(a, ra, GROUND), [0, 1, 0]));
-      kit.add(0x8a8378, face(at(a, ra, SEA_BED), at(b, rb, SEA_BED), at(b, rb, GROUND), at(a, ra, GROUND), seaward));
-      kit.add(0x78c3c6, face(at(a, ra, -0.27), at(b, rb, -0.27), at(b, rb + SHALLOWS, -0.27), at(a, ra + SHALLOWS, -0.27), [0, 1, 0]));
+    const points = drawnShore(shore);
+    const position: number[] = [];
+    const color: number[] = [];
+    // Wound so that the sand is seen from above.
+    const turn = shore.side === 'east' || shore.side === 'north' ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+    for (let i = 1; i < points.length; i++) for (let k = 1; k < across.length; k++) {
+      const [near, far] = [across[k - 1]!, across[k]!];
+      const corners = [[points[i - 1]!, near], [points[i]!, near], [points[i]!, far], [points[i - 1]!, far]] as const;
+      for (const c of turn) {
+        const [[along, reach], { out, y, shade }] = corners[c]!;
+        const [x, z] = shorePoint(shore, along, out === null ? 0 : reach + out);
+        position.push(x, y, z);
+        color.push(...shade);
+      }
     }
+    const sand = new BufferGeometry();
+    sand.setAttribute('position', new Float32BufferAttribute(position, 3));
+    sand.setAttribute('color', new Float32BufferAttribute(color, 3));
+    sand.computeVertexNormals();
+    kit.add(0xead9a8, sand);
   }
 }
 
@@ -809,6 +805,8 @@ const FAR_GREY = 0xb9b6ae;
 function paint(geometry: BufferGeometry, color: number): BufferGeometry {
   // Parts merge across colours, so all must carry the same attributes; the material has no map.
   geometry.deleteAttribute('uv');
+  // Unless it brings its own, as sand that darkens towards the water does.
+  if (geometry.getAttribute('color')) return geometry;
   const { r, g, b } = new Color(color);
   const count = geometry.getAttribute('position').count;
   const colors = new Float32Array(count * 3);
@@ -838,8 +836,8 @@ function extent(geometry: BufferGeometry) {
   return { min, max };
 }
 
-function merged(name: string, geometries: BufferGeometry[], shadows: boolean): Mesh {
-  const mesh = new Mesh(mergeGeometries(geometries), painted);
+function merged(name: string, geometries: BufferGeometry[], shadows: boolean, material: Material = painted): Mesh {
+  const mesh = new Mesh(mergeGeometries(geometries), material);
   geometries.forEach((g) => g.dispose());
   mesh.name = name;
   mesh.receiveShadow = shadows;
@@ -885,15 +883,16 @@ export function buildDistricts(scene: Object3D, start?: { x: number; z: number }
     for (const [color, geometries] of kit.parts) {
       for (const geometry of geometries) {
         const { min, max } = extent(geometry);
-        if (max.y <= GROUND_TOP) flat.push(paint(geometry, color));
+        if (max.y <= GROUND_TOP || geometry.userData.ground) flat.push(markSurface(paint(geometry, color), surfaceOf(color)));
         else raisedAt((min.x + max.x) / 2, (min.z + max.z) / 2).parts.push([color, geometry]);
       }
     }
     for (const item of kit.waiting) raisedAt(item.x, item.z).waiting.push(item);
     if (flat.length) {
-      const surface = merged(district.name, flat, true);
+      const surface = merged(district.name, flat, true, groundMaterial);
       // Paint and asphalt lie flat: drawing them into the shadow map as well would show nothing.
-      if (district.name === 'Roads') surface.castShadow = false;
+      if (district.name === 'Roads' || district.name === 'Coastline') surface.castShadow = false;
+      surface.renderOrder = GROUND_ORDER;
       group.add(surface);
     }
     solids.push(...kit.solids);
@@ -992,6 +991,9 @@ export function buildDistricts(scene: Object3D, start?: { x: number; z: number }
     return true;
   };
   while (fillNext(start?.x ?? 0, start?.z ?? 0, start ? FILLED_AT_START : Infinity));
+  // These boxes never move: without this, over a thousand of them are placed anew for every picture.
+  collision.updateMatrixWorld(true);
+  collision.updateMatrixWorld = () => {};
   group.add(collision);
   scene.add(group);
   const cameraRoots = collision.children.filter((h) => h.name.startsWith('BLD_'));

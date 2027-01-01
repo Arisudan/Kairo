@@ -155,14 +155,17 @@ export function buildNorthQuarter(scene: Object3D, kit: Object3D): {
 
   const paving = paint(0xd8cfc0);
   const asphalt = paint(0x4a4d52, 0.92);
+  asphalt.name = 'MAT_Asphalt';
+  const lawn = paint(0x739c58);
+  lawn.name = 'MAT_Grass';
   const marking = paint(0xe6b832, 0.7);
   group.add(box(paint(0x8a8378, 0.9), minX - 0.5, maxX + 0.5, -0.8, 0.1, minZ - 0.5, maxZ));
   group.add(box(paving, minX, maxX, 0.1, 0.155, minZ, maxZ));
   // The main road is drawn with the rest of its length, in `Roads.ts`.
   group.add(box(asphalt, SIDE_STREET.minX, SIDE_STREET.maxX, 0.155, 0.19, SIDE_STREET.minZ, SIDE_STREET.maxZ));
   for (let z = -27; z < -19; z += 6) group.add(box(marking, 15.63, 15.77, 0.19, 0.2, z, z + 3));
-  group.add(box(paint(0x739c58), -17, -13, 0.155, 0.18, -31.7, -20));
-  group.add(box(paint(0x739c58), 56, 76, 0.155, 0.18, -31.7, -20));
+  group.add(box(lawn, -17, -13, 0.155, 0.18, -31.7, -20));
+  group.add(box(lawn, 56, 76, 0.155, 0.18, -31.7, -20));
 
   // Mature trees, 7 to 9 m, and 6 m streetlights along the streets.
   const trunk = paint(0x6f4d32);
