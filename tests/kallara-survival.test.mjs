@@ -92,3 +92,37 @@ test('bleeding, medicine, death, and respawn work deterministically', () => {
   assert.equal(sys.state.dead, false);
   assert.equal(sys.state.health, 80);
 });
+
+import { KallaraInventorySystem } from '../src/game/kallara/inventory/KallaraInventorySystem.ts';
+import { FoodPrepSystem } from '../src/game/kallara/survival/FoodPrepSystem.ts';
+
+test('FoodPrepSystem cooks raw food at campfire, splits coconut with axe, and rejects poisoned mushroom', () => {
+  const inv = new KallaraInventorySystem({
+    berries: 1,
+    fish: 1,
+    coconut: 1,
+    poisoned_mushroom: 1,
+  });
+  const prep = new FoodPrepSystem();
+
+  const berryRes = prep.prepareFood('cook_berries', inv, { hasHeat: true });
+  assert.equal(berryRes.ok, true);
+  assert.equal(inv.getCount('cooked_berries'), 1);
+  assert.equal(berryRes.recipe?.hungerRestore, 15);
+  assert.equal(berryRes.recipe?.staminaRestore, 5);
+
+  const fishRes = prep.prepareFood('cook_fish', inv, { hasHeat: true });
+  assert.equal(fishRes.ok, true);
+  assert.equal(inv.getCount('cooked_fish'), 1);
+  assert.equal(fishRes.recipe?.hungerRestore, 25);
+  assert.equal(fishRes.recipe?.staminaRestore, 15);
+
+  const cocoRes = prep.prepareFood('split_coconut', inv, { hasAxe: true });
+  assert.equal(cocoRes.ok, true);
+  assert.equal(inv.getCount('halved_coconut'), 1);
+  assert.equal(cocoRes.recipe?.thirstRestore, 10);
+
+  const poisonRes = prep.prepareFood('cook_mushroom', inv, { hasHeat: true });
+  assert.equal(poisonRes.ok, false);
+  assert.equal(poisonRes.reason, 'poisoned_mushroom_rejected');
+});
