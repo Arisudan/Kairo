@@ -88,6 +88,8 @@ export class KallaraGameMode {
   private scene: Scene | null = null;
   private camera: PerspectiveCamera | null = null;
   private sun: DirectionalLight | null = null;
+  private ambient: AmbientLight | null = null;
+  private hemi: HemisphereLight | null = null;
 
   private physics = new KallaraPhysics();
   private forest: KallaraForestEcosystem | null = null;
@@ -165,8 +167,8 @@ export class KallaraGameMode {
     );
     this.scene.add(this.camera);
 
-    const ambient = new AmbientLight(0x3a4b5c, 0.35);
-    const hemi = new HemisphereLight(0x6b8299, 0x1a1f24, 0.55);
+    this.ambient = new AmbientLight(0x3a4b5c, 0.35);
+    this.hemi = new HemisphereLight(0x6b8299, 0x1a1f24, 0.55);
     this.sun = new DirectionalLight(0xffe9cc, 1.3);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -179,9 +181,9 @@ export class KallaraGameMode {
     this.sun.shadow.camera.bottom = -d;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
-    this.scene.add(ambient, hemi, this.sun, this.sun.target);
+    this.scene.add(this.ambient, this.hemi, this.sun, this.sun.target);
 
-    this.weather = new KallaraWeatherSystem(this.scene, this.sun, hemi, ambient);
+    this.weather = new KallaraWeatherSystem(this.scene, this.sun, this.hemi, this.ambient);
     this.chunks = new KallaraChunkManager(this.scene);
 
     // PBR materials for realistic rendering
@@ -418,6 +420,9 @@ export class KallaraGameMode {
       sprinting: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
     });
 
+    // Update dynamic lighting based on time of day and weather
+    this.updateDynamicLighting(dt);
+
     // Update post-processing based on environment
     this.postProcessing?.update(dt, this.weather.weather, this.weather.timeOfDay);
 
@@ -567,6 +572,81 @@ export class KallaraGameMode {
     this.saveProgress();
     this.dispose();
     this.onExit?.();
+  }
+
+  private updateDynamicLighting(_dt: number): void {
+    if (!this.sun || !this.ambient || !this.hemi) return;
+
+    const time = this.weather?.timeOfDay ?? 12;
+    const weather = this.weather?.weather ?? 'clear';
+
+    // Sun position follows time-of-day (rises at 6am, peaks at 12pm, sets at 6pm)
+    const elevation = Math.sin((time - 6) / 12 * Math.PI) * Math.PI / 2;
+    const azimuth = (time / 24) * Math.PI * 2;
+    const sunRadius = 100;
+
+    this.sun.position.set(
+      Math.cos(azimuth) * Math.cos(elevation) * sunRadius,
+      Math.sin(elevation) * sunRadius,
+      Math.sin(azimuth) * Math.cos(elevation) * sunRadius,
+    );
+    this.sun.target.position.copy(this.camera?.position ?? new THREE.Vector3(0, 0, 0));
+
+    // Sun intensity and color vary with elevation
+    const elevationFactor = Math.max(0.1, Math.sin(elevation));
+
+    let baseIntensity = 1.3;
+    if (weather === 'storm') baseIntensity *= 0.4;
+    else if (weather === 'rain') baseIntensity *= 0.7;
+    else if (weather === 'fog') baseIntensity *= 0.85;
+
+    this.sun.intensity = elevationFactor * baseIntensity;
+
+    // Sun color: orange at low angles, white at noon
+    const hue = 0.1; // Yellow hue
+    const saturation = 0.5 + (1 - elevationFactor) * 0.5; // More saturated (orange) at low angles
+    this.sun.color.setHSL(hue, saturation, 0.5);
+
+    // Shadow map quality varies with sun angle
+    const shadowQuality = elevationFactor < 0.3 ? 4096 : 2048;
+    if (this.sun.shadow.mapSize.x !== shadowQuality) {
+      this.sun.shadow.mapSize.set(shadowQuality, shadowQuality);
+      this.sun.shadow.camera.updateProjectionMatrix();
+    }
+
+    // Ambient light responds to time of day
+    let ambientColor = 0x3a4b5c;
+    let ambientIntensity = 0.35;
+
+    if (time >= 5 && time < 7) {
+      // Dawn: warm orange
+      ambientColor = 0xff8844;
+      ambientIntensity = 0.5;
+    } else if (time >= 7 && time < 12) {
+      // Morning: bright white
+      ambientColor = 0xccddff;
+      ambientIntensity = 0.5;
+    } else if (time >= 12 && time < 17) {
+      // Afternoon: slightly warm white
+      ambientColor = 0xeedd99;
+      ambientIntensity = 0.4;
+    } else if (time >= 17 && time < 19) {
+      // Dusk: warm orange
+      ambientColor = 0xff7744;
+      ambientIntensity = 0.5;
+    } else {
+      // Night: cool blue
+      ambientColor = 0x0d1f3c;
+      ambientIntensity = 0.15;
+    }
+
+    // Weather adjusts ambient intensity
+    if (weather === 'storm') ambientIntensity *= 0.6;
+    else if (weather === 'rain') ambientIntensity *= 0.8;
+    else if (weather === 'fog') ambientIntensity *= 0.9;
+
+    this.ambient.color.setHex(ambientColor);
+    this.ambient.intensity = ambientIntensity;
   }
 
   dispose(): void {
