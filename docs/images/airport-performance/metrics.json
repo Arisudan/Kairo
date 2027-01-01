@@ -1,0 +1,125 @@
+{
+ "views": {
+  "gate-as-played": {
+   "0": {
+    "p50": 9.7,
+    "p95": 12.7,
+    "calls": 247,
+    "triangles": 282570
+   },
+   "50": {
+    "p50": 20.9,
+    "p95": 23.5,
+    "calls": 389,
+    "triangles": 535118
+   },
+   "200": {
+    "p50": 22,
+    "p95": 24.6,
+    "calls": 587,
+    "triangles": 676862
+   },
+   "500": {
+    "p50": 23.8,
+    "p95": 31.1,
+    "calls": 829,
+    "triangles": 743050
+   }
+  },
+  "apron-3q": {
+   "0": {
+    "p50": 16.8,
+    "p95": 40.6,
+    "calls": 447,
+    "triangles": 513118
+   },
+   "50": {
+    "p50": 31.6,
+    "p95": 50.4,
+    "calls": 578,
+    "triangles": 739486
+   },
+   "200": {
+    "p50": 31.8,
+    "p95": 48.6,
+    "calls": 881,
+    "triangles": 912926
+   },
+   "500": {
+    "p50": 33.2,
+    "p95": 49.3,
+    "calls": 1088,
+    "triangles": 948262
+   }
+  },
+  "runway": {
+   "0": {
+    "p50": 10.3,
+    "p95": 13.3,
+    "calls": 98,
+    "triangles": 244210
+   },
+   "50": {
+    "p50": 20.4,
+    "p95": 44.2,
+    "calls": 350,
+    "triangles": 629214
+   },
+   "200": {
+    "p50": 18,
+    "p95": 41.4,
+    "calls": 448,
+    "triangles": 645610
+   },
+   "500": {
+    "p50": 31.3,
+    "p95": 48.1,
+    "calls": 1164,
+    "triangles": 1041518
+   }
+  },
+  "aerial": {
+   "0": {
+    "p50": 18.7,
+    "p95": 34.9,
+    "calls": 585,
+    "triangles": 561728
+   },
+   "50": {
+    "p50": 31.8,
+    "p95": 49.9,
+    "calls": 731,
+    "triangles": 814796
+   },
+   "200": {
+    "p50": 26.4,
+    "p95": 31.7,
+    "calls": 1008,
+    "triangles": 956116
+   },
+   "500": {
+    "p50": 31.9,
+    "p95": 49.3,
+    "calls": 1185,
+    "triangles": 999202
+   }
+  }
+ },
+ "gpu": "ANGLE (Intel, Intel(R) UHD Graphics (0x000046A3) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "memory": {
+  "scene": {
+   "textures": 117,
+   "textureMB": 190.8,
+   "geometries": 2143,
+   "geometryMB": 28
+  },
+  "airfieldGroup": {
+   "textures": 25,
+   "textureMB": 17.6,
+   "geometries": 241,
+   "geometryMB": 0.3
+  },
+  "rendererTextures": 446
+ },
+ "errors": []
+}

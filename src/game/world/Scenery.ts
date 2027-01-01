@@ -7,6 +7,20 @@ import { terrainHeight } from './terrain.ts';
 const GROUND = 0.16;
 type Spot = [x: number, z: number, yaw: number];
 
+/** Metres apart at which two copies are drawn separately, so that the far one can be left out. */
+const APART = 90;
+
+/** Sorts places into neighbourhoods: each place is within `APART` of another in its own. */
+export function neighbourhoods(spots: readonly Spot[]): Spot[][] {
+  const groups: Spot[][] = [];
+  for (const spot of spots) {
+    const near = groups.filter((g) => g.some(([x, z]) => Math.hypot(x - spot[0], z - spot[1]) < APART));
+    for (const g of near) groups.splice(groups.indexOf(g), 1);
+    groups.push([...near.flat(), spot]);
+  }
+  return groups;
+}
+
 /** One instanced mesh per part of `model`, so any number of copies costs the same draw calls. */
 function scatter(model: Object3D, spots: Spot[], shadows: boolean): Group {
   const group = new Group();
@@ -39,17 +53,18 @@ export class Scenery {
       model('trees').then((pack) => {
         for (const [name, spots] of Object.entries(TREES)) {
           const tree = pack.getObjectByName(name);
-          if (tree) this.group.add(scatter(tree, spots.map(([x, z], i) => [x, z, i * 2.4]), true));
+          const placed = spots.map(([x, z], i): Spot => [x, z, i * 2.4]);
+          if (tree) for (const near of neighbourhoods(placed)) this.group.add(scatter(tree, near, true));
         }
       }),
       model('motorbike').then((bike) => {
-        this.group.add(scatter(bike, PARKED_BIKES, true));
+        for (const near of neighbourhoods(PARKED_BIKES)) this.group.add(scatter(bike, near, true));
       }),
       model('roadworks').then((pack) => {
         for (const name of new Set(ROAD_PROPS.map(([n]) => n))) {
           const prop = pack.getObjectByName(name);
           const spots: Spot[] = ROAD_PROPS.filter(([n]) => n === name).map(([, x, z, yaw]) => [x, z, yaw]);
-          if (prop) this.group.add(scatter(prop, spots, false));
+          if (prop) for (const near of neighbourhoods(spots)) this.group.add(scatter(prop, near, false));
         }
       }),
     ].map((task) => task.catch((error) => console.warn('KAIRO: a prop did not load', error))));

@@ -8,19 +8,24 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 - `public/branding/KAIRO_Logo_Transparent.png`: Canonical KAIRO mountain wordmark lockup (`2172×724` RGBA PNG; supplied master SHA-256 `ac05a15d9399edf3610ca4e6afb3825f66f5aa423fdc39aa534650e98ad73840`, keyed from baked grey checkerboard to true RGBA alpha transparency).
 - `docs/images/kairo_readme_banner.png`: Derived dark-navy (`#141a24`) README header banner compositing `KAIRO_Logo_Transparent.png` without altering the lockup.
+- `docs/images/npcs/*.png`: in-game screenshots of KAIRO itself, taken in Chromium for the standing-vehicle fix (#171). The two `crowd-standing-car-*.png` files are plan views drawn by `scripts/qa_crowd_cars.mjs` from KAIRO's own walking grid.
 - `public/favicon.svg`: Derived mountain-ridge icon using the same `#141a24` / `#ffffff` / `#F28A20` brand palette.
 
 ## 0b. Title Menu Backgrounds
 
-- `public/entry/menu-{continue,newgame,settings,about}.webp` and their `-mobile` versions: path-traced stills of KAIRO's own world, rendered with Blender's Cycles (`blender/environment/render_title_art.py`) from the game's scene and the models listed below, with a gradient sky, rippled sea and lit windows added in the script. Project-owned; no third-party art and no generated images. Blender (GPL) is used only offline.
+- `public/entry/bay-*.webp`, `ledge-*.webp`, `explorer-{male,female}.webp`, `explorer-{male,female}-idle.avif` and `drone.webp`: the layers of the start screen, path-traced with Blender's Cycles (`blender/environment/start_screen/`). The city, marina and airport are the game's own scene, and the figure is the game's own Explorer model in its own idle clip. The ledge, plants, tree, drone, boats under way, far hills, sea and sky are built or computed by those scripts. Project-owned; no third-party art and no generated images beyond the models listed below. Blender (GPL) is used only offline.
 
 ## 1. Human Models, Textures & Morph Targets
 
 | Asset / Pack | Source URL | Creator / Org | License | Commercial & Redistribution | Usage in Project |
 |---|---|---|---|---|---|
 | **MPFB2 Base Human Mesh (`base.obj`) & Targets** | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** (Assets) | Permitted without restriction (per `LICENSE.md` Sec. C & D) | Base anatomical geometry and morph targets for Male/Female player characters and 4 NPC archetypes |
-| **MPFB2 Bundled Facial & Skin Textures** (`mpfb_face.jpg`, `mpfb_eyelids.jpg`, `mpfb_lips.jpg`, `mpfb_ears.jpg`, `sss.png`) | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** | Permitted without restriction | Packed into character `.blend` / `.glb` PBR skin, eye, and lip materials |
+| **MPFB2 Bundled Facial & Skin Textures** (`mpfb_face.jpg`, `mpfb_eyelids.jpg`, `mpfb_lips.jpg`, `mpfb_ears.jpg`, `sss.png`) | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** | Permitted without restriction | `sss.png` drives resident skin roughness (packed into the resident `.blend` / `.glb`); the playable Explorers use only textures painted by `explorer_outfit.py` |
 | **Custom Stylized Hair, Clothing & Accessory Meshes** | Authored in-repo (`blender/characters/shared/rig_common.py`) | Project Author | Project License (MIT / Original) | Full rights | Fitted jackets, shirts, trousers, shoes, glasses/ID badges, backpacks, sculpted hair |
+| **KAIRO Explorer outfit, hair, gear and chest/pack print** (`public/models/characters/male.glb`, `female.glb`) | Authored in-repo (`blender/characters/shared/explorer_outfit.py`) | Project Author | Project License (MIT / Original) | Full rights | Original meshes for the two playable characters: jacket, shirt, cargo trousers, belt, trail shoes, daypack, watch and hair, plus face and hair textures painted by the same script. The "KAIRO" lettering is converted to mesh from Blender's bundled default font. Look follows an owner-supplied concept sheet; no image from it is used in the models |
+| **Male Explorer** (`public/models/characters/hero_male.glb`, `hero_male_far.glb`) | Outfit, pack, hair, gear and textures made for this project from the owner's model; `hero_male_far.glb` carries the near model's clips (`scripts/pack_hero_far.mjs`) | Project Author | Project License (MIT / Original), except the two rows below | Full rights | The male playable character. The face was shaped and coloured from an AI-generated portrait supplied by the owner; the picture is not in the repository |
+| **ICT-FaceKit light face model** (in the male Explorer's head) | https://github.com/ICT-VGL/ICT-FaceKit (commit `da5f95a607f5e6b37755b38d3385d7f2853732e5`) | USC Institute for Creative Technologies | **MIT** | Permitted; keep the notice | Base of the face mesh, fitted and sculpted for this character |
+| **MPFB2 hand** (male Explorer) | https://github.com/makehumancommunity/mpfb2 | MakeHuman Team | **CC0 1.0 Universal** | Permitted without restriction | Hands taken from the previous male Explorer |
 
 ---
 
@@ -28,7 +33,8 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 
 | Asset / Pack | Source URL | Creator / Org | License | Commercial & Redistribution | Usage in Project |
 |---|---|---|---|---|---|
-| **Airliner** (`public/models/vehicles/airliner.glb`) | Authored in-repo (`blender/scripts/build_airliner.py`) | Project Author | Project License (MIT / Original) | Full rights | Aircraft at KAIRO Airport; original low-poly model and livery, no real airline or make, no third-party meshes or textures |
+| **Airliner** (`public/models/vehicles/airliner.glb`) | Authored in-repo (`blender/scripts/build_airliner.py`) | Project Author | Project License (MIT / Original) | Full rights | Aircraft at KAIRO Airport; original model in the project's own white and blue livery, not a copy of a manufacturer's design. Lettering uses Blender's built-in font |
+| **Boardable fleet** (`public/models/vehicles/fleet/`: `lumera`, `auralis`, `pelora`, `solenne`, `caelora`, `tulva`, `umbrix`, `veylan`, `sival`, `zephrin`, `draxen`, `isken`, `orrin` `.glb`) | Authored in-repo (`blender/scripts/build_fleet.py`, `blender/scripts/fleet_kit.py`) | Project Author | Original KAIRO work | No third-party meshes or textures. Names are invented; no clearance of names or designs is claimed | Aircraft that can be boarded and flown, original meshes modelled on the look of real aircraft, without real type names, airline names, emblems, national markings or weapons |
 | **Trains** (`public/models/trains/`) | [Kenney Train Kit](https://kenney.nl/assets/train-kit), from [OpenGameArt](https://opengameart.org/content/train-kit) | Kenney | CC0 1.0 | Permitted without restriction | Eight electric carriages, a diesel locomotive, a flatbed wagon and colour map, unmodified; scaled when loaded |
 | **Railway track** (`public/models/rail/track.glb`) | [Sketchfab](https://sketchfab.com/3d-models/d28410e9954a4221b630b0f9ab3f2fb8) | nayanpachori19 | CC BY 4.0 | Credit required, changes noted | Grass removed, cut to a quarter length, resized textures |
 | **Bridge road** (`public/models/rail/road.glb`) | [Sketchfab](https://sketchfab.com/3d-models/c1904cc6c65d4059a7a30eac9151350e) | Mexnikt | CC BY 4.0 | Credit required, changes noted | Straight piece and guardrails, resized textures |
@@ -73,3 +79,10 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 ## Outer districts
 
 The hospital, railway station, airport, beach, port and harbour are original geometry generated in `src/game/world/Districts.ts`. No third-party models or textures.
+
+The airport's buildings, boarding bridges, paving, ground vehicles, signs and trees are original geometry generated in `src/game/airport/`. Every texture (concrete, asphalt, roof seams, timber, polished floor, shopfronts, sky reflection, soft shadow, leaves, lettering) is drawn on a canvas at run time in `src/game/airport/surfaces.ts`. The shop names are invented. The owner's Concept 5 image was used as direction only and is not in the repository.
+
+The airport's travellers (`public/models/npcs/travellers.glb`) are light copies of KAIRO's own resident characters (section 1, CC0 MPFB2 base), made by `blender/scripts/build_travellers.py`. Their luggage, and the interior's timber, stone, signs and furniture, are generated in `src/game/airport/`.
+
+## Metro line M1
+Trains, stations, sea bridge, track, overhead line, signs and sounds: original KAIRO work, built in code in `src/game/transport/metro/`. No model, texture or audio files were added. The look follows a concept image supplied by the owner, which is not included in the repository.

@@ -1,12 +1,15 @@
 import { Group, Object3D, Raycaster, Vector2, Vector3, type AnimationClip, type Camera } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { NPC_ARCHETYPES, type NPCArchetypeId } from '../characters/CharacterAssetRegistry';
-import type { NavigationManager } from '../navigation/NavigationManager';
+import type { AABB2D, NavigationManager } from '../navigation/NavigationManager';
 import type { VehicleSample } from './NPCBehaviourManager';
 import { NPCController } from './NPCController';
 import { NPC_DIALOGUES, type DialogueEntry } from './NPCDialogue';
 import { NPC_REGISTRY, type NPCDef } from './NPCRegistry';
 import { NPCSocialManager } from './NPCSocialManager';
+
+/** Metres from the player beyond which a resident's shadow is too small to miss; each costs as much as a building. */
+const SHADOW_WITHIN = 32;
 
 export class NPCManager {
   readonly group = new Group();
@@ -169,7 +172,7 @@ export class NPCManager {
   /** Where residents must wait for a walk signal. */
   holds: NPCController['holds'] = null;
 
-  update(dt: number, nav: NavigationManager, playerPos: Vector3, vehicles: VehicleSample[] = []) {
+  update(dt: number, nav: NavigationManager, playerPos: Vector3, vehicles: VehicleSample[] = [], standing: AABB2D[] = []) {
     if (this.socialEnabled) {
       this.social.update(dt, this.npcs);
     }
@@ -178,7 +181,8 @@ export class NPCManager {
     this.npcs.forEach((npc, i) => {
       const dist = Math.hypot(playerPos.x - npc.position.x, playerPos.z - npc.position.z);
       npc.holds = this.holds;
-      npc.update(dt, nav, before.filter((_, j) => j !== i), dist, playerPos, vehicles);
+      npc.shade(dist < SHADOW_WITHIN);
+      npc.update(dt, nav, before.filter((_, j) => j !== i), dist, playerPos, vehicles, standing);
     });
   }
 

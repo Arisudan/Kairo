@@ -1,24 +1,29 @@
 import { VEHICLE_MODEL_SCALE } from '../world/scale.ts';
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { LEVEL_CROSSING } from '../../data/roadPlan.ts';
 import type { AABB2D } from '../navigation/NavigationManager';
 import type { VehicleSample } from '../npcs/NPCBehaviourManager';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
-import { overlap, reach, type Footprint } from './footprint';
-import { planRightOfWay, TURN_RATE, type LaneSize, type Plan } from './rightOfWay';
-import { BRIDGE_ROUTE, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
+import { inPath, overlap, reach, type Footprint } from './footprint';
+import { OBSTACLE_SPEED, SWEEP_SECONDS, YIELD_CLEAR, YIELD_GAP } from './speeds';
+import { rightOfWay, TURN_RATE, type LaneSize, type Plan } from './rightOfWay';
+import { BRIDGE_ROUTE, CITY_RINGS, CITY_ROAD_LANES, TOWN_ROUTE, type RoadLane } from './RoadNetwork';
 import { JUNCTIONS } from '../traffic/junctions';
 import {
   EW, HARD_BRAKE, laneLengths, linkLane, MODE, MODES, mustStop, SIGNAL, speedFor, STRIDE, type Junction, type LaneLink,
 } from '../traffic/signals';
 
-export type VehicleKind = 'sedan' | 'hatchback' | 'van' | 'taxi' | 'schoolbus' | 'police' | 'sports' | 'coupe';
+export type VehicleKind = 'sedan' | 'hatchback' | 'van' | 'taxi' | 'schoolbus' | 'police' | 'sports' | 'coupe'
+  | 'rampcar' | 'pushtug' | 'fueltruck' | 'bagtractor';
 
 type VehicleSpec = {
   name: string;
   /** Half width, height and length of the collision box, in metres; its length runs along z. */
   halfExtents: [number, number, number];
   wheelRadius: number;
+  /** How it drives, where that is not like a car: metres a second, a second squared, and radians a second. */
+  drive?: { top: number; reverse: number; pull: number; turn: number };
 };
 
 const CAR: [number, number, number] = [1.1, 0.8, 2.2];
@@ -32,6 +37,10 @@ export const VEHICLES: Readonly<Record<VehicleKind, VehicleSpec>> = {
   police: { name: 'police car', halfExtents: CAR, wheelRadius: 0.33 },
   sports: { name: 'sports car', halfExtents: CAR, wheelRadius: 0.34 },
   coupe: { name: 'coupé', halfExtents: CAR, wheelRadius: 0.35 },
+  rampcar: { name: 'ramp car', halfExtents: [1.02, 0.9, 2.25], wheelRadius: 0.36 },
+  pushtug: { name: 'pushback tug', halfExtents: [1.4, 0.95, 2.75], wheelRadius: 0.52, drive: { top: 8, reverse: -5, pull: 5, turn: 1.3 } },
+  fueltruck: { name: 'fuel truck', halfExtents: [1.15, 1.2, 4.05], wheelRadius: 0.5, drive: { top: 12, reverse: -4, pull: 5, turn: 0.9 } },
+  bagtractor: { name: 'baggage tractor', halfExtents: [0.85, 0.9, 1.5], wheelRadius: 0.36, drive: { top: 8, reverse: -4, pull: 7, turn: 2 } },
 };
 
 /** How much further a vehicle's nose is from its middle than a car's. */
@@ -43,7 +52,7 @@ const GAP = 3;
 /** The road over the railway, treated as something with a stop line each side. */
 const RAIL_CROSSING: Junction = {
   id: 'level_crossing',
-  box: { minX: -42.25, maxX: -32.05, minZ: -131, maxZ: -109 },
+  box: LEVEL_CROSSING,
   approaches: ['north', 'south'],
   timing: { green: 0, yellow: 0, allRed: 0, walk: 0 },
 };
@@ -71,6 +80,16 @@ const MAX_REJOIN = 10;
 export function footprintOf(c: Pick<TrafficCar, 'kind' | 'position' | 'yaw'>): Footprint {
   const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
   return { x: c.position.x, z: c.position.z, yaw: c.yaw, halfWidth, halfLength };
+}
+
+/** The upright box a car covers on the ground, however it is turned. */
+function groundBox(c: Pick<TrafficCar, 'kind' | 'position' | 'yaw'>): AABB2D {
+  const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
+  const cos = Math.abs(Math.cos(c.yaw));
+  const sin = Math.abs(Math.sin(c.yaw));
+  const x = cos * halfWidth + sin * halfLength;
+  const z = sin * halfWidth + cos * halfLength;
+  return { minX: c.position.x - x, maxX: c.position.x + x, minZ: c.position.z - z, maxZ: c.position.z + z };
 }
 
 /** Each lane's lengths and its stop lines, worked out once. */
@@ -113,11 +132,15 @@ export type TrafficCar = {
   speed: number;
   /** The speed it is doing now; `speed` is the most it will do. */
   pace?: number;
+  /** Held short of someone on foot; they are asked out of the way until it can go. */
+  yielding?: boolean;
   /** Seconds waited at a signal that has failed. */
   waited?: number;
   vx: number;
   vz: number;
   occupiedByPlayer: boolean;
+  /** Belongs to the airport: it never joins the traffic, and is drawn in code. */
+  airside?: boolean;
   /** Left by the player: stays where it is instead of driving cross-country back to its lane. */
   parked?: boolean;
   /** Where an abandoned car steers to get back onto a lane, before it carries on to `wpIdx`. */
@@ -216,13 +239,15 @@ export class TrafficManager {
   signals: Uint8Array | null = null;
   /** True while the level crossing's barriers are down or coming down. */
   crossingClosed = false;
+  /** True when `test` holds for where anyone on foot is standing. */
+  someoneOnFoot: (test: (x: number, z: number) => boolean) => boolean = () => false;
   /** True where a car of this half width cannot drive: buildings, raised ground, water. */
   solid: (x: number, z: number, halfWidth: number) => boolean = () => false;
 
   init(phys: PhysicsWorld) {
     const specs: { id: string; color: number; kind: TrafficCar['kind']; lane: RoadLane; wpIdx: number }[] = [
       { id: 'car_taxi', color: 0xe6b832, kind: 'taxi', lane: CITY_ROAD_LANES[0], wpIdx: 0 },
-      { id: 'car_sedan', color: 0x3b729c, kind: 'sedan', lane: CITY_ROAD_LANES[0], wpIdx: 2 },
+      { id: 'car_sedan', color: 0x3b729c, kind: 'sedan', lane: CITY_ROAD_LANES[0], wpIdx: Math.floor(CITY_ROAD_LANES[0].waypoints.length / 2) },
       { id: 'car_van', color: 0xd96b43, kind: 'van', lane: CITY_ROAD_LANES[1], wpIdx: 0 },
       // Half the route apart: one starts by the port, the other by the airport.
       { id: 'car_schoolbus', color: 0xf0b429, kind: 'schoolbus', lane: TOWN_ROUTE, wpIdx: TOWN_ROUTE.waypoints.length - 1 },
@@ -232,6 +257,11 @@ export class TrafficManager {
         id: `car_bridge_${kind}`, color: [0xc4452f, 0x2c6e7a, 0x7a8699, 0xf0e9d6][i], kind, lane: BRIDGE_ROUTE,
         wpIdx: Math.floor((BRIDGE_ROUTE.waypoints.length * i) / 4),
       })),
+      // Round downtown both ways, one at each corner.
+      ...CITY_RINGS.flatMap((lane, way) => (way ? ['taxi', 'coupe', 'van', 'sedan'] as const : ['sedan', 'sports', 'taxi', 'coupe'] as const).map((kind, i) => ({
+        id: `car_ring_${way}_${i}`, color: [0x3b729c, 0xc4452f, 0xe6b832, 0x7a8699][i]!, kind, lane,
+        wpIdx: Math.floor((lane.waypoints.length * i) / 4),
+      }))),
     ];
 
     for (const s of specs) {
@@ -243,7 +273,7 @@ export class TrafficManager {
       const { group, wheels } = createStylizedCarMesh(s.color, s.kind);
       group.position.copy(start);
       group.rotation.y = yaw;
-      group.scale.setScalar(VEHICLE_MODEL_SCALE[s.kind]);
+      group.scale.setScalar(VEHICLE_MODEL_SCALE[s.kind as keyof typeof VEHICLE_MODEL_SCALE]);
       this.group.add(group);
       const car: TrafficCar = {
         id: s.id,
@@ -265,6 +295,22 @@ export class TrafficManager {
     this.startRightOfWay(); // while the game is still loading
   }
 
+  /** Leaves a vehicle standing somewhere for whoever wants it. */
+  addParked(phys: PhysicsWorld, at: { id: string; kind: VehicleKind; x: number; z: number; yaw: number }) {
+    const { group, wheels } = createStylizedCarMesh(0xf0f2f2, at.kind);
+    const position = new Vector3(at.x, 0.16, at.z);
+    group.position.copy(position);
+    group.rotation.y = at.yaw;
+    this.group.add(group);
+    const car: TrafficCar = {
+      id: at.id, kind: at.kind, group, wheels, lane: CITY_ROAD_LANES[0]!, wpIdx: 0, position, yaw: at.yaw,
+      speed: 0, vx: 0, vz: 0, occupiedByPlayer: false, parked: true, airside: true,
+    };
+    this.cars.push(car);
+    syncVehicleBody(phys, car);
+    return car;
+  }
+
   private startRightOfWay() {
     this.rightOfWay = this.planZones();
     // Whoever starts inside a zone has it.
@@ -273,7 +319,7 @@ export class TrafficManager {
 
   /** Load the authored models; a car whose model fails keeps its placeholder. */
   async loadModels(loader: Pick<GLTFLoader, 'loadAsync'>, base: string) {
-    await Promise.all(this.cars.map(async (car) => {
+    await Promise.all(this.cars.filter((car) => !car.airside).map(async (car) => {
       try {
         applyCarModel(car, (await loader.loadAsync(`${base}/models/vehicles/${car.kind}.glb`)).scene);
       } catch (error) {
@@ -298,14 +344,34 @@ export class TrafficManager {
 
   /** Ground footprint of every car nobody is driving, as walkers have to get round it. */
   boxes(): AABB2D[] {
-    return this.cars.filter((c) => !c.occupiedByPlayer).map((c) => {
-      const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
-      const cos = Math.abs(Math.cos(c.yaw));
-      const sin = Math.abs(Math.sin(c.yaw));
-      const x = cos * halfWidth + sin * halfLength;
-      const z = sin * halfWidth + cos * halfLength;
-      return { minX: c.position.x - x, maxX: c.position.x + x, minZ: c.position.z - z, maxZ: c.position.z + z };
-    });
+    return this.cars.filter((c) => !c.occupiedByPlayer).map(groundBox);
+  }
+
+  /**
+   * Ground that stopped and creeping cars take up, the player's included: people walk round it.
+   * A creeping car's box reaches forward the way it is going, so that they step aside, not ahead;
+   * so does the box of a driver who has stopped for someone.
+   */
+  standingBoxes(): AABB2D[] {
+    const boxes: AABB2D[] = [];
+    for (const c of this.cars) {
+      if (Math.hypot(c.vx, c.vz) >= OBSTACLE_SPEED) continue;
+      const box = groundBox(c);
+      if (c.vx > 0) box.maxX += c.vx * SWEEP_SECONDS;
+      else box.minX += c.vx * SWEEP_SECONDS;
+      if (c.vz > 0) box.maxZ += c.vz * SWEEP_SECONDS;
+      else box.minZ += c.vz * SWEEP_SECONDS;
+      if (c.yielding) {
+        const x = Math.sin(c.yaw) * YIELD_CLEAR;
+        const z = Math.cos(c.yaw) * YIELD_CLEAR;
+        if (x > 0) box.maxX += x;
+        else box.minX += x;
+        if (z > 0) box.maxZ += z;
+        else box.minZ += z;
+      }
+      boxes.push(box);
+    }
+    return boxes;
   }
 
   /** True when `car`, standing as `pose`, would drive further into another vehicle. */
@@ -449,6 +515,11 @@ export class TrafficManager {
   }
 
   private planZones(): Plan {
+    return rightOfWay(this.laneSizes());
+  }
+
+  /** The largest vehicle on each lane. */
+  laneSizes(): Map<RoadLane, LaneSize> {
     const sizes = new Map<RoadLane, LaneSize>();
     for (const c of this.cars) {
       const [halfWidth, , halfLength] = VEHICLES[c.kind].halfExtents;
@@ -458,7 +529,7 @@ export class TrafficManager {
         halfLength: Math.max(halfLength, size?.halfLength ?? 0),
       });
     }
-    return planRightOfWay(sizes);
+    return sizes;
   }
 
   /**
@@ -573,10 +644,11 @@ export class TrafficManager {
       if (c.parked && !c.occupiedByPlayer) {
         c.blockedFor = c.blocking ? (c.blockedFor ?? 0) + dt : 0;
         c.blocking = false;
-        if (c.blockedFor > ABANDONED_AFTER
+        if (!c.airside && c.blockedFor > ABANDONED_AFTER
           && Math.hypot(playerPos.x - c.position.x, playerPos.z - c.position.z) > OUT_OF_SIGHT) this.rejoin(c);
       }
       if (c.occupiedByPlayer || c.parked) {
+        c.yielding = false;
         this.release(c);
         for (const queue of this.queues.values()) if (queue.includes(c)) queue.splice(queue.indexOf(c), 1);
         samples.push({ id: c.id, x: c.position.x, z: c.position.z, vx: c.vx, vz: c.vz });
@@ -606,11 +678,18 @@ export class TrafficManager {
         const wanted = ahead ? 0 : speedFor(room, c.speed);
         // Pulls away gently and brakes as hard as it has to; it stops dead for someone in the road.
         const pace = c.pace ?? c.speed;
-        const spd = ahead ? 0 : wanted > pace ? Math.min(wanted, pace + PICK_UP * dt) : Math.max(wanted, pace - HARD_BRAKE * dt);
+        let spd = ahead ? 0 : wanted > pace ? Math.min(wanted, pace + PICK_UP * dt) : Math.max(wanted, pace - HARD_BRAKE * dt);
+        // Faster than this, people get out of the way; slower, the driver stops for them.
+        c.yielding = spd > 0 && spd < OBSTACLE_SPEED;
+        if (c.yielding) {
+          const pose = footprintOf(c);
+          c.yielding = this.someoneOnFoot((x, z) => inPath(pose, x, z, YIELD_GAP));
+          if (c.yielding) spd = 0;
+        }
         c.pace = spd;
 
         // Follows the lane exactly, corners and all, so it is where right of way expects it.
-        let go = Math.min(spd * dt, yieldAt);
+        let go = c.yielding ? 0 : Math.min(spd * dt, yieldAt);
         const moved = go;
         while (go > 0) {
           const to = c.join ?? c.lane.waypoints[c.wpIdx];

@@ -18,8 +18,8 @@ export const TRANSPORT_TERMINALS: TransportTerminal[] = [
   { id: 'term_transit', kind: 'railway', name: 'KAIRO Railway Station', position: new Vector3(14, 0.2, -104) },
 ];
 
-/** Open water from the harbour berth (beside the first pier) to the island jetty. */
-export const FERRY_PATH: [number, number][] = [[94.5, 11], [94.5, 45], [330, 130], [348, 109], [363.6, 109]];
+/** Open water from the harbour berth (beside the first pier), under the metro bridge between its pylons, to the island jetty. */
+export const FERRY_PATH: [number, number][] = [[94.5, 11], [94.5, 32], [240, 18], [290, 18], [305, 34], [308, 88], [322, 105], [348, 109], [363.6, 109]];
 
 /**
  * Cabin doorways (one amidships in each side wall) and a seat, relative to the boat. The boat is

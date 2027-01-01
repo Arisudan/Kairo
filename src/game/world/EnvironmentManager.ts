@@ -7,10 +7,10 @@ import {
   FogExp2,
   Group,
   HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
   Mesh,
   MeshStandardMaterial,
-  Points,
-  PointsMaterial,
   Scene,
   SphereGeometry,
   Vector3,
@@ -29,23 +29,36 @@ type Bird = {
   alt: number;
 };
 
+/** The block of air it rains in, in metres. */
+const RAIN = { wide: 44, high: 24 };
+
 export class EnvironmentManager {
   weather: WeatherKind = 'sunny';
   private cloudsGroup = new Group();
   private clouds: { mesh: Group; speed: number; minX: number; maxX: number }[] = [];
   private birdsGroup = new Group();
   private birds: Bird[] = [];
-  private rainPoints: Points | null = null;
-  private rainCount = 420;
+  private rain: LineSegments | null = null;
+  private readonly rainCount = 1300;
   private trees: Group[] = [];
   private streetLights: Mesh[] = [];
   private fog: FogExp2;
+  /** How high the camera is, in metres. */
+  eyeHeight = 0;
 
   private readonly skyMorning = new Color('#b8d9dc');
   private readonly skyNoon = new Color('#8ec6cc');
   private readonly skySunset = new Color('#e59872');
   private readonly skyNight = new Color('#162436');
   private readonly curSky = new Color('#8ec6cc');
+  /** The clear blue over the open airfield north of the town, where the haze is thinner too. */
+  private readonly skyAirfield = new Color('#5b9ee0');
+
+  private readonly sunTown = new Color();
+  private readonly groundTown = new Color();
+  /** Whiter light over the paving than over the town's brick and grass. */
+  private readonly sunAirfield = new Color(0xfff3e0);
+  private readonly groundAirfield = new Color(0xaeb2b4);
 
   constructor(
     private readonly scene: Scene,
@@ -53,6 +66,8 @@ export class EnvironmentManager {
     private readonly hemi: HemisphereLight,
     private readonly ambient: AmbientLight,
   ) {
+    this.sunTown.copy(sun.color);
+    this.groundTown.copy(hemi.groundColor);
     this.fog = new FogExp2('#8ec6cc', 0.0025);
     scene.fog = this.fog;
     this.buildClouds();
@@ -118,26 +133,28 @@ export class EnvironmentManager {
     }
   }
 
+  /** Falling streaks in a block of air that goes with whoever is watching, on any level. */
   private buildRain() {
     const geo = new BufferGeometry();
-    const pos = new Float32Array(this.rainCount * 3);
+    const pos = new Float32Array(this.rainCount * 6);
     for (let i = 0; i < this.rainCount; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 28;
-      pos[i * 3 + 1] = Math.random() * 14;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 20;
+      this.drop(pos, i, (Math.random() - 0.5) * RAIN.wide, (Math.random() - 0.3) * RAIN.high, (Math.random() - 0.5) * RAIN.wide);
     }
     geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    const mat = new PointsMaterial({ color: '#cfe7f0', size: 0.11, transparent: true, opacity: 0.65 });
-    this.rainPoints = new Points(geo, mat);
-    this.rainPoints.visible = false;
-    this.scene.add(this.rainPoints);
+    this.rain = new LineSegments(geo, new LineBasicMaterial({ color: '#cfe0ee', transparent: true, opacity: 0.34 }));
+    this.rain.frustumCulled = false;
+    this.rain.visible = false;
+    this.scene.add(this.rain);
+  }
+
+  private drop(to: Float32Array, i: number, x: number, y: number, z: number) {
+    const streak = 0.45 + (i % 5) * 0.12;
+    to.set([x, y, z, x + streak * 0.08, y + streak, z], i * 6);
   }
 
   setWeather(weather: WeatherKind) {
     this.weather = weather;
-    if (this.rainPoints) {
-      this.rainPoints.visible = weather === 'rain';
-    }
+    if (this.rain) this.rain.visible = weather === 'rain';
   }
 
   update(dt: number, t: number, clock: GameClock, focusPt: Vector3) {
@@ -153,6 +170,10 @@ export class EnvironmentManager {
       this.curSky.copy(this.skyNight);
     }
 
+    // 0 in town, 1 on the airfield, easing over the causeway between them.
+    const open = Math.max(0, Math.min(1, (-focusPt.z - 420) / 130));
+    if (h >= 6 && h < 18) this.curSky.lerp(this.skyAirfield, open * 0.8 * Math.min(1, 18 - h));
+
     if (this.weather === 'cloudy' || this.weather === 'rain') {
       this.curSky.lerp(new Color('#7b8d94'), this.weather === 'rain' ? 0.55 : 0.32);
     } else if (this.weather === 'fog') {
@@ -161,10 +182,14 @@ export class EnvironmentManager {
 
     this.scene.background = this.curSky;
     this.fog.color.copy(this.curSky);
-    this.fog.density = this.weather === 'fog' ? 0.014 : this.weather === 'rain' ? 0.007 : 0.0025;
+    this.fog.density = this.weather === 'fog' ? 0.014 : this.weather === 'rain' ? 0.007 : 0.0025 - 0.0012 * open;
+    // From the air the haze lies below, and the whole coast is seen.
+    this.fog.density = Math.max(Math.min(this.fog.density, 0.0007), this.fog.density / (1 + Math.max(0, this.eyeHeight - 15) / 45));
 
     const dayLight = clock.isNight ? 0.32 : this.weather === 'rain' ? 0.65 : 1.0;
-    this.sun.intensity = 2.0 * dayLight;
+    this.sun.color.lerpColors(this.sunTown, this.sunAirfield, open);
+    this.hemi.groundColor.lerpColors(this.groundTown, this.groundAirfield, open);
+    this.sun.intensity = (2.0 + 0.7 * open) * dayLight;
     this.hemi.intensity = 0.95 * (clock.isNight ? 0.45 : 1.0);
     this.ambient.intensity = clock.isNight ? 0.45 : 0.35;
 
@@ -188,17 +213,17 @@ export class EnvironmentManager {
       b.rightWing.rotation.z = -flap;
     }
 
-    // Rain fall
-    if (this.rainPoints && this.rainPoints.visible) {
-      const attr = this.rainPoints.geometry.getAttribute('position') as Float32BufferAttribute;
+    // Rain falls through a block round the viewer, each streak starting again at its top.
+    if (this.rain?.visible) {
+      const attr = this.rain.geometry.getAttribute('position') as Float32BufferAttribute;
       const arr = attr.array as Float32Array;
+      const at = this.rain.position;
+      const floor = Math.max(0, focusPt.y - 5) - focusPt.y;
+      at.copy(focusPt);
       for (let i = 0; i < this.rainCount; i++) {
-        arr[i * 3 + 1] -= 13.5 * dt;
-        if (arr[i * 3 + 1] < 0) {
-          arr[i * 3] = focusPt.x + (Math.random() - 0.5) * 24;
-          arr[i * 3 + 1] = 12 + Math.random() * 3;
-          arr[i * 3 + 2] = focusPt.z + (Math.random() - 0.5) * 18;
-        }
+        const y = arr[i * 6 + 1]! - (17 + (i % 7)) * dt;
+        if (y > floor) this.drop(arr, i, arr[i * 6]!, y, arr[i * 6 + 2]!);
+        else this.drop(arr, i, (Math.random() - 0.5) * RAIN.wide, RAIN.high * (0.6 + Math.random() * 0.1), (Math.random() - 0.5) * RAIN.wide);
       }
       attr.needsUpdate = true;
     }

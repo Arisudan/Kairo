@@ -153,3 +153,15 @@ test('the walking grid routes round an extra box, and only when given it', async
     }
   }
 });
+
+test('a light push on the stick walks slower, and keys and diagonals keep their pace', () => {
+  const pace = (input) => {
+    const c = walker();
+    for (let i = 0; i < 40; i++) c.update(0.05, openNav, { ...still, ...input }, 0);
+    return c.speed;
+  };
+  assert.ok(Math.abs(pace({ forward: 0.5 }) - 1.55) < 0.01, `half a push walks at ${pace({ forward: 0.5 })}`);
+  assert.ok(pace({ forward: 0.06 }) > 0.9, 'a light push glides');
+  for (const input of [{ forward: 1 }, { right: -1 }, { forward: 1, right: 1 }]) assert.ok(Math.abs(pace(input) - 3.1) < 0.01);
+  assert.ok(Math.abs(pace({ forward: 1, run: true }) - 6.2) < 0.01);
+});

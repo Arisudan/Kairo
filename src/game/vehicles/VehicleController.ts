@@ -17,6 +17,8 @@ export type DrivingInput = {
 export class VehicleController {
   activeCar: TrafficCar | null = null;
   private speed = 0;
+  /** Sitting at the wheel with the engine off. */
+  idle = false;
   /** Metres a second, negative in reverse. */
   get forwardSpeed() {
     return this.speed;
@@ -32,6 +34,7 @@ export class VehicleController {
     this.activeCar = car;
     car.occupiedByPlayer = true;
     this.speed = 0;
+    this.idle = false;
     this.bus.emit('vehicle:entered', { vehicleId: car.id });
   }
 
@@ -63,12 +66,12 @@ export class VehicleController {
     const car = this.activeCar;
     if (!car) return null;
 
-    const maxFwd = 16;
-    const maxRev = -6;
+    const { top: maxFwd, reverse: maxRev, pull, turn } = VEHICLES[car.kind].drive ?? { top: 16, reverse: -6, pull: 14, turn: 2.2 };
+    if (this.idle) input = { throttle: 0, steer: 0, brake: true };
     if (input.brake) {
       this.speed *= Math.exp(-9 * dt);
     } else if (Math.abs(input.throttle) > 0.05) {
-      this.speed += input.throttle * 14 * dt;
+      this.speed += input.throttle * pull * dt;
       this.speed = Math.max(maxRev, Math.min(maxFwd, this.speed));
     } else {
       this.speed *= Math.exp(-2.8 * dt);
@@ -77,7 +80,7 @@ export class VehicleController {
     const yawBefore = car.yaw;
     if (Math.abs(this.speed) > 0.15) {
       const steerSign = this.speed >= 0 ? 1 : -1;
-      car.yaw -= input.steer * steerSign * 2.2 * dt;
+      car.yaw -= input.steer * steerSign * turn * dt;
     }
 
     const dirX = Math.sin(car.yaw);

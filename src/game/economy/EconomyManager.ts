@@ -58,6 +58,10 @@ export class EconomyManager {
     this.readyQueue = { ...(state.readyQueue ?? { bld_eng_hq: 1, bld_depot: 1, bld_workshop: 1, bld_harbour: 1 }) };
   }
 
+  anyReady(): boolean {
+    return Object.values(this.readyQueue).some((count) => count > 0);
+  }
+
   getReadyCount(buildingId: string): number {
     return this.readyQueue[buildingId] ?? 0;
   }

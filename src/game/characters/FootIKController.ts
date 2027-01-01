@@ -1,3 +1,4 @@
+import { boneName } from './boneName';
 import { ProceduralOffsets } from './ProceduralOffsets';
 import { Bone, Group, MathUtils, Vector3 } from 'three';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
@@ -17,8 +18,8 @@ export class FootIKController {
     this.rightFoot = null;
     root.traverse((o) => {
       if (!(o instanceof Bone)) return;
-      if (o.name === 'DEF-foot.L') this.leftFoot = o;
-      if (o.name === 'DEF-foot.R') this.rightFoot = o;
+      if (boneName(root, o) === 'DEF-foot.L') this.leftFoot = o;
+      if (boneName(root, o) === 'DEF-foot.R') this.rightFoot = o;
     });
   }
 

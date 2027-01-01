@@ -101,7 +101,7 @@ export function meadow(time: { value: number }) {
 
   const areas = [
     { ...WEST_PARK_LAND, count: 2600 },
-    { minX: RUNWAY.minX, maxX: RUNWAY.maxX, minZ: RUNWAY.maxZ + 2, maxZ: TAXIWAY.minZ - 2, count: 1600 },
+    { minX: RUNWAY.minX, maxX: RUNWAY.maxX, minZ: RUNWAY.maxZ + 6, maxZ: TAXIWAY.minZ - 2, count: 1600 },
   ];
   const mesh = new InstancedMesh(tuft, material, areas.reduce((sum, a) => sum + a.count, 0));
   const matrix = new Matrix4();
