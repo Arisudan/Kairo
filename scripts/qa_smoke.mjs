@@ -230,6 +230,20 @@ try {
   });
   const page = await context.newPage();
 
+  // A reload or close cuts off whatever is still downloading, which counts as a failed request,
+  // so wait for the avatars and their textures to arrive first.
+  const loading = new Set();
+  page.on('request', (request) => loading.add(request));
+  page.on('requestfinished', (request) => loading.delete(request));
+  page.on('requestfailed', (request) => loading.delete(request));
+  const settle = async () => {
+    const deadline = Date.now() + 120000;
+    for (let quiet = 0; quiet < 5 && Date.now() < deadline;) {
+      quiet = loading.size ? 0 : quiet + 1;
+      await page.waitForTimeout(200);
+    }
+  };
+
   page.on('console', (msg) => {
     if (msg.type() === 'error') results.consoleErrors.push(msg.text());
   });
@@ -931,6 +945,7 @@ try {
       contributorHouseCustom: { style: 'invalid_style', accent: 'invalid_accent' },
     }));
   });
+  await settle();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
@@ -968,6 +983,7 @@ try {
 
   // Null/array JSON save pollution + legacy v1 preservation
   await page.evaluate(() => localStorage.setItem('kairo_save_v1', JSON.stringify([1, 2, 3])));
+  await settle();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected array save fallback to DEFAULT_SAVE');
@@ -983,6 +999,7 @@ try {
       inventory: { wood: 7, components: 3 },
     }));
   });
+  await settle();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
@@ -999,6 +1016,7 @@ try {
     localStorage.setItem('arisudan_world_save_v1', JSON.stringify({ version: 1, currency: 999 }));
     window.__KAIRO__.resetSave();
   });
+  await settle();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected reset to prevent legacy save resurrection');
@@ -1015,6 +1033,7 @@ try {
     profile.gender = 'female';
     localStorage.setItem('kairo_profile_v1', JSON.stringify(profile));
   });
+  await settle();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
@@ -1051,6 +1070,7 @@ try {
   // Each isolated context gives one cold-cache boot followed by one warm-cache reload.
   // Close the functional-test page first: it is still decoding residents in this browser and
   // would compete with the boots being timed.
+  await settle();
   await context.close();
   const startupPairs = [];
   for (let i = 1; i <= 3; i++) startupPairs.push(await runThrottledBootPair(browser, i));
