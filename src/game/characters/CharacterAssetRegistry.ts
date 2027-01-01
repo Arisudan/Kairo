@@ -1,5 +1,6 @@
 export type NPCArchetypeId =
   | 'npc_male_eng'
+  | 'npc_male_survival'
   | 'npc_female_res'
   | 'npc_male_senior'
   | 'npc_female_casual';
@@ -11,6 +12,11 @@ export type ArchetypeAsset = {
 };
 
 export const NPC_ARCHETYPES: Record<NPCArchetypeId, ArchetypeAsset> = {
+  npc_male_survival: {
+    id: 'npc_male_survival',
+    path: '/models/npcs/npc_male_survival.glb',
+    label: 'Male Survivor',
+  },
   npc_male_eng: {
     id: 'npc_male_eng',
     path: '/models/npcs/npc_male_eng.glb',
