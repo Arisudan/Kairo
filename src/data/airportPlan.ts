@@ -222,4 +222,6 @@ export const ENTRANCE_DOORS = [
 ];
 
 /** Gate C's boarding bridge, as `bridgeAt` places it, with the link that TerminalBay draws from the terminal. */
-export const BRIDGE_C = { ...bridgeAt(STANDS[2]!), link: { x: STANDS[2]! + 8 } };
+// The cab floor meets the sill of main's airliner.glb door: 3.07 m up in the model, plus the 0.17 m the aircraft sits up.
+const bridgeC = bridgeAt(STANDS[2]!);
+export const BRIDGE_C = { ...bridgeC, door: { ...bridgeC.door, floor: 3.24 }, link: { x: STANDS[2]! + 8 } };
