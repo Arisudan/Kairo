@@ -81,10 +81,12 @@ export class CarInterior {
   private readonly wheel = new Group();
   private readonly dials = document.createElement('canvas');
   private readonly dialTexture: CanvasTexture;
+  private readonly mapTexture: CanvasTexture | null = null;
   private shown = '';
   private turn = 0;
 
-  constructor(kind: VehicleKind) {
+  /** `map`: the minimap canvas, shown in the middle of the dashboard when given. */
+  constructor(kind: VehicleKind, map?: HTMLCanvasElement) {
     this.kind = kind;
     const spec = (this.spec = CABINS[kind]);
     const paints = materials(spec);
@@ -261,6 +263,11 @@ export class CarInterior {
       this.group.add(bezel);
     };
     screenAt(this.dialTexture, 0.32, 0.12, [eye.x, dash + 0.045, front - 0.54], -0.1);
+    if (map) {
+      this.mapTexture = new CanvasTexture(map);
+      this.mapTexture.colorSpace = SRGBColorSpace;
+      screenAt(this.mapTexture, 0.25, 0.19, [0.03, dash + 0.02, front - 0.56], -0.1);
+    }
 
     // Glass: barely there, a shade darker than the air.
     const glass = new MeshPhysicalMaterial({ color: 0xbfd8e4, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.07, depthWrite: false });
@@ -273,9 +280,10 @@ export class CarInterior {
   }
 
   /** `steer` is the stick or keys, right positive. */
-  update(dt: number, speed: number, steer: number) {
+  update(dt: number, speed: number, steer: number, mapChanged = false) {
     this.turn += (Math.max(-1, Math.min(1, steer)) * 2.1 - this.turn) * (1 - Math.exp(-9 * dt));
     this.wheel.rotation.z = this.turn;
+    if (mapChanged && this.mapTexture) this.mapTexture.needsUpdate = true;
     this.draw(speed);
   }
 

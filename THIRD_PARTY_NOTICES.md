@@ -80,6 +80,8 @@ Adapted with `blender/scripts/import_rail_downloads.py` (cut, reduced, textures 
 ## Metro line M1
 The metro's trains, stations, bridge, track and signs are original KAIRO work built in code (`src/game/transport/metro/`), as are its sounds. They add no third-party assets.
 
+**Explorer portraits** (`public/images/explorers/male.webp`, `female.webp`): cropped from `docs/images/explorers/turnaround.jpg`, this project's own renders of its Explorer models; same terms as the models.
+
 ## ICT-FaceKit (male Explorer's face)
 The male Explorer (`public/models/characters/hero_male.glb`, `hero_male_far.glb`) has a face built on the ICT-FaceKit light model
 (https://github.com/ICT-VGL/ICT-FaceKit, commit `da5f95a607f5e6b37755b38d3385d7f2853732e5`). Its hands are the CC0 MPFB2 hands of
