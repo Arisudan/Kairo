@@ -42,3 +42,12 @@ test('the south shuttle runs out and back between its buffers, stopping at the p
   assert.ok(onOut && onBack, 'it must run out and come back');
   assert.ok(minS < 1 && maxS > loop - 1, `it must reach both buffers: ${minS.toFixed(1)}..${maxS.toFixed(1)}`);
 });
+
+test('the south shuttle runs in the rail network, and the metro draws its cars', async () => {
+  const rail = await import('../src/data/railPlan.ts');
+  assert.ok(rail.RAIL_PLANS.some((t) => t.id === plan.SOUTH_TRAIN.id), 'the shuttle is not in the rail network');
+  const { Metro } = await import('../src/game/transport/metro/Metro.ts');
+  const sim = new RailSim(rail.RAIL_PLANS);
+  const metro = new Metro(sim);
+  assert.equal(metro.shuttle.length, 1, 'the metro must draw the shuttle');
+});

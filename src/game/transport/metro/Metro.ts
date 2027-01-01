@@ -3,7 +3,7 @@
  * prompts for what the player can do there, and the shared looks the city ring uses as well.
  */
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
-import { M1_CARS, M1_LENGTH, M1_TRAINS, PLATFORM, STATIONS, WIRE, type StationPlan } from '../../../data/metroPlan.ts';
+import { M1_CARS, M1_LENGTH, M1_TRAINS, PLATFORM, SOUTH_TRAIN, STATIONS, WIRE, type StationPlan } from '../../../data/metroPlan.ts';
 import type { RailSim, Train, TrainPhase } from '../RailSim.ts';
 import { BRAKE, PICK_UP } from '../RailSim.ts';
 import { CARS, CAB_DOOR, CAR_LENGTH, carPose, dockedAt, seatPose } from './consist.ts';
@@ -70,6 +70,8 @@ export class Metro {
   lights = true;
   private readonly people: People;
   private readonly sets: { train: Train; cars: MetroCar[] }[];
+  /** The south shuttle: drawn and run, but it takes no passengers yet. */
+  readonly shuttle: { train: Train; cars: MetroCar[] }[];
   private readonly phases = new Map<Train, TrainPhase>();
   private readonly calls: string[] = [];
   private readonly last = new Map<Train, number>();
@@ -85,7 +87,11 @@ export class Metro {
       train,
       cars: CARS.map(({ cabAt }, i) => this.cars.build({ length: CAR_LENGTH, cabAt, pantograph: i === Math.floor(M1_CARS / 2) })),
     }));
-    for (const { cars } of this.sets) for (const car of cars) this.group.add(car.group);
+    this.shuttle = sim.trains.filter((t) => t.plan.id === SOUTH_TRAIN.id).map((train) => ({
+      train,
+      cars: CARS.map(({ cabAt }, i) => this.cars.build({ length: CAR_LENGTH, cabAt, pantograph: i === Math.floor(M1_CARS / 2) })),
+    }));
+    for (const { cars } of [...this.sets, ...this.shuttle]) for (const car of cars) this.group.add(car.group);
     for (const { train, cars } of this.sets) this.doors.set(train, { hinge: cabDoor(cars[0]!, CARS[0]!.middle), swing: 0 });
     this.group.add(this.line.group, this.people.group);
     for (const t of this.trains) this.phases.set(t, t.phase);
@@ -279,6 +285,16 @@ export class Metro {
       });
       if (close < nearest.far) nearest = { far: close, train };
       this.hear(train, close, eye);
+    }
+    for (const { train, cars } of this.shuttle) {
+      cars.forEach((car, i) => {
+        const at = carPose(train.plan.line, train.s, CARS[i]!.middle, CAR_LENGTH);
+        car.group.position.set(at.x, at.y, at.z);
+        car.group.rotation.set(-(at.pitch ?? 0), at.yaw, 0, 'YXZ');
+        detail(car, Math.hypot(at.x - eye.x, at.z - eye.z));
+        car.display?.write('M1  South');
+        dressCar(car, train, true, this.time);
+      });
     }
     const { train, far } = nearest;
     const before = this.last.get(train) ?? train.speed;

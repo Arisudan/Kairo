@@ -6,7 +6,7 @@
 import { overlap, type Footprint } from '../game/vehicles/footprint.ts';
 import { CARGO_CROSSING, LEVEL_CROSSING } from './roadPlan.ts';
 import { along, path, turnback, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
-import { M1_TRAINS, STATIONS } from './metroPlan.ts';
+import { M1_TRAINS, SOUTH_TRAIN, STATIONS } from './metroPlan.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
 import { RAIL_HALL, UPPER } from './airportPlan.ts';
 
@@ -354,4 +354,4 @@ export const GOODS_TRAINS: TrainPlan[] = GOODS_Z.map((z, i) => {
   };
 });
 
-export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS, ...GOODS_TRAINS, ...M1_TRAINS, ...SHUTTLE_TRAINS];
+export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS, ...GOODS_TRAINS, ...M1_TRAINS, SOUTH_TRAIN, ...SHUTTLE_TRAINS];

@@ -12,7 +12,7 @@ import {
   HUB_DECK, OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
-import { ESCALATORS, FLOOR, HUB_WAY, PLATFORM, STATIONS } from '../../data/metroPlan.ts';
+import { ESCALATORS, FLOOR, HUB_WAY, PLATFORM, SOUTH_TRAIN, STATIONS } from '../../data/metroPlan.ts';
 import { besideDoor, hubCab } from './metro/walkways.ts';
 import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
@@ -542,7 +542,7 @@ export class Railway {
     this.group.add(this.port.group);
     this.solids.push(...this.port.solids);
     for (const train of this.sim.trains) {
-      if (this.metro.trains.includes(train)) continue; // it draws its own
+      if (this.metro.trains.includes(train) || train.plan.id === SOUTH_TRAIN.id) continue; // the metro draws its own
       const metro = train.plan.id.startsWith('metro') || train.plan.id.startsWith('shuttle');
       const [engine, coach] = LIVERY[service(train.plan.id)] ?? [0, 0];
       const goods = train.plan.id.startsWith('goods');
