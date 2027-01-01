@@ -1271,17 +1271,24 @@ try {
   assert(ragdollStateAfterRequest === 'active', 'Deferred ragdoll should activate when explicitly requested');
   assert(ragdollRequests.length > 0, 'Ragdoll chunk should load on demand after the request');
   results.checks.ragdollOnDemand = { initialRequests: ragdollBeforeRequest ? 1 : 0, requestsAfterInput: ragdollRequests.length };
-  await mPage.evaluate(() => window.__KAIRO__.setManualStepping(true));
-  await openTouchMenu(mPage);
-  await mPage.click('#w-nav-community');
+  await mCtx.close();
 
   // The way out of the 3D world stays visible, uncovered and finger-sized on phones, both ways up (issue #40).
-  await mPage.evaluate(() => window.__KAIRO__.setManualStepping(false));
+  // A fresh phone context: after the map gestures above a resize may not bring the coarse pointer back.
+  const xCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await seedProfile(xCtx);
+  const xPage = await xCtx.newPage();
+  xPage.on('pageerror', (error) => results.pageErrors.push(`[mobile exit] ${error.message}`));
+  await xPage.goto(URL);
+  await enterGame(xPage);
+  await xPage.setViewportSize({ width: 844, height: 390 });
+  await openTouchMenu(xPage);
+  await xPage.click('#w-nav-community');
   const exits = [];
   for (const [width, height] of [[320, 568], [390, 844]]) {
-    await mPage.setViewportSize({ width, height });
-    await mPage.waitForTimeout(400);
-    const leave = await mPage.evaluate(() => {
+    await xPage.setViewportSize({ width, height });
+    await xPage.waitForTimeout(400);
+    const leave = await xPage.evaluate(() => {
       const button = document.getElementById('w-rotate-leave');
       const { x, y, width: w, height: h } = button.getBoundingClientRect();
       return { w, h, inside: x >= 0 && y >= 0 && x + w <= innerWidth && y + h <= innerHeight,
@@ -1292,12 +1299,12 @@ try {
     exits.push(`${width}x${height}-upright`);
   }
   for (const [width, height] of [[568, 320], [844, 390]]) {
-    await mPage.setViewportSize({ width, height });
+    await xPage.setViewportSize({ width, height });
     for (const mode of ['town', 'adv']) {
-      await openTouchMenu(mPage);
-      await mPage.click(`#w-mode-${mode}`);
-      await mPage.waitForTimeout(400);
-      const exit = await mPage.evaluate(() => {
+      await openTouchMenu(xPage);
+      await xPage.click(`#w-mode-${mode}`);
+      await xPage.waitForTimeout(400);
+      const exit = await xPage.evaluate(() => {
         const button = document.getElementById('w-plain');
         const { x, y, width: w, height: h } = button.getBoundingClientRect();
         const hit = document.elementFromPoint(x + w / 2, y + h / 2);
@@ -1309,15 +1316,15 @@ try {
       exits.push(`${width}x${height}-${mode}`);
     }
   }
-  await mPage.focus('#w-plain');
-  await mPage.keyboard.press('Shift+Tab');
-  await mPage.keyboard.press('Tab');
-  const ring = await mPage.evaluate(() => `${document.activeElement.id} ${getComputedStyle(document.activeElement).outlineStyle}`);
+  await xPage.focus('#w-plain');
+  await xPage.keyboard.press('Shift+Tab');
+  await xPage.keyboard.press('Tab');
+  const ring = await xPage.evaluate(() => `${document.activeElement.id} ${getComputedStyle(document.activeElement).outlineStyle}`);
   assert(ring === 'w-plain solid', `Exit button has no visible keyboard focus: ${ring}`);
-  await mPage.keyboard.press('Enter');
+  await xPage.keyboard.press('Enter');
 
-  await mCtx.close();
-  // A fresh phone context: the map gesture checks above leave touch emulation off.
+  await xCtx.close();
+  // Another fresh phone context, for leaving the world and coming back.
   const pCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await seedProfile(pCtx);
   const pPage = await pCtx.newPage();
