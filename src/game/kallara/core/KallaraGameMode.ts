@@ -43,6 +43,7 @@ import { KallaraCombatSystem } from '../enemies/KallaraCombatSystem';
 import { KallaraPBRMaterials } from '../world/KallaraPBRMaterials';
 import { KallaraWaterSystem } from '../world/KallaraWaterSystem';
 import { KallaraSkySystem } from '../world/KallaraSkySystem';
+import { KallaraHUD } from '../ui/KallaraHUD';
 
 /** Ground distance within which an item counts as underfoot. */
 const AT_FEET = 1.1;
@@ -111,6 +112,7 @@ export class KallaraGameMode {
   private pbrMaterials: KallaraPBRMaterials | null = null;
   private water: KallaraWaterSystem | null = null;
   private sky: KallaraSkySystem | null = null;
+  private hud: KallaraHUD | null = null;
   private rafId: number | null = null;
   private lastTime = 0;
   private elapsed = 0;
@@ -195,6 +197,10 @@ export class KallaraGameMode {
     this.water.createWaterBodies();
     this.sky = new KallaraSkySystem(this.scene, this.pbrMaterials, this.camera!);
     this.sky.createSkyDome();
+
+    // HUD for survival stats
+    this.hud = new KallaraHUD(this.canvas);
+    this.hud.init();
 
     this.forest = new KallaraForestEcosystem(this.scene, this.physics);
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
@@ -370,6 +376,12 @@ export class KallaraGameMode {
     this.terrainBuilder?.update(dt, isWet ? 1.0 : 0.0, this.elapsed);
     this.water?.update(dt, this.elapsed, this.weather.weather);
     this.sky?.update(this.weather.timeOfDay, this.weather.weather);
+    this.hud?.updateStats(
+      this.survival.state.health,
+      this.survival.state.hunger ?? 50,
+      this.survival.state.thirst ?? 50,
+      this.player.stamina,
+    );
     this.noticeTimer = Math.max(0, this.noticeTimer - dt);
     this.autosaveTimer += dt;
     if (this.autosaveTimer > 20 && !this.survival.state.dead) this.saveProgress();
@@ -568,6 +580,7 @@ export class KallaraGameMode {
     this.water?.dispose();
     this.sky?.dispose();
     this.pbrMaterials?.dispose();
+    this.hud?.dispose();
     this.animator.dispose();
     this.physics.dispose();
     this.renderer?.dispose();
