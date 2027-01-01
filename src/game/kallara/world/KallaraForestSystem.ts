@@ -8,9 +8,15 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader';
 export class KallaraTerrainTextures {
   private ktx2Loader: KTX2Loader;
   private textures: Map<string, THREE.Texture> = new Map();
+  private renderer: THREE.WebGLRenderer | null = null;
 
   constructor() {
     this.ktx2Loader = new KTX2Loader().setTranscoderPath('/Kairo/basis/');
+  }
+
+  setRenderer(renderer: THREE.WebGLRenderer): void {
+    this.renderer = renderer;
+    this.ktx2Loader.detectSupport(renderer);
   }
 
   /**

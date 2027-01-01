@@ -217,6 +217,31 @@ export class KallaraPBRMaterials {
     this.rockMat.roughness = 0.9 - wet * 0.4;
   }
 
+  createWaterMaterial(): MeshStandardMaterial {
+    return new MeshStandardMaterial({
+      color: 0x1a4d7a,
+      roughness: 0.3,
+      metalness: 0.1,
+    });
+  }
+
+  updateWater(_dt: number, _elapsedTime: number, _wetness: number): void {
+    // Placeholder for future wave animation and weather effects
+  }
+
+  createSkyMaterial(): MeshStandardMaterial {
+    return new MeshStandardMaterial({
+      color: 0x87ceeb,
+      emissive: 0x87ceeb,
+      emissiveIntensity: 0.4,
+      side: 2, // BackSide
+    });
+  }
+
+  updateSky(_dt: number, _timeOfDay: number, _weather: string): void {
+    // Placeholder for future dynamic sky color changes based on time/weather
+  }
+
   dispose(): void {
     this.barkMat.dispose();
     this.foliageMat.dispose();

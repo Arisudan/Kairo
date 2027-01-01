@@ -186,6 +186,7 @@ export class KallaraGameMode {
     this.pbrMaterials = new KallaraPBRMaterials();
 
     this.terrainTextures = new KallaraTerrainTextures();
+    this.terrainTextures.setRenderer(this.renderer);
     void this.terrainTextures.loadGrassTextures().catch(() => {});
     this.terrainBuilder = new KallaraTerrainBuilder();
     void this.terrainBuilder.build().then((terrainMesh) => {
@@ -205,7 +206,6 @@ export class KallaraGameMode {
     this.forest = new KallaraForestEcosystem(this.scene, this.physics);
     this.forest.loadGLBAssets('/Kairo').catch(() => {});
     this.enemies = new KallaraEnemyManager(this.scene, this.physics, this.pbrMaterials);
-    void this.enemies.spawnInitialPatrols(this.player.position).catch(() => {});
     this.combat = new KallaraCombatSystem(this.scene);
     this.player = new KallaraFirstPersonController(this.camera);
     this.scene.add(this.animator.group);
@@ -240,6 +240,7 @@ export class KallaraGameMode {
     const save = this.saveManager.data;
     this.player.position.set(...save.player.position);
     [this.player.yaw, this.player.pitch] = save.player.rotation;
+    void this.enemies.spawnInitialPatrols(this.player.position).catch(() => {});
     this.survival = new KallaraSurvivalSystem(save.survival);
     for (const [id, qty] of Object.entries(save.inventory.items)) {
       this.inventory.addItem(id, qty);
