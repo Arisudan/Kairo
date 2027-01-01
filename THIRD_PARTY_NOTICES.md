@@ -3,6 +3,8 @@
 This project uses open-source Blender tools and assets during offline 3D character authoring. None of the Blender add-ons or Python scripts are bundled into or executed by the browser runtime; only exported `.glb` assets (meshes, deform skeletons, materials, and baked keyframe animation clips) are served in `public/models/`.
 
 
+The male Explorer (`male.glb`) is an MPFB2 CC0 base body with Rigify skinning; their clothes, hair and gear are original to this repository (`blender/characters/shared/explorer_outfit.py`). Their printed "KAIRO" lettering is mesh converted from the font bundled with Blender.
+
 The female Explorer (`female.glb`) and the earlier male Explorer (`male.glb`) are an MPFB2 CC0 base body with Rigify skinning; their clothes, hair and gear are original to this repository (`blender/characters/shared/explorer_outfit.py`). Their printed "KAIRO" lettering is mesh converted from the font bundled with Blender.
 
 ## 1. MPFB2 (MakeHuman Plugin For Blender 2)
@@ -79,6 +81,12 @@ Adapted with `blender/scripts/import_rail_downloads.py` (cut, reduced, textures 
 
 ## Metro line M1
 The metro's trains, stations, bridge, track and signs are original KAIRO work built in code (`src/game/transport/metro/`), as are its sounds. They add no third-party assets.
+
+The female player body (`female.glb`) is an owner-supplied Blender file (`TF_char_main.blend`) whose author and licence are still to be confirmed before release. It is skinned onto the game's Rigify rig.
+
+The Survivor male NPC (`npcs/npc_male_survival.glb`) comes from an owner-supplied Blender file (`Survival_Character.blend`), whose author and licence are still to be confirmed before release. It is skinned onto the male NPC rig; its textures were not supplied, so the model uses plain colours.
+
+**Explorer portraits** (`public/images/explorers/male.webp`, `female.webp`): cropped from `docs/images/explorers/turnaround.jpg`, this project's own renders of its Explorer models; same terms as the models.
 
 ## ICT-FaceKit (male Explorer's face)
 The male Explorer (`public/models/characters/hero_male.glb`, `hero_male_far.glb`) has a face built on the ICT-FaceKit light model

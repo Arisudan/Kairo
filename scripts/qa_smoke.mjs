@@ -183,6 +183,8 @@ async function runThrottledBootPair(browser, iteration) {
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   const warm = await run('warm');
   await cdp.detach();
+  // The crowd worker's module can still be downloading; closing now aborts it and counts as a failed request.
+  await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {});
   await context.close();
   return { iteration, cold, warm };
 }
@@ -681,7 +683,7 @@ try {
   }
   results.checks.headings = headings;
   results.checks.turns = turns;
-  await walker.context().close();
+  await walker.context().close().catch(() => {});
 
   // World menu curation + Credits & About KAIRO
   await page.click('#w-work');

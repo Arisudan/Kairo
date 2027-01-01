@@ -35,6 +35,11 @@ export const ICONS = {
   view: stroke('<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3"/><path d="M8 6l1-2h6l1 2"/>'),
   stop: stroke('<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>'),
   exit: stroke('<path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/>'),
+  power: stroke('<path d="M12 3v9M7 6a8 8 0 1010 0"/>'),
+  headlight: stroke('<path d="M10 5C4 5 4 19 10 19zM14 8h7M14 12h7M14 16h7"/>'),
+  video: stroke('<rect x="3" y="7" width="12" height="10" rx="2" fill="currentColor"/><path d="M15 11l6-3v8l-6-3z" fill="currentColor"/>'),
+  radio: stroke('<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M6 8l11-5"/><circle cx="8.500" cy="14" r="2.500"/><path d="M14 12h4M14 16h4"/>'),
+  train: stroke('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8 21l2-4M16 21l-2-4"/>'),
 };
 
 export const LOGO = '<svg viewBox="0 0 130 46" role="img" aria-label="KAIRO"><path d="M62 9c20-10 45-9 62 3-18-5-38-6-62-3z" fill="#f7941d"/><text x="4" y="37" font-family="system-ui,sans-serif" font-size="32" font-weight="900" font-style="italic" fill="#fff" textLength="118" lengthAdjust="spacingAndGlyphs">KAIRO</text></svg>';

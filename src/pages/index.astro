@@ -81,10 +81,10 @@ const artSizes = 'max(100vw, 177.7vh)';
           <span class="entry-field-label">Choose your avatar</span>
           <div class="entry-avatar-options" role="group" aria-label="Choose avatar">
             <button class="entry-avatar-option selected" type="button" data-gender="male" aria-pressed="true">
-              <span class="entry-avatar male" aria-hidden="true"><span>✦</span></span><span><b>Male</b><small>Explorer</small></span><i aria-hidden="true">✓</i>
+              <img class="entry-portrait" src={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}images/explorers/male.webp`} alt="" width="153" height="360" loading="lazy" /><span><b>Male</b><small>Explorer</small></span><i aria-hidden="true">✓</i>
             </button>
             <button class="entry-avatar-option" type="button" data-gender="female" aria-pressed="false">
-              <span class="entry-avatar female" aria-hidden="true"><span>✦</span></span><span><b>Female</b><small>Explorer</small></span><i aria-hidden="true">✓</i>
+              <img class="entry-portrait" src={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}images/explorers/female.webp`} alt="" width="153" height="360" loading="lazy" /><span><b>Female</b><small>Explorer</small></span><i aria-hidden="true">✓</i>
             </button>
           </div>
           <p id="entry-profile-error" class="entry-error" role="alert" hidden></p>

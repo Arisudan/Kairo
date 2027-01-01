@@ -1,4 +1,7 @@
 /**
+ * What makes the airfield read as an airport: name boards and signs, the live departures
+ * board, the service vehicles and the baggage carousel's bags.
+
  * What moves or changes at the airport: the live departures board and its hall screens, the
  * service vehicles and crews, people on the apron, runway lights and the baggage carousel's bags.
  * The vehicles are empty until `dress` gives them their shapes, once the airport is being built.

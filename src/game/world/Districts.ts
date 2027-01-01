@@ -32,10 +32,11 @@ import { AIR_WING, bayFittings, HANGAR, hangarFittings, HELIPORT } from '../../d
 import {
   AIRSIDE_COLUMNS, APRON, BENCHES, bridgeAt, BRIDGE_FEET, CAR_PARK, CAROUSEL, COLUMN_FOOT, CONNECTORS, DESK, HALL_COLUMNS, HALL_TREES, HANGARS,
   ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, LAWN_TREES, MASTS, PARKED_VEHICLES, RUNWAY,
-  SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
+  SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER, BRIDGE_C, BAY_COLUMNS,
   FREIGHT_TERMINAL, GA, KERB_PILLARS, KERB_RAMP, MOVER, MOVER_POSTS, PARKED_CARS,
   CHECK_IN_ROW, CHECK_IN_ROWS, KIOSKS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
+import { holdLines, runwayNumbers, runwayPaint } from './runwayMarkings.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
 import { AIRPORT_ROAD, CARGO_LINK, CITY_STREETS, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD } from '../../data/roadPlan.ts';
 import { buildRoads, buildSignPosts } from './Roads.ts';
@@ -332,11 +333,31 @@ function metro(kit: Kit) {
 
 /** Plain paving, seen until `airport/airfieldGround.ts` lays the detailed surface over it. */
 function airfield(kit: Kit) {
-  const tar = 0x4a4c50, concrete = 0x9a9ca0;
+  const white = 0xf4f4f0, yellow = 0xe6b832, tar = 0x3c3f44, concrete = 0x9a9ca0;
   kit.flat(tar, RUNWAY, 0.18);
   kit.flat(0x6a6c6e, TAXIWAY, 0.17);
   for (const link of CONNECTORS) kit.flat(0x6a6c6e, link, 0.172);
   kit.flat(concrete, APRON, 0.168);
+  for (const p of runwayPaint(RUNWAY)) kit.box(white, p.minX, p.maxX, 0.18, 0.2, p.minZ, p.maxZ);
+  for (const number of runwayNumbers(RUNWAY, 0.2)) kit.add(white, number.geometry);
+  // Lights down both edges, with coloured ones at the ends.
+  for (let x = RUNWAY.minX; x <= RUNWAY.maxX; x += 25) {
+    const color = x === RUNWAY.minX ? 0xc4452f : x + 25 > RUNWAY.maxX ? 0x4fbf6a : 0xffe6a8;
+    for (const z of [RUNWAY.minZ - 1.2, RUNWAY.maxZ + 1.2]) kit.post(color, x, z, GROUND, 0.5, 0.18, 6);
+  }
+  // Yellow guide lines: along the taxiway, up each link and into each stand.
+  const lane = (TAXIWAY.minZ + TAXIWAY.maxZ) / 2;
+  kit.box(yellow, TAXIWAY.minX + 2, TAXIWAY.maxX - 2, 0.17, 0.182, lane - 0.2, lane + 0.2);
+  for (const link of CONNECTORS) {
+    const x = (link.minX + link.maxX) / 2;
+    // The guide line stops at the runway's own paint.
+    kit.box(yellow, x - 0.2, x + 0.2, 0.17, 0.184, RUNWAY.maxZ, lane);
+    for (const p of holdLines(link, RUNWAY.maxZ)) kit.box(yellow, p.minX, p.maxX, 0.17, 0.19, p.minZ, p.maxZ);
+  }
+  for (const x of STANDS) {
+    kit.box(yellow, x - 0.2, x + 0.2, 0.168, 0.182, lane, STAND_Z + 14);
+    kit.box(yellow, x - 3, x + 3, 0.168, 0.182, STAND_Z + 14, STAND_Z + 14.6);
+  }
 }
 
 /**
@@ -554,13 +575,24 @@ function airport(kit: Kit) {
   carPark(kit);
   facilities(kit);
   terminal(kit);
-  // Every stand's bridge stands on two columns, with the crew's steps beside them.
+  // Every stand's bridge stands on two columns, with the crew's steps beside them. Gate C's bridge is drawn by `transport/TerminalBay.ts`.
   for (const stand of STANDS) {
+    if (stand === STANDS[2]) continue;
     const { rotunda, drive, stairs } = bridgeAt(stand);
     for (const [at, size] of [[rotunda, BRIDGE_FEET.rotunda], [drive, BRIDGE_FEET.drive]] as const) {
       kit.solid('PROP_JetBridge', at.x - size, at.x + size, at.z - size, at.z + size, 3.4);
     }
     kit.solid('PROP_BridgeSteps', stairs.minX, stairs.maxX, stairs.minZ, stairs.maxZ, 3);
+  }
+  // The bay's two columns, gate C's bridge columns, and the gate portal's two posts.
+  for (const [at, size] of [[BRIDGE_C.rotunda, 0.85], [BRIDGE_C.drive, 1.2]] as const) {
+    kit.solid('PROP_JetBridge', at.x - size, at.x + size, at.z - size, at.z + size, 3.4);
+  }
+  const steps = bridgeAt(STANDS[2]!).stairs;
+  kit.solid('PROP_BridgeSteps', steps.minX, steps.maxX, steps.minZ, steps.maxZ, 3);
+  for (const { x, z } of BAY_COLUMNS) kit.solid('PROP_BayColumn', x - 0.7, x + 0.7, z - 0.7, z + 0.7, 3.4);
+  for (const x of [STANDS[2]! + 2.6, STANDS[2]! + 5.8]) {
+    kit.solid('PROP_BayPortal', x, x + 0.2, TERMINAL.minZ - 0.45, TERMINAL.minZ, 3);
   }
   for (const x of MASTS.xs) kit.solid('PROP_Floodlight', x - 0.6, x + 0.6, MASTS.z - 0.6, MASTS.z + 0.6, 6);
   for (const { x, z, half } of PARKED_VEHICLES) kit.solid('PROP_GroundVehicle', x - half[0], x + half[0], z - half[1], z + half[1], 1.9);
