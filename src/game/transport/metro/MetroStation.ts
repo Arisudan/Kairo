@@ -86,6 +86,7 @@ export class MetroStation {
   constructor(private readonly looks: Looks, readonly plan: StationPlan, other: string) {
     this.group.name = `MetroStation_${plan.id}`;
     this.group.position.set(plan.x, 0, plan.z);
+    this.group.rotation.y = plan.yaw ?? 0;
     this.group.add(this.fine);
     this.structure();
     this.platform();

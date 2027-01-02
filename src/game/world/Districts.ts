@@ -37,6 +37,8 @@ import {
   SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER, BRIDGE_C, BAY_COLUMNS,
   FREIGHT_TERMINAL, GA, KERB_PILLARS, KERB_RAMP, MOVER, MOVER_POSTS, PARKED_CARS,
   CHECK_IN_ROW, CHECK_IN_ROWS, KIOSKS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
+  RAIL_HALL,
+  STAFF_DOOR,
 } from '../../data/airportPlan.ts';
 import { holdLines, runwayNumbers, runwayPaint } from './runwayMarkings.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
@@ -71,6 +73,8 @@ export const LANDMARKS = [
 import { drawnShore } from './look/Coast.ts';
 import { GROUND_ORDER, groundMaterial, markSurface, surfaceOf } from './look/Ground.ts';
 import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from './terrain.ts';
+import { policeHeadquarters } from './PoliceHeadquarters.ts';
+import { KIT_SURFACES, pbrSurface, worldUvs } from './PbrSurface.ts';
 
 /** Roads, as the areas they cover. Their shape is planned in `data/roadPlan.ts` and drawn in `Roads.ts`. */
 export const DISTRICT_ROADS: Land[] = [
@@ -218,7 +222,13 @@ export class Kit {
   meshes(): Mesh[] {
     const materials: Mesh[] = [];
     for (const [color, geometries] of this.parts) {
-      const mesh = new Mesh(mergeGeometries(geometries), new MeshStandardMaterial({ color, roughness: 0.85 }));
+      const surface = KIT_SURFACES.get(color);
+      const merged = mergeGeometries(geometries);
+      const material = surface
+        ? pbrSurface(surface.set, { colour: 0xffffff, roughness: 0.9 })
+        : new MeshStandardMaterial({ color, roughness: 0.85 });
+      if (surface) worldUvs(merged, surface.metres);
+      const mesh = new Mesh(merged, material);
       mesh.receiveShadow = true;
       mesh.castShadow = true;
       geometries.forEach((g) => g.dispose());
@@ -318,12 +328,6 @@ function railway(kit: Kit) {
     kit.box(0xf0e9d6, -8, 42, 3.75, 4.0, -104 + side * 3.1 - 0.04, -104 + side * 3.1 + 0.04);
   }
   kit.box(0x7a3324, -8, 42, 4.9, 5.1, -104.15, -103.85);
-  kit.building('BLD_RailwayStation', 0xd9a066, 0x8a3b2a, -4, 32, -96, -84, 2);
-  kit.door(14, -96, -1, 4);
-  kit.door(14, -84, 1, 4);
-  // Clock tower.
-  kit.building('BLD_StationClock', 0xc98d54, 0x8a3b2a, 32, 37, -92, -87, 4);
-  kit.add(0xf5f1e6, new CylinderGeometry(1.4, 1.4, 0.15, 20).rotateX(Math.PI / 2).translate(34.5, 11.6, -87));
   // The tracks, trains, barriers and other platforms are built by `transport/Railway.ts`.
 }
 
@@ -381,7 +385,9 @@ function terminal(kit: Kit) {
   }
   stretch(from, maxX, maxZ - 0.5, maxZ);
   stretch(minX, maxX, minZ, minZ + 0.5);
-  stretch(minX, minX + 0.5, minZ + 0.5, maxZ - 0.5);
+  stretch(minX, minX + 0.5, minZ + 0.5, STAFF_DOOR.minZ);
+  stretch(minX, minX + 0.5, STAFF_DOOR.maxZ, RAIL_HALL.z - RAIL_HALL.halfWidth);
+  stretch(minX, minX + 0.5, RAIL_HALL.z + RAIL_HALL.halfWidth, maxZ - 0.5);
   stretch(maxX - 0.5, maxX, minZ + 0.5, maxZ - 0.5);
   const { z, gap } = SECURITY;
   for (const [x0, x1] of [[minX + 0.5, gap.minX], [gap.maxX, maxX - 0.5]]) kit.solid('PROP_SecurityScreen', x0, x1, z - 0.2, z + 0.2, 2);
@@ -791,6 +797,7 @@ const DISTRICTS: District[] = [
   { name: 'CargoPort', build: cargoPort },
   { name: 'Underground', build: underground },
   { name: 'Harbour', build: harbour },
+  { name: 'PoliceHeadquarters', build: policeHeadquarters },
 ];
 
 /** One material for all district parts: each vertex carries its own colour. */
@@ -878,12 +885,25 @@ export function buildDistricts(scene: Object3D, start?: { x: number; z: number }
     const kit = new Kit();
     district.build(kit);
     const flat: BufferGeometry[] = [];
+    // Ground in a scanned colour (roads, pavements, plazas, lawns) keeps its own material and texture.
+    const scanned = new Map<number, BufferGeometry[]>();
     for (const [color, geometries] of kit.parts) {
       for (const geometry of geometries) {
         const { min, max } = extent(geometry);
-        if (max.y <= GROUND_TOP || geometry.userData.ground) flat.push(markSurface(paint(geometry, color), surfaceOf(color)));
+        if (max.y <= GROUND_TOP && KIT_SURFACES.has(color)) {
+          const list = scanned.get(color) ?? [];
+          list.push(worldUvs(geometry, KIT_SURFACES.get(color)!.metres));
+          scanned.set(color, list);
+        } else if (max.y <= GROUND_TOP || geometry.userData.ground) flat.push(markSurface(paint(geometry, color), surfaceOf(color)));
         else raisedAt((min.x + max.x) / 2, (min.z + max.z) / 2).parts.push([color, geometry]);
       }
+    }
+    for (const [color, list] of scanned) {
+      const { set } = KIT_SURFACES.get(color)!;
+      const surface = new Mesh(mergeGeometries(list), pbrSurface(set, { colour: 0xffffff, roughness: 0.9 }));
+      surface.name = `Surface_${district.name}_${color.toString(16)}`;
+      surface.receiveShadow = true;
+      group.add(surface);
     }
     for (const item of kit.waiting) raisedAt(item.x, item.z).waiting.push(item);
     if (flat.length) {

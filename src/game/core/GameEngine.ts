@@ -70,6 +70,8 @@ import { ImportedDressing } from '../world/ImportedDressing';
 import { DeliveryBeacon } from '../world/DeliveryBeacon';
 import { DeliveryTracker } from '../ui/DeliveryTracker';
 import { NavigationManager } from '../navigation/NavigationManager';
+import { setSurfaceBase } from '../world/PbrSurface.ts';
+
 import { RouteGuide } from '../navigation/RouteGuide';
 import { NPCManager } from '../npcs/NPCManager';
 import { createCardFocus } from './cardFocus';
@@ -161,6 +163,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const island = getIslandConfig(save.data.islandId);
   const loader = new GLTFLoader();
   const cleanBase = baseUrl.replace(/\/$/, '');
+  setSurfaceBase(cleanBase);
   const bootSpan = document.querySelector('#world-boot span');
   const setBootPhase = (phase: string) => {
     if (bootSpan) bootSpan.textContent = phase;
@@ -482,6 +485,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   trafficMgr.init(physWorld);
   for (const at of RAMP_FLEET) trafficMgr.addParked(physWorld, at);
   void trafficMgr.loadModels(loader, cleanBase); // not awaited: the placeholders drive until the models arrive
+  void trafficMgr.loadParkedBikes(loader, cleanBase);
   scene.add(trafficMgr.group);
   scene.add(ferryBoat.group);
   void ferryBoat.load(loader, cleanBase);

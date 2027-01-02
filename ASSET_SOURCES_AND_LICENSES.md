@@ -49,6 +49,7 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 | **SPY-HYPERSPORT** (`public/models/props/motorbike.glb`) | [Sketchfab](https://sketchfab.com/3d-models/spy-hypersport-158b48d550144451a59731720f63650a) | [Amvall](https://sketchfab.com/Amvall.Vall) | CC BY 4.0 | Credit required, changes noted | Resized textures, base colour only, simplified mesh; `blender/scripts/import_downloads.py` |
 | **Sports cars** (`public/models/vehicles/{sports,coupe}.glb`) | Authored in-repo (`blender/scripts/build_town_vehicles.py`) | Project Author | Project License (MIT / Original) | Full rights | Original designs, no real make or model |
 | **School bus and police car** (`public/models/vehicles/schoolbus.glb`, `police.glb`) | Authored in-repo (`blender/scripts/build_town_vehicles.py`) | Project Author | Project License (MIT / Original) | Full rights | Traffic on the port, town and airport route; original low-poly models with their own drawn lettering, no real make, no third-party meshes, fonts or textures |
+| **Police motorcycle** (`public/models/vehicles/police_motorcycle.glb`) | https://mint.gg/free-3d-models/police-motorcycle | Mint (Mint Modeler); no individual author named | **CC0 1.0 Universal** | Permitted without restriction; no attribution required | Two parked police motorcycles on the police headquarters forecourt. Single static mesh (19,644 triangles, 3 textures); no wheel or rider nodes, so it does not ride in traffic. |
 | **Sedan and taxi** (`public/models/vehicles/sedan.glb`, `taxi.glb`) | Authored in-repo (`blender/scripts/build_traffic_sedan_taxi.py`) | Project Author | Project License (MIT / Original) | Full rights | Road traffic; original low-poly models, no third-party meshes or textures |
 | **Van** (`public/models/vehicles/van.glb`) | Authored in-repo (`blender/scripts/build_traffic_van.py`) | Project Author | Project License (MIT / Original) | Full rights | Road traffic; original low-poly model, no third-party meshes or textures |
 | **Passenger ferry** (`public/models/vehicles/ferry.glb`) | Authored in-repo (`blender/scripts/build_ferry.py`) | Project Author | Project License (MIT / Original) | Full rights | Ferry between the islands; original low-poly model with its own drawn lettering, no third-party meshes, fonts or textures |
@@ -60,6 +61,11 @@ All 3D assets, textures, Blender tools, and runtime physics libraries used in **
 | **District architecture kit** (`public/models/district_architecture.glb`) | Authored in-repo (`blender/environment/district_architecture_kit.py`) | Project Author | Project License (MIT / Original) | Full rights | North quarter buildings; original models, no third-party meshes or textures |
 
 ---
+
+## 1d. Surface Textures
+| Asset | Source | Author | License | Rights | Use |
+| --- | --- | --- | --- | --- | --- |
+| **Road, paving, tile, ground and rock scans** (`public/textures/kairo/`: `road_asphalt_009`, `road_asphalt_010`, `road_lines_020c`, `paving_070`, `paving_004`, `tiles_084`, `ground_019`, `ground_054`, `ground_055s`, `ground_029`, `rock_006`, `rock_025`) | Supplied by the owner, made by the owner's friends for this project | The owner's friends | Used with the owner's permission; no licence required | Owner-approved for this project | Colour, normal (OpenGL), roughness, ambient occlusion and, for road lines, opacity maps, resized to 1024 px JPG; used by `src/game/world/PbrSurface.ts` for roads, pavements, plazas, lawns, the dirt base and the airport hills |
 
 ## 2. Offline Blender Tooling (Not Bundled in Browser Runtime)
 

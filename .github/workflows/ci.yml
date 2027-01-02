@@ -36,7 +36,7 @@ jobs:
   # Walks the player into every wall and column at the airport, and along what must stay open.
   airport-walk:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

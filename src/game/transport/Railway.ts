@@ -9,8 +9,11 @@ import {
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   BARRIER_OFFSET, barrierStops, CAUSEWAY_FROM, CROSSINGS, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
-  PLATFORM_SPOTS, PLATFORMS, RAIL_PLANS, RING_GAP,
+  HUB_DECK, OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_LINE, SHUTTLE_OUT, SHUTTLE_STOPS, STATION_HALLS,
 } from '../../data/railPlan.ts';
+import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
+import { FLOOR, HUB_WAY, STATIONS } from '../../data/metroPlan.ts';
+import { hubCab } from './metro/walkways.ts';
 import type { Footprint } from '../vehicles/footprint';
 import { VEHICLES, type TrafficCar } from '../vehicles/TrafficManager';
 import { DISTRICT_ROADS, ROAD_PADS } from '../world/Districts';
@@ -237,9 +240,12 @@ import { PortOps } from './PortOps.ts';
 export class Railway {
   readonly group = new Group();
   readonly sim = new RailSim(RAIL_PLANS);
+  /** The Central lift car, drawn where the walkway has it. */
+  private hubCar: Mesh | null = null;
   /** Line M1, whose trains are boarded and walked about in. The ring's trains share its looks. */
   readonly metro = new Metro(this.sim);
   private ringWay: MetroWay | null = null;
+  private shuttleWay: MetroWay | null = null;
   /** Pillars and stair towers, for people and cars to stay out of. */
   private readonly solids: AABB[] = [];
   private ride: Ride | null = null;
@@ -272,12 +278,13 @@ export class Railway {
 
   /** Builds the metro's viaducts within `reach` metres; until then they are missing. */
   layNear(x: number, z: number, reach: number) {
-    for (const way of [this.metro.line.way, this.ringWay]) way?.layNear(x, z, reach);
+    for (const way of [this.metro.line.way, this.ringWay, this.shuttleWay]) way?.layNear(x, z, reach);
   }
 
   /** Builds one more piece of them, as `MetroWay.layNext`. */
   layNext(x: number, z: number, prepare: (meshes: Object3D[]) => Promise<unknown>): boolean {
-    return this.metro.line.way.layNext(x, z, prepare) || Boolean(this.ringWay?.layNext(x, z, prepare));
+    return this.metro.line.way.layNext(x, z, prepare) || Boolean(this.ringWay?.layNext(x, z, prepare))
+      || Boolean(this.shuttleWay?.layNext(x, z, prepare));
   }
 
   /** The plain track on the ground, until the modelled one replaces it. */
@@ -290,8 +297,11 @@ export class Railway {
     // One row of piers carries both of the ring's tracks.
     this.ringWay = new MetroWay(this.metro.looks, { centre: METRO_SPINE, from: 0, to: METRO_SPINE.total, half: () => RING_HALF, tracks: METRO_LINES });
     this.group.add(this.ringWay.group);
+    this.shuttleWay = new MetroWay(this.metro.looks, { centre: SHUTTLE_OUT, from: 0, to: SHUTTLE_OUT.total, half: () => RING_HALF, tracks: [SHUTTLE_OUT] });
+    this.group.add(this.shuttleWay.group);
     const stone = new Shape();
-    for (const at of piers(METRO_SPINE)) {
+    const inStation = (x: number, z: number) => STATION_FOOTPRINTS.some((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ);
+    for (const at of [...piers(METRO_SPINE), ...piers(SHUTTLE_OUT)].filter((p) => !inStation(p.x, p.z))) {
       pier(stone, { ...frameAt(METRO_SPINE, 0), x: at.x, y: at.y, z: at.z, yaw: at.yaw, right: [-Math.cos(at.yaw), Math.sin(at.yaw)] }, -2.62, 0, RING_HALF * 0.72, 1.3, 0.62);
       this.solids.push({ minX: at.x - 0.8, maxX: at.x + 0.8, minZ: at.z - 0.8, maxZ: at.z + 0.8 });
     }
@@ -427,6 +437,64 @@ export class Railway {
         this.sign(['METRO', m.name.toUpperCase()], bx + Math.sin(turn) * 1.23, 3.4, bz + Math.cos(turn) * 1.23, turn, 2.3, 1.4, '#1f4e79');
       }
     }
+    // Each metro stop's station house, its name over the front, and solid for people and cars.
+    for (const h of STATION_HALLS) {
+      parts.box(0xd8cfc0, h.x, 3, h.z, 9, 6, 7, h.yaw);
+      parts.box(0x2c6e7a, h.x, 6.25, h.z, 9.6, 0.5, 7.6, h.yaw);
+      this.sign([h.name.toUpperCase(), 'STATION'], h.x + h.ux * 3.6, 4.5, h.z + h.uz * 3.6, h.yaw, 6, 1.4, '#1f4e79');
+      this.solids.push(h.aabb);
+    }
+    // The outside station on the west side of the line: a platform on the track, a hall beside it.
+    const deck = along(SHUTTLE_OUT, OUTSIDE_S).y;
+    const { x: sx, z: sz } = OUTSIDE_STATION;
+    parts.box(0x9a9ca0, sx, deck - 0.55, sz, 6, 0.25, 30, 0);
+    parts.box(0xd8cfc0, -273, 3, sz - 2, 13, 6, 26, 0);
+    parts.box(0x2c6e7a, -273, 6.25, sz - 2, 13.6, 0.5, 26.6, 0);
+    this.sign(['AIRPORT', 'GATE'], -266.2, 4.5, sz - 2, Math.PI / 2, 4, 1.2, '#1f4e79');
+    this.solids.push({ minX: -279.5, maxX: -266.5, minZ: sz - 15, maxZ: sz + 11 });
+    // The connector from the hall's north side to the public walkway.
+    parts.box(0xcfc8b8, -265, 0.08, (sz - 15 + -585) / 2, 2.2, 0.16, Math.abs(-585 - (sz - 15)));
+    // Public walkway to the airport, two lanes, along the road that comes out of the fence to the terminal forecourt.
+    for (const [z, colour] of [[-585.6, 0xcfc8b8], [-584.4, 0xb8b1a1]] as const) parts.box(colour, -129, 0.08, z, 274, 0.16, 1.1);
+    this.sign(['TO AIRPORT', 'ENTRANCE'], -92, 3, -583.4, 0, 3.2, 1.1, '#1f4e79');
+    // Staff walkway: two lanes, raised to the second floor level, from the station north past the fence
+    // and east along the north side of the rail, to the terminal's upper gallery. Staff only.
+    for (const [x, colour] of [[-262.4, 0x6f7a81], [-261.6, 0x8a8f96]] as const) parts.box(colour, x, 5.2, (sz - 652) / 2, 0.55, 0.4, Math.abs(sz - -652));
+    for (const [z, colour] of [[-652.4, 0x6f7a81], [-651.6, 0x8a8f96]] as const) parts.box(colour, -191, 5.2, z, 142, 0.4, 0.55);
+    this.sign(['AIRPORT STAFF', 'ONLY'], -200, 7.8, -651.6, 0, 4.5, 1.1, '#8a3b2a');
+    // The shuttle's second-floor platform inside the terminal, and its sign.
+    parts.box(0x9a9ca0, (RAIL_HALL.minX + RAIL_HALL.maxX) / 2, UPPER.y - 0.15, RAIL_HALL.z, RAIL_HALL.maxX - RAIL_HALL.minX, 0.3, RAIL_HALL.halfWidth * 2);
+    this.sign(['AIRPORT', 'SHUTTLE'], -80, UPPER.y + 3, RAIL_HALL.z - RAIL_HALL.halfWidth + 0.3, 0, 2.3, 1.4, '#1f4e79');
+    // The hub's second-floor deck for the ring: a deck on two cross-beams, each beam on a pair of pillars outside the hall.
+    // The deck follows the ring's path through the hub, one box a segment.
+    const hub = HUB_DECK;
+    for (let i = 1; i < hub.span.length; i++) {
+      const [[ax, az], [bx, bz]] = [hub.span[i - 1]!, hub.span[i]!];
+      parts.box(0x9a9ca0, (ax + bx) / 2, (hub.bottom + hub.top) / 2, (az + bz) / 2, 2 * hub.half, hub.top - hub.bottom, Math.hypot(bx - ax, bz - az) + 0.2, Math.atan2(bx - ax, bz - az));
+    }
+    for (const b of hub.beams) {
+      parts.span(0x6f7a81, b.x - 0.6, b.x + 0.6, hub.beamBottom, hub.bottom, b.z[0], b.z[1]);
+      for (const z of hub.pillarZ) parts.span(0x6f7a81, b.x - 0.4, b.x + 0.4, 0, hub.beamBottom, z - 0.4, z + 0.4);
+    }
+    const end = hub.endBeam;
+    parts.span(0x6f7a81, end.x[0], end.x[1], hub.beamBottom, hub.bottom, end.z - 0.6, end.z + 0.6);
+    for (const x of end.x) parts.span(0x6f7a81, x - 0.4, x + 0.4, 0, hub.beamBottom, end.z - 0.4, end.z + 0.4);
+    // The way up to the deck: a stair north of the hall on pillars, and a glass lift tower on the south side.
+    const central = STATIONS.find((s) => s.id === 'm1-central')!;
+    const [cx, cz, way] = [central.x, central.z, HUB_WAY];
+    const rise = way.deckTop - FLOOR, run = way.topV - way.footV;
+    const height = (v: number) => FLOOR + (rise * (v - way.footV)) / run;
+    const mid = (way.footV + way.topV) / 2;
+    parts.box(0x9a9ca0, cx, height(mid) - 0.2, cz + mid, 2 * way.stairU, 0.4, Math.hypot(run, rise), 0, Math.atan2(rise, run));
+    for (let v = way.footV + 0.5; v < way.topV; v += 0.5) parts.span(0xe2ddd0, cx - way.stairU, cx + way.stairU, height(v) - 0.05, height(v) + 0.02, cz + v - 0.2, cz + v + 0.2);
+    for (const v of [-40, -32, -24, -16]) parts.span(0x6f7a81, cx - 0.3, cx + 0.3, 0, height(v) - 0.4, cz + v - 0.3, cz + v + 0.3);
+    const L = way.lift;
+    parts.span(0xbfe3ea, cx + L.u0, cx + L.u1, FLOOR, way.deckTop, cz + L.v0, cz + L.v1);
+    parts.span(0x33373d, cx + L.u0, cx + L.u1, way.deckTop, way.deckTop + 0.2, cz + L.v0, cz + L.v1);
+    // The lift car, which moves up and down inside the glass.
+    this.hubCar = new Mesh(new BoxGeometry(L.u1 - L.u0 - 0.2, 2.4, L.v1 - L.v0 - 0.2), new MeshStandardMaterial({ color: 0xd8dde2 }));
+    this.hubCar.position.set(cx + (L.u0 + L.u1) / 2, FLOOR + 1.2, cz + (L.v0 + L.v1) / 2);
+    this.group.add(this.hubCar);
     parts.into(this.group);
 
     // Departures for the three long platforms.
@@ -482,7 +550,7 @@ export class Railway {
     this.solids.push(...this.port.solids);
     for (const train of this.sim.trains) {
       if (this.metro.trains.includes(train)) continue; // it draws its own
-      const metro = train.plan.id.startsWith('metro');
+      const metro = train.plan.id.startsWith('metro') || train.plan.id.startsWith('shuttle');
       const [engine, coach] = LIVERY[service(train.plan.id)] ?? [0, 0];
       const goods = train.plan.id.startsWith('goods');
       const count = metro ? 2 : 4;
@@ -671,6 +739,8 @@ export class Railway {
     if (stop === 'island') return ISLAND_SPOT;
     const halt = HALTS.find((h) => h.id === stop);
     if (halt) return halt.spot;
+    const shuttle = SHUTTLE_STOPS.find((m) => m.id === stop);
+    if (shuttle) return along(SHUTTLE_LINE, shuttle.s);
     return METRO_STOPS.find((m) => m.id === stop)!.entrance;
   }
 
@@ -711,6 +781,8 @@ export class Railway {
    */
   update(dt: number, person: Spot | null, vehicles: readonly TrafficCar[], sky = { dark: 0, wet: 0 }): { spot: Spot; name: string } | null {
     this.time += dt;
+    hubCab.update(dt);
+    if (this.hubCar) this.hubCar.position.y = hubCab.y + 1.2;
     this.sky = sky;
     this.sim.step(dt, {
       person: this.riding ? null : person,
@@ -750,6 +822,7 @@ export class Railway {
     if (driven) this.metro.lights = driven.lights;
     this.metro.update(dt, eye, this.sky.dark, this.sky.wet, driven ? driven.notch / NOTCHES : null);
     this.ringWay?.update(eye.x, eye.z);
+    this.shuttleWay?.update(eye.x, eye.z);
     for (const { cars } of this.trains) for (const car of cars) if (car.metro) {
       detail(car.metro, Math.hypot(car.group.position.x - eye.x, car.group.position.z - eye.z));
     }
