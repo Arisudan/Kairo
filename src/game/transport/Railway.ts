@@ -385,10 +385,10 @@ export class Railway {
       parts.span(0xd8cfc0, p.minX, p.maxX, GROUND, 0.2, p.minZ, p.maxZ);
       for (const edge of [p.minZ + 0.35, p.maxZ - 0.55]) parts.span(0xe6b832, p.minX, p.maxX, 0.2, 0.21, edge, edge + 0.2);
       canopy(p.minX + 8, p.maxX - 8, (p.minZ + p.maxZ) / 2, 3);
-      this.sign([`PLATFORM ${i + 2}`], 14, 3.3, p.maxZ - 0.3, 0, 4, 0.7, '#16323a');
+      this.sign([`PLATFORM ${i + 2}`], 104, 3.3, p.maxZ - 0.3, 0, 4, 0.7, '#16323a');
     });
-    this.sign(['KAIRO CENTRAL STATION'], 14, 5.3, -83.85, 0, 16, 1.3, NAME_BOARD, NAME_INK);
-    this.sign(['KAIRO CENTRAL STATION'], 14, 5.3, -96.15, Math.PI, 16, 1.3, NAME_BOARD, NAME_INK);
+    this.sign(['KAIRO CENTRAL STATION'], 104, 5.3, -83.85, 0, 16, 1.3, NAME_BOARD, NAME_INK);
+    this.sign(['KAIRO CENTRAL STATION'], 104, 5.3, -96.15, Math.PI, 16, 1.3, NAME_BOARD, NAME_INK);
 
     // The West Line's halts.
     for (const { name, platform: p, x } of HALTS) {

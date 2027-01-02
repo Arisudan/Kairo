@@ -300,23 +300,23 @@ function viewpoint(kit: Kit) {
 function railway(kit: Kit) {
   ground(kit, RAILWAY_LAND, 0xbfb8a8);
   // Platform with its safety line and canopy.
-  kit.flat(0xd8cfc0, { minX: -16, maxX: 56, minZ: -108.4, maxZ: -101 }, 0.19);
-  kit.box(0xe6b832, -16, 56, 0.19, 0.2, -108.2, -107.8);
-  for (let x = -6; x <= 40; x += 9.2) {
-    kit.post(0x33373d, x, -103.5, GROUND, 3.8, 0.12);
-    kit.solid('PROP_CanopyPost', x - 0.2, x + 0.2, -103.7, -103.3, 3);
+  kit.flat(0xd8cfc0, { minX: 90, maxX: 146, minZ: -95.7, maxZ: -88.3 }, 0.19);
+  kit.box(0xe6b832, 90, 146, 0.19, 0.2, -88.5, -88.1);
+  for (let x = 92; x <= 130; x += 9.2) {
+    kit.post(0x33373d, x, -91.5, GROUND, 3.8, 0.12);
+    kit.solid('PROP_CanopyPost', x - 0.2, x + 0.2, -91.7, -91.3, 3);
   }
   // Pitched red tile over platform one, as on the others.
   const pitch = 0.36;
   for (const side of [-1, 1]) {
-    const slab = () => new BoxGeometry(50, 0.12, 3.45).rotateX(side * pitch).translate(17, 4.36, -104 + side * 1.5);
+    const slab = () => new BoxGeometry(50, 0.12, 3.45).rotateX(side * pitch).translate(107, 4.36, -92 + side * 1.5);
     kit.add(0xb5523b, slab());
-    for (let x = -7.4; x < 41.7; x += 1.2) {
-      kit.add(0x9c4330, new BoxGeometry(0.18, 0.06, 3.45).rotateX(side * pitch).translate(x, 4.44, -104 + side * 1.5));
+    for (let x = 82.6; x < 131.7; x += 1.2) {
+      kit.add(0x9c4330, new BoxGeometry(0.18, 0.06, 3.45).rotateX(side * pitch).translate(x, 4.44, -92 + side * 1.5));
     }
-    kit.box(0xf0e9d6, -8, 42, 3.75, 4.0, -104 + side * 3.1 - 0.04, -104 + side * 3.1 + 0.04);
+    kit.box(0xf0e9d6, 82, 132, 3.75, 4.0, -92 + side * 3.1 - 0.04, -92 + side * 3.1 + 0.04);
   }
-  kit.box(0x7a3324, -8, 42, 4.9, 5.1, -104.15, -103.85);
+  kit.box(0x7a3324, 82, 132, 4.9, 5.1, -92.15, -91.85);
   // The tracks, trains, barriers and other platforms are built by `transport/Railway.ts`.
 }
 
@@ -661,9 +661,6 @@ function beach(kit: Kit) {
 
 function port(kit: Kit) {
   ground(kit, PORT_LAND, 0xa9a59c);
-  // South of the metro's station, clear of its lift and walls.
-  kit.building('BLD_PortWarehouse', 0xb9745a, 0x55606a, 120, 144, -83, -69, 2);
-  kit.door(132, -69, 1, 6);
   kit.building('BLD_HarbourOffice', 0xe9e4da, 0x2c6e7a, 82, 96, -31.4, -21.4, 2);
   kit.door(89, -21.4, 1);
   // Town blocks on the old quay: the freight has moved out to the cargo port.

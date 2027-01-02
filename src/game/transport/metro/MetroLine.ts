@@ -2,7 +2,7 @@
 import { CARGO_LINK } from '../../../data/roadPlan.ts';
 import { Group, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import {
-  BRIDGE_SPAN, CABLES, CENTRE, CROSSOVERS, LINE_LENGTH, M1_RING, PYLONS, SECTIONS, STATIONS, STATION_S, TRACK_A, TRACK_B, spread,
+  BRIDGE_SPAN, CABLES, CENTRE, CROSSOVERS, HOME_FROM, LINE_LENGTH, M1_RING, PYLONS, SECTIONS, STATIONS, STATION_S, TRACK_A, TRACK_B, spread,
 } from '../../../data/metroPlan.ts';
 import type { RailSim } from '../RailSim.ts';
 import type { Block } from '../../vehicles/flight/airspace.ts';
@@ -151,10 +151,10 @@ export class MetroLine {
   private signals(looks: Looks) {
     const post = new Shape();
     const bulb = new SphereGeometry(0.17, 10, 8);
-    const out = M1_RING.legs![1]!.base;
+    const out = HOME_FROM;
     SECTIONS.forEach((section, n) => {
       const home = section.from >= out && section.from < M1_RING.total;
-      const s = home ? STATION_S[1] - (section.from - out) : STATION_S[0] + section.from;
+      const s = Math.min(LINE_LENGTH, Math.max(0, home ? LINE_LENGTH - (section.from - out) : section.from));
       const f = frameAt(CENTRE, s);
       const side = home ? 1 : -1;
       const v = side * (deckHalf(s) - 0.55);
