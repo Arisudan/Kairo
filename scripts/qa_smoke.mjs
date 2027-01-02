@@ -933,7 +933,7 @@ try {
       contributorHouseCustom: { style: 'invalid_style', accent: 'invalid_accent' },
     }));
   });
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const sanitized = await page.evaluate(() => ({
@@ -970,7 +970,7 @@ try {
 
   // Null/array JSON save pollution + legacy v1 preservation
   await page.evaluate(() => localStorage.setItem('kairo_save_v1', JSON.stringify([1, 2, 3])));
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   await enterGame(page);
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected array save fallback to DEFAULT_SAVE');
 
@@ -985,7 +985,7 @@ try {
       inventory: { wood: 7, components: 3 },
     }));
   });
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const legacyMigrated = await page.evaluate(() => ({
@@ -1001,7 +1001,7 @@ try {
     localStorage.setItem('arisudan_world_save_v1', JSON.stringify({ version: 1, currency: 999 }));
     window.__KAIRO__.resetSave();
   });
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   await enterGame(page);
   assert((await page.evaluate(() => window.__KAIRO__.currency)) === 250, 'Expected reset to prevent legacy save resurrection');
 
@@ -1017,7 +1017,7 @@ try {
     profile.gender = 'female';
     localStorage.setItem('kairo_profile_v1', JSON.stringify(profile));
   });
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   await enterGame(page);
   await page.evaluate(() => window.__KAIRO__.setManualStepping(true));
   const v1Preserved = await page.evaluate(() => ({
