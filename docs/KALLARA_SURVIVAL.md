@@ -1,6 +1,6 @@
 # The Curse of Kallara — Survival-Horror Game Mode
 
-**Status on `main` (`97c6b10`)**: Not yet merged to `main`. Under active development on dedicated feature branches (`kallara_architecture_audit`, `claude/kallara-assets`, `antigravity/kallara-crafting`, `antigravity/kallara-survival`).
+**Status on `main` (`f4585c1`)**: Present on `main` (`src/pages/kallara.astro`, `src/game/kallara/`) with ongoing survival/visual refinement on feature branches.
 
 ## Concept
 
@@ -12,15 +12,14 @@
 
 ## Architectural Decision: Isolated Jolt Physics
 
-Kallara uses **Jolt Physics** isolated to the Kallara game mode (`src/game/kallara/physics/`). Shared KAIRO modes on `main` continue to use Rapier3D (`@dimforge/rapier3d-compat`).
+Kallara uses **Jolt Physics** isolated to the Kallara game mode (`src/game/kallara/physics/`). Shared KAIRO modes (`Adventure Mode`, `Human Showcase`) continue to use Rapier3D (`@dimforge/rapier3d-compat`).
 
-## Feature-Branch Development Status
+## Implementation Status (`f4585c1`)
 
-- **Completed on feature branches**:
-  - Island geography, chunk streaming, weather, and PBR terrain/vegetation.
-  - Core survival simulation (`KallaraSurvivalSystem`: health, stamina, hunger, thirst, energy, temperature, sanity, bleeding, infection).
-  - Inventory (`KallaraInventorySystem`), crafting (`KallaraCraftingSystem`), equipment (`KallaraEquipmentSystem`), and food preparation (`FoodPrepSystem`).
-  - Building book (`BuildingBookSystem`) and staged construction (`ConstructionSystem`).
-  - Hostile inhabitants (`CannibalAIDirector`, `CannibalCampSystem`) and positional audio.
+- **Implemented & tested**:
+  - Island geography, chunk streaming, weather, and PBR terrain/vegetation (`KallaraIslandMap.ts`, `KallaraChunkManager.ts`, `KallaraForestEcosystem.ts`).
+  - Core survival simulation (`KallaraSurvivalSystem.ts`: health, stamina, hunger, thirst, energy, temperature, sanity, bleeding, infection).
+  - Inventory (`KallaraInventorySystem.ts`), food preparation (`FoodPrepSystem.ts`), and staged construction (`ConstructionSystem.ts`).
+  - Hostile inhabitants (`CannibalAIDirector.ts`, `CannibalCampSystem.ts`) and positional audio (`KallaraAudio.ts`).
 - **In progress**:
-  - Final integration, HUD polish, save/load compatibility, and GPU performance validation prior to any `main` merge.
+  - Further GPU performance validation, crafting/equipment polish, and visual acceptance.
