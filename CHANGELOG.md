@@ -7,7 +7,7 @@ All notable changes to KAIRO on `main` (verified from Git history up to `f4585c1
 ### Gameplay, World & Transportation
 - **PR #191** (`f4585c1`): Drivable boats and ships (`src/game/transport/boats/`).
 - **PR #214** (`172d741`): Fix Kallara not starting with the forest switched off.
-- **PR #210**: Integrate *The Curse of Kallara* survival-horror mode (`src/pages/kallara.astro`, `src/game/kallara/`).
+- **PR #210** (`10ea568`): Integrate *The Curse of Kallara* survival-horror mode (`src/pages/kallara.astro`, `src/game/kallara/`).
 - **PR #194** (`47cb401`): Fix ferry berth overlap.
 - **PR #183** (`564c60b`): Sea, coast, and street surfaces (`src/game/world/look/`).
 - **PR #158** (`b5ee2e0`): Runway markings and livery (`src/game/world/runwayMarkings.ts`).
