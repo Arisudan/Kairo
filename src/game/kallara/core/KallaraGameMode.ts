@@ -334,7 +334,7 @@ export class KallaraGameMode {
   }
 
   private update(dt: number): void {
-    if (!this.player || !this.forest || !this.weather || !this.trees || !this.campfire || !this.building || !this.cannibalDirector || !this.camera) {
+    if (!this.player || !this.weather || !this.trees || !this.campfire || !this.building || !this.cannibalDirector || !this.camera) {
       return;
     }
 
@@ -348,7 +348,7 @@ export class KallaraGameMode {
     this.animator.group.rotation.y = this.player.yaw + Math.PI;
     this.animator.update(dt, this.player.locomotion.state, 0);
     this.chunks?.update(this.player.position.x, this.player.position.z, this.elapsed);
-    this.forest.update(this.player.position.x, this.player.position.z);
+    this.forest?.update(this.player.position.x, this.player.position.z);
 
     const inCave = KALLARA_CAVE_ENTRANCES.some(
       (c) => Math.hypot(this.player!.position.x - c.position[0], this.player!.position.z - c.position[1]) < 4.5,
@@ -366,17 +366,20 @@ export class KallaraGameMode {
     // The shadow box is small, so it travels with the player.
     this.sun!.position.add(this.player.position);
     this.sun!.target.position.copy(this.player.position);
-    this.forest.materials.windUniforms.uTime.value = this.elapsed;
-    this.forest.materials.windUniforms.uStrength.value = this.weather.windStrength;
-    this.forest.materials.windUniforms.uPush.value.set(
-      this.player.position.x,
-      this.player.position.y - 1.7,
-      this.player.position.z,
-      1.4,
-    );
+    if (this.forest) {
+      this.forest.materials.windUniforms.uTime.value = this.elapsed;
+      this.forest.materials.windUniforms.uStrength.value = this.weather.windStrength;
+      this.forest.materials.windUniforms.uPush.value.set(
+        this.player.position.x,
+        this.player.position.y - 1.7,
+        this.player.position.z,
+        1.4,
+      );
+      const isWet = this.weather.weather === 'rain' || this.weather.weather === 'storm' ? 1.0 : 0.0;
+      this.forest.materials.setWetness(isWet);
+    }
     const isWet = this.weather.weather === 'rain' || this.weather.weather === 'storm' ? 1.0 : 0.0;
-    this.forest.materials.setWetness(isWet);
-    this.trees.update(dt, this.forest.harvestableTrees);
+    this.trees.update(dt, this.forest?.harvestableTrees ?? []);
     this.campfire.update(dt, this.elapsed, this.player.position);
     this.building.update(dt, this.elapsed, this.player.position);
     this.building.updateGhost(this.player.position, this.player.yaw);
