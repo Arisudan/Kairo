@@ -23,7 +23,7 @@ export const PLATFORM = { halfLength: 32, halfWidth: 4.5, top: RAIL_Y + 1.1 };
 /** Height of the wire a train's pantograph runs along, above the rail. */
 export const WIRE = 5;
 
-export type StationId = 'm1-central' | 'm1-island';
+export type StationId = 'm1-central' | 'm1-island' | 'ring-central';
 export type StationPlan = {
   id: StationId;
   name: string;
@@ -34,6 +34,8 @@ export type StationPlan = {
   side: 1 | -1;
   /** Which end the line leaves from: +1 is `u` positive. */
   mouth: 1 | -1;
+  /** Turn of the station's `u` axis from +x, about the vertical. Zero for M1, which runs along x. */
+  yaw?: number;
 };
 /** Listed from the mainland out. */
 export const STATIONS: readonly [StationPlan, StationPlan] = [
@@ -220,6 +222,19 @@ export const LANES = [
   { id: 'down', v0: 0.95, v1: 1.9, carry: -0.75 },
 ] as const;
 export const LIFT = { u0: 15, u1: 17.4, half: 1.25 };
+
+/**
+ * The way up from the ground to the ring deck over Central, in the Central station's `u` and `v`: a stair north
+ * of the hall from its foot at `footV` to the deck's north edge at `topV`, then the deck, which follows the ring's path
+ * through the hub (see `railPlan.ts`). The lift is a tower on the deck's south side, its landing beside it.
+ */
+export const HUB_WAY = {
+  stairU: 1.5, footV: -44, topV: -4, deckTop: 20.1,
+  reach: { u0: -30, u1: 45, v1: 27 },
+  landing: { u0: 2, u1: 10, v0: 4, v1: 9 },
+  lift: { u0: 4, u1: 7.4, v0: 9, v1: 12.4 },
+};
+
 /** The hall under the platform. */
 export const HALL = { u0: -30, u1: 21, half: 9 };
 export const GATES_U = -17;

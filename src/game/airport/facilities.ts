@@ -6,9 +6,10 @@
 import type { Group } from 'three';
 import {
   CAR_PARK, ESCALATORS, FOOTBRIDGE, FREIGHT_TERMINAL, GA, galleryEdge, KERB_DECK, KERB_PILLARS, KERB_RAMP, MEZZANINE_BACK,
-  mezzanineEdge, MOVER, MOVER_POSTS, PARKED_CARS, SHUTTLE_STOPS, TAXI_RANK, UPPER,
+  mezzanineEdge, MOVER, MOVER_POSTS, PARKED_CARS, RAIL_HALL, RAIL_STAIR, SHUTTLE_STOPS, TAXI_RANK, UPPER,
 } from '../../data/airportPlan.ts';
 import { Parts, random, type P3 } from './build.ts';
+import { FLOOR } from './decks.ts';
 import type { Surfaces } from './surfaces.ts';
 
 const GROUND = 0.17;
@@ -56,6 +57,26 @@ function landings(s: Surfaces, parts: Parts) {
     parts.box(s.look.stone, x, x + 1.5, y - 0.3, y - 0.01, lo, hi);
     // The same stone as the floors they lead to, laid round the steel plate at the top of each lane.
     for (const [a, b] of [[lo, z0 + 0.15], [z0 + 1.25, z1 - 1.25], [z1 - 0.15, hi]] as const) parts.flat(s.look.floor, x, x + 1.5, a, b, y + 0.012);
+  }
+}
+
+/** The stair up to the rail hall as steps on a solid base, and the glass round the platform's open side. */
+function railHall(s: Surfaces, parts: Parts) {
+  const { minX, maxX, top, bottom, steps } = RAIL_STAIR;
+  const y = UPPER.y;
+  const run = (bottom - top) / steps;
+  for (let i = 0; i < steps; i++) {
+    const near = bottom - i * run;
+    parts.box(s.look.stone, minX, maxX, 0, FLOOR + ((y - FLOOR) * (i + 1)) / steps, near - run, near);
+  }
+  parts.box(s.look.frame, minX - 0.15, minX, 0, y, top, bottom);
+  parts.box(s.look.frame, maxX, maxX + 0.15, 0, y, top, bottom);
+  // The walking edge, in yellow, and the glass round the open side, with the stair left open.
+  parts.flat(s.look.yellow, RAIL_HALL.minX + 1, RAIL_HALL.maxX - 1, RAIL_HALL.z + 0.75, RAIL_HALL.z + 0.95, y + 0.012);
+  const edge = RAIL_HALL.z + RAIL_HALL.halfWidth;
+  for (const [x0, x1] of [[RAIL_HALL.minX + 1, minX], [maxX, RAIL_HALL.maxX - 1]] as const) {
+    parts.box(s.look.glass, x0, x1, y, y + 1.1, edge - 0.05, edge + 0.05);
+    parts.box(s.look.steel, x0, x1, y + 1.1, y + 1.16, edge - 0.08, edge + 0.08);
   }
 }
 
@@ -158,6 +179,6 @@ function freight(s: Surfaces, parts: Parts) {
 
 export function facilities(s: Surfaces, to: Group) {
   const parts = new Parts();
-  for (const make of [kerb, landings, carPark, mover, club, freight]) make(s, parts);
+  for (const make of [kerb, landings, railHall, carPark, mover, club, freight]) make(s, parts);
   parts.build(to, 'Facilities_');
 }

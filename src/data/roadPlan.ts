@@ -154,8 +154,10 @@ const CITY_LAMPS: Lamp[] = [
   }),
   ...Array.from({ length: 13 }, (_, i): Lamp => ({ x: -209.6, z: -540 + i * 28, height: 5, reach: 1.2, arms: [Math.PI] })).filter((l) => Math.abs(l.z + 265) > 8 && Math.abs(l.z + 430) > 8),
 ];
+import { POLICE_LAMPS } from './policePlan.ts';
 /** Twin lamps down the medians, and single ones over the bridge and the cargo road. */
 export const ROAD_LAMPS: Lamp[] = [
+  ...POLICE_LAMPS,
   ...MEDIANS.flatMap((m): Lamp[] => {
     const [from, to] = m.along === 'x' ? [m.minX, m.maxX] : [m.minZ, m.maxZ];
     const count = Math.max(1, Math.round((to - from) / LAMP_SPACING));

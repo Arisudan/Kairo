@@ -34,6 +34,8 @@ The female Explorer (`female.glb`) and the earlier male Explorer (`male.glb`) ar
 
 The school bus and police car (`public/models/vehicles/schoolbus.glb`, `police.glb`) are original KAIRO work generated with Blender; they contain no third-party material.
 
+The police motorcycle (`public/models/vehicles/police_motorcycle.glb`) is a model from Mint (https://mint.gg/free-3d-models/police-motorcycle), released under CC0 1.0 Universal. No attribution is required; this notice records its source.
+
 The following models are used under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/), modified as noted in `ASSET_SOURCES_AND_LICENSES.md`:
 
 - "Traffic Props" by Blender3D (https://sketchfab.com/3d-models/traffic-props-e551613ced47452c8bcbbb79311243db)

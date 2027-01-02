@@ -5,7 +5,7 @@
  * they stand.
  */
 import {
-  ESCALATORS, escalatorLanes, FOOTBRIDGE, galleryEdge, KERB_DECK, LANE_HALF, MEZZANINE_BACK, mezzanineEdge, TERMINAL, UPPER,
+  ESCALATORS, escalatorLanes, FOOTBRIDGE, galleryEdge, KERB_DECK, LANE_HALF, MEZZANINE_BACK, mezzanineEdge, RAIL_HALL, RAIL_STAIR, TERMINAL, UPPER,
 } from '../../data/airportPlan.ts';
 import { UPSTAIRS, UPSTAIRS_FRONT } from '../../data/airportShops.ts';
 
@@ -17,7 +17,7 @@ const FOOT = 0.75;
 
 type Surface = {
   holds: (x: number, z: number) => boolean;
-  height: (x: number) => number;
+  height: (x: number, z: number) => number;
   carry: number;
 };
 
@@ -44,6 +44,15 @@ const SURFACES: Surface[] = [
   flat(FOOTBRIDGE.minX + 0.35, FOOTBRIDGE.maxX - 0.35, () => MEZZANINE_BACK - 0.6, () => KERB_DECK.minZ + 0.6),
   // Its footway; the lanes beyond belong to the traffic.
   flat(KERB_DECK.minX + 0.4, KERB_DECK.maxX - 0.4, () => KERB_DECK.minZ + 0.2, () => KERB_DECK.footway),
+  // The rail hall's platform: its south side only, as the track runs down the middle.
+  flat(RAIL_HALL.minX + 1, RAIL_HALL.maxX - 1, () => RAIL_HALL.z + 0.9, () => RAIL_HALL.z + RAIL_HALL.halfWidth),
+  // The stair up to it from the concourse, rising north along z, and the foot where a walker is taken on.
+  {
+    holds: (x, z) => x >= RAIL_STAIR.minX && x <= RAIL_STAIR.maxX && z >= RAIL_STAIR.top && z <= RAIL_STAIR.bottom,
+    height: (_x, z) => FLOOR + ((DECK - FLOOR) * (RAIL_STAIR.bottom - z)) / (RAIL_STAIR.bottom - RAIL_STAIR.top),
+    carry: 0,
+  },
+  { holds: (x, z) => x >= RAIL_STAIR.minX && x <= RAIL_STAIR.maxX && z > RAIL_STAIR.bottom && z <= RAIL_STAIR.bottom + FOOT, height: () => FLOOR, carry: 0 },
   ...lanes.flatMap((l): Surface[] => [
     {
       holds: (x, z) => x >= l.x0 && x <= l.x1 && near(z, l.z),
@@ -58,7 +67,7 @@ export type Spot = { x: number; y: number; z: number };
 
 /** The surface under someone at this place and height, if it is one of these. */
 function under(p: Spot): Surface | null {
-  return SURFACES.find((s) => s.holds(p.x, p.z) && Math.abs(s.height(p.x) - p.y) < 0.6) ?? null;
+  return SURFACES.find((s) => s.holds(p.x, p.z) && Math.abs(s.height(p.x, p.z) - p.y) < 0.6) ?? null;
 }
 
 /** Whether walking from here is this module's business. */
@@ -77,8 +86,8 @@ export function deckStep(p: Spot, dx: number, dz: number, dt: number): Spot | nu
   if (mx && dz) tries.push([p.x + mx, p.z], [p.x, p.z + dz]);
   for (const [x, z] of tries) {
     // A step may not change level: no hopping between an escalator and the floor beside it.
-    const next = SURFACES.find((s) => s.holds(x, z) && Math.abs(s.height(x) - p.y) < 0.4);
-    if (next) return { x, y: next.height(x), z };
+    const next = SURFACES.find((s) => s.holds(x, z) && Math.abs(s.height(x, z) - p.y) < 0.4);
+    if (next) return { x, y: next.height(x, z), z };
   }
   // Only at floor level is there somewhere else to go.
   return p.y < FLOOR + 0.35 && (mx || dz) ? null : { x: p.x, y: p.y, z: p.z };
