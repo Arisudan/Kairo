@@ -9,7 +9,7 @@ import {
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   BARRIER_OFFSET, barrierStops, CAUSEWAY_FROM, CROSSINGS, fouls, GOODS_TRAINS, HALTS, ISLAND_PLATFORM, ISLAND_SPOT, LONG_LENGTH, LONG_TRAINS, METRO_HEIGHT, METRO_LINES, METRO_SPINE, METRO_STOPS,
-  HUB_DECK, OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_OUT, STATION_HALLS,
+  HUB_DECK, OUTSIDE_S, OUTSIDE_STATION, PLATFORM_SPOTS, STATION_FOOTPRINTS, PLATFORMS, RAIL_PLANS, RING_GAP, SHUTTLE_LINE, SHUTTLE_OUT, SHUTTLE_STOPS, STATION_HALLS,
 } from '../../data/railPlan.ts';
 import { RAIL_HALL, UPPER } from '../../data/airportPlan.ts';
 import { FLOOR, HUB_WAY, STATIONS } from '../../data/metroPlan.ts';
@@ -739,6 +739,8 @@ export class Railway {
     if (stop === 'island') return ISLAND_SPOT;
     const halt = HALTS.find((h) => h.id === stop);
     if (halt) return halt.spot;
+    const shuttle = SHUTTLE_STOPS.find((m) => m.id === stop);
+    if (shuttle) return along(SHUTTLE_LINE, shuttle.s);
     return METRO_STOPS.find((m) => m.id === stop)!.entrance;
   }
 
