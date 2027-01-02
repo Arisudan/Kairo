@@ -9,6 +9,7 @@ import {
   MeshStandardMaterial,
   BufferAttribute,
   BufferGeometry,
+  type Material,
   type Object3D,
 } from 'three';
 import { stamp } from './stamp.ts';
@@ -24,6 +25,7 @@ import {
   SHORES,
   shorePoint,
   type Land, ISLAND_PAD_LAND } from './land.ts';
+import { HARBOUR_BOATS } from '../../data/moorings.ts';
 import { CARGO_LAND, CARGO_ROAD, SHIP_Z } from '../../data/portPlan.ts';
 import { ISLAND_TERMINAL_LAND, METRO_SOLIDS } from '../../data/metroPlan.ts';
 import { HALL_LAND, STATION_WALLS } from '../../data/undergroundPlan.ts';
@@ -32,10 +34,11 @@ import { AIR_WING, bayFittings, HANGAR, hangarFittings, HELIPORT } from '../../d
 import {
   AIRSIDE_COLUMNS, APRON, BENCHES, bridgeAt, BRIDGE_FEET, CAR_PARK, CAROUSEL, COLUMN_FOOT, CONNECTORS, DESK, HALL_COLUMNS, HALL_TREES, HANGARS,
   ISLAND_APRON, ISLAND_BOARD, ISLAND_STAND, ISLAND_STRIP, KERB_TREES, LANDSIDE_COLUMNS, LAWN_TREES, MASTS, PARKED_VEHICLES, RUNWAY,
-  SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER,
+  SECURITY, SHOPS, STANDS, STAND_Z, TAXIWAY, TERMINAL, TOWER, BRIDGE_C, BAY_COLUMNS,
   FREIGHT_TERMINAL, GA, KERB_PILLARS, KERB_RAMP, MOVER, MOVER_POSTS, PARKED_CARS,
   CHECK_IN_ROW, CHECK_IN_ROWS, KIOSKS, ESCALATORS, GARDEN, GATE_DESKS, HALL_COLUMN_FOOT, LIFT, MEZZANINE_POSTS, PALMS, queues, TABLES, WINDOW_SEATS,
 } from '../../data/airportPlan.ts';
+import { holdLines, runwayNumbers, runwayPaint } from './runwayMarkings.ts';
 import { BRIDGE, BRIDGE_CORNERS, WEST_PARK_LAND } from './land.ts';
 import { AIRPORT_ROAD, CARGO_LINK, CITY_STREETS, FILLET_PADS, FORECOURT, MAIN_ROAD, PADS, QUARTER_ROAD } from '../../data/roadPlan.ts';
 import { buildRoads, buildSignPosts } from './Roads.ts';
@@ -65,6 +68,8 @@ export const LANDMARKS = [
   { id: 'marina', x: -204, z: -350 },
 ];
 
+import { drawnShore } from './look/Coast.ts';
+import { GROUND_ORDER, groundMaterial, markSurface, surfaceOf } from './look/Ground.ts';
 import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from './terrain.ts';
 
 /** Roads, as the areas they cover. Their shape is planned in `data/roadPlan.ts` and drawn in `Roads.ts`. */
@@ -332,11 +337,31 @@ function metro(kit: Kit) {
 
 /** Plain paving, seen until `airport/airfieldGround.ts` lays the detailed surface over it. */
 function airfield(kit: Kit) {
-  const tar = 0x4a4c50, concrete = 0x9a9ca0;
+  const white = 0xf4f4f0, yellow = 0xe6b832, tar = 0x3c3f44, concrete = 0x9a9ca0;
   kit.flat(tar, RUNWAY, 0.18);
   kit.flat(0x6a6c6e, TAXIWAY, 0.17);
   for (const link of CONNECTORS) kit.flat(0x6a6c6e, link, 0.172);
   kit.flat(concrete, APRON, 0.168);
+  for (const p of runwayPaint(RUNWAY)) kit.box(white, p.minX, p.maxX, 0.18, 0.2, p.minZ, p.maxZ);
+  for (const number of runwayNumbers(RUNWAY, 0.2)) kit.add(white, number.geometry);
+  // Lights down both edges, with coloured ones at the ends.
+  for (let x = RUNWAY.minX; x <= RUNWAY.maxX; x += 25) {
+    const color = x === RUNWAY.minX ? 0xc4452f : x + 25 > RUNWAY.maxX ? 0x4fbf6a : 0xffe6a8;
+    for (const z of [RUNWAY.minZ - 1.2, RUNWAY.maxZ + 1.2]) kit.post(color, x, z, GROUND, 0.5, 0.18, 6);
+  }
+  // Yellow guide lines: along the taxiway, up each link and into each stand.
+  const lane = (TAXIWAY.minZ + TAXIWAY.maxZ) / 2;
+  kit.box(yellow, TAXIWAY.minX + 2, TAXIWAY.maxX - 2, 0.17, 0.182, lane - 0.2, lane + 0.2);
+  for (const link of CONNECTORS) {
+    const x = (link.minX + link.maxX) / 2;
+    // The guide line stops at the runway's own paint.
+    kit.box(yellow, x - 0.2, x + 0.2, 0.17, 0.184, RUNWAY.maxZ, lane);
+    for (const p of holdLines(link, RUNWAY.maxZ)) kit.box(yellow, p.minX, p.maxX, 0.17, 0.19, p.minZ, p.maxZ);
+  }
+  for (const x of STANDS) {
+    kit.box(yellow, x - 0.2, x + 0.2, 0.168, 0.182, lane, STAND_Z + 14);
+    kit.box(yellow, x - 3, x + 3, 0.168, 0.182, STAND_Z + 14, STAND_Z + 14.6);
+  }
 }
 
 /**
@@ -554,13 +579,24 @@ function airport(kit: Kit) {
   carPark(kit);
   facilities(kit);
   terminal(kit);
-  // Every stand's bridge stands on two columns, with the crew's steps beside them.
+  // Every stand's bridge stands on two columns, with the crew's steps beside them. Gate C's bridge is drawn by `transport/TerminalBay.ts`.
   for (const stand of STANDS) {
+    if (stand === STANDS[2]) continue;
     const { rotunda, drive, stairs } = bridgeAt(stand);
     for (const [at, size] of [[rotunda, BRIDGE_FEET.rotunda], [drive, BRIDGE_FEET.drive]] as const) {
       kit.solid('PROP_JetBridge', at.x - size, at.x + size, at.z - size, at.z + size, 3.4);
     }
     kit.solid('PROP_BridgeSteps', stairs.minX, stairs.maxX, stairs.minZ, stairs.maxZ, 3);
+  }
+  // The bay's two columns, gate C's bridge columns, and the gate portal's two posts.
+  for (const [at, size] of [[BRIDGE_C.rotunda, 0.85], [BRIDGE_C.drive, 1.2]] as const) {
+    kit.solid('PROP_JetBridge', at.x - size, at.x + size, at.z - size, at.z + size, 3.4);
+  }
+  const steps = bridgeAt(STANDS[2]!).stairs;
+  kit.solid('PROP_BridgeSteps', steps.minX, steps.maxX, steps.minZ, steps.maxZ, 3);
+  for (const { x, z } of BAY_COLUMNS) kit.solid('PROP_BayColumn', x - 0.7, x + 0.7, z - 0.7, z + 0.7, 3.4);
+  for (const x of [STANDS[2]! + 2.6, STANDS[2]! + 5.8]) {
+    kit.solid('PROP_BayPortal', x, x + 0.2, TERMINAL.minZ - 0.45, TERMINAL.minZ, 3);
   }
   for (const x of MASTS.xs) kit.solid('PROP_Floodlight', x - 0.6, x + 0.6, MASTS.z - 0.6, MASTS.z + 0.6, 6);
   for (const { x, z, half } of PARKED_VEHICLES) kit.solid('PROP_GroundVehicle', x - half[0], x + half[0], z - half[1], z + half[1], 1.9);
@@ -589,12 +625,14 @@ function airport(kit: Kit) {
 
 /** The surface of one mound: a flat sheet lifted to the height walking uses. */
 function mound(kit: Kit, m: Mound, color: number) {
-  kit.add(color, moundSurface(m, GROUND));
+  const sheet = moundSurface(m, GROUND).toNonIndexed();
+  sheet.userData.ground = true;
+  kit.add(color, sheet);
 }
 
 function beach(kit: Kit) {
   ground(kit, BEACH_LAND, 0xead9a8);
-  for (const dune of BEACH_DUNES) mound(kit, dune, 0xe2cf98);
+  for (const dune of BEACH_DUNES) mound(kit, dune, 0xead9a8);
   // Sand under the town's south edge, where the city models stop short of the beach.
   kit.box(0xead9a8, -18, 55.8, -0.8, 0.12, 14, BEACH_LAND.minZ);
   // Boardwalk along the town edge; the coastline carries the sand down to the water.
@@ -703,48 +741,36 @@ function harbour(kit: Kit) {
       for (const x of [pier.minX + 0.3, pier.maxX - 0.3]) kit.post(0x6d4b2f, x, z, -1, 0.75, 0.2);
     }
   }
-  kit.boat(99.5, 4, 0xc4452f, 6, true);
-  kit.boat(109, 8, 0x2c6e7a, 6, true);
-  kit.boat(113, 2, 0xd99b26, 5, false);
-  kit.boat(123, 9, 0x6b8f4e, 5, true);
+  for (const b of HARBOUR_BOATS) kit.boat(b.x, b.z, b.hull, b.length, b.sail);
 }
 
-/** Width of the pale shallows off the coast. */
-const SHALLOWS = 6;
-const SEA_BED = -0.8;
+/** How a beach goes down into the sea: metres out from its edge, height and the sand there, damp and then wet. */
+const BEACH_SLOPE = [[0, 0.155, 0xead9a8], [1.4, -0.05, 0xd9c48f], [2.4, -0.22, 0xb59f72], [7, -0.8, 0x9a865f]] as const;
 
-type Corner = [number, number, number];
-
-/** A four-cornered face, wound so that it is seen from the side `facing` points to. */
-function face(a: Corner, b: Corner, c: Corner, d: Corner, facing: Corner): BufferGeometry {
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-  const dot = (uy * vz - uz * vy) * facing[0] + (uz * vx - ux * vz) * facing[1] + (ux * vy - uy * vx) * facing[2];
-  const [q, s] = dot >= 0 ? [b, d] : [d, b];
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute([a, q, c, a, c, s].flat(), 3));
-  geometry.computeVertexNormals();
-  geometry.setAttribute('uv', new Float32BufferAttribute(new Array(12).fill(0), 2));
-  return geometry;
-}
-
-/** The irregular coast around both islands: sand, the bank down to the sea bed and shallows. */
+/** The irregular coast around both islands: sand, going down into the sea. One geometry to a shore, as it has many corners. */
 function coastline(kit: Kit) {
+  const across = [[null, BEACH_SLOPE[0][1], BEACH_SLOPE[0][2]] as const, ...BEACH_SLOPE].map(([out, y, color]) => ({ out, y, shade: new Color(color).toArray() }));
   for (const shore of SHORES) {
-    const [ox, oz] = shorePoint(shore, 0, 1);
-    const [bx, bz] = shorePoint(shore, 0, 0);
-    const seaward: Corner = [ox - bx, 0, oz - bz];
-    const at = (along: number, out: number, y: number): Corner => {
-      const [x, z] = shorePoint(shore, along, out);
-      return [x, y, z];
-    };
-    for (let i = 1; i < shore.points.length; i++) {
-      const [a, ra] = shore.points[i - 1];
-      const [b, rb] = shore.points[i];
-      kit.add(0xead9a8, face(at(a, 0, GROUND), at(b, 0, GROUND), at(b, rb, GROUND), at(a, ra, GROUND), [0, 1, 0]));
-      kit.add(0x8a8378, face(at(a, ra, SEA_BED), at(b, rb, SEA_BED), at(b, rb, GROUND), at(a, ra, GROUND), seaward));
-      kit.add(0x78c3c6, face(at(a, ra, -0.27), at(b, rb, -0.27), at(b, rb + SHALLOWS, -0.27), at(a, ra + SHALLOWS, -0.27), [0, 1, 0]));
+    const points = drawnShore(shore);
+    const position: number[] = [];
+    const color: number[] = [];
+    // Wound so that the sand is seen from above.
+    const turn = shore.side === 'east' || shore.side === 'north' ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+    for (let i = 1; i < points.length; i++) for (let k = 1; k < across.length; k++) {
+      const [near, far] = [across[k - 1]!, across[k]!];
+      const corners = [[points[i - 1]!, near], [points[i]!, near], [points[i]!, far], [points[i - 1]!, far]] as const;
+      for (const c of turn) {
+        const [[along, reach], { out, y, shade }] = corners[c]!;
+        const [x, z] = shorePoint(shore, along, out === null ? 0 : reach + out);
+        position.push(x, y, z);
+        color.push(...shade);
+      }
     }
+    const sand = new BufferGeometry();
+    sand.setAttribute('position', new Float32BufferAttribute(position, 3));
+    sand.setAttribute('color', new Float32BufferAttribute(color, 3));
+    sand.computeVertexNormals();
+    kit.add(0xead9a8, sand);
   }
 }
 
@@ -777,6 +803,8 @@ const FAR_GREY = 0xb9b6ae;
 function paint(geometry: BufferGeometry, color: number): BufferGeometry {
   // Parts merge across colours, so all must carry the same attributes; the material has no map.
   geometry.deleteAttribute('uv');
+  // Unless it brings its own, as sand that darkens towards the water does.
+  if (geometry.getAttribute('color')) return geometry;
   const { r, g, b } = new Color(color);
   const count = geometry.getAttribute('position').count;
   const colors = new Float32Array(count * 3);
@@ -806,8 +834,8 @@ function extent(geometry: BufferGeometry) {
   return { min, max };
 }
 
-function merged(name: string, geometries: BufferGeometry[], shadows: boolean): Mesh {
-  const mesh = new Mesh(mergeGeometries(geometries), painted);
+function merged(name: string, geometries: BufferGeometry[], shadows: boolean, material: Material = painted): Mesh {
+  const mesh = new Mesh(mergeGeometries(geometries), material);
   geometries.forEach((g) => g.dispose());
   mesh.name = name;
   mesh.receiveShadow = shadows;
@@ -853,15 +881,16 @@ export function buildDistricts(scene: Object3D, start?: { x: number; z: number }
     for (const [color, geometries] of kit.parts) {
       for (const geometry of geometries) {
         const { min, max } = extent(geometry);
-        if (max.y <= GROUND_TOP) flat.push(paint(geometry, color));
+        if (max.y <= GROUND_TOP || geometry.userData.ground) flat.push(markSurface(paint(geometry, color), surfaceOf(color)));
         else raisedAt((min.x + max.x) / 2, (min.z + max.z) / 2).parts.push([color, geometry]);
       }
     }
     for (const item of kit.waiting) raisedAt(item.x, item.z).waiting.push(item);
     if (flat.length) {
-      const surface = merged(district.name, flat, true);
+      const surface = merged(district.name, flat, true, groundMaterial);
       // Paint and asphalt lie flat: drawing them into the shadow map as well would show nothing.
-      if (district.name === 'Roads') surface.castShadow = false;
+      if (district.name === 'Roads' || district.name === 'Coastline') surface.castShadow = false;
+      surface.renderOrder = GROUND_ORDER;
       group.add(surface);
     }
     solids.push(...kit.solids);
@@ -960,6 +989,9 @@ export function buildDistricts(scene: Object3D, start?: { x: number; z: number }
     return true;
   };
   while (fillNext(start?.x ?? 0, start?.z ?? 0, start ? FILLED_AT_START : Infinity));
+  // These boxes never move: without this, over a thousand of them are placed anew for every picture.
+  collision.updateMatrixWorld(true);
+  collision.updateMatrixWorld = () => {};
   group.add(collision);
   scene.add(group);
   const cameraRoots = collision.children.filter((h) => h.name.startsWith('BLD_'));

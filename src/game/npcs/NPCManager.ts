@@ -159,7 +159,7 @@ export class NPCManager {
     this.activeTalkNpc = npc;
     this.social.release(npc);
     npc.beginTalk(playerPos);
-    return NPC_DIALOGUES[npc.def.dialogueId] ?? { greeting: `Hi, I'm ${npc.def.name}.`, body: npc.def.role };
+    return NPC_DIALOGUES[npc.def.dialogueId] ?? { greeting: 'Hello.', body: npc.def.role };
   }
 
   endDialogue() {
