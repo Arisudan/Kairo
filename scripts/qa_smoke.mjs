@@ -380,7 +380,7 @@ try {
   assert(await page.locator('#entry-welcome').isVisible(), 'Escape should return from profile editor to welcome');
   await page.keyboard.press('Escape');
 
-  // Town View: "Walk there" follows the previewed route with the game's own click-to-move.
+  // Adventure is the only view: "Guide me" previews the route, and the player is not walked along it.
   {
     const start = await page.evaluate(() => window.__KAIRO__.playerPos);
     await checkMapFocus(page, 'desktop');
@@ -389,7 +389,7 @@ try {
     await page.evaluate(() => window.__KAIRO__.stepSimulation(30, 0.05));
     const walked = await page.evaluate(() => window.__KAIRO__.playerPos);
     const moved = Math.hypot(walked[0] - start[0], walked[2] - start[2]);
-    assert(moved > 1, `Walk there did not move the player: ${moved}`);
+    assert(moved < 0.5, `Guide me walked the player ${moved} m; Adventure Mode should only guide`);
     await page.screenshot({ path: path.join(OUT, 'map-route-in-world.png') });
     // Adventure Mode only guides: the player stays put until they steer.
     await page.evaluate((p) => window.__KAIRO__.teleportPlayer(p[0], p[2]), start);
