@@ -7,7 +7,7 @@ Documentation for the KAIRO 3D world and game platform, audited against `origin/
 - [Project README](../README.md) — Overview, world areas, game modes, installation, and controls.
 - [Feature Status Matrix](FEATURE_STATUS.md) — Source-verified status of all major KAIRO systems.
 - [System Architecture](ARCHITECTURE.md) — Engine, rendering, physics, world streaming, and UI architecture.
-- [The Curse of Kallara](KALLARA_SURVIVAL.md) — Survival-horror game mode specification and isolated Jolt Physics decision.
+- [The Curse of Kallara](KALLARA_SURVIVAL.md) — Survival-horror game mode specification and Kallara-isolated Rapier3D physics (`KallaraPhysics.ts`).
 - [Railway and Metro System](RAILWAY_AND_METRO.md) — Two-track metro network, stations, sea bridge, and known limitations.
 - [Changelog](../CHANGELOG.md) — Verified Git history and merged pull requests.
 

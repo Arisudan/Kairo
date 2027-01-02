@@ -14,7 +14,7 @@ All notable changes to KAIRO on `main` (verified from Git history up to `f4585c1
 - **PR #157** (`97f1561`): Airport Stage A bay (`src/game/transport/TerminalBay.ts`).
 - **PR #199** (`faca15b`): Female player model and drivable traffic.
 - **PR #168** (`635bac4`): Mobile cockpit HUD and metro driver's cab (`src/game/ui/CockpitHUD.ts`, `src/game/vehicles/interior/TrainCab.ts`).
-- **PR #164**: Metro Line M1 — drivable two-track metro over a sea bridge to Contributor Island.
+- **PR #164** (`977c6b4`): Metro Line M1 — drivable two-track metro over a sea bridge to Contributor Island.
 
 ### Bug Fixes & Infrastructure
 - **PR #209** (`97c6b10`): Wait for the turn-your-phone screen before measuring its way out; stabilise Playwright smoke tests (`scripts/qa_smoke.mjs`).
