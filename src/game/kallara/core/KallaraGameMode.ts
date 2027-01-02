@@ -270,8 +270,13 @@ export class KallaraGameMode {
     this.weather.weather = save.world.weather;
 
     // Grow the forest first so trees felled earlier can be cleared again.
+<<<<<<< HEAD
     this.forest?.update(this.player.position.x, this.player.position.z);
     for (const tree of this.forest?.harvestableTrees ?? []) {
+=======
+    this.forest.update(this.player.position.x, this.player.position.z);
+    for (const tree of this.forest.harvestableTrees) {
+>>>>>>> kallara-integration
       if (save.environmentalChanges.felledTrees.includes(tree.id)) this.trees.restoreFelled(tree);
     }
     gathering.populate(save.gatheredResources, save.environmentalChanges.looseItems ?? []);
@@ -397,7 +402,11 @@ export class KallaraGameMode {
     );
     this.enemies?.update(dt, this.player.position);
     this.combat?.update(dt);
+<<<<<<< HEAD
     this.terrainBuilder?.update(dt, isWet, this.elapsed);
+=======
+    this.terrainBuilder?.update(dt, isWet ? 1.0 : 0.0, this.elapsed);
+>>>>>>> kallara-integration
     this.water?.update(dt, this.elapsed, this.weather.weather);
     this.sky?.update(dt, this.weather.timeOfDay, this.weather.weather);
     this.hud?.updateStats(
@@ -486,7 +495,11 @@ export class KallaraGameMode {
   }
 
   private computePrompt(): string {
+<<<<<<< HEAD
     if (!this.player || !this.trees || !this.campfire || !this.building || !this.gathering || !this.camera) return '';
+=======
+    if (!this.player || !this.forest || !this.trees || !this.campfire || !this.building || !this.gathering || !this.camera) return '';
+>>>>>>> kallara-integration
     if (this.survival.state.dead) return 'You were overpowered · [Enter] Wake on the beach';
     if (this.building.placing) {
       const name = recipeFor(this.building.placing).name;
@@ -516,7 +529,11 @@ export class KallaraGameMode {
     if (pos.distanceTo(this.campfire.position) < 2.8) {
       return this.campfire.lit ? '[E] Extinguish Campfire' : '[E] Light Campfire';
     }
+<<<<<<< HEAD
     const targetTree = this.trees.getTargetTree(this.camera, this.forest?.harvestableTrees ?? []);
+=======
+    const targetTree = this.trees.getTargetTree(this.camera, this.forest.harvestableTrees);
+>>>>>>> kallara-integration
     if (targetTree) return `[LMB] Chop Tree (${targetTree.health}/${targetTree.maxHealth})`;
 
     return '';
@@ -879,13 +896,21 @@ export class KallaraGameMode {
       return;
     }
 
+<<<<<<< HEAD
     if (this.player?.triggerSwing() && this.camera && this.trees) {
+=======
+    if (this.player?.triggerSwing() && this.camera && this.forest && this.trees) {
+>>>>>>> kallara-integration
       const enemy = this.cannibalDirector?.agentInFront(this.player.position, this.player.yaw);
       if (enemy) {
         this.cannibalDirector!.damageAgent(enemy.id, 34, this.player.position);
         return;
       }
+<<<<<<< HEAD
       const target = this.trees.getTargetTree(this.camera, this.forest?.harvestableTrees ?? []);
+=======
+      const target = this.trees.getTargetTree(this.camera, this.forest.harvestableTrees);
+>>>>>>> kallara-integration
       if (target) {
         this.trees.strikeTree(target);
         this.noise(26);
