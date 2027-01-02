@@ -34,6 +34,8 @@ The female Explorer (`female.glb`) and the earlier male Explorer (`male.glb`) ar
 
 The school bus and police car (`public/models/vehicles/schoolbus.glb`, `police.glb`) are original KAIRO work generated with Blender; they contain no third-party material.
 
+The police motorcycle (`public/models/vehicles/police_motorcycle.glb`) is a model from Mint (https://mint.gg/free-3d-models/police-motorcycle), released under CC0 1.0 Universal. No attribution is required; this notice records its source.
+
 The following models are used under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/), modified as noted in `ASSET_SOURCES_AND_LICENSES.md`:
 
 - "Traffic Props" by Blender3D (https://sketchfab.com/3d-models/traffic-props-e551613ced47452c8bcbbb79311243db)
@@ -81,6 +83,9 @@ Adapted with `blender/scripts/import_rail_downloads.py` (cut, reduced, textures 
 
 ## Metro line M1
 The metro's trains, stations, bridge, track and signs are original KAIRO work built in code (`src/game/transport/metro/`), as are its sounds. They add no third-party assets.
+
+## Surface textures
+The road, paving, tile, ground and rock maps in `public/textures/kairo/` were made by the owner's friends for this project and are used with their permission. No licence is required.
 
 The female player body (`female.glb`) is an owner-supplied Blender file (`TF_char_main.blend`) whose author and licence are still to be confirmed before release. It is skinned onto the game's Rigify rig.
 

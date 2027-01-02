@@ -5,9 +5,10 @@
  */
 import { overlap, type Footprint } from '../game/vehicles/footprint.ts';
 import { CARGO_CROSSING, LEVEL_CROSSING } from './roadPlan.ts';
-import { along, path, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
+import { along, path, turnback, type Path, type Point, type Stop, type TrainPlan } from '../game/transport/RailSim.ts';
 import { M1_TRAINS } from './metroPlan.ts';
 import { DEPOT_X, GOODS_Z, QUAY_X } from './portPlan.ts';
+import { RAIL_HALL, UPPER } from './airportPlan.ts';
 
 export const LONG_LENGTH = 51;
 export const METRO_LENGTH = 26;
@@ -137,21 +138,55 @@ export const LONG_TRAINS: TrainPlan[] = [
 ];
 
 /** The metro's middle line, in the order the outer track runs it. */
+/** Points along a circular arc of radius `r` about (cx, cz), from angle a0 to a1 in radians, one every ~3 m. */
+function arc(cx: number, cz: number, r: number, a0: number, a1: number): Point[] {
+  const n = Math.max(1, Math.ceil((Math.abs(a1 - a0) * r) / 3));
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / n;
+    return [cx + r * Math.cos(a), cz + r * Math.sin(a)] as Point;
+  });
+}
+/** The ring's way into the Central hub: a reverse S of two 40 m arcs, 16 m across, down to the hub's straight. */
+const S_ARCS: Point[] = [
+  ...arc(40, -118, 40, Math.PI / 2, Math.atan2(32, 24)),
+  ...arc(88, -54, 40, Math.atan2(-32, -24), -Math.PI / 2).slice(1),
+];
+/** The turn south at the hub's east end: a 26 m arc from (124,-94) to (150,-68). */
+const HUB_EXIT: Point[] = arc(124, -68, 26, -Math.PI / 2, 0);
+
 const RING: Point[] = [
-  [14, -78], [70, -78], [105, -72], [132, -55], [148, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
+  [14, -78], ...S_ARCS, [124, -94], ...HUB_EXIT.slice(1), [150, -35], [146, -5], [125, 18], [90, 36], [30, 46], [-55, 48],
   [-90, 38], [-108, 8], [-118, -30], [-145, -55], [-158, -92], [-142, -128], [-108, -143], [-62, -143],
   [-44, -136], [-32, -118], [-28, -92], [-14, -79],
 ];
 
 /** The metro's stops, and where on the ground a passenger gets on and off. */
 export const METRO_STOPS = [
-  { id: 'central', name: 'Central', at: [14, -78], entrance: { x: 14, z: -73 } },
+  { id: 'central', name: 'Central', at: [110, -94], entrance: { x: 110, z: -84 } },
   { id: 'port', name: 'Port', at: [140, -45], entrance: { x: 135, z: -32.4 } },
   { id: 'beach', name: 'Beach', at: [30, 46], entrance: { x: 30, z: 40 } },
   { id: 'hospital', name: 'Hospital', at: [-108, 8], entrance: { x: -102, z: 8 } },
   { id: 'park', name: 'West Park', at: [-150, -70], entrance: { x: -144, z: -70 } },
   { id: 'airport', name: 'Airport Road', at: [-75, -143], entrance: { x: -75, z: -155 } },
 ] as const;
+
+/**
+ * Each metro stop's station house: a hall 7 m out from the foot of its stair, on the side away from
+ * the platform. The hall is 9 m across and 7 m deep, and its name goes on the front. At the Airport
+ * Road stop the shuttle runs north from the entrance, so that hall stands 11 m to the west of it.
+ */
+export const STATION_HALLS = METRO_STOPS.filter((m) => m.id !== 'central').map((m) => {
+  const dx = m.entrance.x - m.at[0], dz = m.entrance.z - m.at[1];
+  const len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
+  const across = m.id === 'airport' ? -11 : 0;
+  const x = m.entrance.x + ux * 7 + -uz * across, z = m.entrance.z + uz * 7 + ux * across;
+  const half = { along: 3.5, across: 4.5 };
+  const reach = { x: Math.abs(ux) * half.along + Math.abs(uz) * half.across, z: Math.abs(uz) * half.along + Math.abs(ux) * half.across };
+  return {
+    id: m.id, name: m.name, x, z, ux, uz, yaw: Math.atan2(ux, uz),
+    aabb: { minX: x - reach.x, maxX: x + reach.x, minZ: z - reach.z, maxZ: z + reach.z },
+  };
+});
 
 /** The ring's corners rounded into curves that still pass through every point given. */
 function rounded(points: readonly Point[], steps = 8): Point[] {
@@ -176,18 +211,49 @@ function rounded(points: readonly Point[], steps = 8): Point[] {
 /** Half the distance between the ring's two tracks. */
 export const RING_GAP = 2.05;
 
-/** The ring moved sideways, for one of its two tracks. */
-function offset(points: readonly Point[], by: number): Point[] {
+/** The Central hub: the ring's height over the hub is 20.5 m, above M1's glass vault (crown 18.1 m). */
+const HUB = { height: 20.5, fall: 40 };
+export const HUB_RING_HEIGHT = HUB.height;
+/** The second-floor deck the ring runs on: 9 m wide along `span`, carried on beams and pillars. */
+export const HUB_DECK = {
+  span: [[84, -94], ...HUB_EXIT] as Point[], half: 4.5, bottom: 19.4, top: 20.1, beamBottom: 18.6,
+  beams: [{ x: 84, z: [-106.6, -81.4] }, { x: 124, z: [-106.6, -81.4] }] as const,
+  endBeam: { z: -68, x: [144, 156] } as const,
+  pillarZ: [-106, -82] as const,
+};
+/** How far a place is from the deck's centre line, along the ring's path through the hub. */
+export function spanDistance(x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 1; i < HUB_DECK.span.length; i++) {
+    const [ax, az] = HUB_DECK.span[i - 1]!;
+    const [bx, bz] = HUB_DECK.span[i]!;
+    const [dx, dz] = [bx - ax, bz - az];
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
+  }
+  return best;
+}
+/** The hub's ground footprint: M1's platform and hall, which the viaduct piers must not stand in. */
+export const STATION_FOOTPRINTS = [{ minX: 78, maxX: 142, minZ: -104, maxZ: -84 }];
+/** 1 on the deck, falling to 0 over `fall` metres beyond its edge. */
+function hubWeight(x: number, z: number): number {
+  const t = Math.min(1, Math.max(0, (spanDistance(x, z) - HUB_DECK.half) / HUB.fall));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/** The ring moved sideways by `side` (+1 or -1; 0 for the middle), and dipped at its stops. */
+function offset(points: readonly Point[], side: number): Point[] {
   return points.map(([x, z], i) => {
     const [ax, az] = points[(i + points.length - 1) % points.length]!;
     const [bx, bz] = points[(i + 1) % points.length]!;
     const d = Math.hypot(bx - ax, bz - az);
-    return [x + ((bz - az) / d) * by, z - ((bx - ax) / d) * by, METRO_HEIGHT];
+    const k = hubWeight(x, z);
+    return [x + ((bz - az) / d) * side * RING_GAP, z - ((bx - ax) / d) * side * RING_GAP, METRO_HEIGHT + (HUB.height - METRO_HEIGHT) * k];
   });
 }
 
 const CURVED = rounded(RING);
-export const METRO_LINES = [path(offset(CURVED, RING_GAP), true), path(offset(CURVED, -RING_GAP).reverse(), true)];
+export const METRO_LINES = [path(offset(CURVED, 1), true), path(offset(CURVED, -1).reverse(), true)];
 /** The middle of the viaduct, between the two tracks, where its piers stand. */
 export const METRO_SPINE = path(offset(CURVED, 0), true);
 const WAYS = ['Outer ring', 'Inner ring'];
@@ -199,6 +265,81 @@ export const METRO_TRAINS: TrainPlan[] = METRO_LINES.flatMap((line, way) => {
   }));
 });
 
+/**
+ * The airport shuttle: from the metro's Airport Road stop, north along the airport road's side to a
+ * platform by the terminal, then back the same way. One train on one track.
+ */
+/**
+ * Turns each corner of a route into a curve `radius` long, so the track bends rather than kinks.
+ * Each corner is a quadratic curve from the point before it to the point after it, with the corner as
+ * its control point; the height is carried along the same curve.
+ */
+function curved(points: readonly Point[], radius: number): Point[] {
+  const out: Point[] = [points[0]!];
+  for (let i = 1; i < points.length - 1; i++) {
+    const [ax, az] = points[i - 1]!, [bx, bz] = points[i]!, [cx, cz] = points[i + 1]!;
+    const [ah, bh, ch] = [points[i - 1]![2] ?? 0, points[i]![2] ?? 0, points[i + 1]![2] ?? 0];
+    const l1 = Math.hypot(bx - ax, bz - az), l2 = Math.hypot(cx - bx, cz - bz);
+    const t = Math.min(radius, l1 / 2, l2 / 2);
+    const from: Point = [bx + ((ax - bx) / l1) * t, bz + ((az - bz) / l1) * t, bh + ((ah - bh) * t) / l1];
+    const to: Point = [bx + ((cx - bx) / l2) * t, bz + ((cz - bz) / l2) * t, bh + ((ch - bh) * t) / l2];
+    const steps = 12;
+    for (let k = 0; k <= steps; k++) {
+      const u = k / steps, v = 1 - u;
+      out.push([
+        v * v * from[0] + 2 * v * u * bx + u * u * to[0],
+        v * v * from[1] + 2 * v * u * bz + u * u * to[1],
+        v * v * (from[2] ?? 0) + 2 * v * u * bh + u * u * (to[2] ?? 0),
+      ]);
+    }
+  }
+  out.push(points[points.length - 1]!);
+  return out;
+}
+
+/** The shuttle's rail height on the second floor: the walking deck plus the rail's own height. */
+const RAIL_FLOOR = UPPER.y + 0.35;
+/** Out of the city by the west edge, north past the hangars, then east through the terminal's west wall. */
+export const SHUTTLE_TOP: Point[] = curved([
+  [-75, -143, METRO_HEIGHT],
+  [-255, -143, METRO_HEIGHT],
+  [-255, RAIL_HALL.z, RAIL_FLOOR],
+  [-44, RAIL_HALL.z, RAIL_FLOOR],
+], 30);
+export const SHUTTLE_OUT = path(SHUTTLE_TOP);
+const SHUTTLE_HOME = path([...SHUTTLE_TOP].reverse());
+const SHUTTLE_LEN = SHUTTLE_OUT.total;
+export const SHUTTLE_LINE = turnback([
+  { line: SHUTTLE_OUT, from: 0, to: SHUTTLE_LEN },
+  { line: SHUTTLE_HOME, from: 0, to: SHUTTLE_LEN },
+]);
+/** The outside station, west of the airport fence: the nearest point of the out leg to it. */
+export const OUTSIDE_STATION = { x: -255, z: -514 };
+function nearestS(line: Path, x: number, z: number): number {
+  let best = 0, gap = Infinity;
+  for (let s = 0; s <= line.total; s += 0.5) {
+    const p = along(line, s);
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d < gap) { gap = d; best = s; }
+  }
+  return best;
+}
+export const OUTSIDE_S = nearestS(SHUTTLE_OUT, OUTSIDE_STATION.x, OUTSIDE_STATION.z);
+/**
+ * The stops in the order they lie on the line. The outside station is on both legs, so the train
+ * calls at it going out and again coming back; the terminal sits between them.
+ */
+export const SHUTTLE_STOPS: Stop[] = [
+  { id: 'shuttle-outside', name: 'Airport Gate', s: OUTSIDE_S, dwell: 14 },
+  { id: 'shuttle-terminal', name: 'Airport Terminal', s: SHUTTLE_LEN - METRO_LENGTH / 2, dwell: 20 },
+  { id: 'shuttle-outside-back', name: 'Airport Gate', s: 2 * SHUTTLE_LEN - OUTSIDE_S, dwell: 14 },
+  { id: 'shuttle-road', name: 'Airport Road', s: 2 * SHUTTLE_LEN - 14, dwell: 14 },
+];
+export const SHUTTLE_TRAINS: TrainPlan[] = [{
+  id: 'shuttle-airport-0', name: 'Airport Shuttle', line: SHUTTLE_LINE, length: METRO_LENGTH, speed: 15,
+  start: 3, stops: SHUTTLE_STOPS, electric: true,  // an index into the stops: the Airport Road stop
+}];
+
 /** The two goods trains of the cargo port, each on a track of its own. */
 export const GOODS_TRAINS: TrainPlan[] = GOODS_Z.map((z, i) => {
   const line = path([[DEPOT_X - 30, z], [QUAY_X + 40, z]]);
@@ -208,4 +349,4 @@ export const GOODS_TRAINS: TrainPlan[] = GOODS_Z.map((z, i) => {
   };
 });
 
-export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS, ...GOODS_TRAINS, ...M1_TRAINS];
+export const RAIL_PLANS: TrainPlan[] = [...LONG_TRAINS, ...METRO_TRAINS, ...GOODS_TRAINS, ...M1_TRAINS, ...SHUTTLE_TRAINS];
