@@ -78,7 +78,7 @@ export function navigationMarks(channel: readonly (readonly [number, number])[],
   for (let i = 0; i + 1 < channel.length; i++) {
     const [ax, az] = channel[i]!, [bx, bz] = channel[i + 1]!;
     const len = Math.hypot(bx - ax, bz - az);
-    const nx = -(bz - az) / len, nz = (bx - ax) / len; // left normal
+    const nx = (bz - az) / len, nz = -(bx - ax) / len; // left of travel: for +z, +x
     for (let s = spacing - carry; s <= len; s += spacing) {
       const t = s / len, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
       marks.push({ x: x + nx * offset, z: z + nz * offset, colour: 'red' });

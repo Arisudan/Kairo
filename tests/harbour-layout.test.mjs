@@ -53,3 +53,10 @@ test('navigation marks come in red and green pairs, clear of land', () => {
   assert.equal(red * 2, marks.length, 'every red mark needs a green partner');
   for (const m of marks) assert.ok(distanceToLand(m.x, m.z, PORT_LAND) > 3 || m.z > PORT_LAND.maxZ, 'a mark sits on the port quay');
 });
+
+test('red marks sit on the left of travel (port), green on the right', () => {
+  // Travelling +z: left is +x, so red must have larger x than the channel.
+  const marks = navigationMarks([[150, 30], [150, 90]]);
+  for (const m of marks.filter((m) => m.colour === 'red')) assert.ok(m.x > 150, 'red mark on the right of travel');
+  for (const m of marks.filter((m) => m.colour === 'green')) assert.ok(m.x < 150, 'green mark on the left of travel');
+});
