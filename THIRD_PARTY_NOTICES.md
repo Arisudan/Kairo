@@ -5,7 +5,7 @@ This project uses open-source Blender tools and assets during offline 3D charact
 
 The male Explorer (`male.glb`) is an MPFB2 CC0 base body with Rigify skinning; their clothes, hair and gear are original to this repository (`blender/characters/shared/explorer_outfit.py`). Their printed "KAIRO" lettering is mesh converted from the font bundled with Blender.
 
-The female Explorer (`female.glb`) and the earlier male Explorer (`male.glb`) are an MPFB2 CC0 base body with Rigify skinning; their clothes, hair and gear are original to this repository (`blender/characters/shared/explorer_outfit.py`). Their printed "KAIRO" lettering is mesh converted from the font bundled with Blender.
+The earlier male Explorer (`male.glb`) is an MPFB2 CC0 base body with Rigify skinning; their clothes, hair and gear are original to this repository (`blender/characters/shared/explorer_outfit.py`). Their printed "KAIRO" lettering is mesh converted from the font bundled with Blender.
 
 ## 1. MPFB2 (MakeHuman Plugin For Blender 2)
 
@@ -87,7 +87,7 @@ The metro's trains, stations, bridge, track and signs are original KAIRO work bu
 ## Surface textures
 The road, paving, tile, ground and rock maps in `public/textures/kairo/` were made by the owner's friends for this project and are used with their permission. No licence is required.
 
-The female player body (`female.glb`) is an owner-supplied Blender file (`TF_char_main.blend`) whose author and licence are still to be confirmed before release. It is skinned onto the game's Rigify rig.
+The female player body (`female.glb`) is an owner-made Blender file (`TF_char_main.blend`), original work of the project owner under the project licence. It is skinned onto the game's Rigify rig.
 
 The Survivor male NPC (`npcs/npc_male_survival.glb`) comes from an owner-supplied Blender file (`Survival_Character.blend`), whose author and licence are still to be confirmed before release. It is skinned onto the male NPC rig; its textures were not supplied, so the model uses plain colours.
 
