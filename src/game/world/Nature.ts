@@ -1,5 +1,5 @@
 /**
- * The living backdrop, all of it worked out on the graphics card: a wave spectrum on the sea,
+ * The living backdrop, all of it worked out on the graphics card:
  * drifting noise clouds with a glow round the sun, and grass that sways.
  */
 import {
@@ -10,33 +10,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CONNECTORS, RUNWAY, TAXIWAY } from '../../data/airportPlan.ts';
 import { HALTS, TRACKS_Z } from '../../data/railPlan.ts';
 import { WEST_PARK_LAND } from './land.ts';
-
-/** Gives a water material moving waves by bending its normals; no extra triangles. */
-export function addWaves(material: MeshStandardMaterial, time: { value: number }) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = time;
-    shader.vertexShader = `varying vec2 vSea;\n${shader.vertexShader}`.replace('#include <worldpos_vertex>',
-      '#include <worldpos_vertex>\n  vSea = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    shader.fragmentShader = `uniform float uTime;\nvarying vec2 vSea;\n${shader.fragmentShader}`.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  {
-    // Waves of falling height and rising frequency, each running its own way, at deep-water speed.
-    vec2 slope = vec2(0.0);
-    float k = 0.22;
-    float steep = 0.11;
-    float turn = 0.6;
-    for (int i = 0; i < 6; i++) {
-      vec2 way = vec2(cos(turn), sin(turn));
-      slope += way * cos(dot(way, vSea) * k + uTime * sqrt(9.81 * k)) * steep;
-      k *= 1.72;
-      steep *= 0.82;
-      turn += 2.39;
-    }
-    // Calmer far away, where the ripples would only shimmer.
-    slope *= 1.0 - smoothstep(60.0, 320.0, length(vViewPosition));
-    normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz);
-  }`);
-  };
-}
 
 /** A dome of sky that goes with the camera: fractal-noise clouds and the sun's glow. */
 export function skyDome() {

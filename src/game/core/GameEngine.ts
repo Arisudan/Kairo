@@ -11,7 +11,6 @@ import { WorldStreamer } from '../world/WorldStreamer.ts';
 import { Color,
   AmbientLight,
   Box3,
-  CanvasTexture,
   DirectionalLight,
   Group,
   HemisphereLight,
@@ -22,9 +21,7 @@ import { Color,
   NeutralToneMapping,
   PCFShadowMap,
   Plane,
-  PlaneGeometry,
   Raycaster,
-  RepeatWrapping,
   RingGeometry,
   Scene,
   SRGBColorSpace,
@@ -85,7 +82,9 @@ import { flightHazards } from '../transport/metro/MetroLine';
 import { MetroSound } from '../transport/metro/MetroSound';
 import { MetroHUD } from '../ui/MetroHUD';
 import { Crowd } from '../crowd/Crowd';
-import { addWaves, meadow, skyDome } from '../world/Nature';
+import { meadow, skyDome } from '../world/Nature';
+import { Sea } from '../world/look/Sea';
+import { relayGround, updateGround } from '../world/look/Ground';
 import { CabHUD } from '../ui/CabHUD';
 import { CockpitHUD } from '../ui/CockpitHUD';
 import { TrainCab } from '../vehicles/interior/TrainCab';
@@ -107,6 +106,7 @@ import { CHECK_IN, GATE, ISLAND_BOARD, STANDS, TERMINAL } from '../../data/airpo
 import { indoors } from '../airport/AirportScene.ts';
 import { AirportDoors } from '../airport/entranceDoors.ts';
 import { Ferry } from '../transport/Ferry';
+import { Boats } from '../transport/boats/Boats.ts';
 import { ferryRoute, TransportManager } from '../transport/TransportManager';
 import { GameHUD } from '../ui/GameHUD';
 import { footprintOf, TrafficManager, VEHICLES } from '../vehicles/TrafficManager';
@@ -136,32 +136,6 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const DESK_KEYS = new Set(['KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'Space', 'KeyT', 'KeyQ', 'KeyC', 'KeyG']);
 /** And those that work only a metro train's. */
 const METRO_KEYS = new Set(['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight', 'KeyE', 'KeyF', 'KeyR', 'KeyH', 'KeyN']);
-
-function createWaterTexture(): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#79abb1';
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-  ctx.lineWidth = 2;
-  for (let y = 16; y < 256; y += 32) {
-    ctx.beginPath();
-    for (let x = 0; x <= 256; x += 16) {
-      const wy = y + Math.sin((x / 256) * Math.PI * 2 + y * 0.1) * 4;
-      if (x === 0) ctx.moveTo(x, wy);
-      else ctx.lineTo(x, wy);
-    }
-    ctx.stroke();
-  }
-  const tex = new CanvasTexture(c);
-  tex.wrapS = RepeatWrapping;
-  tex.wrapT = RepeatWrapping;
-  tex.repeat.set(1143, 1143);
-  tex.colorSpace = SRGBColorSpace;
-  return tex;
-}
 
 /** The metro's viaducts this near, in metres, are in the first picture; the others follow it. */
 const METRO_AT_ONCE = 150;
@@ -275,7 +249,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const crowd = new Crowd();
   const airside = new AirsideWatch();
   let wasInHall = false;
-  const aboard = () => rides.active || airfield.flying || railway.riding || fleet.aboard || airfield.life.lift.riding || airfield.life.mover.riding;
+  const aboard = () => rides.active || boats.riding || airfield.flying || railway.riding || fleet.aboard || airfield.life.lift.riding || airfield.life.mover.riding;
   const ferryBoat = new Ferry();
   const airfield = new Airfield(coarse);
   const signals = new SignalClient();
@@ -371,18 +345,12 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const deliveryBeacon = new DeliveryBeacon();
   scene.add(deliveryBeacon.group);
 
-  // Water plane
-  const waterGeo = new PlaneGeometry(14000, 14000);
-  const waterTex = createWaterTexture();
-  const waterMat = new MeshStandardMaterial({ map: waterTex, roughness: 0.24, metalness: 0.06 });
-  const waterMesh = new Mesh(waterGeo, waterMat);
-  waterMesh.rotation.x = -Math.PI / 2;
-  waterMesh.position.y = -0.32;
-  waterMesh.receiveShadow = true;
-  // Waves, clouds and grass all move on the graphics card from these two clocks.
+  const sea = new Sea();
+  scene.add(sea.mesh);
+  const boats = new Boats((x, z, time) => sea.heightAt(x, z, time));
+  scene.add(boats.group);
+  // Clouds and grass move on the graphics card from their own clocks.
   const seaTime = { value: 0 };
-  addWaves(waterMat, seaTime);
-  scene.add(waterMesh);
   const sky = skyDome();
   scene.add(sky);
   scene.add(meadow(seaTime));
@@ -502,6 +470,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   });
   envMgr.registerWorldObjects(quarter ? [...loadedRoots, quarter.group] : loadedRoots);
   batchStaticCityMeshes(loadedRoots);
+  relayGround(scene);
   trafficMgr.solid = (x, z, halfWidth) => nav.isPointBlocked(x, z, halfWidth) || isOnRaisedGround(x, z, halfWidth);
   trafficMgr.init(physWorld);
   for (const at of RAMP_FLEET) trafficMgr.addParked(physWorld, at);
@@ -665,7 +634,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       toggleWorkMenu(false);
     }
     if (e.code === 'KeyC' && camMgr.currentMode === 'adventure') {
-      camMgr.cycleThirdPersonPreset();
+      nextView();
     }
     if (e.code === 'KeyV' && camMgr.currentMode === 'adventure') {
       if (vehicleCtrl.isDriving) driverView.toggle();
@@ -774,6 +743,27 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     };
   }
 
+  /** The next of the camera's distances: a boat has its own. */
+  const nextView = () => (boats.riding ? boats.cycleView() : camMgr.cycleThirdPersonPreset());
+  /** Takes the helm of the boat at hand, or steps off the one being driven. False when there is neither. */
+  function useBoat(): boolean {
+    if (camMgr.currentMode !== 'adventure' || quickRide.due) return false;
+    if (boats.riding) {
+      const spot = boats.leave((x, z) => !nav.isPointBlocked(x, z, 0.4));
+      if (spot === 'moving') bus.emit('toast', { message: `Slow down first${coarse ? '' : ': Space stops the boat'}.` });
+      else if (spot === 'at sea') bus.emit('toast', { message: 'Come alongside a pier, a quay or a beach to step off.' });
+      else charCtrl.alight(new Vector3(spot.x, 0.16 + terrainHeight(spot.x, spot.z), spot.z));
+      return true;
+    }
+    const boat = boatHere();
+    if (!boat) return false;
+    boats.board(boat, charCtrl.position);
+    keys.clear();
+    bus.emit('toast', { message: `At the helm: ${boats.name}${coarse ? '' : ' (W/S throttle, A/D steer, Space to stop, C for the camera, E to step off)'}` });
+    return true;
+  }
+  const boatHere = () => (camMgr.currentMode !== 'adventure' || aboard() || vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive' ? null : boats.near(charCtrl.position));
+
   /** Gets into the car at hand, or out of the one being driven. False when there is neither. */
   let trainCab: TrainCab | null = null;
   function updateTrainCab(dt: number) {
@@ -800,6 +790,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   }
 
   function toggleVehicle(): boolean {
+    if (useBoat()) return true;
     if (camMgr.currentMode !== 'adventure' || aboard() || quickRide.due) return false;
     if (vehicleCtrl.isDriving) {
       const exitPos = vehicleCtrl.exit();
@@ -935,7 +926,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       } else if (act === 'cam' && fleet.seated) {
         camMgr.craft.cycle();
       } else if (act === 'cam') {
-        camMgr.cycleThirdPersonPreset();
+        nextView();
       } else if (act === 'view') {
         if (camMgr.currentMode === 'adventure' && vehicleCtrl.isDriving) driverView.toggle();
       }
@@ -978,7 +969,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     (name) => {
       if (name === 'inventory') { touchHud?.open(true); hud.togglePanel(true); }
       else if (name === 'camera' && fleet.seated) camMgr.craft.cycle();
-      else if (name === 'camera') camMgr.cycleThirdPersonPreset();
+      else if (name === 'camera') nextView();
       else if (vehicleCtrl.isDriving) driverView.toggle();
       else if (!fleet.seated) camMgr.toggleFirstPerson();
     },
@@ -1705,6 +1696,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       else showVehicle();
       return;
     }
+    if (useBoat()) return;
     const onMetro = metroHere();
     if (onMetro) {
       if (onMetro.run) {
@@ -2057,7 +2049,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     steerSignals();
     // The player on the line, on foot or at the wheel, stops the train.
     const hour = clock.timeOfDay;
-    const arrived = railway.update(dt, airfield.flying || rides.active || fleet.aboard ? null : charCtrl.position, trafficPaused ? [] : trafficMgr.cars, {
+    const arrived = railway.update(dt, airfield.flying || rides.active || fleet.aboard || boats.riding ? null : charCtrl.position, trafficPaused ? [] : trafficMgr.cars, {
       dark: hour < 5 || hour >= 19 ? 1 : hour < 7 ? (7 - hour) / 2 : hour >= 17 ? (hour - 17) / 2 : 0,
       wet: envMgr.weather === 'rain' ? 1 : 0,
     });
@@ -2083,7 +2075,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (!coarse) updateTrainCab(dt);
     camMgr.cab = railway.driverEye;
     driverView.update(dt, camMgr.currentMode === 'adventure' ? vehicleCtrl.activeCar : null, vehicleCtrl.forwardSpeed, input.right, minimap.takeChanged());
-    touchPad?.classList.toggle('driving', vehicleCtrl.isDriving);
+    touchPad?.classList.toggle('driving', vehicleCtrl.isDriving || boats.riding);
     const liveTraffic = trafficPaused ? [] : trafficMgr.update(dt, physWorld, charCtrl.position);
     const allVehicles = trafficPaused ? [] : [...vehicleSamples, ...liveTraffic];
 
@@ -2105,6 +2097,11 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     const flight = airfield.ride;
     const call = airfield.announcement();
     if (call) bus.emit('toast', { message: call });
+    boats.update(dt, reduce ? seaTime.value : t, camMgr.currentMode === 'adventure'
+      ? { throttle: input.forward, steer: input.right, stop: input.jump || touchHandbrake }
+      : { throttle: 0, steer: 0, stop: false },
+    { x: ferryBoat.group.position.x, z: ferryBoat.group.position.z, yaw: ferryBoat.group.rotation.y, halfWidth: 3.6, halfLength: 9 },
+    sky.material.uniforms.uLight.value, reduce);
     const ride = rides.update(dt);
     if (flight) {
       const to = airfield.destination!;
@@ -2166,6 +2163,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     } else if (fleet.aboard) {
       const seat = fleet.seat!;
       charCtrl.ride(dt, seat.place, seat.yaw, !seat.standing);
+      charCtrl.updateInactivePartner(dt, nav);
+    } else if (boats.riding) {
+      const seat = boats.seat;
+      charCtrl.ride(dt, seat.place, seat.yaw, seat.seated, 0);
       charCtrl.updateInactivePartner(dt, nav);
     } else if (railway.riding) {
       const seat = railway.seat;
@@ -2259,13 +2260,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     });
     camMgr.indoors = metro.ride.boom(charCtrl.position, camMgr.adventureYaw);
     camMgr.seated = metro.ride.seat !== null;
-    camMgr.setRide(inAir ?? (metro.aboard ? (metro.ride.driving ? { ...railway.seat, reach: 1.6 } : null) : railway.riding ? { ...railway.seat, reach: 1.4 } : ride && !ride.finished ? ride.vehicle : null));
+    camMgr.setRide(inAir ?? (boats.riding ? boats.vehicle : metro.aboard ? (metro.ride.driving ? { ...railway.seat, reach: 1.6 } : null) : railway.riding ? { ...railway.seat, reach: 1.4 } : ride && !ride.finished ? ride.vehicle : null));
     const needsThirdPerson = vehicleCtrl.isDriving || charCtrl.ragdollState !== 'inactive';
-    camMgr.drivingSpeed = vehicleCtrl.isDriving ? vehicleCtrl.forwardSpeed : 0;
+    camMgr.drivingSpeed = vehicleCtrl.isDriving ? vehicleCtrl.forwardSpeed : boats.speed;
     camMgr.lookBehind = keys.has('KeyB');
     camMgr.vehicles = camMgr.currentMode !== 'adventure' || vehicleCtrl.isDriving ? [] : trafficMgr.cars
       .filter((c) => Math.hypot(c.position.x - charCtrl.position.x, c.position.z - charCtrl.position.z) < 30)
-      .map((c) => ({ ...footprintOf(c), height: VEHICLES[c.kind].halfExtents[1] * 2 }));
+      .map((c) => ({ ...footprintOf(c), height: VEHICLES[c.kind].halfExtents[1] * 2 })).concat(boats.riding ? [] : boats.bodies);
     // Give the pointer back when a card or the map comes up to be clicked.
     if (document.pointerLockElement && (worldMap.isOpen || $('w-card')?.classList.contains('on'))) document.exitPointerLock();
     // Aiming turns the explorer to face the way the camera looks.
@@ -2310,11 +2311,8 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     if (!reduce) sky.material.uniforms.uTime.value = seaTime.value = t;
     sun.target.position.copy(lookPt);
     sun.position.copy(lookPt).add(new Vector3(36, 52, 28));
-
-    if (!reduce) {
-      waterTex.offset.x = (t * 0.012) % 1;
-      waterTex.offset.y = (t * 0.008) % 1;
-    }
+    updateGround(scene.background as Color, envMgr.weather === 'rain' ? 1 : 0, dt);
+    sea.update(lookPt, scene.background as Color, sky.material.uniforms.uSun.value, sky.material.uniforms.uLight.value, seaTime.value);
 
     if (charCtrl.walking) routeGuide.update(charCtrl.position);
     else routeGuide.clear();
@@ -2343,10 +2341,10 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       trainHere: camMgr.currentMode === 'adventure' && !vehicleCtrl.isDriving && !aboard()
         && Boolean(railway.drivable(railway.stationAt(charCtrl.position))),
       mapped: camMgr.currentMode === 'adventure' && !railway.riding,
-      driving: vehicleCtrl.isDriving,
+      driving: vehicleCtrl.isDriving || boats.riding,
       aboard: aboard(),
       piloting: fleet.piloting ? (fleet.craft!.spec.category === 'helicopter' ? 'heli' : 'plane') : null,
-      speed: vehicleCtrl.isDriving ? vehicleCtrl.forwardSpeed : 0,
+      speed: vehicleCtrl.isDriving ? vehicleCtrl.forwardSpeed : boats.speed,
       objective: touchObjective(mission),
       distance: (() => {
         const to = heading();
@@ -2371,7 +2369,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     }
     if (guideTo) {
       // With the sea in between, lead to the ferry pier first.
-      const overSea = islandAt(charCtrl.position.x, charCtrl.position.z) !== guideTo.islandId;
+      const overSea = !boats.riding && islandAt(charCtrl.position.x, charCtrl.position.z) !== guideTo.islandId;
       const target = overSea ? ferryRoute(guideTo.islandId).from : guideTo;
       const away = Math.hypot(target.x - charCtrl.position.x, target.z - charCtrl.position.z);
       // Compass words match the north-up map.
@@ -2382,7 +2380,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       ];
       const there = away < 6 ? `Arrived at ${guideTo.name}` : `${guideTo.name}: ${Math.round(away)} m ${bearing}`;
       const toPier = away < 4 ? `${guideTo.name}: board the ferry` : `${guideTo.name}: ferry pier ${Math.round(away)} m ${bearing}`;
-      const text = aboard() ? `${guideTo.name}: on the ${airfield.flying || fleet.aboard ? 'flight' : 'ferry'}` : overSea ? toPier : there;
+      const text = aboard() && !boats.riding ? `${guideTo.name}: on the ${airfield.flying || fleet.aboard ? 'flight' : 'ferry'}` : overSea ? toPier : there;
       if (guideText.textContent !== text) guideText.textContent = text;
     }
 
@@ -2407,7 +2405,13 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       const atHand = vehicleAtHand();
       const facility = facilityAction();
       if (shopPanel.open && !shopAt(charCtrl.position)) shopPanel.close();
-      if (onMetro) {
+      if (boats.riding) {
+        promptEl.textContent = `${boats.name} · ${Math.round(Math.abs(boats.speed) * 1.94)} knots — ${USE} to step off at a pier or beach`;
+        promptEl.classList.add('on');
+      } else if (boatHere()) {
+        promptEl.textContent = `${USE} — Take the helm of the ${boatHere()!.spec.name.toLowerCase()}`;
+        promptEl.classList.toggle('on', !card?.classList.contains('on'));
+      } else if (onMetro) {
         const show = Boolean(onMetro.label) && !railway.cab && !card?.classList.contains('on');
         promptEl.textContent = show ? `${coarse ? 'Interact' : 'Press E'} — ${onMetro.label}` : '';
         promptEl.classList.toggle('on', show);
@@ -2584,6 +2588,14 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
         get rail() { return { riding: railway.riding, barrier: railway.sim.crossings.get('road')!.barrier, cargoBarrier: railway.sim.crossings.get('cargo')!.barrier, trains: railway.sim.trains.map((t) => ({ id: t.plan.id, s: Math.round(t.s), phase: t.phase, stop: t.plan.stops[t.stop]!.id, held: t.held })) }; },
         get crowd() { return { count: crowd.count, rigged: crowd.rigged }; },
         get passengerFlight() { return airfield.ride && { ...airfield.ride }; },
+        /** The boats a player can take out, and the one they are at the helm of. */
+        get boats() { return {
+          driving: boats.driving?.berth.id ?? null, safeSpot: boats.safeSpot,
+          crafts: boats.crafts.map((c) => ({ id: c.berth.id, ...c.hull, y: c.y })),
+        }; },
+        placeBoat: (id: string, x: number, z: number, yaw: number) => {
+          Object.assign(boats.crafts.find((c) => c.berth.id === id)!.hull, { x, z, yaw, ahead: 0, side: 0, spin: 0, power: 0 });
+        },
         get fleet() { return {
           aboard: fleet.craft?.spec.id ?? null, role: fleet.role, walking: !!fleet.walk, cleared: fleet.cleared, view: camMgr.craft.name, panel: vehiclePanel.open, inspecting: fleet.inspecting?.spec.id ?? null,
           doors: fleet.doors.map((d) => [d.id, Number(d.open.toFixed(2))]),
@@ -2603,6 +2615,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
           sun.position.set(...to).add(new Vector3(36, 52, 28));
           sky.visible = true;
           sky.position.copy(eye.position);
+          sea.mesh.position.set(from[0], sea.mesh.position.y, from[2]);
           renderer.render(scene, eye);
           renderer.getContext().getError();
           return { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures };
@@ -2793,7 +2806,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
       // A game saved mid-crossing resumes at the pier it left from.
       // A game saved in the air resumes where the flight was boarded.
       const boarded = airfield.destination === 'contributor_island' ? GATE : ISLAND_BOARD;
-      const at = airfield.flying ? { x: boarded.x, y: 0.16, z: boarded.z } : fleet.safeSpot ?? carriageDoor() ?? rides.departure ?? (railway.safeSpot ? { x: railway.safeSpot.x, y: railway.safeSpot.y ?? 0.16, z: railway.safeSpot.z } : charCtrl.position);
+      const at = airfield.flying ? { x: boarded.x, y: 0.16, z: boarded.z } : fleet.safeSpot ?? boats.safeSpot ?? carriageDoor() ?? rides.departure ?? (railway.safeSpot ? { x: railway.safeSpot.x, y: railway.safeSpot.y ?? 0.16, z: railway.safeSpot.z } : charCtrl.position);
       save.update({
         position: [
           Number(at.x.toFixed(2)),
@@ -2917,9 +2930,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
     // A page kept in the back/forward cache is shown again as it is, so keep it alive.
     if (e.persisted) return;
     cancelAnimationFrame(rafId);
-    waterGeo.dispose();
-    waterTex.dispose();
-    waterMat.dispose();
+    sea.dispose();
     ringGeo.dispose();
     ringMat.dispose();
     charCtrl.dispose();
