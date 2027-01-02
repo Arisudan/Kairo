@@ -734,14 +734,15 @@ export class Railway {
     return this.calls.shift() ?? this.metro.announcement();
   }
 
-  private exit(stop: string): Spot {
+  /** Where riders leave at this stop, or null for an unknown id (never guessed). */
+  private exit(stop: string): Spot | null {
     if (stop.startsWith('central-')) return PLATFORM_SPOTS[Number(stop.slice(8)) - 1]!;
     if (stop === 'island') return ISLAND_SPOT;
     const halt = HALTS.find((h) => h.id === stop);
     if (halt) return halt.spot;
     const shuttle = SHUTTLE_STOPS.find((m) => m.id === stop);
     if (shuttle) return along(SHUTTLE_LINE, shuttle.s);
-    return METRO_STOPS.find((m) => m.id === stop)!.entrance;
+    return METRO_STOPS.find((m) => m.id === stop)?.entrance ?? null;
   }
 
   /** Where a rider would be put down if the game closed now. */
@@ -803,13 +804,14 @@ export class Railway {
         const through = metro || train.plan.id === 'west';
         const end = train.plan.id === 'west' && (train.stop === 0 || train.stop === train.plan.stops.length - 1);
         if (!through || end || this.ride!.off) {
-          done = { spot: this.exit(stop.id), name: stop.name };
+          const spot = this.exit(stop.id);
+          if (spot) done = { spot, name: stop.name };
           this.ride = null;
         }
       } else if (person && !this.ride && train.phase === 'closing' && !train.plan.id.startsWith('goods') && !this.metro.trains.includes(train)) {
         // Passengers hear the doors; goods trains have none.
         const exit = this.exit(stop.id);
-        if ( Math.hypot(person.x - exit.x, person.z - exit.z) < 20) this.calls.push('Doors closing.');
+        if (exit && Math.hypot(person.x - exit.x, person.z - exit.z) < 20) this.calls.push('Doors closing.');
       }
     });
     this.draw();
