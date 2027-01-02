@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { HEADLAND } from '../../data/airportPlan.ts';
 import { random } from './build.ts';
+import { colourMap, worldUvs } from '../world/PbrSurface.ts';
 
 /** Metres from the eye over which the last of the hills goes into the haze; the camera draws to 900. */
 const FADE = [700, 880] as const;
@@ -53,6 +54,9 @@ export function hills(to: Group, low: boolean) {
   const position: number[] = [];
   const colour: number[] = [];
   const index: number[] = [];
+  // Steep ground takes the second rock scan: one flag per vertex, and a square is steep when all four corners are.
+  const steepAt: boolean[] = [];
+  const steepIndex: number[] = [];
   const next = random(4111);
   const [rock, sand, grass, wood] = [new Color(0x8d8674), new Color(0xcbb88d), new Color(0x7f9a4e), new Color(0x3d5c2a)];
   const shade = new Color();
@@ -65,11 +69,13 @@ export function hills(to: Group, low: boolean) {
     if (slope > 1.05) shade.lerp(rock, Math.min(0.7, (slope - 1.05) * 2));
     shade.multiplyScalar(0.9 + next() * 0.2);
     colour.push(shade.r, shade.g, shade.b);
+    steepAt.push(slope > 1.05);
     if (i < nx && j < nz) {
       const a = j * (nx + 1) + i;
       // Squares wholly under water are left out.
       const deep = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].every(([p, q]) => hillHeight(...at(p!, q!)) < -2.5);
-      if (!deep) index.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
+      const steep = steepAt[a]! && steepAt[a + 1]! && steepAt[a + nx + 1]! && steepAt[a + nx + 2]!;
+      if (!deep) (steep ? steepIndex : index).push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
     }
   }
   const ground = new BufferGeometry();
@@ -77,8 +83,19 @@ export function hills(to: Group, low: boolean) {
   ground.setAttribute('color', new Float32BufferAttribute(colour, 3));
   ground.setIndex(index);
   ground.computeVertexNormals();
-  const land = new Mesh(ground, hazy(new MeshLambertMaterial({ vertexColors: true })));
+  // The rock scan is laid over the slopes; the vertex colours still tint grass, sand and rock.
+  const rockMap = colourMap('rock_025');
+  worldUvs(ground, 6);
+  const land = new Mesh(ground, hazy(new MeshLambertMaterial({ vertexColors: true, map: rockMap })));
   land.name = 'Hills_Ground';
+  const cliffs = new BufferGeometry();
+  cliffs.setAttribute('position', new Float32BufferAttribute(position, 3));
+  cliffs.setAttribute('color', new Float32BufferAttribute(colour, 3));
+  cliffs.setIndex(steepIndex);
+  cliffs.computeVertexNormals();
+  worldUvs(cliffs, 5);
+  const cliffMesh = new Mesh(cliffs, hazy(new MeshLambertMaterial({ vertexColors: true, map: colourMap('rock_006') })));
+  cliffMesh.name = 'Hills_Cliffs';
 
   // Each instance is the crown of a clump, not one tree: from across the water that is what is seen.
   const crown = new IcosahedronGeometry(1, 0);
@@ -113,5 +130,5 @@ export function hills(to: Group, low: boolean) {
     woods.setColorAt(i, shade.setHex(greens[(next() * greens.length) | 0]!).multiplyScalar(0.85 + next() * 0.3));
   });
   woods.computeBoundingSphere();
-  to.add(land, woods);
+  to.add(land, cliffMesh, woods);
 }

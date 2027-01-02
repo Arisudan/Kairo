@@ -67,6 +67,8 @@ import { ImportedDressing } from '../world/ImportedDressing';
 import { DeliveryBeacon } from '../world/DeliveryBeacon';
 import { DeliveryTracker } from '../ui/DeliveryTracker';
 import { NavigationManager } from '../navigation/NavigationManager';
+import { setSurfaceBase } from '../world/PbrSurface.ts';
+
 import { RouteGuide } from '../navigation/RouteGuide';
 import { NPCManager } from '../npcs/NPCManager';
 import { createCardFocus } from './cardFocus';
@@ -158,6 +160,7 @@ export async function startGame(canvas: HTMLCanvasElement, data: WorldData, base
   const island = getIslandConfig(save.data.islandId);
   const loader = new GLTFLoader();
   const cleanBase = baseUrl.replace(/\/$/, '');
+  setSurfaceBase(cleanBase);
   const bootSpan = document.querySelector('#world-boot span');
   const setBootPhase = (phase: string) => {
     if (bootSpan) bootSpan.textContent = phase;
