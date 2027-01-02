@@ -74,6 +74,7 @@ import { drawnShore } from './look/Coast.ts';
 import { GROUND_ORDER, groundMaterial, markSurface, surfaceOf } from './look/Ground.ts';
 import { BEACH_DUNES, PARK_HILL, moundSurface, terrainHeight, type Mound } from './terrain.ts';
 import { policeHeadquarters } from './PoliceHeadquarters.ts';
+import { KIT_SURFACES, pbrSurface, worldUvs } from './PbrSurface.ts';
 
 /** Roads, as the areas they cover. Their shape is planned in `data/roadPlan.ts` and drawn in `Roads.ts`. */
 export const DISTRICT_ROADS: Land[] = [
@@ -221,7 +222,13 @@ export class Kit {
   meshes(): Mesh[] {
     const materials: Mesh[] = [];
     for (const [color, geometries] of this.parts) {
-      const mesh = new Mesh(mergeGeometries(geometries), new MeshStandardMaterial({ color, roughness: 0.85 }));
+      const surface = KIT_SURFACES.get(color);
+      const merged = mergeGeometries(geometries);
+      const material = surface
+        ? pbrSurface(surface.set, { colour: 0xffffff, roughness: 0.9 })
+        : new MeshStandardMaterial({ color, roughness: 0.85 });
+      if (surface) worldUvs(merged, surface.metres);
+      const mesh = new Mesh(merged, material);
       mesh.receiveShadow = true;
       mesh.castShadow = true;
       geometries.forEach((g) => g.dispose());
@@ -878,12 +885,25 @@ export function buildDistricts(scene: Object3D, start?: { x: number; z: number }
     const kit = new Kit();
     district.build(kit);
     const flat: BufferGeometry[] = [];
+    // Ground in a scanned colour (roads, pavements, plazas, lawns) keeps its own material and texture.
+    const scanned = new Map<number, BufferGeometry[]>();
     for (const [color, geometries] of kit.parts) {
       for (const geometry of geometries) {
         const { min, max } = extent(geometry);
-        if (max.y <= GROUND_TOP || geometry.userData.ground) flat.push(markSurface(paint(geometry, color), surfaceOf(color)));
+        if (max.y <= GROUND_TOP && KIT_SURFACES.has(color)) {
+          const list = scanned.get(color) ?? [];
+          list.push(worldUvs(geometry, KIT_SURFACES.get(color)!.metres));
+          scanned.set(color, list);
+        } else if (max.y <= GROUND_TOP || geometry.userData.ground) flat.push(markSurface(paint(geometry, color), surfaceOf(color)));
         else raisedAt((min.x + max.x) / 2, (min.z + max.z) / 2).parts.push([color, geometry]);
       }
+    }
+    for (const [color, list] of scanned) {
+      const { set } = KIT_SURFACES.get(color)!;
+      const surface = new Mesh(mergeGeometries(list), pbrSurface(set, { colour: 0xffffff, roughness: 0.9 }));
+      surface.name = `Surface_${district.name}_${color.toString(16)}`;
+      surface.receiveShadow = true;
+      group.add(surface);
     }
     for (const item of kit.waiting) raisedAt(item.x, item.z).waiting.push(item);
     if (flat.length) {
