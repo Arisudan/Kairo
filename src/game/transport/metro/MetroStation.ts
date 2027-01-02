@@ -273,10 +273,10 @@ export class MetroStation {
     const wall = new Shape();
     const glass = new Shape();
     const lamp = new Shape();
-    const { u0, u1, half } = HALL;
-    floor.span(0xb9b7b0, u0 - 7, u1 + 1, 0.15, 0.178, -half - 2.5, half + 2.5);
-    floor.span(0xd6d3ca, u0, u1, 0.178, 0.186, -half, half);
-    for (let u = u0 + 3; u < u1; u += 3) floor.span(0xbcb9b0, u - 0.015, u + 0.015, 0.186, 0.189, -half, half);
+    const { u0, u1, vMin, vMax } = HALL;
+    floor.span(0xb9b7b0, u0 - 7, u1 + 1, 0.15, 0.178, vMin - 2.5, vMax + 2.5);
+    floor.span(0xd6d3ca, u0, u1, 0.178, 0.186, vMin, vMax);
+    for (let u = u0 + 3; u < u1; u += 3) floor.span(0xbcb9b0, u - 0.015, u + 0.015, 0.186, 0.189, vMin, vMax);
     for (let v = -6; v <= 6; v += 3) floor.span(0xbcb9b0, u0, u1, 0.186, 0.189, v - 0.015, v + 0.015);
     // A tactile way from the door through the wide gate to the stairs and lift.
     floor.span(YELLOW, u0 - 5, RISE.foot - 1, 0.189, 0.194, -0.18, 0.18);
@@ -290,14 +290,14 @@ export class MetroStation {
       }
       for (const y of [0.3, 3.1, top - 0.1]) wall.bar(FRAME, [a[0], y, a[2]], [b[0], y, b[2]], 0.1, 0.12);
     };
-    for (const v of [-half, half]) {
+    for (const v of [vMin, vMax]) {
       pane([u0, 0.17, v], [-26, 0.17, v]);
       pane([-20, 0.17, v], [u1, 0.17, v]);
       wall.span(FRAME, -26, -20, 3.02, 3.2, v - 0.1, v + 0.1);
     }
-    pane([u1, 0.17, -half], [u1, 0.17, half]);
-    pane([u0, 0.17, -half], [u0, 0.17, -3.5]);
-    pane([u0, 0.17, 3.5], [u0, 0.17, half]);
+    pane([u1, 0.17, vMin], [u1, 0.17, vMax]);
+    pane([u0, 0.17, vMin], [u0, 0.17, -3.5]);
+    pane([u0, 0.17, 3.5], [u0, 0.17, vMax]);
     // Entrance canopy.
     wall.span(RIB, u0 - 4.5, u0 + 0.2, 3.5, 3.72, -5, 5);
     for (const v of [-4.6, 4.6]) wall.bar(RIB, [u0 - 4.1, 0.17, v], [u0 - 4.1, 3.5, v], 0.2, 0.2, 10);
@@ -311,10 +311,10 @@ export class MetroStation {
       lamp.span(0x4aa8ff, GATES_U - 0.86, GATES_U - 0.62, 1.16, 1.175, v - 0.09, v + 0.09);
       lamp.span(0x5fe07a, GATES_U - 0.915, GATES_U - 0.905, 0.75, 0.95, v - 0.05, v + 0.05);
     }
-    for (const side of [-1, 1]) wall.bar(STEEL, [GATES_U, 1.05, side * 7.3], [GATES_U, 1.05, side * half], 0.06);
+    for (const side of [-1, 1]) wall.bar(STEEL, [GATES_U, 1.05, side * 7.3], [GATES_U, 1.05, side < 0 ? vMin : vMax], 0.06);
     // Ticket machines along the walls by the entrance, and a help point.
     for (const side of [-1, 1]) for (const u of [-19, -17.6].map((n) => n - 10)) {
-      const v = side * (half - 0.55);
+      const v = side < 0 ? vMin + 0.55 : vMax - 0.55;
       wall.span(NAVY, u - 0.5, u + 0.5, 0.18, 2.05, v - 0.32, v + 0.32);
       const face = v - side * 0.33;
       lamp.span(0x9fd0ff, u - 0.34, u + 0.34, 1.2, 1.7, Math.min(face, face - side * 0.01), Math.max(face, face - side * 0.01));
