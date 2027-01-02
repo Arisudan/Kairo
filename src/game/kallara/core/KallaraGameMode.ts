@@ -270,8 +270,8 @@ export class KallaraGameMode {
     this.weather.weather = save.world.weather;
 
     // Grow the forest first so trees felled earlier can be cleared again.
-    this.forest.update(this.player.position.x, this.player.position.z);
-    for (const tree of this.forest.harvestableTrees) {
+    this.forest?.update(this.player.position.x, this.player.position.z);
+    for (const tree of this.forest?.harvestableTrees ?? []) {
       if (save.environmentalChanges.felledTrees.includes(tree.id)) this.trees.restoreFelled(tree);
     }
     gathering.populate(save.gatheredResources, save.environmentalChanges.looseItems ?? []);
@@ -334,7 +334,7 @@ export class KallaraGameMode {
   }
 
   private update(dt: number): void {
-    if (!this.player || !this.forest || !this.weather || !this.trees || !this.campfire || !this.building || !this.cannibalDirector || !this.camera) {
+    if (!this.player || !this.weather || !this.trees || !this.campfire || !this.building || !this.cannibalDirector || !this.camera) {
       return;
     }
 
@@ -348,7 +348,7 @@ export class KallaraGameMode {
     this.animator.group.rotation.y = this.player.yaw + Math.PI;
     this.animator.update(dt, this.player.locomotion.state, 0);
     this.chunks?.update(this.player.position.x, this.player.position.z, this.elapsed);
-    this.forest.update(this.player.position.x, this.player.position.z);
+    this.forest?.update(this.player.position.x, this.player.position.z);
 
     const inCave = KALLARA_CAVE_ENTRANCES.some(
       (c) => Math.hypot(this.player!.position.x - c.position[0], this.player!.position.z - c.position[1]) < 4.5,
@@ -366,17 +366,19 @@ export class KallaraGameMode {
     // The shadow box is small, so it travels with the player.
     this.sun!.position.add(this.player.position);
     this.sun!.target.position.copy(this.player.position);
-    this.forest.materials.windUniforms.uTime.value = this.elapsed;
-    this.forest.materials.windUniforms.uStrength.value = this.weather.windStrength;
-    this.forest.materials.windUniforms.uPush.value.set(
-      this.player.position.x,
-      this.player.position.y - 1.7,
-      this.player.position.z,
-      1.4,
-    );
     const isWet = this.weather.weather === 'rain' || this.weather.weather === 'storm' ? 1.0 : 0.0;
-    this.forest.materials.setWetness(isWet);
-    this.trees.update(dt, this.forest.harvestableTrees);
+    if (this.forest) {
+      this.forest.materials.windUniforms.uTime.value = this.elapsed;
+      this.forest.materials.windUniforms.uStrength.value = this.weather.windStrength;
+      this.forest.materials.windUniforms.uPush.value.set(
+        this.player.position.x,
+        this.player.position.y - 1.7,
+        this.player.position.z,
+        1.4,
+      );
+      this.forest.materials.setWetness(isWet);
+    }
+    this.trees.update(dt, this.forest?.harvestableTrees ?? []);
     this.campfire.update(dt, this.elapsed, this.player.position);
     this.building.update(dt, this.elapsed, this.player.position);
     this.building.updateGhost(this.player.position, this.player.yaw);
@@ -395,7 +397,7 @@ export class KallaraGameMode {
     );
     this.enemies?.update(dt, this.player.position);
     this.combat?.update(dt);
-    this.terrainBuilder?.update(dt, isWet ? 1.0 : 0.0, this.elapsed);
+    this.terrainBuilder?.update(dt, isWet, this.elapsed);
     this.water?.update(dt, this.elapsed, this.weather.weather);
     this.sky?.update(dt, this.weather.timeOfDay, this.weather.weather);
     this.hud?.updateStats(
@@ -484,7 +486,7 @@ export class KallaraGameMode {
   }
 
   private computePrompt(): string {
-    if (!this.player || !this.forest || !this.trees || !this.campfire || !this.building || !this.gathering || !this.camera) return '';
+    if (!this.player || !this.trees || !this.campfire || !this.building || !this.gathering || !this.camera) return '';
     if (this.survival.state.dead) return 'You were overpowered · [Enter] Wake on the beach';
     if (this.building.placing) {
       const name = recipeFor(this.building.placing).name;
@@ -514,7 +516,7 @@ export class KallaraGameMode {
     if (pos.distanceTo(this.campfire.position) < 2.8) {
       return this.campfire.lit ? '[E] Extinguish Campfire' : '[E] Light Campfire';
     }
-    const targetTree = this.trees.getTargetTree(this.camera, this.forest.harvestableTrees);
+    const targetTree = this.trees.getTargetTree(this.camera, this.forest?.harvestableTrees ?? []);
     if (targetTree) return `[LMB] Chop Tree (${targetTree.health}/${targetTree.maxHealth})`;
 
     return '';
@@ -877,13 +879,13 @@ export class KallaraGameMode {
       return;
     }
 
-    if (this.player?.triggerSwing() && this.camera && this.forest && this.trees) {
+    if (this.player?.triggerSwing() && this.camera && this.trees) {
       const enemy = this.cannibalDirector?.agentInFront(this.player.position, this.player.yaw);
       if (enemy) {
         this.cannibalDirector!.damageAgent(enemy.id, 34, this.player.position);
         return;
       }
-      const target = this.trees.getTargetTree(this.camera, this.forest.harvestableTrees);
+      const target = this.trees.getTargetTree(this.camera, this.forest?.harvestableTrees ?? []);
       if (target) {
         this.trees.strikeTree(target);
         this.noise(26);

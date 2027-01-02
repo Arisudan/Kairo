@@ -131,7 +131,7 @@ function check(label, target, read) {
 }
 
 for (const [path, height] of Object.entries(CHARACTER_HEIGHT_M)) check(`${path} height`, height, () => skinnedHeight(path) * CHARACTER_MODEL_SCALE[path]);
-for (const path of ['npc_base', 'npc_female_casual', 'npc_female_res', 'npc_male_eng', 'npc_male_senior']) {
+for (const path of ['npc_base', 'npc_female_casual', 'npc_female_res', 'npc_male_eng', 'npc_male_senior', 'npc_male_survival']) {
   check(`${path} height`, RESIDENT_HEIGHT_M, () => skinnedHeight(`npcs/${path}.glb`) * CHARACTER_MODEL_SCALE[`npcs/${path}.glb`]);
 }
 for (const [path, length] of Object.entries(VEHICLE_LENGTH_M)) check(`${path} length`, length, () => measure(path).z * VEHICLE_MODEL_SCALE[path.slice(9, -4)]);

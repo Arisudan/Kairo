@@ -147,6 +147,9 @@ function pavement(kit: Kit, way: Way, side: 1 | -1, from: number, to: number) {
   const edge = way.mid + side * ARTERIAL.half;
   const [near, far] = side > 0 ? [edge, edge + PAVEMENT] : [edge - PAVEMENT, edge];
   const kerb = [edge - 0.08, edge + 0.08];
+  // The gutter, darker than the road, sets the kerb off from it.
+  const gutter = [edge - side * 0.08, edge - side * 0.22].sort((a, b) => a - b);
+  kit.flat(0x3a3d42, way.along === 'x' ? { minX: from, maxX: to, minZ: gutter[0]!, maxZ: gutter[1]! } : { minX: gutter[0]!, maxX: gutter[1]!, minZ: from, maxZ: to }, 0.193);
   if (way.along === 'x') {
     kit.box(PAVING, from, to, GROUND, 0.205, near, far);
     kit.box(0xe6e0d2, from, to, GROUND, 0.23, kerb[0]!, kerb[1]!);

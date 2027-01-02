@@ -159,8 +159,10 @@ export function buildNorthQuarter(scene: Object3D, kit: Object3D): {
 
   const paving = pbrSurface('paving_070', { colour: 0xffffff, roughness: 0.85 });
   const asphalt = pbrSurface('road_asphalt_009', { colour: 0xffffff, roughness: 0.92 });
+  asphalt.name = 'MAT_Asphalt';
   const marking = pbrSurface('road_lines_020c', { colour: 0xffffff, roughness: 0.7, transparent: true });
   const lawn = pbrSurface('ground_054', { colour: 0xffffff, roughness: 0.95 });
+  lawn.name = 'MAT_Grass';
   group.add(box(paint(0x8a8378, 0.9), minX - 0.5, maxX + 0.5, -0.8, 0.1, minZ - 0.5, maxZ));
   group.add(box(paving, minX, maxX, 0.1, 0.155, minZ, maxZ, 2));
   // The main road is drawn with the rest of its length, in `Roads.ts`.

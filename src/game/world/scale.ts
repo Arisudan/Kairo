@@ -25,6 +25,7 @@ export const CHARACTER_MODEL_SCALE: Readonly<Record<string, number>> = {
   'npcs/npc_female_casual.glb': 1.334,
   'npcs/npc_female_res.glb': 1.342,
   'npcs/npc_male_eng.glb': 1.366,
+  'npcs/npc_male_survival.glb': 1.366,
   'npcs/npc_male_senior.glb': 1.338,
 };
 
