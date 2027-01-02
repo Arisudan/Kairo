@@ -1,6 +1,6 @@
 # The Curse of Kallara — Survival-Horror Game Mode
 
-**Status on `main` (`f4585c1`)**: Present on `main` (`src/pages/kallara.astro`, `src/game/kallara/`) with ongoing survival/visual refinement on feature branches.
+**Status on `main` (`f4585c1`)**: Merged on `main` via **PR #210** and **PR #214** (`src/pages/kallara.astro`, `src/game/kallara/`), with ongoing gameplay and visual refinement.
 
 ## Concept
 
@@ -10,9 +10,9 @@
 - **World**: 4 km × 4 km island with 8 environmental regions, dense forests, coastline, wetlands, highlands, and caves.
 - **Perspective**: Strictly first-person (with first-person hands/equipment and a shadow-only protagonist rig).
 
-## Architectural Decision: Isolated Jolt Physics
+## Physics Implementation (`KallaraPhysics.ts`)
 
-Kallara uses **Jolt Physics** isolated to the Kallara game mode (`src/game/kallara/physics/`). Shared KAIRO modes (`Adventure Mode`, `Human Showcase`) continue to use Rapier3D (`@dimforge/rapier3d-compat`).
+`src/game/kallara/physics/KallaraPhysics.ts` implements a Kallara-isolated **Rapier3D** (`@dimforge/rapier3d-compat`) physics wrapper. Although Jolt WASM was previously evaluated (see `src/game/kallara/physics/benchmark/JOLT_VS_RAPIER_REPORT.md`), Rapier3D was selected over Jolt WASM because `@dimforge/rapier3d-compat` is already bundled in KAIRO's dependencies, avoiding duplicate WASM payloads.
 
 ## Implementation Status (`f4585c1`)
 
